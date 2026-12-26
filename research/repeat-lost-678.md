@@ -59,26 +59,34 @@ channels.
 | ending | Högbom | multiscale | together with a limit |
 |---|---|---|---|
 | peak fraction | before the limits | `LoopState::ended` | complete |
-| measured stale level | before the limits | `LoopState::ended` | complete |
-| certified level | before the limits | does not exist | complete |
+| measured stale level | before the limits | `LoopState::ended` | not applicable |
+| certified level | before the limits | does not exist | not applicable |
 | threshold | before the limits | `LoopState::ended` | complete |
 | `-niter` | before the limits | `LoopState::ended` | complete |
-| loop budget (8) | does not exist | `LoopState::ended` | complete |
-| misfit fraction | after each component | does not exist | the step before ends the cycle first |
+| loop budget | does not exist | `LoopState::ended` | complete |
+| misfit fraction | after each component | does not exist | not applicable |
 | no candidate left | before the limits | found by starting a loop | multiscale: the limit comes first, the next cycle finds it |
 | no positive pixel (`-no-negative`) | does not exist | the same as no candidate | the same |
 | divergence | before the limits | leaves the loop at once | the cycle is taken back, never complete |
 | only a limit | last test | after `LoopState::ended` | cut short, not complete |
 
+"Complete" matters only with `-auto-mask`, and that accepts only a peak
+fraction or a threshold, in all six routes. The rows marked not applicable
+therefore cannot meet it.
+
 The number of cycles (`-nmiter`) and the time to stop are decided between
 cycles, so a limit cannot meet them. In multiscale all ordinary endings of a
 running loop are decided in one function, before the limits. Until 26 December
-the loop budget was tested after them, so a cycle that had used its eight loops
+the loop budget was tested after them, so a cycle that had used its loops
 did not count when its peak was also at the depth limit.
 
-The loop budget counts sub-minor loops that clean to the level in force, and
-that includes the depth of a repeat. A loop that the component limit breaks off
-has not cleaned to that level and is not counted.
+The loop budget is `max(8, floor(3 × retained_scales / 2))` for each stage of a
+cycle: it starts again for the loop that continues in the mask. It counts
+sub-minor loops that clean to the level in force, and that includes the depth
+of a repeat. Such a loop is one where that level is strictly above
+`peak × (1 − sub_minor_gain)`; at or below it the loop stops at its own gain and
+is not counted. A loop that the component limit breaks off has not cleaned to
+the level and is not counted either.
 
 With the option the report has a `rejected` section: the cycles taken back, with
 their components, resyncs, work and seconds. `cycles` and the run's counts hold

@@ -4235,13 +4235,14 @@ mod tests {
     #[test]
     fn a_spent_loop_budget_ends_a_repeat() {
         use crate::gemclean::mask::{AutoMask, Masking};
-        // (sky, gain, mgain, cycles that lie), the cycle that finishes the
-        // mask and the cycles kept.
-        for (what, (seed, gain, rule, lies), finishing, cycles) in [
-            ("inside the mask", (57, 0.6, 0.3, &[1][..]), 2, 3),
-            ("the mask phase", (19, 1.0, 0.1, &[2]), 2, 3),
-            ("one loop left", (57, 0.5, 0.05, &[4]), 5, 8),
-            ("a loop broken off", (19, 1.0, 0.05, &[3]), 5, 6),
+        // (sky, gain, mgain, cycles that lie, mask level), the cycle that
+        // finishes the mask and the cycles kept.
+        for (what, (seed, gain, rule, lies, level), finishing, cycles) in [
+            ("inside the mask", (57, 0.6, 0.3, &[1][..], 0.8), 2, 3),
+            ("the mask phase", (19, 1.0, 0.1, &[2], 0.8), 2, 3),
+            ("one loop left", (57, 0.5, 0.05, &[4], 0.8), 5, 8),
+            // The component limit breaks off the last loop: no turn is spent.
+            ("a loop broken off", (19, 1.0, 0.05, &[3], 0.81), 5, 6),
         ] {
             let n = 32;
             let sky: Vec<f64> = (0..n * n)
@@ -4263,7 +4264,7 @@ mod tests {
             let masking = Masking {
                 auto: Some(AutoMask {
                     sigma: None,
-                    absolute: Some(0.8 * top),
+                    absolute: Some(level * top),
                     nmiter: 1,
                     single: true,
                 }),
