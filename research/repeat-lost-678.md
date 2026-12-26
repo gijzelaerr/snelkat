@@ -51,6 +51,35 @@ them for multiscale with several channels. Its other estimate, one image
 without a mask, holds nothing more with the option. For joined channels without
 multiscale and for masked single images there is no estimate, as before.
 
+How a cycle can end, and what happens when a limit of the repeat (depth or
+components) is met at the same step. "Högbom" is the plain and the joined
+loop, each with and without the fast one; "multiscale" has one or several
+channels.
+
+| ending | Högbom | multiscale | together with a limit |
+|---|---|---|---|
+| peak fraction | before the limits | `LoopState::ended` | complete |
+| measured stale level | before the limits | `LoopState::ended` | complete |
+| certified level | before the limits | does not exist | complete |
+| threshold | before the limits | `LoopState::ended` | complete |
+| `-niter` | before the limits | `LoopState::ended` | complete |
+| loop budget (8) | does not exist | `LoopState::ended` | complete |
+| misfit fraction | after each component | does not exist | the step before ends the cycle first |
+| no candidate left | before the limits | found by starting a loop | multiscale: the limit comes first, the next cycle finds it |
+| no positive pixel (`-no-negative`) | does not exist | the same as no candidate | the same |
+| divergence | before the limits | leaves the loop at once | the cycle is taken back, never complete |
+| only a limit | last test | after `LoopState::ended` | cut short, not complete |
+
+The number of cycles (`-nmiter`) and the time to stop are decided between
+cycles, so a limit cannot meet them. In multiscale all ordinary endings of a
+running loop are decided in one function, before the limits. Until 26 December
+the loop budget was tested after them, so a cycle that had used its eight loops
+did not count when its peak was also at the depth limit.
+
+The loop budget counts sub-minor loops that clean to the level in force, and
+that includes the depth of a repeat. A loop that the component limit breaks off
+has not cleaned to that level and is not counted.
+
 With the option the report has a `rejected` section: the cycles taken back, with
 their components, resyncs, work and seconds. `cycles` and the run's counts hold
 the kept cycles only; `seconds.total` is the whole wall time. Convolvers and

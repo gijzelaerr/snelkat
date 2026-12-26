@@ -4289,10 +4289,23 @@ mod tests {
 
     /// A measurement that reports a far too high misfit at the major cycles
     /// in `lies` (the first is 1), so that those are taken back.
-    struct Liar<'a> {
+    pub(super) struct Liar<'a> {
         m: &'a crate::clean_certified::WgridMeasurement,
         lies: &'a [usize],
         calls: std::sync::atomic::AtomicUsize,
+    }
+
+    impl<'a> Liar<'a> {
+        pub(super) fn new(
+            m: &'a crate::clean_certified::WgridMeasurement,
+            lies: &'a [usize],
+        ) -> Liar<'a> {
+            Liar {
+                m,
+                lies,
+                calls: 0.into(),
+            }
+        }
     }
 
     impl Measurement for Liar<'_> {
@@ -4338,12 +4351,7 @@ mod tests {
     ) -> (Outcome, Option<mask::AutoState>) {
         let n = m.side();
         let beam = Beam::from_double(n, &m.psf_image(2 * n).unwrap(), 16).unwrap();
-        let new_liar = || Liar {
-            m,
-            lies,
-            calls: 0.into(),
-        };
-        let (liar, second) = (new_liar(), new_liar());
+        let (liar, second) = (Liar::new(m, lies), Liar::new(m, lies));
         let masking = mask::Masking {
             auto,
             ..Default::default()
@@ -4546,12 +4554,47 @@ mod tests {
     #[test]
     fn a_table_of_complete_mask_cycles() {
         let (m, _, _, _) = strong_w_field(&sixteen_sources());
-        for (what, gain, rule, single, lies) in [
-            ("complete", 0.1, 0.7, true, &[][..]),
-            ("depth", 0.1, 0.7, true, &[2]),
-            ("components", 0.45, 0.7, true, &[2]),
-            ("both limits", 0.3, 0.7, true, &[2]),
-            ("continued loop", 0.8, 0.93, false, &[1]),
+        let budget = StopReason::CycleBudget;
+        for (what, gain, rule, single, lies, threshold, niter, stop) in [
+            ("complete", 0.1, 0.7, true, &[][..], 1e-3, 1000, budget),
+            ("depth", 0.1, 0.7, true, &[2], 1e-3, 1000, budget),
+            ("components", 0.45, 0.7, true, &[2], 1e-3, 1000, budget),
+            ("both limits", 0.3, 0.7, true, &[2], 1e-3, 1000, budget),
+            ("continued loop", 0.8, 0.93, false, &[1], 1e-3, 1000, budget),
+            // The last cycle goes below the depth limit and the threshold in
+            // one step.
+            (
+                "with the threshold",
+                0.45,
+                0.93,
+                true,
+                &[2],
+                0.1,
+                1000,
+                StopReason::Threshold,
+            ),
+            // -niter runs out where the repeat's components do, and where its
+            // depth is reached.
+            (
+                "with -niter, components",
+                0.45,
+                0.7,
+                true,
+                &[2],
+                1e-3,
+                19,
+                StopReason::Components,
+            ),
+            (
+                "with -niter, depth",
+                0.45,
+                0.7,
+                true,
+                &[2],
+                1e-3,
+                32,
+                StopReason::Components,
+            ),
         ] {
             for (which, subminor_set) in [
                 (Loop::Plain, false),
@@ -4563,7 +4606,8 @@ mod tests {
             ] {
                 let settings = Settings {
                     gain,
-                    threshold: 1e-3,
+                    threshold,
+                    max_components: niter,
                     cycle_stop: CycleStop::PeakFraction(rule),
                     subminor_set,
                     repeat_lost: true,
@@ -4579,11 +4623,17 @@ mod tests {
                 let state = state.unwrap();
                 let what = format!("{what}: {which:?} {subminor_set}");
                 assert_eq!(state.finishing, Some(1), "{what}");
-                assert_eq!(o.stop, StopReason::CycleBudget, "{what}");
+                assert_eq!(o.stop, stop, "{what}");
                 assert_eq!(state.complete, 1, "{what}");
+                if stop == StopReason::Components {
+                    let took: Vec<usize> = o.cycles.iter().map(|c| c.components).collect();
+                    let last = if niter == 19 { [16, 1, 2] } else { [16, 8, 8] };
+                    assert_eq!(took, last, "{what}");
+                    continue;
+                }
                 // The peak that the ordinary rule cleans a cycle to: only the
                 // last one got there, but for what the beam gets wrong.
-                let goal = |c: &Cycle| (1.0 - rule) * c.peak_start;
+                let goal = |c: &Cycle| ((1.0 - rule) * c.peak_start).max(threshold);
                 let cut = &o.cycles[1..o.cycles.len() - 1];
                 assert_eq!(cut.is_empty(), !lies.contains(&2), "{what}");
                 for (k, c) in cut.iter().enumerate() {
