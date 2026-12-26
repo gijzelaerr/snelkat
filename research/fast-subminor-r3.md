@@ -335,5 +335,7 @@ The run root is `nash:~/rang-data/outputs/20261226-r3m/l/`. The chain finished a
   - Image-stage CPU 0.926, deconvolution CPU 0.517.
   - Peak RSS 1.000 (73.2 GB).
 - RF is faster than R in every pair, beyond the spread of the pairs, so the default goes ahead (coordinator, 2026-12-26).
-- These pairs ran RF with the two-cycle masked limit of `9a7c0288`. They did not run batch 68's limit of 12. On UHF, that limit was measured with both routes at 12 (fast-subminor-674 amendment 1). At L band it is unmeasured.
+- These pairs, and RF-img, ran RF with the two-cycle masked limit of `9a7c0288`, not batch 68's limit of 12. The limit never came into play.
+  - In all 12 RF image reports (RF-img, RF-c1, RF-c2 and RF-c3, each with round-1, round-2 and final), and in R-img's three, the run has 5 major cycles. The mask finished at iteration 3, phase 2 used two cycles, and the second phase-2 cycle's own minor loop ended at Threshold.
+  - `AutoState::end_stage` (`core/src/gemclean/mask.rs:534-545`) returns a cycle's own stop before it checks the budget. Its `nmiter` is used only there. So a limit of 12 ends these images at the same step, with the same depths.
 - The scratch copies were removed after scoring (`logs/removed.log`, 18 entries). Quota afterwards: 9,128 G.

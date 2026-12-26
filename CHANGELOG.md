@@ -33,7 +33,11 @@ the release notes are the section of this file for that version.
   median wall time was 3,414.4 s for R and 3,352.3 s for RF. RF/R was
   **0.983** for wall time and **0.963** for CPU time, with peak memory
   unchanged at 73.2 GB (`research/fast-subminor-r3.md`, run of 2026-12-26).
-  The L-band cost of the 12-cycle limit has not been measured.
+  The limit never came into play there. In all 12 RF images (RF-img and
+  the three cost runs, two selfcal rounds and the final image each), the run
+  stopped at Threshold in the second cycle after the mask was finished. The
+  budget is checked only after a cycle's own stop, so 2 and 12 give the same
+  run on these data.
 - **3C 286 and 3C 138 follow the published flux scale** (#615): the `nrao` and `pb2013` polarisation-calibrator models now follow
   Perley and Butler (2017). They were copied from CARACal's `nrao_xcal.yml`, which gives those authors' coefficients, defined
   about 1 GHz, with a reference frequency of 1.47 GHz, so Stokes I was right only there. At 578 MHz 3C 286 is now 6.2 % and
