@@ -405,6 +405,7 @@ impl StageEnd {
         Self {
             stop: match stop {
                 MinorStop::PeakRule if did_work => None,
+                MinorStop::Diverged => None,
                 MinorStop::Budget => Some(StopReason::Components),
                 _ => Some(StopReason::Threshold),
             },

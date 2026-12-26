@@ -1,0 +1,227 @@
+# Repeating the major cycles that fit the beam error (issue #678)
+
+2026-12-26, cloud. Simulated data measured here; the nash runs of section 4 are
+frozen and not yet done. `-repeat-lost-cycles` is **off** by default until they
+pass.
+
+## 1. Cause
+
+The minor loop subtracts the PSF of the phase centre for every component. With
+w-gridding, the PSF of a source away from the centre has other far sidelobes.
+The error of one component is small, but a cycle adds it up over everything it
+cleans. A deep cycle on the strong sidelobes of a snapshot then cleans the
+error itself. The major cycle after it is exact, so the damage shows in the
+misfit: the cycle lowers it by less than its own steps predicted. The share it
+lost is `gap / |dq_predicted|` (`lost_share` in the report). Above 10 %
+gemclean warns; that limit comes from 155 simulated images (31 of 31 bad ones
+found, 19 false alarms in 124 good ones).
+
+## 2. Rule
+
+When a major cycle loses more than 10 %:
+
+1. the model, residual, mask and scale state go back to before the cycle;
+2. the cycle runs again, at most half as deep (depth: the part of its first
+   peak that a cycle cleans away) and with at most half the components;
+3. this repeats up to 8 times. If the last try still lowers the misfit it is
+   kept, with the warning. If not, the run ends as `Diverged` with the model of
+   the last good cycle.
+
+The depth limit stays for the next cycles. After a cycle that lost less than
+2.5 % it moves halfway back to the depth that failed last. Going straight back
+failed again at every second cycle (10 of 20 on one snapshot). The component
+limit doubles with each cycle that is kept. It is needed because a peak that
+does not fall has no depth to halve: on fields of 3 to 8.5° in a tiny array the
+same cycle was repeated unchanged. A minor loop whose peak passes four times its
+first value is cut off and counted as lost.
+
+A cycle that is taken back counts for `-nmiter`, not for
+`-auto-mask-nmiter`; neither does a cycle that the limit cut short. The rule
+works in the plain, fast, joined and multiscale loops. It holds a second copy of
+the residuals, plus the models in multiscale.
+
+## 3. Simulated results
+
+MeerKAT snapshots with 1,500 sources and primary beam, one or four 1 MHz
+channels, 8 s to 2 min, 2 threads in a 4-core container. They were chosen
+because the default route fails on them. The rule was changed twice, after
+case 34 and after a tiny array; cases 9, 25 and 35 had also run with its first
+form. The others (15, 17, 19, 22, 24 and 37) ran only with the rule as it is now.
+Ratio: model flux of the brightest source over the truth.
+
+| case | band, field | route | off: ratio, worst lost share, stop | on: ratio, worst share kept, stop | taken back | wall off, on |
+|---|---|---|---|---|---|---|
+| 34 | L 1.5° | default | 0.733, 0.85, Threshold | 1.009, 0.08, Threshold | 1 of 14 | 33, 28 s |
+| 34 | L 1.5° | fast | 0.677, 1.80, Components | 1.005, 0.08, Threshold | 2 of 16 | 96, 13 s |
+| 34 | L 1.5° | mask, mgain 0.9 | 0.832, 0.56, Threshold | 1.014, 0.00, Threshold | 1 of 6 | 10, 10 s |
+| 34 | L 1.5° | multiscale | 0.958, 0.65, CycleBudget | 0.981, 0.10, CycleBudget | 3 of 11 | 15, 53 s |
+| 9 | UHF 1.5° | default | 0.895, 0.48, MajorCycles | 1.004, 0.07, Threshold | 1 of 17 | 27, 23 s |
+| 9 | UHF 1.5° | fast | 1.045, 2.04, Components | 1.002, 0.09, Threshold | 2 of 18 | 95, 12 s |
+| 35 | L 1.5° | default | 0.731, 0.61, MajorCycles | 1.002, 0.09, MajorCycles | 2 of 20 | 44, 51 s |
+| 35 | L 1.5° | fast | 0.876, 1.91, Components | 1.001, 0.08, MajorCycles | 4 of 20 | 86, 18 s |
+| 35 | L 1.5° | 2 channels joined | 0.697, 0.62, MajorCycles | 1.003, 0.10, MajorCycles | 1 of 20 | 119, 138 s |
+| 37 | UHF 2.0° | default | 0.518, 0.61, Threshold † | 0.997, 0.05, Threshold | 1 of 12 | |
+| 17 | L 2.0° | default | 0.642, 1.49, Components † | 1.003, 0.07, MajorCycles | 3 of 20 | |
+| 15 | UHF 2.0° | default | 0.825, 0.46, MajorCycles † | 1.005, 0.10, MajorCycles | 2 of 20 | |
+| 24 | L 2.8° | default | 1.038, 1.84, Components † | 0.999, 0.09, MajorCycles | 5 of 20 | |
+| 22 | L 2.8° | default | 0.558, 1.70, Components † | 0.995, 0.08, MajorCycles | 3 of 20 | |
+| 19 | UHF 2.8° | default | 0.844, 1.71, Components † | 0.994, 0.07, Threshold | 2 of 16 | |
+
+† an earlier run at `-niter 15000`; the others have `-niter 60000`.
+
+Every run below had a cycle over 10 % with the option off. "Cured" is: no kept
+cycle over 10 %, and the brightest source within 2 % of the truth in the model.
+The last column is the summed wall time, on over off, where both ran at the same
+settings (number of cases).
+
+| route | cured | a fainter source still over 5 % off | time |
+|---|---|---|---|
+| default | 20 of 20 | 22, 23, 24 | 0.88 (10) |
+| mask, mgain 0.9 | 11 of 11 | 22, 24 | 1.10 (5) |
+| first cycle 0.8 | 1 of 1 | 24 | |
+| fast, mgain 0.95 | 3 of 3 | none | 0.15 (3); off runs away to 60,000 components |
+| fast with mask | 2 of 2 | none | 1.24 (2) |
+| 2 channels joined | 2 of 2 | none | 1.10 (2) |
+| multiscale, mgain 0.9 | 2 of 2 | none | 3.1 (2) |
+| multiscale with mask | 0 of 1 | none | 1.4 (1) |
+
+The first three rows hold all 31 bad images of issue #678's 155 (one of the
+three brightest sources over 5 % off): 19 default, 11 with a mask and 1 with a
+first cycle of 0.8. All 31 are cured. Default case 25 is extra: its cycles are
+over 10 % but its fluxes were within 5 %.
+Joined multiscale was run on two snapshots, but neither goes wrong with the
+option off, so that route has no cure case beyond the small-array test. The
+extra time of the 2.0° and 2.8° cases is not known, because there is no off run at the
+same settings.
+
+**What is still off, and why.** Each case was run again on the same sky and noise
+with every baseline's w set to 0, and with shallower cycles.
+
+- *Multiscale with a mask, case 34* (model 0.953 with the option, 0.961 without).
+  The restored peak is right, 0.998 both times. The model holds 1.05 times the
+  flux in a box of 25 pixels instead of 11, so larger scales took part of it.
+  With w at 0 the 11-pixel box gives 0.995, and with the w-term at mgain 0.8, 0.6 and
+  0.3 it gives 0.997 to 1.007. So the w-term causes it, in cycles that lose up to
+  7 %: the 10 % limit does not see this part. It moves flux between scales in the
+  model and does not change the restored peak here. One case only.
+- *Faint sources at 2.8°* (cases 22 and 24; signal-to-noise 27 and 60). Mostly not the
+  w-term. CLEAN stops at 3 sigma and leaves the rest in the residual. With w at
+  0, case 24's source is lower still (0.81 against 0.94), and its restored
+  peak is 0.99 to 1.00 in every run. Case 22's gives 0.83 in the model with the w-term, 0.91
+  without it and 0.79 at mgain 0.3; cleaning to 1 sigma lifts it to 0.92. Its restored
+  peak is 0.94, 1.7 sigma low. Whether that rest is more than noise is not known.
+- *Case 23*, fifth source, 7 % low at signal-to-noise 42 in the model: the
+  same size as the 3 sigma stop, not checked further.
+
+- With a mask at 5 sigma and mgain 0.9, cases 37, 17, 22, 24 and 19 went from
+  0.90, 0.91, 0.66, -0.17 and 0.58 to 1.00, 1.01, 0.99, 1.00 and 1.00.
+- Runs often reach the default of 20 major cycles,
+  where the cycles taken back count.
+- The deep noiseless field of issue #681 with its original multiscale settings: off,
+  the last cycle lost 1.31 and Q/Q0 ended at 2.5e-3; on, 4 of 19 cycles are taken
+  back and Q/Q0 ends at 4.2e-5, in 658 s against 288 s.
+- Option off: FITS data byte-identical to main in 7 runs (Högbom, masked, fast,
+  multiscale, 2 channels, joined).
+- Option on, eleven images that are right today (UHF and L band, 8 s to 8 h, 2.0° and
+  3.4°, one channel or 8 to 32): no cycle loses over 10 % (worst 0.095), none is
+  taken back, and all five FITS arrays of each are byte-identical to the option
+  off. Two images ran at a time, so their times are not a speed test.
+- Not done: real data, Windows, more than 4 cores, memory at full size.
+
+## 4. Nash runs that decide the default (frozen 2026-12-26, before any of them)
+
+No image of real data has been made with the option. The default changes only if
+A, B and C all pass. A failed or missing run counts as not passed. Use one
+build of this commit; `off` and `on` differ only in `-repeat-lost-cycles`.
+
+**A. Images that are right today.** The full-band images of the UHF R0s run and
+the L-band R3 run, final `gemclean` command of each as recorded, with three
+routes: as recorded; with `-fast-subminor -auto-mask-nmiter 12`; and with
+`-multiscale`. Per route: `off` and `on`, three interleaved pairs for the
+recorded route and one pair for the others.
+
+- Where `off` reports `major_cycles_over_lost_share` 0, every FITS data array
+  of `on` is byte-identical to `off`, and the median `on`/`off` wall ratio of
+  the three pairs is at most 1.03.
+- Where it is above 0, `on` must meet B's flux rule against its reference.
+- Peak memory of `on` is at most that of `off` plus one float64 image per
+  channel group and polarization (models included in multiscale) plus 5 %.
+
+**B. Snapshots.** From the same two calibrated MeasurementSets, 12 cuts each: one
+channel at 1/8, 3/8, 5/8 and 7/8 of the band (the nearest with under 50 % of
+its rows flagged), at the first scan that starts after 1/6, 1/2 and 5/6 of the
+track. A cut is that scan's first integration for the first and third time,
+and its first 2 minutes for the second. Image 2 x 2 degrees, 3 arcsec pixels
+in L band and 4 arcsec in UHF, briggs 0, `-auto-threshold 3 -niter 60000`.
+Arms: the default route, `-fast-subminor -mgain 0.95`, and `-mgain 0.9
+-auto-mask 5`; each `off` and `on`. The reference is the default route with
+`-mgain 0.3 -nmiter 200`. A cut whose reference has a cycle over 10 % is
+dropped and named.
+
+- Flux rule: take the five brightest islands of the reference's restored image.
+  Restored peak in `on` over that in the reference is within 3 %, or within
+  three times the reference's residual rms, for each one.
+- `on` is nowhere worse: the largest of the five errors is at most that of `off`
+  plus the larger of 1 % and one residual rms.
+- At least three `off` images must have a cycle over 10 %. With fewer, B has
+  not tested the repeat and does not pass; more cuts need an amendment first.
+- No `on` run ends as `Diverged`.
+
+**C. Cost.** Over all of B, the summed wall time of `on` is at most 1.1 times
+that of `off`. The major cycles taken back are reported per run.
+
+Report per run: stop, cycles, cycles taken back, worst `lost_share`, wall, CPU,
+peak memory, the five ratios. If A passes and B or C fails, the option stays
+opt-in and the failing cases go to the issue.
+
+### Amendment 1 (2026-12-26, before any run)
+
+Glacier read the plan and found that it could not run as written. This changes
+what is run, in which order, and when a cut counts. The pass limits of A, B and C
+are as above.
+
+**Data.** No calibrated MeasurementSet is left on nash, only the inputs of the
+selfcal: UHF `K/target-flagged.ms` (R0s) and L band `R/target.ms` (R3). One
+selfcal per band makes them again, with the configurations of arms R-1 (UHF,
+`research/results/fast-subminor-depth/receipts/cfg-R.yaml`) and R-img (L,
+`research/results/fast-subminor-r3/receipts/selfcal-R.yaml`). Build: the main
+commit that this patch is rebased on, in the normal route (`-no-fast-subminor`
+and an automatic mask budget of 2 in every image). "As recorded" in A therefore
+means the final gemclean command of that arm on the new MS, not the archived
+images byte for byte.
+
+**Routes in A.** From that final command, with any `-fast-subminor`,
+`-no-fast-subminor` and `-auto-mask-nmiter` taken out, then added:
+
+| route | flags | pairs |
+|---|---|---|
+| normal | `-no-fast-subminor -auto-mask-nmiter 2` | 3 |
+| fast | `-fast-subminor -auto-mask-nmiter 12` | 1 |
+| multiscale | `-no-fast-subminor -auto-mask-nmiter 2 -multiscale` | 1 |
+
+**Arms in B.** Every run has `-data-column CORRECTED_DATA -no-update-model-required`
+and the options of B above. The default arm, the mask arm and the reference also
+get `-no-fast-subminor`, so that the new default does not change them. Each cut
+is written to its own small MS right after the selfcal, so B does not need the
+large one.
+
+**Cuts with few sources.** A cut with fewer than five islands above 10 times the
+residual rms in the reference's restored image is dropped and named, also when
+an `off` image of it has a cycle over 10 %. At least 12 of the 24 cuts must
+remain, and at least 4 in each band. The three `off` images with a cycle over
+10 % must come from the cuts that remain. Otherwise B is "not tested", which is
+not a pass.
+
+**Order.** One large MS on disk at a time.
+
+1. UHF: selfcal, the 12 cuts, delete the large MS; the references and the `off`
+   arms of B.
+2. L band: selfcal, the 12 cuts; the references and the `off` arms of B.
+3. Count. If B is "not tested", stop: the option stays off by default, and the
+   shares and the dropped cuts are reported.
+4. Otherwise L band A, then delete its MS; the UHF selfcal again and UHF A; the
+   `on` arms of B. For C, the `off` arms of B are run again, alternating with the
+   `on` arms, so that both see the same load; their images must match step 1's.
+
+Estimate from glacier for the whole plan: 9 to 10 h alone on nash, about 5 h of it
+for B, and 250 GB at peak. Steps 1 to 3 are a part of that.

@@ -71,6 +71,11 @@ the release notes are the section of this file for that version.
   fast loops and an automatic mask it misses some bad images: 2 of 14 simulated masked images, 5-10 % low in model
   flux, lost 6.5 % and 9.5 %. Silence does not mean the fluxes are right. Images, models and exit status are
   unchanged, and the warning does not cure the error.
+- `gemclean -repeat-lost-cycles` cures it (#678): a major cycle that loses more than 10 % is taken back and repeated half
+  as deep, up to eight times. A cycle that raises the misfit even then ends the run as `Diverged` with the model of the last
+  good cycle. It works with every CLEAN route, holds the residuals twice, and is off by default until it has been measured
+  on real data. Off, and in runs without such a cycle, images are byte-identical. The report marks the cycles taken back
+  with `rejected` and counts them in `rejected_major_cycles`.
 - GeMClean now reports `Diverged` when the multiscale loop detects divergence (#681).
   The log, run and final cycle previously could disagree. A warning gives the cycle, channel
   group and Q before and after the cycle. Exit status, images and models are unchanged.

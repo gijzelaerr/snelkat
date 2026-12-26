@@ -224,6 +224,16 @@ impl Models {
         self.values[k][j] += c;
     }
 
+    /// The models back as `touched` noted them, before this cycle's steps.
+    fn take_back(&mut self, touched: &Touched) {
+        for (j, &p) in touched.pixels.iter().enumerate() {
+            let slot = self.slot[p] as usize;
+            for (v, was) in self.values.iter_mut().zip(&touched.was) {
+                v[slot] = was[j];
+            }
+        }
+    }
+
     /// Entry `k`'s model at its touched pixels: [`Models::dense`] when made
     /// dense.
     fn sparse(&self, k: usize) -> Image {
@@ -853,9 +863,15 @@ fn joined<M: Measurement>(
     };
     let mut auto_pixels: Option<Vec<bool>> = None;
     let mut target_threshold;
+    // `-repeat-lost-cycles` (#678), as in `run_masked`.
+    let mut repeats = super::Repeats::new(s.repeat_lost);
+    let mut whole = 0;
     let stop = loop {
         let mut auto_stop = None;
-        let index = cycles.len() + 1;
+        let index = whole + 1;
+        let before = s
+            .repeat_lost
+            .then(|| (auto.clone(), auto_pixels.clone(), steps.len(), taus.len()));
         let mut gain = s.gain;
         let (mut threshold, stage_mask) = match auto.as_mut() {
             None => (effective_threshold(&residual_int, s), fits_mask.clone()),
@@ -928,6 +944,13 @@ fn joined<M: Measurement>(
         }
         let mut stage = 0;
         let mut last_r: f64;
+        let depth_level = repeats.level(peak);
+        let mut lowest = peak.abs();
+        let most = repeats.components();
+        let mut capped = false;
+        let unmeasured = cycles
+            .iter()
+            .all(|c: &Cycle| c.rejected && !c.q_after.is_finite());
         let minor_start = Instant::now();
         macro_rules! resync {
             () => {{
@@ -978,6 +1001,10 @@ fn joined<M: Measurement>(
                 }
                 ct.correction += tc.elapsed().as_secs_f64();
                 last_r = r;
+                lowest = lowest.min(r.abs());
+                if repeats.runaway(r, peak) {
+                    break MinorStop::Diverged;
+                }
                 let pending = since[0].steps;
                 if r.abs() < threshold || r == 0.0 {
                     if pending == 0 {
@@ -1007,7 +1034,7 @@ fn joined<M: Measurement>(
                     let stop_here = match stop_rule {
                         CycleStop::PeakFraction(g) => r.abs() < (1.0 - g) * first_peak,
                         CycleStop::MeasuredStale { rho, g, floor } => {
-                            if cycles.is_empty() {
+                            if unmeasured {
                                 r.abs() < (1.0 - g) * first_peak
                             } else {
                                 r.abs() <= (rho * stale_used * abs_flux).max(floor * first_peak)
@@ -1018,6 +1045,10 @@ fn joined<M: Measurement>(
                         | CycleStop::Threshold => false,
                     };
                     if stop_here {
+                        break MinorStop::PeakRule;
+                    }
+                    if r.abs() < depth_level || steps.len() - cycle_taken >= most {
+                        capped = true;
                         break MinorStop::PeakRule;
                     }
                 }
@@ -1091,11 +1122,12 @@ fn joined<M: Measurement>(
                 let (reason, cont) = am.end_stage(
                     index,
                     end,
-                    index < s.max_major,
+                    cycles.len() + 1 < s.max_major,
                     steps.len() < s.max_components,
                 );
                 auto_stop = reason;
-                if let Some(k) = cont {
+                let more = !capped && stage_stop != MinorStop::Diverged;
+                if let Some(k) = cont.filter(|_| more) {
                     if since[0].steps > 0 {
                         resync!();
                     }
@@ -1139,7 +1171,7 @@ fn joined<M: Measurement>(
         // cycle; free them before the major cycle, and replace each residual
         // in place (research/gemclean-memory.md).
         drop(maps);
-        drop(touched);
+        let taken = before.map(|b| (b, touched, residuals.clone(), qs.clone()));
         memory::mark(&format!("cycle {}: minor", cycles.len() + 1));
         let tm = Instant::now();
         let generation = residual_file(cycles.len() + 1)?;
@@ -1185,6 +1217,7 @@ fn joined<M: Measurement>(
             bound_linf: 0.0,
             bound_violations: 0,
             tau_min,
+            rejected: false,
             timings: ct,
         });
         timings.minor += ct.minor;
@@ -1202,6 +1235,27 @@ fn joined<M: Measurement>(
                 fraction = (fraction * 2.0).min(s.major_fraction);
             }
         }
+        let cycle = cycles.last_mut().expect("pushed above");
+        let ran_away = minor_stop == MinorStop::Diverged;
+        let verdict = repeats.judge(cycle.lost_share(), ran_away, peak, lowest, cycle.components);
+        if let (super::Verdict::Repeat | super::Verdict::Stop, Some((b, touched, was, was_q))) =
+            (verdict, taken)
+        {
+            cycle.rejected = true;
+            models.take_back(&touched);
+            (residuals, qs) = (was, was_q);
+            (auto, auto_pixels) = (b.0, b.1);
+            steps.truncate(b.2);
+            taus.truncate(b.3);
+            if !q_next.is_finite() {
+                stale_per_flux = stale_used;
+            }
+            if verdict == super::Verdict::Stop {
+                break StopReason::Diverged;
+            }
+            continue;
+        }
+        whole += usize::from(!capped);
         residual_int = next_int;
         q = q_next;
         if let Some(reason) = auto_stop {

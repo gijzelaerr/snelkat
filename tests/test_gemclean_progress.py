@@ -336,6 +336,67 @@ def test_a_line_cube_without_a_report_names_the_batch(tmp_path):
     assert line_image._affected(tmp_path / "none.json", 3) == [0, 1, 2]
 
 
+@pytest.mark.parametrize(
+    "options",
+    [
+        "",
+        "-abs-auto-mask 0.1",
+        "-fast-subminor",
+        "-fast-subminor -abs-auto-mask 0.1",
+        "-multiscale -multiscale-scales 0",
+        "-multiscale -multiscale-scales 0,4 -abs-auto-mask 0.1",
+        "-channels-out 2",
+        "-channels-out 2 -join-channels",
+        "-channels-out 2 -join-channels -multiscale -multiscale-scales 0",
+        "-pol I,Q -join-polarizations",
+    ],
+)
+def test_a_lost_cycle_is_repeated_shallower(tmp_path, options):
+    """`-repeat-lost-cycles` (#678): every kept cycle meets the limit,
+    and the report's totals are those of the kept cycles."""
+    ms = g8.tiny_ms(tmp_path / "tiny.ms")
+    _offset_sky(ms, 20)
+    argv = [g8.script(), "-name", tmp_path / "img", *WIDE, "-scale", "20asec"]
+    argv += ["-mgain", 0.95, "-nmiter", 100, "-repeat-lost-cycles"]
+    done = g8.run([*argv, *options.split(), ms])
+    assert done.returncode == 0, done.stderr
+    assert "warning: gemclean" not in done.stderr
+    report = json.loads((tmp_path / "img-report.json").read_text(encoding="utf-8"))
+    runs = report.get("runs") or [report.get("run")]
+    if runs == [None]:
+        runs = [c["run"] for c in report["channels"]]
+    for run in runs:
+        rejected = [c for c in run["cycles"] if c["rejected"]]
+        kept = [c for c in run["cycles"] if not c["rejected"]]
+        assert rejected and run["rejected_major_cycles"] == len(rejected)
+        assert all(c["lost_share"] > 0.1 for c in rejected)
+        assert all((c["lost_share"] or 0) <= 0.1 for c in kept)
+        assert sum(c["components"] for c in kept) == run["components"]
+        assert run["stop"] == "Threshold" and run["major_cycles_over_lost_share"] == 0
+    # The same run without it goes wrong.
+    done = g8.run([*argv, *options.split(), "-no-repeat-lost-cycles", ms])
+    report = json.loads((tmp_path / "img-report.json").read_text(encoding="utf-8"))
+    worse = report.get("runs") or [report.get("run")]
+    if worse == [None]:
+        worse = [c["run"] for c in report["channels"]]
+    assert "warning: gemclean" in done.stderr
+    for run, bad in zip(runs, worse, strict=True):
+        assert run["q_final_over_q0"] < 0.03
+        assert run["q_final_over_q0"] < bad["q_final_over_q0"]
+
+
+def test_repeats_hold_on_a_field_far_too_wide(tmp_path):
+    """Where the default overflows, and the peak hardly falls in a cycle."""
+    ms = g8.tiny_ms(tmp_path / "tiny.ms")
+    _offset_sky(ms, 240)
+    argv = [g8.script(), "-name", tmp_path / "img", *WIDE, "-scale", "240asec"]
+    done = g8.run([*argv, "-nmiter", 40, "-repeat-lost-cycles", ms])
+    assert done.returncode == 0, done.stderr
+    report = json.loads((tmp_path / "img-report.json").read_text(encoding="utf-8"))
+    assert report["run"]["stop"] == "MajorCycles"
+    assert report["run"]["q_final_over_q0"] < 0.2
+
+
 def test_the_pipeline_repeats_gemcleans_warning(tmp_path):
     log = tmp_path / "gemclean.log"
     text = "warning: gemclean lost 36 % of the predicted misfit decrease"

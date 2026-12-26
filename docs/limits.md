@@ -49,7 +49,8 @@ too faint. Full-band images from 8 s to 8 h were right. Compare `gap` with
 warns when a cycle loses more than 10 % of the predicted decrease. The
 warning can miss a bad image, especially with fast sub-minor loops (the
 default since 0.8.0) and an automatic mask, so a silent run is not proof.
-Try a smaller `-mgain`, such as 0.8 or 0.5.
+Try a smaller `-mgain`, such as 0.8 or 0.5, or `-repeat-lost-cycles`,
+which repeats such a cycle half as deep (0.8.0; tested on simulated data only).
 
 ## Scope
 

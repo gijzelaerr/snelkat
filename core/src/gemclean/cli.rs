@@ -90,6 +90,11 @@ const USAGE: &str = "usage: gemclean [options] <ms> [<ms> ...]
                             (1 + e) times the threshold; the minor cycles still clean to the
                             threshold (default 0.02; 0: the exact stop; 0 and not settable with
                             -auto-mask, -multiscale and the joins; research/stop28-default.md)
+  -repeat-lost-cycles       take back a major cycle that loses more than 10 % of the misfit decrease
+                            it predicted, and repeat it half as deep, up to 8 times (#678). If it
+                            still raises the misfit, the run stops as Diverged with the model of the
+                            last good cycle. Holds the residuals twice. Off by default
+                            (-no-repeat-lost-cycles)
   -stop-rule <rule>         certified: end a cycle at the proved rule, kappa |r_p| <= the bound on
                             the beam error at the pick (research/stop-rule-theorem.md); wins over
                             the other rules. The default is the rules above
@@ -459,6 +464,7 @@ struct Args {
     fast_subminor: bool,
     /// `-stale-rule` was given.
     stale_given: bool,
+    repeat_lost: bool,
     /// `-radler-residual` (issue #541): the dual continued loop from radler's residual.
     radler_residual: bool,
     memory_report: bool,
@@ -650,6 +656,7 @@ fn parse_args(raw: &[String]) -> Result<Args, String> {
         stop_tolerance: 0.0,
         fast_subminor: false,
         stale_given: false,
+        repeat_lost: false,
         radler_residual: false,
         memory_report: false,
         memory_limit: None,
@@ -940,6 +947,8 @@ fn parse_args(raw: &[String]) -> Result<Args, String> {
                 };
             }
             "-multiscale" => ms_on = true,
+            "-repeat-lost-cycles" => a.repeat_lost = true,
+            "-no-repeat-lost-cycles" => a.repeat_lost = false,
             "-fast-subminor" => fast_subminor = Some(true),
             "-no-fast-subminor" => fast_subminor = Some(false),
             "-radler-residual" => a.radler_residual = true,
@@ -1582,6 +1591,7 @@ fn deconvolve<T: Real + Send + Sync>(
         stop_tolerance: args.stop_tolerance,
         subminor_set: args.fast_subminor,
         radler_residual: args.radler_residual,
+        repeat_lost: args.repeat_lost,
     };
     let stop_bound = match keep {
         Some((uvw, wgt)) => {
@@ -1793,6 +1803,24 @@ fn warn(line: &str) {
     let _ = writeln!(std::io::stderr(), "{line}");
 }
 
+/// The warning of a run that `-repeat-lost-cycles` had to stop.
+fn warn_taken_back(label: &str, o: &gemclean::Outcome) {
+    if o.stop == StopReason::Diverged
+        && let Some(c) = o.cycles.last().filter(|c| c.rejected)
+    {
+        let place = if label.is_empty() {
+            String::new()
+        } else {
+            format!(", {label}")
+        };
+        warn(&format!(
+            "warning: gemclean Diverged in report cycle {}{place}: repeating it shallower did not \
+             help, so the model is that of the last good cycle (#678)",
+            c.index
+        ));
+    }
+}
+
 /// Print [`lost_share_warning`] for `runs`, the label and outcome of each group.
 fn warn_lost_share<'a>(
     mgain: bool,
@@ -1802,6 +1830,7 @@ fn warn_lost_share<'a>(
     let mut lost = Vec::new();
     for (label, o) in runs {
         total += 1;
+        warn_taken_back(&label, o);
         // A diverged run has its own warning (#681).
         if o.stop != StopReason::Diverged {
             lost.extend(o.lost_share().map(|l| (label, l)));
@@ -1888,7 +1917,7 @@ fn report_masking(
 fn print_multiscale(out: &multiscale::Multiscale, theoretic: Option<f64>, group: usize) {
     let run = &out.joined.integrated;
     if run.stop == StopReason::Diverged
-        && let Some(c) = run.cycles.last()
+        && let Some(c) = run.cycles.last().filter(|c| !c.rejected)
     {
         warn(&format!(
             "warning: gemclean multiscale Diverged in report cycle {}, channel group {group}, Q before {:e}, Q after {:e}",
@@ -2498,6 +2527,9 @@ fn run_parsed(mut args: Args, raw: &[String], wall: Instant) -> Result<(), Strin
                 // Only when nonzero, so that an exact-stop report is unchanged.
                 if args.stop_tolerance > 0.0 {
                     v.push(("stop_tolerance", num(args.stop_tolerance)));
+                }
+                if args.repeat_lost {
+                    v.push(("repeat_lost_cycles", "true".into()));
                 }
                 v
             }),
@@ -3527,6 +3559,7 @@ fn deconvolve_channels<T: Real + Send + Sync>(
         stop_tolerance: args.stop_tolerance,
         subminor_set: args.fast_subminor,
         radler_residual: args.radler_residual,
+        repeat_lost: args.repeat_lost,
     };
     let beam_peak = beams.iter().map(|b| b.peak).collect();
     let beam_f = beams.iter().map(|b| b.f).collect();
@@ -3776,6 +3809,7 @@ fn run_replay(args: &Args, wall: Instant) -> Result<(), String> {
         stop_tolerance: args.stop_tolerance,
         subminor_set: args.fast_subminor,
         radler_residual: args.radler_residual,
+        repeat_lost: args.repeat_lost,
     };
     let masking = args.masking.is_active().then_some(&args.masking);
     let fit = args
@@ -4393,6 +4427,7 @@ fn clean_settings(args: &Args) -> Settings {
         stop_tolerance: args.stop_tolerance,
         subminor_set: args.fast_subminor,
         radler_residual: args.radler_residual,
+        repeat_lost: args.repeat_lost,
     }
 }
 
@@ -4750,6 +4785,7 @@ fn deconvolve_pols<T: Real + Send + Sync>(
             let (m, b) = pair(e);
             let o = gemclean::run(m, b, &settings, None)?;
             log_group(&o);
+            warn_taken_back(&label, &o);
             lost.extend(o.lost_share().map(|l| (label, l)));
             components[e] = o.steps.len();
             majors[e] = o.cycles.len();
@@ -4823,6 +4859,7 @@ fn deconvolve_pols<T: Real + Send + Sync>(
                 reference_frequency = Some(f.reference);
             }
             log_group(&integrated);
+            warn_taken_back(&label, &integrated);
             lost.extend(integrated.lost_share().map(|l| (label, l)));
             runs_json.push(integrated.to_json(None));
             autos.extend(auto);

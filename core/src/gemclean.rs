@@ -1308,6 +1308,10 @@ pub struct Settings {
     /// ([`radler_convolve`]) instead of the exact one, as WSClean 3.7 does.
     /// For comparisons; off by default.
     pub radler_residual: bool,
+    /// `-repeat-lost-cycles` (issue #678): take back a major cycle that lost
+    /// more than [`LOST_SHARE_LIMIT`] of its predicted misfit decrease and
+    /// repeat it half as deep ([`Repeats`]). Off by default.
+    pub repeat_lost: bool,
 }
 
 impl Default for Settings {
@@ -1335,6 +1339,109 @@ impl Default for Settings {
             stop_tolerance: 0.0,
             subminor_set: false,
             radler_residual: false,
+            repeat_lost: false,
+        }
+    }
+}
+
+/// How often one major cycle is repeated, each time half as deep.
+const MAX_REPEATS: usize = 8;
+
+/// With `repeat_lost`, a minor loop whose peak grows past this many times the
+/// cycle's first peak has run away and is not taken further.
+const RUNAWAY: f64 = 4.0;
+
+/// What becomes of a major cycle under `repeat_lost`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Verdict {
+    Keep,
+    /// Take it back and clean again, no deeper than [`Repeats::level`].
+    Repeat,
+    /// Take it back and end the run: it raises the misfit however shallow.
+    Stop,
+}
+
+/// The depth limit of `repeat_lost` (issue #678). The depth of a cycle is the
+/// part of its first peak that it cleans away, `1 - lowest / first`. The error
+/// of the phase-centre beam adds up over a cycle, so a shallower one loses
+/// less. A repeat goes half as deep. The limit stays for the next cycles; after
+/// one that lost under a quarter of [`LOST_SHARE_LIMIT`] it moves halfway to
+/// the depth that failed last, because going straight back there fails again.
+/// A cycle whose peak hardly falls, or runs away, has no depth to halve: a
+/// repeat also takes at most half the components, a limit that doubles with
+/// each cycle kept.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct Repeats {
+    on: bool,
+    depth: Option<f64>,
+    failed: f64,
+    components: Option<usize>,
+    tries: usize,
+}
+
+impl Repeats {
+    pub(crate) fn new(on: bool) -> Repeats {
+        Repeats {
+            on,
+            ..Repeats::default()
+        }
+    }
+
+    /// The level below which a cycle that starts at `first_peak` stops
+    /// (0: no limit).
+    pub(crate) fn level(&self, first_peak: f64) -> f64 {
+        self.depth.map_or(0.0, |d| (1.0 - d) * first_peak.abs())
+    }
+
+    /// How many components the cycle may take.
+    pub(crate) fn components(&self) -> usize {
+        self.components.unwrap_or(usize::MAX)
+    }
+
+    /// The minor loop ran away from the cycle's first peak.
+    pub(crate) fn runaway(&self, r: f64, first_peak: f64) -> bool {
+        self.on && (r.is_nan() || r.abs() > RUNAWAY * first_peak.abs())
+    }
+
+    /// Judge a cycle by the share it lost, its first peak and the lowest one
+    /// it reached, and the components it took; `ran_away` when its minor loop
+    /// did.
+    pub(crate) fn judge(
+        &mut self,
+        share: Option<f64>,
+        ran_away: bool,
+        first_peak: f64,
+        lowest: f64,
+        components: usize,
+    ) -> Verdict {
+        if !self.on {
+            return Verdict::Keep;
+        }
+        let share = share.unwrap_or(0.0).max(if ran_away { 1.0 } else { 0.0 });
+        if share <= LOST_SHARE_LIMIT {
+            self.tries = 0;
+            self.components = self.components.map(|c| c.saturating_mul(2));
+            if share < 0.25 * LOST_SHARE_LIMIT {
+                self.depth = self.depth.map(|d| 0.5 * (d + self.failed));
+            }
+            return Verdict::Keep;
+        }
+        let reached = (1.0 - lowest.abs() / first_peak.abs()).clamp(0.0, 1.0);
+        let depth = reached.min(self.depth.unwrap_or(1.0));
+        if self.tries < MAX_REPEATS && components > 1 {
+            self.tries += 1;
+            if depth > 0.0 {
+                self.failed = depth;
+                self.depth = Some(0.5 * depth);
+            }
+            self.components = Some(components / 2);
+            return Verdict::Repeat;
+        }
+        self.tries = 0;
+        if share < 1.0 {
+            Verdict::Keep
+        } else {
+            Verdict::Stop
         }
     }
 }
@@ -1438,7 +1545,7 @@ pub enum MinorStop {
     PeakRule,
     /// The component budget is spent.
     Budget,
-    /// The multiscale peak crossed the divergence limit.
+    /// The peak crossed the divergence limit (multiscale, or `repeat_lost`).
     Diverged,
 }
 
@@ -1453,7 +1560,8 @@ pub enum StopReason {
     MajorCycles,
     /// The post-mask major cycles or final multiscale sub-minor loops ran out.
     CycleBudget,
-    /// The multiscale minor loop detected divergence.
+    /// The multiscale minor loop detected divergence, or with `repeat_lost` a
+    /// cycle raised the misfit however shallow it was; that one is taken back.
     Diverged,
 }
 
@@ -1524,6 +1632,8 @@ pub struct Cycle {
     /// (certified rule only; a sampled bound is checked here at every pixel).
     pub bound_violations: usize,
     pub tau_min: f64,
+    /// Taken back by `repeat_lost`: nothing of it is in the model.
+    pub rejected: bool,
     pub timings: Timings,
 }
 
@@ -1563,8 +1673,8 @@ pub struct Outcome {
 /// off, with 19 false alarms among 124 good images.
 pub const LOST_SHARE_LIMIT: f64 = 0.1;
 
-/// The major cycles that lost more than [`LOST_SHARE_LIMIT`] of the misfit
-/// decrease their minor loop predicted.
+/// The major cycles in the model that lost more than [`LOST_SHARE_LIMIT`] of
+/// the misfit decrease their minor loop predicted.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct LostShare {
     /// The largest share, above 1 when the misfit rose.
@@ -1601,7 +1711,11 @@ impl Outcome {
     /// The cycles above [`LOST_SHARE_LIMIT`], or `None` when there are none.
     pub fn lost_share(&self) -> Option<LostShare> {
         let mut found: Option<LostShare> = None;
-        for c in self.cycles.iter().filter(|c| c.over_lost_share()) {
+        for c in self
+            .cycles
+            .iter()
+            .filter(|c| !c.rejected && c.over_lost_share())
+        {
             let worst = c.lost_share().unwrap_or(f64::INFINITY);
             let over = found.map_or(0, |f| f.over) + 1;
             if found.is_none_or(|f| worst > f.worst) {
@@ -1728,6 +1842,7 @@ impl Outcome {
                     ("lost_share", opt(c.lost_share())),
                     ("over_lost_share", c.over_lost_share().to_string()),
                     ("ascending", c.ascending.to_string()),
+                    ("rejected", c.rejected.to_string()),
                     ("abs_flux", num(c.abs_flux)),
                     ("stale_linf", num(c.stale_linf)),
                     ("stale_per_flux_used", num(c.stale_per_flux_used)),
@@ -1773,6 +1888,14 @@ impl Outcome {
                 self.cycles
                     .iter()
                     .filter(|c| c.ascending)
+                    .count()
+                    .to_string(),
+            ),
+            (
+                "rejected_major_cycles",
+                self.cycles
+                    .iter()
+                    .filter(|c| c.rejected)
                     .count()
                     .to_string(),
             ),
@@ -2052,9 +2175,16 @@ pub fn run_masked<M: Measurement>(
     };
     let mut auto_pixels: Option<Vec<bool>> = None;
     let mut target_threshold;
+    let mut repeats = Repeats::new(s.repeat_lost);
+    // Major iterations as the automatic mask counts them: a cycle that was
+    // taken back or cut short by the depth limit is not a whole one.
+    let mut whole = 0;
     let stop = loop {
         let mut auto_stop = None;
-        let index = cycles.len() + 1;
+        let index = whole + 1;
+        let before = s
+            .repeat_lost
+            .then(|| (auto.clone(), auto_pixels.clone(), steps.len(), taus.len()));
         let mut gain = s.gain;
         let (mut threshold, stage_mask) = match auto.as_mut() {
             None => (effective_threshold(&residual, s), fits_mask.clone()),
@@ -2132,6 +2262,13 @@ pub fn run_masked<M: Measurement>(
         }
         let mut stage = 0;
         let mut last_r: f64;
+        let depth_level = repeats.level(peak);
+        let mut lowest = peak.abs();
+        let most = repeats.components();
+        let mut capped = false;
+        let unmeasured = cycles
+            .iter()
+            .all(|c: &Cycle| c.rejected && !c.q_after.is_finite());
         // The bound's map as of the last resync, and the steps it holds.
         let mut bound_map: Vec<f64> = Vec::new();
         let mut bound_steps = 0_usize;
@@ -2168,6 +2305,10 @@ pub fn run_masked<M: Measurement>(
                 ct.correction += tc.elapsed().as_secs_f64();
                 let r = rt - corr;
                 last_r = r;
+                lowest = lowest.min(r.abs());
+                if repeats.runaway(r, peak) {
+                    break MinorStop::Diverged;
+                }
                 if let Some(worst) = audit_max.as_mut() {
                     let (px, py) = ((p % n) as isize, (p / n) as isize);
                     let mut brute = residual[p];
@@ -2224,7 +2365,7 @@ pub fn run_masked<M: Measurement>(
                     let stop_here = match stop_rule {
                         CycleStop::PeakFraction(g) => r.abs() < (1.0 - g) * first_peak,
                         CycleStop::MeasuredStale { rho, g, floor } => {
-                            if cycles.is_empty() {
+                            if unmeasured {
                                 r.abs() < (1.0 - g) * first_peak
                             } else {
                                 r.abs() <= (rho * stale_used * abs_flux).max(floor * first_peak)
@@ -2241,6 +2382,10 @@ pub fn run_masked<M: Measurement>(
                         CycleStop::MisfitFraction | CycleStop::Threshold => false,
                     };
                     if stop_here {
+                        break MinorStop::PeakRule;
+                    }
+                    if r.abs() < depth_level || steps.len() - cycle_taken >= most {
+                        capped = true;
                         break MinorStop::PeakRule;
                     }
                 }
@@ -2294,11 +2439,12 @@ pub fn run_masked<M: Measurement>(
                 let (reason, cont) = a.end_stage(
                     index,
                     end,
-                    index < s.max_major,
+                    cycles.len() + 1 < s.max_major,
                     steps.len() < s.max_components,
                 );
                 auto_stop = reason;
-                if let Some(k) = cont {
+                let more = !capped && stage_stop != MinorStop::Diverged;
+                if let Some(k) = cont.filter(|_| more) {
                     if since.steps > 0 {
                         let tr = Instant::now();
                         resync(
@@ -2410,6 +2556,7 @@ pub fn run_masked<M: Measurement>(
             bound_linf,
             bound_violations,
             tau_min,
+            rejected: false,
             timings: ct,
         });
         timings.minor += ct.minor;
@@ -2432,6 +2579,24 @@ pub fn run_masked<M: Measurement>(
                 fraction = (fraction * 2.0).min(s.major_fraction);
             }
         }
+        let cycle = cycles.last_mut().expect("pushed above");
+        let ran_away = minor_stop == MinorStop::Diverged;
+        let verdict = repeats.judge(cycle.lost_share(), ran_away, peak, lowest, cycle.components);
+        if let (Verdict::Repeat | Verdict::Stop, Some(b)) = (verdict, before) {
+            cycle.rejected = true;
+            model = model_major;
+            (auto, auto_pixels) = (b.0, b.1);
+            steps.truncate(b.2);
+            taus.truncate(b.3);
+            if !q_next.is_finite() {
+                stale_per_flux = stale_used;
+            }
+            if verdict == Verdict::Stop {
+                break StopReason::Diverged;
+            }
+            continue;
+        }
+        whole += usize::from(!capped);
         residual = next;
         q = q_next;
         if let Some(reason) = auto_stop {
@@ -3834,6 +3999,201 @@ mod tests {
             for predicted in [-1e149, 0.0, 1e149] {
                 (c.dq_predicted, c.q_after, c.gap) = (predicted, q, q);
                 assert_eq!(c.lost_share(), Some(f64::INFINITY));
+            }
+        }
+    }
+
+    #[test]
+    fn a_lost_cycle_is_repeated_half_as_deep() {
+        let mut off = Repeats::new(false);
+        assert_eq!(off.judge(Some(9.0), true, 1.0, 0.1, 9), Verdict::Keep);
+        assert!(!off.runaway(f64::NAN, 1.0) && off.level(1.0) == 0.0);
+        let mut r = Repeats::new(true);
+        assert_eq!(r.judge(Some(0.1), false, 1.0, 0.2, 300), Verdict::Keep);
+        assert_eq!(r.level(1.0), 0.0);
+        // It cleaned 0.8 of its peak: the next try cleans 0.4 of it.
+        assert_eq!(r.judge(Some(0.3), false, 1.0, 0.2, 300), Verdict::Repeat);
+        assert!((r.level(2.0) - 1.2).abs() < 1e-12);
+        assert_eq!(r.judge(Some(0.2), false, 1.0, 0.6, 100), Verdict::Repeat);
+        assert!((r.level(1.0) - 0.8).abs() < 1e-12);
+        // The limit stays after a middling cycle and moves halfway to the depth
+        // that failed last, 0.4, after a good one.
+        assert_eq!(r.judge(Some(0.05), false, 1.0, 0.8, 50), Verdict::Keep);
+        assert!((r.level(1.0) - 0.8).abs() < 1e-12);
+        for level in [0.7, 0.65, 0.625] {
+            assert_eq!(r.judge(Some(0.01), false, 1.0, 0.8, 50), Verdict::Keep);
+            assert!((r.level(1.0) - level).abs() < 1e-12);
+        }
+        assert_eq!(r.components(), 800);
+        // Its peak never fell: only the number of components can shrink.
+        let mut stuck = Repeats::new(true);
+        assert_eq!(stuck.judge(Some(2.0), true, 1.0, 1.0, 5), Verdict::Repeat);
+        assert_eq!((stuck.level(1.0), stuck.components()), (0.0, 2));
+        assert_eq!(stuck.judge(Some(2.0), true, 1.0, 1.0, 2), Verdict::Repeat);
+        assert_eq!(stuck.judge(Some(2.0), true, 1.0, 1.0, 1), Verdict::Stop);
+        // The tries end: a cycle that still lowers the misfit is kept, one
+        // that raises it or ran away is not.
+        for (share, ran_away, last) in [
+            (0.5, false, Verdict::Keep),
+            (1.5, false, Verdict::Stop),
+            (0.0, true, Verdict::Stop),
+        ] {
+            let mut r = Repeats::new(true);
+            for _ in 0..MAX_REPEATS {
+                let v = r.judge(Some(share), ran_away, 1.0, 0.1, 9);
+                assert_eq!(v, Verdict::Repeat);
+            }
+            assert_eq!(r.judge(Some(share), ran_away, 1.0, 0.1, 9), last);
+        }
+        assert!(r.runaway(4.1, 1.0) && r.runaway(f64::NAN, 1.0) && !r.runaway(3.9, 1.0));
+    }
+
+    /// Issue #678: taking back the cycles that fit the beam error ends with
+    /// the model that shallow cycles find, and changes nothing without one.
+    #[test]
+    fn repeating_the_lost_cycles_finds_the_shallow_model() {
+        let sources = [(14, 20, 1.0), (110, 30, 0.7), (25, 105, 0.5)];
+        let (m, _, _, _) = strong_w_field(&sources);
+        let beam = Beam::from_double(128, &m.psf_image(256).unwrap(), 16).unwrap();
+        for subminor_set in [false, true] {
+            let run_with = |cycle_stop, repeat_lost| {
+                let settings = Settings {
+                    threshold: 2e-3,
+                    max_components: 20_000,
+                    max_major: 200,
+                    cycle_stop,
+                    subminor_set,
+                    repeat_lost,
+                    ..Settings::default()
+                };
+                run(&m, &beam, &settings, None).unwrap()
+            };
+            let shallow = run_with(CycleStop::PeakFraction(0.3), false);
+            let same = run_with(CycleStop::PeakFraction(0.3), true);
+            assert_eq!(shallow.model, same.model);
+            assert_eq!(shallow.residual, same.residual);
+            let deep = run_with(CycleStop::Threshold, false);
+            assert_eq!(deep.stop, StopReason::Components);
+            let out = run_with(CycleStop::Threshold, true);
+            let rejected = out.cycles.iter().filter(|c| c.rejected).count();
+            assert!(rejected > 0);
+            assert_eq!(out.stop, StopReason::Threshold);
+            assert_eq!(out.lost_share(), None);
+            let kept: usize = out
+                .cycles
+                .iter()
+                .filter(|c| !c.rejected)
+                .map(|c| c.components)
+                .sum();
+            assert_eq!((out.steps.len(), out.taus.len()), (kept, kept));
+            let mut model = vec![0.0; out.model.len()];
+            for step in &out.steps {
+                model[step.pixel] += 0.1 * step.peak / beam.peak;
+            }
+            let worst = |a: &[f64], b: &[f64]| {
+                a.iter()
+                    .zip(b)
+                    .fold(0.0_f64, |w, (x, y)| w.max((x - y).abs()))
+            };
+            assert!(worst(&model, &out.model) < 1e-12);
+            let (residual, q) = m.residual(&out.model).unwrap();
+            assert_eq!((residual, q), (out.residual.clone(), out.q_final));
+            for &(i, j, f) in &sources {
+                let near = |o: &Outcome| -> f64 {
+                    (0..25)
+                        .map(|k| o.model[(i - 2 + k / 5) * 128 + j - 2 + k % 5])
+                        .sum()
+                };
+                assert!((near(&out) - f).abs() < 0.02 * f, "{} of {f}", near(&out));
+                assert!((near(&shallow) - f).abs() < 0.02 * f);
+            }
+            println!(
+                "{rejected} rejected of {}, Q/Q0 {:e}, shallow {} cycles {:e}",
+                out.cycles.len(),
+                out.q_final / out.q0,
+                shallow.cycles.len(),
+                shallow.q_final / shallow.q0
+            );
+        }
+    }
+
+    /// A measurement whose misfit jumps once the model holds more than
+    /// `most` Jy, however small the step that took it there.
+    struct Cliff<'a> {
+        m: &'a crate::clean_certified::WgridMeasurement,
+        most: f64,
+    }
+
+    impl Measurement for Cliff<'_> {
+        fn side(&self) -> usize {
+            self.m.side()
+        }
+        fn residual(&self, model: &[f64]) -> Result<(Vec<f64>, f64), String> {
+            let (r, q) = self.m.residual(model)?;
+            let held: f64 = model.iter().map(|x| x.abs()).sum();
+            Ok((r, if held > self.most { q + 1e6 } else { q }))
+        }
+        fn gram_apply(&self, x: &[f64]) -> Result<Vec<f64>, String> {
+            self.m.gram_apply(x)
+        }
+    }
+
+    /// A cycle that raises the misfit even with one component is taken back
+    /// in every loop: the run ends as `Diverged`, and its model, residual,
+    /// misfit and steps are those of the last good cycle.
+    #[test]
+    fn a_cycle_that_no_depth_helps_ends_with_the_last_good_model() {
+        let (m, _, _, _) = strong_w_field(&[(14, 20, 1.0), (110, 30, 0.7)]);
+        let psf = m.psf_image(256).unwrap();
+        let beam = Beam::from_double(128, &psf, 16).unwrap();
+        let cliff = Cliff { m: &m, most: 1.2 };
+        for subminor_set in [false, true] {
+            let settings = Settings {
+                threshold: 2e-3,
+                max_components: 20_000,
+                max_major: 100,
+                cycle_stop: CycleStop::PeakFraction(0.5),
+                subminor_set,
+                repeat_lost: true,
+                ..Settings::default()
+            };
+            let check = |o: &Outcome, model: &[f64], residual: &[f64]| {
+                assert_eq!(o.stop, StopReason::Diverged);
+                let last = o.cycles.last().unwrap();
+                assert!(last.rejected && last.components == 1);
+                assert_eq!(o.lost_share(), None);
+                let kept: usize = o
+                    .cycles
+                    .iter()
+                    .filter(|c| !c.rejected)
+                    .map(|c| c.components)
+                    .sum();
+                assert_eq!(o.steps.len(), kept);
+                let held: f64 = model.iter().map(|x| x.abs()).sum();
+                assert!(held > 0.9 && held <= 1.2, "{held}");
+                let (r, q) = m.residual(model).unwrap();
+                assert_eq!(r, residual);
+                assert!((o.q_final - q).abs() <= 1e-12 * q);
+            };
+            let o = run(&cliff, &beam, &settings, None).unwrap();
+            check(&o, &o.model, &o.residual);
+            let two = [(&cliff, &beam), (&cliff, &beam)];
+            let j = joined::run_joined(&two, &[1.0, 1.0], None, &settings).unwrap();
+            for k in 0..2 {
+                let (model, r) = (&j.model[k], &j.residual[k]);
+                check(&j.integrated, model, r);
+            }
+            if !subminor_set {
+                let ms = multiscale::MultiscaleSettings {
+                    scales: vec![0.0, 6.0],
+                    ..Default::default()
+                };
+                let small = m.psf_image(128).unwrap();
+                let one = [(&cliff, &beam, &small[..])];
+                let j = multiscale::run_multiscale(&one, &[1.0], None, &settings, &ms, 1.0)
+                    .unwrap()
+                    .joined;
+                check(&j.integrated, &j.model[0], &j.residual[0]);
             }
         }
     }
