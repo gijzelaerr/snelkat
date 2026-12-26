@@ -29,8 +29,11 @@ the release notes are the section of this file for that version.
   for fast CLEAN (RF) across three pairs. RF/R was **0.798** for wall time
   and **0.684** for CPU time (`research/fast-subminor-674.md`, amendment 1).
   On **L-band R3** (WD40), the fast loop passed the frozen image bounds
-  on `9a7c0288` with the previous two-cycle limit. Costs are pending
-  (`research/fast-subminor-r3.md`, amendment 3).
+  on `9a7c0288` with the previous two-cycle limit. Over three pairs on nash,
+  median wall time was 3,414.4 s for R and 3,352.3 s for RF. RF/R was
+  **0.983** for wall time and **0.963** for CPU time, with peak memory
+  unchanged at 73.2 GB (`research/fast-subminor-r3.md`, run of 2026-12-26).
+  The L-band cost of the 12-cycle limit has not been measured.
 - **3C 286 and 3C 138 follow the published flux scale** (#615): the `nrao` and `pb2013` polarisation-calibrator models now follow
   Perley and Butler (2017). They were copied from CARACal's `nrao_xcal.yml`, which gives those authors' coefficients, defined
   about 1 GHz, with a reference frequency of 1.47 GHz, so Stokes I was right only there. At 578 MHz 3C 286 is now 6.2 % and

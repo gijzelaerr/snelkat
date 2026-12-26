@@ -316,3 +316,24 @@ the 0.7.0 record.
 - **Reported in addition, not gated:** whether repeated runs of an arm are byte-identical (as on
   2026-12-24); the per-stage CPU of RF against R, to see whether the slower degrid, grid and image
   (other) stages of fast-subminor-674 repeat here.
+
+## Run of 2026-12-26 (nash): amendment 3 on `9a7c0288`. **Pass**, and RF costs less
+
+The run root is `nash:~/rang-data/outputs/20261226-r3m/l/`. The chain finished at 22:34 SAST (`chain.log`).
+
+- **Image bounds: Pass** (`score-image.out`), the same as on 0.7.0.
+- **Input:** the `R/target.ms` fingerprint after the last arm equals the recheck before the arms.
+- **Cost pairs**, nash, exclusive lock, in the order R RF, RF R, R RF:
+
+| Pair | R wall | RF wall | R CPU | RF CPU | RF/R wall | RF/R CPU |
+|---|---:|---:|---:|---:|---:|---:|
+| c1 | 3,420.1 s | 3,365.5 s | 27,114 s | 26,015 s | 0.984 | 0.960 |
+| c2 | 3,409.7 s | 3,352.3 s | 27,021 s | 26,043 s | 0.983 | 0.964 |
+| c3 | 3,414.4 s | 3,351.9 s | 27,024 s | 26,030 s | 0.982 | 0.963 |
+
+  - Medians: wall **0.983** (range 0.982–0.984), CPU **0.963**.
+  - Image-stage CPU 0.926, deconvolution CPU 0.517.
+  - Peak RSS 1.000 (73.2 GB).
+- RF is faster than R in every pair, beyond the spread of the pairs, so the default goes ahead (coordinator, 2026-12-26).
+- These pairs ran RF with the two-cycle masked limit of `9a7c0288`. They did not run batch 68's limit of 12. On UHF, that limit was measured with both routes at 12 (fast-subminor-674 amendment 1). At L band it is unmeasured.
+- The scratch copies were removed after scoring (`logs/removed.log`, 18 entries). Quota afterwards: 9,128 G.
