@@ -808,14 +808,15 @@ pub struct ScaleWork {
     pub twice_builds_seconds: f64,
 }
 
-/// What a major cycle of `-repeat-lost-cycles` is taken back to.
+/// What a major cycle changes in a [`Run`] beside its caches and work space
+/// ([`Run::take_back`]).
 struct Before {
-    auto: Option<super::mask::AutoState>,
-    masks: Option<Vec<Vec<bool>>>,
+    masks: Vec<Vec<bool>>,
     /// Components and flux per scale.
     scales: Vec<(usize, f64)>,
-    steps: usize,
-    end: MultiscaleEnd,
+    work: Vec<ScaleWork>,
+    split: Split,
+    convolutions: u64,
 }
 
 /// Why the multiscale run ended, beyond [`StopReason`].
@@ -845,6 +846,10 @@ pub struct Multiscale {
     pub end: MultiscaleEnd,
     /// Sub-minor loops run.
     pub sub_minor_loops: usize,
+    /// The sub-minor loops and convolutions of the cycles taken back
+    /// ([`super::Rejected`]), which the counts here leave out.
+    pub rejected_loops: usize,
+    pub rejected_convolutions: u64,
     /// Convolutions with a shape, and the beam convolutions after the
     /// sub-minor loops.
     pub convolutions: u64,
@@ -1438,6 +1443,40 @@ impl Lane {
 }
 
 impl Run<'_> {
+    /// What [`Run::take_back`] puts back.
+    fn before(&self) -> Before {
+        Before {
+            masks: self.masks.clone(),
+            scales: self.scales.iter().map(|x| (x.components, x.flux)).collect(),
+            work: self.work.clone(),
+            split: self.split.clone(),
+            convolutions: self.convolutions,
+        }
+    }
+
+    /// The run as it was, but for what the caches built since: they keep it,
+    /// so its counts and seconds stay.
+    fn take_back(&mut self, was: Before) {
+        self.masks = was.masks;
+        self.masks_generation += 1;
+        for (sc, (components, flux)) in self.scales.iter_mut().zip(was.scales) {
+            (sc.components, sc.flux) = (components, flux);
+        }
+        for (now, was) in self.work.iter_mut().zip(was.work) {
+            *now = ScaleWork {
+                twice_builds: now.twice_builds,
+                twice_builds_seconds: now.twice_builds_seconds,
+                ..was
+            };
+        }
+        self.split = Split {
+            convolver_builds: self.split.convolver_builds,
+            twice_builds: self.split.twice_builds,
+            ..was.split
+        };
+        self.convolutions = was.convolutions;
+    }
+
     /// The shape of scale `s` convolved with `x` (linear; scale 0: `x`).
     #[cfg(test)]
     fn convolve(&mut self, s: usize, x: &[f64]) -> Result<Vec<f64>, String> {
@@ -2338,7 +2377,7 @@ pub fn run_multiscale_masked<M: Measurement>(
             );
         }
     }
-    let mut auto = match masking.and_then(|m| m.auto) {
+    let auto = match masking.and_then(|m| m.auto) {
         Some(am) => Some(mask::AutoState::new(
             am,
             s.auto_threshold,
@@ -2379,7 +2418,6 @@ pub fn run_multiscale_masked<M: Measurement>(
     }
     drop(psf_int);
     memory::mark("multiscale: scales");
-    let mut timings = Timings::default();
     let mut models = vec![vec![0.0; n * n]; kc];
     let t = Instant::now();
     let mut residuals = Vec::with_capacity(kc);
@@ -2389,14 +2427,13 @@ pub fn run_multiscale_masked<M: Measurement>(
         residuals.push(r);
         qs.push(q);
     }
-    timings.initial = t.elapsed().as_secs_f64();
+    let initial = t.elapsed().as_secs_f64();
     let dirty = Aside::of(&residuals);
     let mut residual_int = integrate(&residuals, &a);
     let dirty_int = residual_int.clone();
     let weighted = |q: &[f64]| q.iter().zip(&a).map(|(q, a)| a * q).sum::<f64>();
     let q0 = weighted(&qs);
     let mut q = q0;
-    let mut stale_per_flux = 0.0_f64;
     let mut steps: Vec<CleanStep> = Vec::new();
     let mut step_scales: Vec<u32> = Vec::new();
     let mut cycles: Vec<Cycle> = Vec::new();
@@ -2409,19 +2446,25 @@ pub fn run_multiscale_masked<M: Measurement>(
     let mut target_threshold;
     // `-repeat-lost-cycles` (#678), as in `run_masked`.
     let mut repeats = super::Repeats::new(s.repeat_lost);
-    let mut whole = 0;
+    let mut rejected = s.repeat_lost.then(super::Rejected::default);
+    let mut carried = super::Carried::new(auto, initial, 0.0);
+    // Every major cycle counts against `max_major`, taken back or not.
+    let mut attempts = 0;
+    let (mut rejected_loops, mut rejected_convolutions) = (0, 0);
     let stop = loop {
         let mut auto_stop = None;
-        let index = whole + 1;
-        let before = s.repeat_lost.then(|| Before {
-            auto: auto.clone(),
-            masks: auto.is_some().then(|| run.masks.clone()),
-            scales: run.scales.iter().map(|x| (x.components, x.flux)).collect(),
-            steps: steps.len(),
-            end,
+        let index = carried.whole + 1;
+        let before = s.repeat_lost.then(|| {
+            (
+                carried.clone(),
+                run.before(),
+                steps.len(),
+                sub_minor_loops,
+                end,
+            )
         });
         let mut gain = s.gain;
-        let mut threshold = match auto.as_mut() {
+        let mut threshold = match carried.auto.as_mut() {
             None => effective_threshold(&residual_int, s),
             Some(am) => {
                 let c = am.begin(index, &residual_int);
@@ -2440,7 +2483,10 @@ pub fn run_multiscale_masked<M: Measurement>(
                 c.threshold
             }
         };
-        target_threshold = auto.as_ref().map_or(threshold, |a| a.final_threshold);
+        target_threshold = carried
+            .auto
+            .as_ref()
+            .map_or(threshold, |a| a.final_threshold);
         for sc in &mut run.scales {
             sc.active = true;
         }
@@ -2453,13 +2499,13 @@ pub fn run_multiscale_masked<M: Measurement>(
             break StopReason::Threshold;
         };
         let mut first_peak = (run.scales[sel].value * run.scales[sel].bias).abs();
-        if auto.is_none() && (first_peak < threshold || first_peak == 0.0) {
+        if carried.auto.is_none() && (first_peak < threshold || first_peak == 0.0) {
             break StopReason::Threshold;
         }
         if steps.len() >= s.max_components {
             break StopReason::Components;
         }
-        if cycles.len() >= s.max_major {
+        if attempts >= s.max_major {
             break StopReason::MajorCycles;
         }
         let mut ct = Timings::default();
@@ -2469,11 +2515,9 @@ pub fn run_multiscale_masked<M: Measurement>(
         let mut maps = residuals.clone();
         let mut work_int = residual_int.clone();
         let taken_before = steps.len();
-        let stale_used = stale_per_flux;
+        let stale_used = carried.stale_per_flux;
         let mut abs_flux = 0.0_f64;
-        let first_cycle = cycles
-            .iter()
-            .all(|c: &Cycle| c.rejected && !c.q_after.is_finite());
+        let first_cycle = cycles.is_empty();
         let start_peak = first_peak;
         let depth_level = repeats.level(start_peak);
         let mut lowest = start_peak;
@@ -2649,7 +2693,7 @@ pub fn run_multiscale_masked<M: Measurement>(
                         peak: maxv,
                     });
                     step_scales.push(sel as u32);
-                    if let Some(am) = auto.as_mut() {
+                    if let Some(am) = carried.auto.as_mut() {
                         am.record_pick(run.mask_of(sel), positions[mc]);
                     }
                     (mc, maxv) = match &twice {
@@ -2862,27 +2906,29 @@ pub fn run_multiscale_masked<M: Measurement>(
             }
             // The automatic mask (task G4): radler's decision after the first
             // minor loop and the continued one, inside the scale masks.
-            if let Some(am) = auto.as_mut().filter(|_| stage == 0) {
+            if let Some(am) = carried.auto.as_mut().filter(|_| stage == 0) {
                 stage = 1;
                 let radler_final = threshold > (1.0 - auto_mgain) * first_peak;
                 let end_peak = (run.scales[sel].value * run.scales[sel].bias).abs();
-                let hand_back = (capped || !radler_final)
-                    && !diverging
-                    && end != MultiscaleEnd::Stalled
-                    && steps.len() < s.max_components;
+                let hand_back = capped
+                    || !radler_final
+                        && !diverging
+                        && end != MultiscaleEnd::Stalled
+                        && steps.len() < s.max_components;
                 let stage_end = mask::StageEnd {
                     stop: (!hand_back).then_some(budget_stop.unwrap_or(StopReason::Threshold)),
                     start_peak: first_peak,
                     end_peak,
+                    cut: capped,
                 };
                 let (reason, cont) = am.end_stage(
                     index,
                     stage_end,
-                    cycles.len() + 1 < s.max_major,
+                    attempts + 1 < s.max_major,
                     steps.len() < s.max_components,
                 );
                 auto_stop = reason;
-                if let Some(k) = cont.filter(|_| !capped) {
+                if let Some(k) = cont {
                     run.use_masks = true;
                     run.track = false;
                     run.refresh_deep();
@@ -2957,7 +3003,7 @@ pub fn run_multiscale_masked<M: Measurement>(
         // Not held through the major cycle.
         run.spare = Vec::new();
         ct.minor = minor_start.elapsed().as_secs_f64() - ct.resync;
-        memory::mark(&format!("cycle {}: minor", cycles.len() + 1));
+        memory::mark(&format!("cycle {}: minor", attempts + 1));
         // The predicted misfit change, exact for the image-domain beams, as
         // an ordered sum (`ordered_dot`). Reported only; CLEAN does not use it.
         let mut predicted = 0.0;
@@ -2985,7 +3031,7 @@ pub fn run_multiscale_masked<M: Measurement>(
             .map(|(x, y)| (x - y).abs())
             .reduce(|| 0.0, f64::max);
         if abs_flux > 0.0 {
-            stale_per_flux = stale_linf / abs_flux;
+            carried.stale_per_flux = stale_linf / abs_flux;
         }
         let components = steps.len() - taken_before;
         let dq_exact = q_next - q;
@@ -2995,8 +3041,9 @@ pub fn run_multiscale_masked<M: Measurement>(
         if end == MultiscaleEnd::Diverged {
             minor_stop = MinorStop::Diverged;
         }
-        super::progress(cycles.len(), first_peak, threshold, steps.len(), start);
-        cycles.push(Cycle {
+        super::progress(attempts, first_peak, threshold, steps.len(), start);
+        attempts += 1;
+        let cycle = Cycle {
             index: cycles.len(),
             components,
             resyncs: Resyncs::default(),
@@ -3017,13 +3064,9 @@ pub fn run_multiscale_masked<M: Measurement>(
             bound_linf: 0.0,
             bound_violations: 0,
             tau_min: f64::NAN,
-            rejected: false,
             timings: ct,
-        });
-        timings.minor += ct.minor;
-        timings.resync += ct.resync;
-        timings.major += ct.major;
-        let cycle = cycles.last_mut().expect("pushed above");
+        };
+        carried.timings.add(&ct);
         let ran_away = minor_stop == MinorStop::Diverged;
         let verdict = repeats.judge(
             cycle.lost_share(),
@@ -3032,39 +3075,40 @@ pub fn run_multiscale_masked<M: Measurement>(
             lowest,
             cycle.components,
         );
-        if let (super::Verdict::Repeat | super::Verdict::Stop, Some((b, was, was_q))) =
-            (verdict, taken)
+        if let (
+            super::Verdict::Repeat | super::Verdict::Stop,
+            Some(((was, run_was, picks, loops, end_was), old_models, old_qs)),
+            Some(rejected),
+        ) = (verdict, taken, rejected.as_mut())
         {
-            cycle.rejected = true;
-            (models, qs) = (was, was_q);
-            auto = b.auto;
-            if let Some(masks) = b.masks {
-                run.masks = masks;
-                run.masks_generation += 1;
-            }
-            for (sc, (components, flux)) in run.scales.iter_mut().zip(b.scales) {
-                (sc.components, sc.flux) = (components, flux);
-            }
-            steps.truncate(b.steps);
-            step_scales.truncate(b.steps);
-            if !q_next.is_finite() {
-                stale_per_flux = stale_used;
-            }
+            rejected.add(cycle, &was, &carried);
+            rejected_loops += sub_minor_loops - loops;
+            rejected_convolutions += run.convolutions - run_was.convolutions;
+            carried = was;
+            run.take_back(run_was);
+            (models, qs) = (old_models, old_qs);
+            steps.truncate(picks);
+            step_scales.truncate(picks);
+            sub_minor_loops = loops;
             if verdict == super::Verdict::Stop {
                 end = MultiscaleEnd::Diverged;
                 break StopReason::Diverged;
             }
-            end = b.end;
+            end = end_was;
+            if attempts >= s.max_major {
+                break StopReason::MajorCycles;
+            }
             continue;
         }
-        whole += usize::from(!capped);
+        cycles.push(cycle);
+        carried.whole += usize::from(!capped);
         residuals = next;
         residual_int = next_int;
         q = q_next;
         if minor_stop == MinorStop::Diverged {
             break StopReason::Diverged;
         }
-        if auto.is_some() {
+        if carried.auto.is_some() {
             if let Some(reason) = auto_stop {
                 break reason;
             }
@@ -3074,12 +3118,12 @@ pub fn run_multiscale_masked<M: Measurement>(
             end = MultiscaleEnd::Stalled;
             break StopReason::Threshold;
         }
-        if is_final {
+        if is_final && !capped {
             // Planning a final cycle does not mean its minor loop got there.
             break budget_stop.unwrap_or(StopReason::Threshold);
         }
     };
-    timings.total = start.elapsed().as_secs_f64();
+    carried.timings.total = start.elapsed().as_secs_f64();
     let model_int = integrate(&models, &a);
     let f = channels.iter().map(|c| c.1.f).fold(0.0, f64::max);
     let scales = run
@@ -3113,8 +3157,9 @@ pub fn run_multiscale_masked<M: Measurement>(
                 target_threshold,
                 f,
                 patch: channels[0].1.patch,
+                rejected,
                 resyncs: Resyncs::default(),
-                timings,
+                timings: carried.timings,
                 correction_terms: 0,
                 work: Work::default(),
                 audit_max_error: None,
@@ -3124,7 +3169,7 @@ pub fn run_multiscale_masked<M: Measurement>(
             model: models,
             residual: residuals,
             q_final: qs,
-            auto,
+            auto: carried.auto,
             // Multiscale keeps one mask per scale (task G4).
             auto_mask: None,
         },
@@ -3134,6 +3179,8 @@ pub fn run_multiscale_masked<M: Measurement>(
         step_scales,
         end,
         sub_minor_loops,
+        rejected_loops,
+        rejected_convolutions,
         convolutions: run.convolutions,
         convolvers_built: run.convolvers.built,
         twice_built: run.twice.built,
@@ -3343,6 +3390,15 @@ impl Multiscale {
             ("seconds", self.split.to_json()),
             ("scales", arr(&scales)),
         ];
+        if self.joined.integrated.rejected.is_some() {
+            fields.push((
+                "rejected",
+                obj(&[
+                    ("sub_minor_loops", self.rejected_loops.to_string()),
+                    ("convolutions", self.rejected_convolutions.to_string()),
+                ]),
+            ));
+        }
         // Only with the Fourier resync: without it the report is as it was.
         if self.fourier_resync {
             fields.push(("fourier_resync", "true".to_string()));

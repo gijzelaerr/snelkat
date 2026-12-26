@@ -26,7 +26,7 @@ use super::scratch::TempFile;
 use super::spectral::PolynomialFit;
 use super::{
     Beam, Cycle, CycleStop, MinorStop, Outcome, Resyncs, Settings, Since, StopReason, Timings,
-    Work, Working, effective_threshold, kernels, memory,
+    Working, effective_threshold, kernels, memory,
 };
 use crate::clean::{CleanStep, argmax_abs};
 use crate::clean_certified::Measurement;
@@ -224,13 +224,20 @@ impl Models {
         self.values[k][j] += c;
     }
 
-    /// The models back as `touched` noted them, before this cycle's steps.
+    /// The models back as `touched` noted them, before this cycle's steps:
+    /// the pixels new in the cycle, which are the last ones, go.
     fn take_back(&mut self, touched: &Touched) {
         for (j, &p) in touched.pixels.iter().enumerate() {
             let slot = self.slot[p] as usize;
             for (v, was) in self.values.iter_mut().zip(&touched.was) {
                 v[slot] = was[j];
             }
+        }
+        for p in self.pixels.drain(touched.held..) {
+            self.slot[p] = u32::MAX;
+        }
+        for v in &mut self.values {
+            v.truncate(touched.held);
         }
     }
 
@@ -307,14 +314,17 @@ struct Touched {
     pixels: Vec<usize>,
     /// `was[k][j]`: entry `k`'s model at `pixels[j]` when the cycle began.
     was: Vec<Vec<f64>>,
+    /// How many pixels the models held when the cycle began.
+    held: usize,
 }
 
 impl Touched {
-    fn new(pixels: usize, entries: usize) -> Touched {
+    fn new(models: &Models) -> Touched {
         Touched {
-            seen: vec![false; pixels],
+            held: models.pixels.len(),
+            seen: vec![false; models.slot.len()],
             pixels: Vec::new(),
-            was: vec![Vec::new(); entries],
+            was: vec![Vec::new(); models.values.len()],
         }
     }
 
@@ -785,7 +795,6 @@ fn joined<M: Measurement>(
         delta: Vec::new(),
         conv_work: super::ConvolverBuffers::default(),
     };
-    let mut timings = Timings::default();
     let mut models = Models::new(n * n, kc);
     let t = Instant::now();
     // With the dirty images kept in their file (`-reorder`), the residuals
@@ -819,7 +828,7 @@ fn joined<M: Measurement>(
         residuals.push(keep(Image::from_vec(r), &generation)?);
         qs.push(q);
     }
-    timings.initial = t.elapsed().as_secs_f64();
+    let initial = t.elapsed().as_secs_f64();
     let dirty = match spill {
         Some(path) => {
             spill_write(path, &residuals)?;
@@ -833,14 +842,9 @@ fn joined<M: Measurement>(
     let weighted = |q: &[f64]| q.iter().zip(&a).map(|(q, a)| a * q).sum::<f64>();
     let q0 = weighted(&qs);
     let mut q = q0;
-    let mut fraction = s.major_fraction;
-    let mut stale_per_flux = 0.0_f64;
     let mut steps: Vec<CleanStep> = Vec::new();
     let mut taus = Vec::new();
     let mut cycles: Vec<Cycle> = Vec::new();
-    let mut resyncs_all = Resyncs::default();
-    let mut correction_terms = 0u64;
-    let mut work_all = Work::default();
     let mut values = vec![0.0; kc];
     let mut exact = vec![0.0; kc];
     let mut coef = vec![0.0; kc];
@@ -848,7 +852,7 @@ fn joined<M: Measurement>(
     let fits_mask = masking.and_then(|m| m.fits.clone());
     // #551: phase 1 unmasked, phase 2 inside the automatic mask OR the FITS mask.
     let after_auto = masking.is_some_and(|m| m.fits_after_auto && m.auto.is_some());
-    let mut auto = match masking.and_then(|m| m.auto) {
+    let auto = match masking.and_then(|m| m.auto) {
         Some(am) => Some(mask::AutoState::new(
             am,
             s.auto_threshold,
@@ -861,19 +865,21 @@ fn joined<M: Measurement>(
         Some(m) if m.auto.is_some() => m.plain_seed()?,
         _ => None,
     };
-    let mut auto_pixels: Option<Vec<bool>> = None;
     let mut target_threshold;
     // `-repeat-lost-cycles` (#678), as in `run_masked`.
     let mut repeats = super::Repeats::new(s.repeat_lost);
-    let mut whole = 0;
+    let mut rejected = s.repeat_lost.then(super::Rejected::default);
+    let mut carried = super::Carried::new(auto, initial, s.major_fraction);
+    // Every major cycle counts against `max_major`, taken back or not.
+    let mut attempts = 0;
     let stop = loop {
         let mut auto_stop = None;
-        let index = whole + 1;
+        let index = carried.whole + 1;
         let before = s
             .repeat_lost
-            .then(|| (auto.clone(), auto_pixels.clone(), steps.len(), taus.len()));
+            .then(|| (carried.clone(), steps.len(), taus.len()));
         let mut gain = s.gain;
-        let (mut threshold, stage_mask) = match auto.as_mut() {
+        let (mut threshold, stage_mask) = match carried.auto.as_mut() {
             None => (effective_threshold(&residual_int, s), fits_mask.clone()),
             Some(am) => {
                 let c = am.begin(index, &residual_int);
@@ -881,14 +887,14 @@ fn joined<M: Measurement>(
                     gain = (2.0 * s.gain).min(1.0);
                 }
                 if c.use_auto {
-                    if auto_pixels.is_none() {
+                    if carried.auto_pixels.is_none() {
                         let found = mask::seeded(models.mask(), seed);
-                        auto_pixels = Some(match (&fits_mask, after_auto) {
+                        carried.auto_pixels = Some(match (&fits_mask, after_auto) {
                             (Some(f), true) => mask::union(&found, f),
                             _ => found,
                         });
                     }
-                    (c.threshold, auto_pixels.clone())
+                    (c.threshold, carried.auto_pixels.clone())
                 } else if after_auto {
                     (c.threshold, None)
                 } else {
@@ -896,22 +902,25 @@ fn joined<M: Measurement>(
                 }
             }
         };
-        target_threshold = auto.as_ref().map_or(threshold, |a| a.final_threshold);
+        target_threshold = carried
+            .auto
+            .as_ref()
+            .map_or(threshold, |a| a.final_threshold);
         let peak = match &stage_mask {
             None => argmax_abs(&residual_int).1,
             Some(m) => mask::masked_peak(&residual_int, Some(m)).map_or(0.0, |p| p.1),
         };
-        if auto.is_none() && peak.abs() < threshold {
+        if carried.auto.is_none() && peak.abs() < threshold {
             break StopReason::Threshold;
         }
         if steps.len() >= s.max_components {
             break StopReason::Components;
         }
-        if cycles.len() >= s.max_major {
+        if attempts >= s.max_major {
             break StopReason::MajorCycles;
         }
         let mut ct = Timings::default();
-        let mut touched = Touched::new(n * n, kc);
+        let mut touched = Touched::new(&models);
         let mut work = Working::new(residual_int.clone(), n, level, s.tile, s.lazy_bounds);
         if stage_mask.is_some() {
             work.set_mask(stage_mask.as_deref());
@@ -925,9 +934,9 @@ fn joined<M: Measurement>(
         let mut resyncs = Resyncs::default();
         let mut tau_min = f64::INFINITY;
         let mut abs_flux = 0.0_f64;
-        let goal = fraction * q.max(0.0);
+        let goal = carried.fraction * q.max(0.0);
         let mut first_peak = peak.abs();
-        let stale_used = stale_per_flux;
+        let stale_used = carried.stale_per_flux;
         let mut taken_before = steps.len();
         let cycle_taken = taken_before;
         let mut stop_rule = s.cycle_stop;
@@ -948,9 +957,7 @@ fn joined<M: Measurement>(
         let mut lowest = peak.abs();
         let most = repeats.components();
         let mut capped = false;
-        let unmeasured = cycles
-            .iter()
-            .all(|c: &Cycle| c.rejected && !c.q_after.is_finite());
+        let unmeasured = cycles.is_empty();
         let minor_start = Instant::now();
         macro_rules! resync {
             () => {{
@@ -987,7 +994,7 @@ fn joined<M: Measurement>(
                     let corr = if sk.keys.is_empty() || beam.f == 0.0 {
                         0.0
                     } else {
-                        correction_terms += sk.keys.len() as u64;
+                        carried.correction_terms += sk.keys.len() as u64;
                         kernels::gather_sum_table(
                             level,
                             beam.exterior.table(),
@@ -1047,10 +1054,13 @@ fn joined<M: Measurement>(
                     if stop_here {
                         break MinorStop::PeakRule;
                     }
-                    if r.abs() < depth_level || steps.len() - cycle_taken >= most {
-                        capped = true;
-                        break MinorStop::PeakRule;
-                    }
+                }
+                // `-repeat-lost-cycles` limits the whole cycle, the loop
+                // continued in the mask too.
+                let taken = steps.len() - cycle_taken;
+                if taken > 0 && (r.abs() < depth_level || taken >= most) {
+                    capped = true;
+                    break MinorStop::PeakRule;
                 }
                 for k in 0..kc {
                     values[k] = gain * exact[k] / channels[k].1.peak;
@@ -1096,7 +1106,7 @@ fn joined<M: Measurement>(
                     super::PATCH_PAR_MIN,
                 );
                 steps.push(CleanStep { pixel: p, peak: r });
-                if let Some(am) = auto.as_mut() {
+                if let Some(am) = carried.auto.as_mut() {
                     am.record_pick(in_force.as_deref(), p);
                 }
                 taus.push(tau);
@@ -1115,19 +1125,18 @@ fn joined<M: Measurement>(
                 }
             };
             // The automatic mask (task G4), as in `run_masked`.
-            if let Some(am) = auto.as_mut().filter(|_| stage == 0) {
+            if let Some(am) = carried.auto.as_mut().filter(|_| stage == 0) {
                 stage = 1;
                 let did_work = steps.len() > taken_before;
-                let end = mask::StageEnd::hogbom(stage_stop, did_work, first_peak, last_r);
+                let end = mask::StageEnd::hogbom(stage_stop, did_work, first_peak, last_r, capped);
                 let (reason, cont) = am.end_stage(
                     index,
                     end,
-                    cycles.len() + 1 < s.max_major,
+                    attempts + 1 < s.max_major,
                     steps.len() < s.max_components,
                 );
                 auto_stop = reason;
-                let more = !capped && stage_stop != MinorStop::Diverged;
-                if let Some(k) = cont.filter(|_| more) {
+                if let Some(k) = cont {
                     if since[0].steps > 0 {
                         resync!();
                     }
@@ -1136,15 +1145,15 @@ fn joined<M: Measurement>(
                             &mut work, &mut maps, &mut since, &models, &touched, &residuals,
                         )?;
                     }
-                    if auto_pixels.is_none() {
+                    if carried.auto_pixels.is_none() {
                         let found = mask::seeded(models.mask(), seed);
-                        auto_pixels = Some(match (&fits_mask, after_auto) {
+                        carried.auto_pixels = Some(match (&fits_mask, after_auto) {
                             (Some(f), true) => mask::union(&found, f),
                             _ => found,
                         });
                     }
-                    work.set_mask(auto_pixels.as_deref());
-                    in_force.clone_from(&auto_pixels);
+                    work.set_mask(carried.auto_pixels.as_deref());
+                    in_force.clone_from(&carried.auto_pixels);
                     let (p, rt) = work.argmax();
                     first_peak = if p == usize::MAX { 0.0 } else { rt.abs() };
                     threshold = k.threshold;
@@ -1166,15 +1175,15 @@ fn joined<M: Measurement>(
             resync!();
         }
         ct.minor = minor_start.elapsed().as_secs_f64() - ct.resync;
-        work_all.add(&work.work);
+        carried.work.add(&work.work);
         // The working maps and the major-cycle models are rebuilt by the next
         // cycle; free them before the major cycle, and replace each residual
         // in place (research/gemclean-memory.md).
         drop(maps);
         let taken = before.map(|b| (b, touched, residuals.clone(), qs.clone()));
-        memory::mark(&format!("cycle {}: minor", cycles.len() + 1));
+        memory::mark(&format!("cycle {}: minor", attempts + 1));
         let tm = Instant::now();
-        let generation = residual_file(cycles.len() + 1)?;
+        let generation = residual_file(attempts + 1)?;
         for (k, (m, _)) in channels.iter().enumerate() {
             let (r, qk) = m.residual(&models.dense(k))?;
             release_unless_next_shares(channels, k)?;
@@ -1191,19 +1200,20 @@ fn joined<M: Measurement>(
             .map(|(x, y)| (x - y).abs())
             .reduce(|| 0.0, f64::max);
         if abs_flux > 0.0 {
-            stale_per_flux = stale_linf / abs_flux;
+            carried.stale_per_flux = stale_linf / abs_flux;
         }
         let dq_exact = q_next - q;
         let gap = dq_exact - predicted;
-        super::progress(cycles.len(), peak.abs(), threshold, steps.len(), start);
-        cycles.push(Cycle {
+        super::progress(attempts, peak.abs(), threshold, steps.len(), start);
+        attempts += 1;
+        let cycle = Cycle {
             index: cycles.len(),
             components: steps.len() - cycle_taken,
             resyncs,
             stop: minor_stop,
             peak_start: peak.abs(),
             threshold,
-            fraction,
+            fraction: carried.fraction,
             q_before: q,
             q_after: q_next,
             dq_exact,
@@ -1217,52 +1227,48 @@ fn joined<M: Measurement>(
             bound_linf: 0.0,
             bound_violations: 0,
             tau_min,
-            rejected: false,
             timings: ct,
-        });
-        timings.minor += ct.minor;
-        timings.correction += ct.correction;
-        timings.resync += ct.resync;
-        timings.major += ct.major;
-        resyncs_all.drift += resyncs.drift;
-        resyncs_all.tau += resyncs.tau;
-        resyncs_all.every += resyncs.every;
-        resyncs_all.threshold += resyncs.threshold;
+        };
+        carried.timings.add(&ct);
+        carried.resyncs.add(&resyncs);
         if predicted < 0.0 {
             if gap.abs() > (1.0 - s.theta) * predicted.abs() {
-                fraction *= 0.5;
+                carried.fraction *= 0.5;
             } else {
-                fraction = (fraction * 2.0).min(s.major_fraction);
+                carried.fraction = (carried.fraction * 2.0).min(s.major_fraction);
             }
         }
-        let cycle = cycles.last_mut().expect("pushed above");
         let ran_away = minor_stop == MinorStop::Diverged;
         let verdict = repeats.judge(cycle.lost_share(), ran_away, peak, lowest, cycle.components);
-        if let (super::Verdict::Repeat | super::Verdict::Stop, Some((b, touched, was, was_q))) =
-            (verdict, taken)
+        if let (
+            super::Verdict::Repeat | super::Verdict::Stop,
+            Some(((was, picks, tau_count), touched, old_residuals, old_qs)),
+            Some(rejected),
+        ) = (verdict, taken, rejected.as_mut())
         {
-            cycle.rejected = true;
+            rejected.add(cycle, &was, &carried);
+            carried = was;
             models.take_back(&touched);
-            (residuals, qs) = (was, was_q);
-            (auto, auto_pixels) = (b.0, b.1);
-            steps.truncate(b.2);
-            taus.truncate(b.3);
-            if !q_next.is_finite() {
-                stale_per_flux = stale_used;
-            }
+            (residuals, qs) = (old_residuals, old_qs);
+            steps.truncate(picks);
+            taus.truncate(tau_count);
             if verdict == super::Verdict::Stop {
                 break StopReason::Diverged;
             }
+            if attempts >= s.max_major {
+                break StopReason::MajorCycles;
+            }
             continue;
         }
-        whole += usize::from(!capped);
+        cycles.push(cycle);
+        carried.whole += usize::from(!capped);
         residual_int = next_int;
         q = q_next;
         if let Some(reason) = auto_stop {
             break reason;
         }
     };
-    timings.total = start.elapsed().as_secs_f64();
+    carried.timings.total = start.elapsed().as_secs_f64();
     let dirty = match spill {
         Some(path) if read_back => spill_read(path, kc, n * n)?,
         _ => dirty,
@@ -1285,10 +1291,11 @@ fn joined<M: Measurement>(
             target_threshold,
             f,
             patch: channels[0].1.patch,
-            resyncs: resyncs_all,
-            timings,
-            correction_terms,
-            work: work_all,
+            rejected,
+            resyncs: carried.resyncs,
+            timings: carried.timings,
+            correction_terms: carried.correction_terms,
+            work: carried.work,
             audit_max_error: None,
             level,
         },
@@ -1300,8 +1307,8 @@ fn joined<M: Measurement>(
             .map(Image::resident)
             .collect::<Result<_, _>>()?,
         q_final: qs,
-        auto,
-        auto_mask: auto_pixels,
+        auto: carried.auto,
+        auto_mask: carried.auto_pixels,
     })
 }
 
@@ -1359,6 +1366,28 @@ mod tests {
 
     /// One channel of weight one: the picks, components and residual of
     /// [`run`], bit for bit.
+    /// A cycle taken back leaves no empty slots in the models (issue #678).
+    #[test]
+    fn models_taken_back_lose_the_pixels_of_the_cycle() {
+        let mut models = Models::new(10, 2);
+        models.add(0, 4, 1.0);
+        models.add(1, 7, 2.0);
+        let was = (
+            models.pixels.clone(),
+            models.values.clone(),
+            models.slot.clone(),
+        );
+        let mut touched = Touched::new(&models);
+        for p in [9, 4, 2, 9] {
+            touched.note(p, &models);
+            models.add(0, p, 0.5);
+            models.add(1, p, -0.5);
+        }
+        assert_eq!(models.pixels.len(), 4);
+        models.take_back(&touched);
+        assert_eq!((models.pixels, models.values, models.slot), was);
+    }
+
     #[test]
     fn one_channel_is_the_single_run() {
         let n = 32;
@@ -1825,7 +1854,7 @@ mod tests {
                 let mut buffer: Vec<f64> = Vec::new();
                 let mut dense = vec![1.0; n * n];
                 for cycle in 0..3 {
-                    let mut touched = Touched::new(n * n, kc);
+                    let mut touched = Touched::new(&models);
                     // Each cycle a different stretch of pixels, some shared.
                     let lo = cycle * 300;
                     for step in 0..60 {

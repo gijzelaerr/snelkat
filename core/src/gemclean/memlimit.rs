@@ -245,6 +245,9 @@ pub struct MultiscaleInputs {
     /// Scales with a mask of their own (`-auto-mask`), and a FITS mask.
     pub scale_masks: usize,
     pub fits_mask: bool,
+    /// `-repeat-lost-cycles`: the scale masks and the models of the cycle's
+    /// start wait for it to be taken back, through the major cycle.
+    pub repeat: bool,
     /// The scales' shapes together, and the half-width of the widest.
     pub shapes: usize,
     pub reach: usize,
@@ -303,9 +306,10 @@ impl MultiscaleInputs {
         let (img, kc) = (self.image(), self.together());
         // The dirty images set aside, the integrated dirty, residual and
         // working images, the masks and the shapes.
+        let mask_sets = 1 + usize::from(self.repeat);
         let always = kc * img * self.real / 8
             + 3 * img
-            + (self.scale_masks + usize::from(self.fits_mask)) * self.n * self.n
+            + (mask_sets * self.scale_masks + usize::from(self.fits_mask)) * self.n * self.n
             + self.shapes;
         // Models, residuals and maps; the models at the cycle's start, which
         // the Fourier resync copies only at its end.
@@ -321,7 +325,9 @@ impl MultiscaleInputs {
             .iter()
             .map(|c| c.pass(self.real, self.n))
             .max();
-        let major = (3 * kc + 1) * img + pass.unwrap_or(0) + 2 * self.real * self.n * self.n;
+        let major = ((3 + usize::from(self.repeat)) * kc + 1) * img
+            + pass.unwrap_or(0)
+            + 2 * self.real * self.n * self.n;
         always + (minor + working).max(4 * kc * img).max(major)
     }
 }
@@ -410,6 +416,35 @@ mod tests {
             top * MARGIN + 2.0 * THREAD_BYTES
         );
         assert!(e.phases.iter().any(|p| p.0 == e.phase && p.1 == top));
+    }
+
+    /// `-repeat-lost-cycles` keeps a second mask set, and the models of the
+    /// cycle's start through the major cycle. (The single-image path is
+    /// estimated without a mask only, and needs nothing more there.)
+    #[test]
+    fn a_repeat_needs_its_copies() {
+        let channel = Channel {
+            grid_n: 1 << 30,
+            ..Channel::default()
+        };
+        let mut i = MultiscaleInputs {
+            n: 1024,
+            real: 8,
+            channels: vec![channel; 3],
+            joined: true,
+            fourier: true,
+            scale_masks: 4,
+            fits_mask: true,
+            repeat: false,
+            shapes: 0,
+            reach: 8,
+            resident: 0,
+            resident_peak: 0,
+            threads: 8,
+        };
+        let off = i.loop_arrays();
+        i.repeat = true;
+        assert_eq!(i.loop_arrays() - off, 4 * i.n * i.n + 3 * i.image());
     }
 
     #[test]

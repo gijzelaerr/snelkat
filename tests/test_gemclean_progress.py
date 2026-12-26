@@ -366,9 +366,11 @@ def test_a_lost_cycle_is_repeated_shallower(tmp_path, options):
     if runs == [None]:
         runs = [c["run"] for c in report["channels"]]
     for run in runs:
-        rejected = [c for c in run["cycles"] if c["rejected"]]
-        kept = [c for c in run["cycles"] if not c["rejected"]]
-        assert rejected and run["rejected_major_cycles"] == len(rejected)
+        rejected, kept = run["rejected"]["cycles"], run["cycles"]
+        assert rejected and run["rejected"]["major_cycles"] == len(rejected)
+        assert run["rejected"]["components"] == sum(c["components"] for c in rejected)
+        assert run["major_cycles"] == len(kept)
+        assert run["resyncs"]["total"] == sum(c["resyncs"]["total"] for c in kept)
         assert all(c["lost_share"] > 0.1 for c in rejected)
         assert all((c["lost_share"] or 0) <= 0.1 for c in kept)
         assert sum(c["components"] for c in kept) == run["components"]
@@ -380,6 +382,7 @@ def test_a_lost_cycle_is_repeated_shallower(tmp_path, options):
     if worse == [None]:
         worse = [c["run"] for c in report["channels"]]
     assert "warning: gemclean" in done.stderr
+    assert "rejected" not in json.dumps(worse)
     for run, bad in zip(runs, worse, strict=True):
         assert run["q_final_over_q0"] < 0.03
         assert run["q_final_over_q0"] < bad["q_final_over_q0"]

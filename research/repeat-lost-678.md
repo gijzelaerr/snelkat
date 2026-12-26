@@ -20,7 +20,8 @@ found, 19 false alarms in 124 good ones).
 
 When a major cycle loses more than 10 %:
 
-1. the model, residual, mask and scale state go back to before the cycle;
+1. everything the cycle changed goes back: model, residual, masks, scale state,
+   the forcing fraction, the measured stale level and the run's counts;
 2. the cycle runs again, at most half as deep (depth: the part of its first
    peak that a cycle cleans away) and with at most half the components;
 3. this repeats up to 8 times. If the last try still lowers the misfit it is
@@ -36,9 +37,20 @@ same cycle was repeated unchanged. A minor loop whose peak passes four times its
 first value is cut off and counted as lost.
 
 A cycle that is taken back counts for `-nmiter`, not for
-`-auto-mask-nmiter`; neither does a cycle that the limit cut short. The rule
-works in the plain, fast, joined and multiscale loops. It holds a second copy of
-the residuals, plus the models in multiscale.
+`-auto-mask-nmiter`; neither does a cycle that the limit cut short, and such a
+cycle never ends the run. The component limit covers the whole cycle, with the
+loop that continues in the mask. The rule works in the plain, fast, joined and
+multiscale loops. It holds a second copy of the residuals, plus the models in
+multiscale, and a second set of the automatic masks. `-memory-limit` counts
+them for multiscale with several channels. Its other estimate, one image
+without a mask, holds nothing more with the option. For joined channels without
+multiscale and for masked single images there is no estimate, as before.
+
+With the option the report has a `rejected` section: the cycles taken back, with
+their components, resyncs, work and seconds. `cycles` and the run's counts hold
+the kept cycles only; `seconds.total` is the whole wall time. Convolvers and
+PSFs that multiscale built in such a cycle stay in its counts, because the next
+cycles use them. Without the option the report is as it was.
 
 ## 3. Simulated results
 
@@ -115,13 +127,18 @@ with every baseline's w set to 0, and with shallower cycles.
 
 - With a mask at 5 sigma and mgain 0.9, cases 37, 17, 22, 24 and 19 went from
   0.90, 0.91, 0.66, -0.17 and 0.58 to 1.00, 1.01, 0.99, 1.00 and 1.00.
-- Runs often reach the default of 20 major cycles,
-  where the cycles taken back count.
+- Runs often reach the default of 20 major cycles, where the cycles taken back
+  count.
 - The deep noiseless field of issue #681 with its original multiscale settings: off,
   the last cycle lost 1.31 and Q/Q0 ended at 2.5e-3; on, 4 of 19 cycles are taken
   back and Q/Q0 ends at 4.2e-5, in 658 s against 288 s.
 - Option off: FITS data byte-identical to main in 7 runs (Högbom, masked, fast,
-  multiscale, 2 channels, joined).
+  multiscale, 2 channels, joined). In 14 runs over the routes, with memory and
+  cycle limits, the report (seconds and memory aside), the mask file and stderr
+  are the same as those of the build without the option.
+- All of the runs above were made again after a review changed what a cycle taken
+  back restores and when a repeat may end the run: the fluxes, stops, cycles and
+  components are the same in all 49.
 - Option on, eleven images that are right today (UHF and L band, 8 s to 8 h, 2.0° and
   3.4°, one channel or 8 to 32): no cycle loses over 10 % (worst 0.095), none is
   taken back, and all five FITS arrays of each are byte-identical to the option

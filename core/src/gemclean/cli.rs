@@ -1806,7 +1806,7 @@ fn warn(line: &str) {
 /// The warning of a run that `-repeat-lost-cycles` had to stop.
 fn warn_taken_back(label: &str, o: &gemclean::Outcome) {
     if o.stop == StopReason::Diverged
-        && let Some(c) = o.cycles.last().filter(|c| c.rejected)
+        && let Some(c) = o.rejected.as_ref().and_then(|r| r.cycles.last())
     {
         let place = if label.is_empty() {
             String::new()
@@ -1888,7 +1888,7 @@ fn report_masking(
             );
         }
         if let Some(i) = a.finishing {
-            if i == o.cycles.len() && o.stop != StopReason::Threshold {
+            if a.cycles.last().is_some_and(|c| c.index == i) && o.stop != StopReason::Threshold {
                 println!("auto-mask: mask construction ended in major iteration {i}");
             } else {
                 println!("auto-mask: threshold reached in major iteration {i}");
@@ -1917,7 +1917,8 @@ fn report_masking(
 fn print_multiscale(out: &multiscale::Multiscale, theoretic: Option<f64>, group: usize) {
     let run = &out.joined.integrated;
     if run.stop == StopReason::Diverged
-        && let Some(c) = run.cycles.last().filter(|c| !c.rejected)
+        && run.rejected.is_none()
+        && let Some(c) = run.cycles.last()
     {
         warn(&format!(
             "warning: gemclean multiscale Diverged in report cycle {}, channel group {group}, Q before {:e}, Q after {:e}",
@@ -2789,6 +2790,7 @@ fn check_memory_multiscale(
             0
         },
         fits_mask: args.masking.fits.is_some(),
+        repeat: args.repeat_lost,
         shapes: sides.iter().map(|s| s * s * 8).sum(),
         reach: widest / 2,
         resident,

@@ -398,11 +398,21 @@ pub struct StageEnd {
     pub stop: Option<StopReason>,
     pub start_peak: f64,
     pub end_peak: f64,
+    /// Cut short by `-repeat-lost-cycles` or run away: not a whole iteration,
+    /// so it neither counts against `nmiter` nor continues in the mask.
+    pub cut: bool,
 }
 
 impl StageEnd {
-    pub(super) fn hogbom(stop: MinorStop, did_work: bool, start_peak: f64, end_peak: f64) -> Self {
+    pub(super) fn hogbom(
+        stop: MinorStop,
+        did_work: bool,
+        start_peak: f64,
+        end_peak: f64,
+        capped: bool,
+    ) -> Self {
         Self {
+            cut: capped || stop == MinorStop::Diverged,
             stop: match stop {
                 MinorStop::PeakRule if did_work => None,
                 MinorStop::Diverged => None,
@@ -541,14 +551,14 @@ impl AutoState {
             Some(StopReason::Components)
         } else if !more_majors {
             Some(StopReason::MajorCycles)
-        } else if self.finishing.is_some_and(|i| index - i >= self.cfg.nmiter) {
+        } else if !end.cut && self.finishing.is_some_and(|i| index - i >= self.cfg.nmiter) {
             Some(StopReason::CycleBudget)
         } else {
             None
         };
         let mut cont = None;
         // radler skips the continued loop in `kNormal` (`single`).
-        if !self.cfg.single && stop.is_none() && (!self.finished || finished_now) {
+        if !end.cut && !self.cfg.single && stop.is_none() && (!self.finished || finished_now) {
             let (achieved, gain) =
                 continued_gain(self.mgain, end.start_peak, end.end_peak, finished_now);
             if let Some(c) = self.cycles.last_mut() {
@@ -850,6 +860,7 @@ mod tests {
             stop: None,
             start_peak: 1.0,
             end_peak: 0.2,
+            cut: false,
         };
         let (stop, cont) = st.end_stage(1, hand_back, true, true);
         assert!(stop.is_none() && cont.is_some_and(|k| k.gain == 0.8));
@@ -858,6 +869,7 @@ mod tests {
             stop: Some(StopReason::Threshold),
             start_peak: 1.0,
             end_peak: 0.5,
+            cut: false,
         };
         let (stop, cont) = st.end_stage(2, reached, true, true);
         assert!(stop.is_none() && st.finishing == Some(2));
@@ -891,6 +903,7 @@ mod tests {
             stop: None,
             start_peak: 1.0,
             end_peak: 0.2,
+            cut: false,
         };
         let (stop, cont) = st.end_stage(1, hand_back, true, true);
         assert!(stop.is_none() && cont.is_none());
@@ -899,6 +912,7 @@ mod tests {
             stop: Some(StopReason::Threshold),
             start_peak: 1.0,
             end_peak: 0.5,
+            cut: false,
         };
         let (stop, cont) = st.end_stage(2, reached, true, true);
         assert!(stop.is_none() && cont.is_none() && st.finishing == Some(2));
