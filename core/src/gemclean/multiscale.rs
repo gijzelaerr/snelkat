@@ -812,8 +812,8 @@ pub struct ScaleWork {
 /// ([`Run::take_back`]).
 struct Before {
     masks: Vec<Vec<bool>>,
-    /// Components and flux per scale.
-    scales: Vec<(usize, f64)>,
+    /// Components, flux and gain per scale.
+    scales: Vec<(usize, f64, f64)>,
     work: Vec<ScaleWork>,
     split: Split,
     convolutions: u64,
@@ -1447,7 +1447,11 @@ impl Run<'_> {
     fn before(&self) -> Before {
         Before {
             masks: self.masks.clone(),
-            scales: self.scales.iter().map(|x| (x.components, x.flux)).collect(),
+            scales: self
+                .scales
+                .iter()
+                .map(|x| (x.components, x.flux, x.gain))
+                .collect(),
             work: self.work.clone(),
             split: self.split.clone(),
             convolutions: self.convolutions,
@@ -1459,8 +1463,8 @@ impl Run<'_> {
     fn take_back(&mut self, was: Before) {
         self.masks = was.masks;
         self.masks_generation += 1;
-        for (sc, (components, flux)) in self.scales.iter_mut().zip(was.scales) {
-            (sc.components, sc.flux) = (components, flux);
+        for (sc, (components, flux, gain)) in self.scales.iter_mut().zip(was.scales) {
+            (sc.components, sc.flux, sc.gain) = (components, flux, gain);
         }
         for (now, was) in self.work.iter_mut().zip(was.work) {
             *now = ScaleWork {
@@ -2453,7 +2457,7 @@ pub fn run_multiscale_masked<M: Measurement>(
     let (mut rejected_loops, mut rejected_convolutions) = (0, 0);
     let stop = loop {
         let mut auto_stop = None;
-        let index = carried.whole + 1;
+        let index = cycles.len() + 1;
         let before = s.repeat_lost.then(|| {
             (
                 carried.clone(),
@@ -2568,18 +2572,19 @@ pub fn run_multiscale_masked<M: Measurement>(
                     }
                     break;
                 }
-                if steps.len() >= most && sc_peak > level_now && !diverging {
+                // Only a loop that the ordinary rule would have continued is
+                // cut short.
+                let met = sc_peak <= rule_level;
+                if !met && !diverging && (sc_peak <= level_now || steps.len() >= most) {
                     capped = true;
                     minor_stop = MinorStop::PeakRule;
                     break;
                 }
-                let below = sc_peak <= level_now;
-                capped |= below && level_now > rule_level;
-                if below || countdown == 0 || diverging {
-                    if !below && countdown == 0 && !diverging {
+                if met || countdown == 0 || diverging {
+                    if !met && !diverging {
                         budget_stop = Some(StopReason::CycleBudget);
                     }
-                    minor_stop = if below && level_now <= threshold {
+                    minor_stop = if met && rule_level <= threshold {
                         MinorStop::Threshold
                     } else {
                         MinorStop::PeakRule
@@ -3101,7 +3106,6 @@ pub fn run_multiscale_masked<M: Measurement>(
             continue;
         }
         cycles.push(cycle);
-        carried.whole += usize::from(!capped);
         residuals = next;
         residual_int = next_int;
         q = q_next;

@@ -36,9 +36,14 @@ does not fall has no depth to halve: on fields of 3 to 8.5° in a tiny array the
 same cycle was repeated unchanged. A minor loop whose peak passes four times its
 first value is cut off and counted as lost.
 
-A cycle that is taken back counts for `-nmiter`, not for
-`-auto-mask-nmiter`; neither does a cycle that the limit cut short, and such a
-cycle never ends the run. The component limit covers the whole cycle, with the
+A cycle that is taken back counts for `-nmiter`. `-auto-mask-nmiter` limits the
+*complete* cycles inside the mask. A cycle is complete when it began inside the
+finished mask and an ordinary rule ended it: peak fraction, threshold, or the
+run's budget of components or loops. That holds too when a limit of the repeat
+was met at the same step. Not complete are a cycle that only such a limit
+ended, a cycle that was taken back, and the cycle that finished the mask,
+whether its continued loop was cut or not. A cycle that a limit cut short never
+ends the run. The component limit covers the whole cycle, with the
 loop that continues in the mask. The rule works in the plain, fast, joined and
 multiscale loops. It holds a second copy of the residuals, plus the models in
 multiscale, and a second set of the automatic masks. `-memory-limit` counts
@@ -50,7 +55,8 @@ With the option the report has a `rejected` section: the cycles taken back, with
 their components, resyncs, work and seconds. `cycles` and the run's counts hold
 the kept cycles only; `seconds.total` is the whole wall time. Convolvers and
 PSFs that multiscale built in such a cycle stay in its counts, because the next
-cycles use them. Without the option the report is as it was.
+cycles use them. `target_threshold` and the largest error of `-audit` cover
+the cycles taken back too. Without the option the report is as it was.
 
 ## 3. Simulated results
 
@@ -138,7 +144,9 @@ with every baseline's w set to 0, and with shallower cycles.
   are the same as those of the build without the option.
 - All of the runs above were made again after a review changed what a cycle taken
   back restores and when a repeat may end the run: the fluxes, stops, cycles and
-  components are the same in all 49.
+  components are the same in all 49. The 23 masked and multiscale runs were
+  made once more after the definition of a complete cycle in section 2, again
+  with the same results.
 - Option on, eleven images that are right today (UHF and L band, 8 s to 8 h, 2.0° and
   3.4°, one channel or 8 to 32): no cycle loses over 10 % (worst 0.095), none is
   taken back, and all five FITS arrays of each are byte-identical to the option

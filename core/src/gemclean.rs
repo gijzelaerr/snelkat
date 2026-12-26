@@ -1460,9 +1460,6 @@ impl Repeats {
 pub(crate) struct Carried {
     pub(crate) auto: Option<mask::AutoState>,
     pub(crate) auto_pixels: Option<Vec<bool>>,
-    /// Major iterations as the automatic mask counts them: a cycle cut short
-    /// by `repeat_lost` is not a whole one.
-    pub(crate) whole: usize,
     /// The fraction `φ` of the forcing rule.
     pub(crate) fraction: f64,
     /// The stale level of the last major cycle, per unit of cleaned flux.
@@ -1478,7 +1475,6 @@ impl Carried {
         Carried {
             auto,
             auto_pixels: None,
-            whole: 0,
             fraction,
             stale_per_flux: 0.0,
             resyncs: Resyncs::default(),
@@ -1765,6 +1761,8 @@ pub struct Outcome {
     pub rejected: Option<Rejected>,
     pub stop: StopReason,
     /// The CLEAN target at the stop, distinct from the mask-building level.
+    /// It is that of the last cycle tried, taken back or not: the same residual
+    /// gives a repeat the same target.
     pub target_threshold: f64,
     pub f: f64,
     pub patch: usize,
@@ -1773,7 +1771,8 @@ pub struct Outcome {
     /// Gathered beam terms over all corrections.
     pub correction_terms: u64,
     pub work: Work,
-    /// Largest `|r_p(lazy) − r_p(brute force)|` (audit only).
+    /// Largest `|r_p(lazy) − r_p(brute force)|` (audit only), over the cycles
+    /// taken back too: it checks the arithmetic, not the model.
     pub audit_max_error: Option<f64>,
     pub level: Level,
 }
@@ -2279,7 +2278,7 @@ pub fn run_masked<M: Measurement>(
     let mut attempts = 0;
     let stop = loop {
         let mut auto_stop = None;
-        let index = carried.whole + 1;
+        let index = cycles.len() + 1;
         let before = s
             .repeat_lost
             .then(|| (carried.clone(), steps.len(), taus.len()));
@@ -2693,7 +2692,6 @@ pub fn run_masked<M: Measurement>(
             continue;
         }
         cycles.push(cycle);
-        carried.whole += usize::from(!capped);
         residual = next;
         q = q_next;
         if let Some(reason) = auto_stop {
@@ -4326,6 +4324,8 @@ mod tests {
         Plain,
         Joined,
         Multiscale,
+        /// Two channels.
+        JoinedMultiscale,
     }
 
     /// Run one of the loops on a measurement that lies.
@@ -4338,11 +4338,12 @@ mod tests {
     ) -> (Outcome, Option<mask::AutoState>) {
         let n = m.side();
         let beam = Beam::from_double(n, &m.psf_image(2 * n).unwrap(), 16).unwrap();
-        let liar = Liar {
+        let new_liar = || Liar {
             m,
             lies,
             calls: 0.into(),
         };
+        let (liar, second) = (new_liar(), new_liar());
         let masking = mask::Masking {
             auto,
             ..Default::default()
@@ -4356,25 +4357,36 @@ mod tests {
                         .unwrap();
                 (j.integrated, j.auto)
             }
-            Loop::Multiscale => {
+            Loop::Multiscale | Loop::JoinedMultiscale => {
                 let ms = multiscale::MultiscaleSettings {
                     scales: vec![0.0],
                     ..Default::default()
                 };
                 let psf = m.psf_image(n).unwrap();
-                let one = [(&liar, &beam, &psf[..])];
+                let both = [(&liar, &beam, &psf[..]), (&second, &beam, &psf[..])];
+                let channels = 1 + usize::from(which == Loop::JoinedMultiscale);
                 let j = multiscale::run_multiscale_masked(
-                    &one,
-                    &[1.0],
+                    &both[..channels],
+                    &vec![1.0; channels],
                     None,
                     settings,
                     &ms,
                     1.0,
                     Some(&masking),
                 )
-                .unwrap()
-                .joined;
-                (j.integrated, j.auto)
+                .unwrap();
+                // The report's gain is that of the last cycle kept: doubled
+                // inside the mask.
+                let auto = j.joined.auto;
+                let deep = auto.as_ref().and_then(|a| a.cycles.last());
+                let twice = if deep.is_some_and(|c| c.phase2) {
+                    2.0
+                } else {
+                    1.0
+                };
+                let gain = (twice * settings.gain).min(1.0);
+                assert_eq!(j.scales[0].gain, gain / j.scales[0].psf_peak);
+                (j.joined.integrated, auto)
             }
         }
     }
@@ -4520,11 +4532,73 @@ mod tests {
             let (o, state) = run_lied_to(which, &m, &[2], &settings, Some(auto));
             assert_eq!(o.stop, StopReason::Threshold, "{which:?}");
             assert!(o.cycles.len() > 2, "{which:?}");
-            assert_eq!(state.unwrap().cycles.last().unwrap().index, 2);
+            assert!(state.unwrap().complete <= 1);
             settings.max_major = 2;
             let (o, state) = run_lied_to(which, &m, &[2], &settings, Some(auto));
             assert_eq!(o.stop, StopReason::MajorCycles, "{which:?}");
             assert_eq!((o.cycles.len(), state.unwrap().cycles.len()), (1, 1));
+        }
+    }
+
+    /// What counts against `-auto-mask-nmiter` ([`mask::AutoState::complete`]),
+    /// in every loop: with a budget of one, the run ends with the first
+    /// complete cycle inside the mask.
+    #[test]
+    fn a_table_of_complete_mask_cycles() {
+        let (m, _, _, _) = strong_w_field(&sixteen_sources());
+        for (what, gain, rule, single, lies) in [
+            ("complete", 0.1, 0.7, true, &[][..]),
+            ("depth", 0.1, 0.7, true, &[2]),
+            ("components", 0.45, 0.7, true, &[2]),
+            ("both limits", 0.3, 0.7, true, &[2]),
+            ("continued loop", 0.8, 0.93, false, &[1]),
+        ] {
+            for (which, subminor_set) in [
+                (Loop::Plain, false),
+                (Loop::Plain, true),
+                (Loop::Joined, false),
+                (Loop::Joined, true),
+                (Loop::Multiscale, false),
+                (Loop::JoinedMultiscale, false),
+            ] {
+                let settings = Settings {
+                    gain,
+                    threshold: 1e-3,
+                    cycle_stop: CycleStop::PeakFraction(rule),
+                    subminor_set,
+                    repeat_lost: true,
+                    ..Settings::default()
+                };
+                let auto = mask::AutoMask {
+                    sigma: None,
+                    absolute: Some(0.6),
+                    nmiter: 1,
+                    single,
+                };
+                let (o, state) = run_lied_to(which, &m, lies, &settings, Some(auto));
+                let state = state.unwrap();
+                let what = format!("{what}: {which:?} {subminor_set}");
+                assert_eq!(state.finishing, Some(1), "{what}");
+                assert_eq!(o.stop, StopReason::CycleBudget, "{what}");
+                assert_eq!(state.complete, 1, "{what}");
+                // The peak that the ordinary rule cleans a cycle to: only the
+                // last one got there, but for what the beam gets wrong.
+                let goal = |c: &Cycle| (1.0 - rule) * c.peak_start;
+                let cut = &o.cycles[1..o.cycles.len() - 1];
+                assert_eq!(cut.is_empty(), !lies.contains(&2), "{what}");
+                for (k, c) in cut.iter().enumerate() {
+                    assert!(o.cycles[k + 2].peak_start > goal(c), "{what}: {k}");
+                }
+                let inside: Vec<bool> = o.model.iter().map(|&v| v != 0.0).collect();
+                let left = mask::masked_peak(&o.residual, Some(&inside)).unwrap().1;
+                let last = o.cycles.last().unwrap();
+                assert!(left.abs() < 1.25 * goal(last), "{what}: {left}");
+                let bad = &o.rejected.as_ref().unwrap().cycles;
+                if let (Some(bad), Some(first)) = (bad.first(), cut.first()) {
+                    let limited = first.components == bad.components / 2;
+                    assert_eq!(limited, !what.starts_with("depth"), "{what}");
+                }
+            }
         }
     }
 

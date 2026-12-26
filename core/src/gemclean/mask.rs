@@ -398,8 +398,9 @@ pub struct StageEnd {
     pub stop: Option<StopReason>,
     pub start_peak: f64,
     pub end_peak: f64,
-    /// Cut short by `-repeat-lost-cycles` or run away: not a whole iteration,
-    /// so it neither counts against `nmiter` nor continues in the mask.
+    /// A limit of `-repeat-lost-cycles` ended the loop (or it ran away) while
+    /// the ordinary stopping rules were unmet. Such a cycle is not complete
+    /// ([`AutoState::complete`]) and does not continue in the mask.
     pub cut: bool,
 }
 
@@ -455,6 +456,16 @@ pub struct AutoState {
     pub finished: bool,
     /// The 1-based major iteration that finished the mask.
     pub finishing: Option<usize>,
+    /// The complete cycles inside the mask so far: what `nmiter` limits.
+    ///
+    /// A cycle is complete when it began inside the finished mask and an
+    /// ordinary rule ended it: peak fraction, threshold, or the run's budget
+    /// of components or loops. That holds too when a limit of
+    /// `-repeat-lost-cycles` was met at the same step. Not complete are a
+    /// cycle that only such a limit ended ([`StageEnd::cut`]), a cycle that
+    /// was taken back, and the cycle that finished the mask, whether its
+    /// continued loop was cut or not.
+    pub complete: usize,
     /// The threshold radler's algorithm holds (`SetThreshold` persists).
     pub threshold: f64,
     pub(super) final_threshold: f64,
@@ -485,6 +496,7 @@ impl AutoState {
             mgain,
             finished: false,
             finishing: None,
+            complete: 0,
             threshold: abs_threshold,
             final_threshold: abs_threshold,
             sigma: 0.0,
@@ -538,6 +550,7 @@ impl AutoState {
         more_majors: bool,
         more_components: bool,
     ) -> (Option<StopReason>, Option<Continuation>) {
+        self.complete += usize::from(self.finished && !end.cut);
         let finished_now = end.stop.is_some() && !self.finished;
         if finished_now {
             self.finished = true;
@@ -551,7 +564,7 @@ impl AutoState {
             Some(StopReason::Components)
         } else if !more_majors {
             Some(StopReason::MajorCycles)
-        } else if !end.cut && self.finishing.is_some_and(|i| index - i >= self.cfg.nmiter) {
+        } else if self.finished && self.complete >= self.cfg.nmiter {
             Some(StopReason::CycleBudget)
         } else {
             None

@@ -874,7 +874,7 @@ fn joined<M: Measurement>(
     let mut attempts = 0;
     let stop = loop {
         let mut auto_stop = None;
-        let index = carried.whole + 1;
+        let index = cycles.len() + 1;
         let before = s
             .repeat_lost
             .then(|| (carried.clone(), steps.len(), taus.len()));
@@ -1261,7 +1261,6 @@ fn joined<M: Measurement>(
             continue;
         }
         cycles.push(cycle);
-        carried.whole += usize::from(!capped);
         residual_int = next_int;
         q = q_next;
         if let Some(reason) = auto_stop {
