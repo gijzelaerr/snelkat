@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""#678, section 4 as amended, steps 1-3. See README.md before running."""
+"""#678, section 4 with amendments 1-4, steps 1-3. See README.md before running."""
 
 import argparse
 import json
@@ -10,6 +10,8 @@ import shlex
 import shutil
 import subprocess
 import sys
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path, PurePosixPath
 
 RESULTS = Path(__file__).resolve().parents[2]
@@ -26,11 +28,17 @@ PIXEL = {"uhf": 4, "l": 3}
 NORMAL = ["-no-fast-subminor", "-auto-mask-nmiter", "2"]
 ARMS = {
     "reference": ["-no-fast-subminor", "-mgain", "0.3", "-nmiter", "200"],
+    # Only for a cut whose reference has a cycle over its limit (amendment 4).
+    "reference-2": ["-no-fast-subminor", "-mgain", "0.15", "-nmiter", "200"],
     "default": ["-no-fast-subminor"],
     "fast": ["-fast-subminor", "-mgain", "0.95"],
     "mask": ["-mgain", "0.9", "-auto-mask", "5", "-no-fast-subminor"],
     "masked-fast": ["-mgain", "0.9", "-auto-mask", "5"],
 }
+REFERENCES = ["reference", "reference-2"]
+OFF = [arm for arm in ARMS if arm not in REFERENCES]
+LANES, THREADS = 4, 4  # images at once, threads of each (amendment 4)
+RECEIPTS = threading.Lock()
 TIMES = (1, 3, 5)
 CHANNELS = (1, 3, 5, 7)
 CUTS = [f"t{t}-c{c}" for t in TIMES for c in CHANNELS]
@@ -64,42 +72,43 @@ def normal_config(band):
 
 
 def choose_times(times, scans, intervals, track):
-    """First start strictly after each mark, independently of MS row order."""
+    """The first integration that begins at or after each mark (amendment 4).
+
+    A mark inside a scan cuts into it, one in a gap takes the next scan. The
+    two minutes of the second time must lie within one scan.
+    """
     import numpy as np
 
     half = intervals / 2 if track == "edges" else 0
-    start = times - half
-    lo, hi = float(start.min()), float((times + half).max())
-    ids, index = np.unique(scans, return_inverse=True)
-    first = np.full(len(ids), np.inf)
-    np.minimum.at(first, index, start)
+    start, end = times - half, times + half
+    lo, hi = float(start.min()), float(end.max())
     choices = {}
-    missing = []
     for t in TIMES:
         mark = lo + (hi - lo) * t / 6
-        later = first[first > mark]
-        if not later.size:
-            missing.append(f"{t}/6")
-            continue
-        (scan,) = ids[first == later.min()]
-        selected = scans == scan
-        begin = start[selected].min()
-        selected &= start < begin + 120 if t == 3 else start == begin
+        later = start >= mark
+        require(later.any(), f"no integration begins after {t}/6 of the track")
+        begin = float(start[later].min())
+        selected = start == begin
+        scan = np.unique(scans[selected])
+        require(scan.size == 1, f"{t}/6: one integration in scans {scan.tolist()}")
+        if t == 3:
+            in_scan = scans == scan[0]
+            require(
+                end[in_scan].max() >= begin + 120,
+                f"{t}/6: scan {scan[0]} ends within two minutes of the mark",
+            )
+            selected = in_scan & (start >= begin) & (start < begin + 120)
         choices[t] = (
             np.flatnonzero(selected),
             {
-                "scan": int(scan),
+                "scan": int(scan[0]),
                 "mark_s": mark,
-                "start_s": float(begin),
+                "start_s": begin,
                 "last_time_s": float(times[selected].max()),
                 "rows": int(selected.sum()),
                 "integrations": int(np.unique(times[selected]).size),
             },
         )
-    require(
-        not missing,
-        f"no scan starts after {', '.join(missing)} of track, scans {ids.tolist()}",
-    )
     return choices
 
 
@@ -140,6 +149,20 @@ def choose_channels(freq, width, bad, total, grid, tie):
             "tied": nearest.tolist(),
         }
     return choices
+
+
+def flag_held_out(ms):
+    """The held-out channels of both recorded arms, by the script that they used."""
+    from snel import core_ms
+
+    sys.path.insert(0, str(RESULTS / "selfcal-caracal-65"))
+    import prep
+
+    with core_ms.open_table(ms / "SPECTRAL_WINDOW") as spw:
+        (nchan,) = spw.getcol("NUM_CHAN").tolist()
+    mask = prep.held_out(nchan)
+    prep.flag_channels(ms, mask)
+    return {"channels": nchan, "held_out": int(mask.sum())}
 
 
 def time_windows(table, track):
@@ -399,7 +422,8 @@ def show(cmd):
 def timed(root, directory, cmd, band, arm, dry, cut=None):
     timing = directory / "time.txt"
     command = list(map(str, ["/usr/bin/time", "-v", "-o", timing, *cmd]))
-    show(command)
+    with RECEIPTS:
+        show(command)
     if dry:
         return
     row = {
@@ -436,14 +460,14 @@ def timed(root, directory, cmd, band, arm, dry, cut=None):
             report = read(Path(row["report"]))
             row.update(metrics(report["run"]), nmiter=report["settings"]["nmiter"])
             require(
-                row["nmiter"] == (200 if arm == "reference" else 20),
+                row["nmiter"] == (200 if arm in REFERENCES else 20),
                 f"{directory}: wrong major-cycle budget",
             )
     except Exception as exc:
         row["error"] = str(exc)
         raise
     finally:
-        with (root / "runs.jsonl").open("a") as stream:
+        with RECEIPTS, (root / "runs.jsonl").open("a") as stream:
             print(json.dumps(row, allow_nan=False), file=stream)
 
 
@@ -456,8 +480,6 @@ def selfcal(root, band, options):
     if not dry:
         from snel import core_ms
 
-        other = root / ("uhf" if band == "l" else "l") / "run.ms"
-        require(not other.exists(), f"{other} still present")
         directory.mkdir()
         save(cfg, normal_config(band))  # JSON is valid YAML
     else:
@@ -473,6 +495,9 @@ def selfcal(root, band, options):
     if not dry:
         with core_ms.open_table(large) as table:
             time_windows(table, options.track)  # fail before selfcal if B is impossible
+        save(directory / "held-out.json", flag_held_out(large))
+    else:
+        print(f"# flag the held-out channels (c mod 8 in 3-6) of {large}")
     timed(
         root,
         directory,
@@ -492,22 +517,24 @@ def selfcal(root, band, options):
         save(directory / "copy.json", identity(large))
 
 
-def b_off(root, band, dry):
+def b_images(root, band, arms, cuts, dry):
+    """LANES images at once: B is judged on their pixels and reports, not their time."""
     directory = root / band
     if not dry:
         check_cuts(directory)
     pixel = PIXEL[band]
     side = str(7200 // pixel)
-    for name in CUTS:
+    jobs = []
+    for name in cuts:
         ms = f"<{band}-{name}>" if dry else directory / "cuts" / f"{name}.ms"
-        for arm, flags in ARMS.items():
+        for arm in arms:
             out = directory / "b" / name / arm
-            if not dry:
-                out.mkdir(parents=True)
             cmd = [
                 root / "venv-RL/bin/gemclean",
                 "-name",
                 out / "image",
+                "-j",
+                str(THREADS),
                 "-data-column",
                 "CORRECTED_DATA",
                 "-no-update-model-required",
@@ -523,10 +550,64 @@ def b_off(root, band, dry):
                 "3",
                 "-niter",
                 "60000",
-                *flags,
+                *ARMS[arm],
                 ms,
             ]
-            timed(root, out, cmd, band, arm, dry, name)
+            jobs.append((out, cmd, arm, name))
+
+    def run(job):
+        out, cmd, arm, name = job
+        if not dry:
+            out.mkdir(parents=True)
+        timed(root, out, cmd, band, arm, dry, name)
+
+    with ThreadPoolExecutor(1 if dry else LANES) as pool:
+        futures = [pool.submit(run, job) for job in jobs]
+        try:
+            for future in futures:
+                future.result()
+        except BaseException:
+            pool.shutdown(cancel_futures=True)
+            raise
+
+
+def b_ref(root, band, options):
+    b_images(root, band, ["reference"], CUTS, options.dry_run)
+    if options.dry_run:
+        print("# reference-2 only for the cuts whose reference is over its limit")
+        cuts = CUTS
+    else:
+        rows = load_rows(root)
+        cuts = [
+            cut
+            for cut in CUTS
+            if rows[band, cut, "reference"]["major_cycles_over_lost_share"]
+        ]
+    b_images(root, band, ["reference-2"], cuts, options.dry_run)
+
+
+def b_off(root, band, options):
+    """The off arms of the cuts that count, unless B can no longer be tested."""
+    if options.dry_run:
+        print("# only the cuts that their reference keeps, none if B is not testable")
+        b_images(root, band, OFF, CUTS, True)
+        return
+    rows, references, errors = load_images(root, options)
+    require(not errors, f"unreadable references: {errors}")
+    kept = {b: [] for b in INPUT}
+    for b in INPUT:
+        for cut in CUTS:
+            ref = reference_row(rows, b, cut)
+            if ref and not drop_reasons(ref, references[f"{b}/{cut}"]):
+                kept[b].append(cut)
+    # UHF comes first: L can still add twelve cuts to it, never the other way round.
+    total = sum(map(len, kept.values()))
+    if len(kept[band]) < 4 or (band == "l" and total < 12):
+        counts = {b: len(cuts) for b, cuts in kept.items()}
+        save(root / "stopped.json", {"after": f"{band} references", "kept": counts})
+        print(f"B is not tested: {counts} cuts kept. No off arm of {band} is run.")
+        return
+    b_images(root, band, OFF, kept[band], False)
 
 
 def reference_stats(restored, residual, rms, connectivity):
@@ -565,6 +646,27 @@ def reference_stats(restored, residual, rms, connectivity):
     return {"islands": islands, "residual_rms": sigma}
 
 
+def reference_row(rows, band, cut):
+    """The second reference where the first is over its limit, else the first."""
+    first = rows.get((band, cut, "reference"))
+    if good(first) and first["major_cycles_over_lost_share"]:
+        return rows.get((band, cut, "reference-2"))
+    return first
+
+
+def drop_reasons(ref, stats):
+    reasons = []
+    if ref.get("major_cycles_over_lost_share"):
+        reasons.append("reference over limit")
+    if stats["islands"] < 5:
+        reasons.append("fewer than five islands")
+    return reasons
+
+
+def good(row):
+    return bool(row) and row["rc"] == 0 and "error" not in row
+
+
 def decide(rows, references):
     """A failed/missing image cannot silently reduce the denominator."""
     kept = dict.fromkeys(INPUT, 0)
@@ -572,32 +674,21 @@ def decide(rows, references):
     for band in INPUT:
         for cut in CUTS:
             name = f"{band}/{cut}"
-            images = [rows.get((band, cut, arm)) for arm in ARMS]
-            for arm, row in zip(ARMS, images):
-                if not row or row["rc"] != 0 or "error" in row:
-                    invalid.append(f"{name}/{arm}")
-            ref = images[0]
-            reasons = []
-            if ref and ref.get("major_cycles_over_lost_share"):
-                reasons.append("reference over limit")
-            if name not in references:
-                invalid.append(f"{name}/reference FITS")
-            elif references[name]["islands"] < 5:
-                reasons.append("fewer than five islands")
-            if reasons:
+            ref = reference_row(rows, band, cut)
+            if not good(ref) or name not in references:
+                invalid.append(f"{name}/reference")
+                continue
+            reasons = drop_reasons(ref, references[name])
+            if reasons:  # its off arms are not run
                 dropped[name] = reasons
                 continue
-            if name not in references or not ref or ref["rc"] != 0 or "error" in ref:
-                continue
             kept[band] += 1
-            for row in images[1:]:
-                if (
-                    row
-                    and row["rc"] == 0
-                    and "error" not in row
-                    and row["major_cycles_over_lost_share"]
-                ):
-                    hits.append(f"{name}/{row['arm']}")
+            for arm in OFF:
+                row = rows.get((band, cut, arm))
+                if not good(row):
+                    invalid.append(f"{name}/{arm}")
+                elif row["major_cycles_over_lost_share"]:
+                    hits.append(f"{name}/{arm}")
     total = sum(kept.values())
     tested = not invalid and total >= 12 and min(kept.values()) >= 4 and len(hits) >= 3
     return {
@@ -612,43 +703,57 @@ def decide(rows, references):
     }
 
 
-def count(root, options):
-    from astropy.io import fits
-
-    rows, references, errors = {}, {}, {}
+def load_rows(root):
+    rows = {}
     for line in (root / "runs.jsonl").read_text().splitlines():
         row = json.loads(line)
         if row["arm"] == "selfcal":
             continue
-        band, cut, arm = row["band"], row["cut"], row["arm"]
-        key = (band, cut, arm)
+        band, cut, arm = key = (row["band"], row["cut"], row["arm"])
         require(
             band in INPUT and cut in CUTS and arm in ARMS and key not in rows,
             f"unknown or duplicate image {key}",
         )
         rows[key] = row
-        if arm == "reference" and row["rc"] == 0 and "error" not in row:
-            directory = root / band / "b" / cut / arm
-            try:
-                planes = [
-                    fits.getdata(
-                        directory / f"image-{kind}.fits", memmap=False
-                    ).squeeze()
-                    for kind in ("image", "residual")
-                ]
-                references[f"{band}/{cut}"] = reference_stats(
-                    *planes, options.rms, options.connectivity
-                )
-            except (OSError, ValueError) as exc:
-                errors[f"{band}/{cut}"] = str(exc)
+    return rows
+
+
+def load_images(root, options):
+    from astropy.io import fits
+
+    rows, references, errors = load_rows(root), {}, {}
+    for band, cut in {key[:2] for key in rows}:
+        ref = reference_row(rows, band, cut)
+        if not good(ref):
+            continue
+        directory = root / band / "b" / cut / ref["arm"]
+        try:
+            planes = [
+                fits.getdata(directory / f"image-{kind}.fits", memmap=False).squeeze()
+                for kind in ("image", "residual")
+            ]
+            references[f"{band}/{cut}"] = {
+                "arm": ref["arm"],
+                **reference_stats(*planes, options.rms, options.connectivity),
+            }
+        except (OSError, ValueError) as exc:
+            errors[f"{band}/{cut}"] = str(exc)
+    return rows, references, errors
+
+
+def count(root, options):
+    rows, references, errors = load_images(root, options)
     result = decide(rows, references)
     result.update(rms=options.rms, connectivity=options.connectivity, errors=errors)
+    stopped = root / "stopped.json"
+    if stopped.exists():
+        result["stopped"] = read(stopped)
     save(root / "count.json", result)
     print(json.dumps(result, indent=2))
 
 
-def check_quota(text):
-    """quota -s -w (one line per filesystem). Fail closed on unreadable usage."""
+def quota_used(text):
+    """The fullest filesystem in GiB, from quota -s -w (one line per filesystem). Fail closed on unreadable usage."""
     usages = []
     for line in text.splitlines():
         fields = line.split()
@@ -658,9 +763,27 @@ def check_quota(text):
         require(match, f"cannot parse quota: {line}")
         value, unit = match.groups()
         usages.append(float(value) * 1024 ** ("KMGTPE".index(unit or "K") - 2))
-    require(
-        usages and max(usages) <= 9500, f"quota unavailable or over 9500 G: {usages}"
-    )
+    require(usages, "quota unavailable")
+    return max(usages)
+
+
+def check_quota(text):
+    used = quota_used(text)
+    require(used <= 9500, f"quota over 9500 G: {used}")
+
+
+def make_room(root, band):
+    """Keep the calibrated MS for step 4 only where L's 250 GB still fit beside it."""
+    if not (root / "stopped.json").exists():
+        text = subprocess.run(
+            ["quota", "-s", "-w"], check=True, capture_output=True, text=True
+        ).stdout
+        used = quota_used(text)
+        if used <= 9200:
+            check_cuts(root / band)
+            print(f"{root / band / 'run.ms'} kept for step 4, quota at {used:.0f} G")
+            return
+    delete_large(root / band)
 
 
 RULES = {
@@ -686,12 +809,13 @@ def main():
         "selfcal-l",
         "cuts",
         "delete-large",
+        "b-ref",
         "b-off",
         "count",
     ):
         sub = actions.add_parser(command)
         sub.add_argument("--dry-run", action="store_true", default=argparse.SUPPRESS)
-        if command in ("cuts", "delete-large", "b-off"):
+        if command in ("cuts", "delete-large", "b-ref", "b-off"):
             sub.add_argument("band", type=str.lower, choices=INPUT)
     args = parser.parse_args()
     if args.dry_run:
@@ -713,6 +837,7 @@ def main():
         )
         needed = {
             "cuts": ("track", "flag", "scope", "grid", "tie"),
+            "b-off": ("rms", "connectivity"),
             "count": ("rms", "connectivity"),
             "selfcal-uhf": ("track",),
             "selfcal-l": ("track",),
@@ -723,13 +848,18 @@ def main():
     if args.action.startswith("selfcal-"):
         selfcal(root, args.action.split("-")[1], args)
     elif args.action == "b-off":
-        b_off(root, args.band, args.dry_run)
+        b_off(root, args.band, args)
+    elif args.action == "b-ref":
+        b_ref(root, args.band, args)
     elif args.dry_run:
         if args.action == "cuts":
             for cut in CUTS:
                 print(f"# <{args.band}-large> -> <{args.band}-{cut}>")
         elif args.action == "delete-large":
-            print(f"# delete <{args.band}-large> after checking all 12 cuts")
+            print(
+                f"# delete <{args.band}-large> after checking all 12 cuts, "
+                "or keep it for step 4 with the quota at 9200 G or less"
+            )
         else:
             print("# count -> count.json")
     elif args.action == "count":
@@ -737,7 +867,7 @@ def main():
     elif args.action == "cuts":
         make_cuts(root / args.band, args)
     else:
-        delete_large(root / args.band)
+        make_room(root, args.band)
 
 
 if __name__ == "__main__":
