@@ -13,6 +13,7 @@ use crate::clean_certified::Complex;
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
 /// Bytes moved per read or write call.
@@ -169,8 +170,8 @@ pub struct TempFile {
     /// Handles for reads at an offset ([`TempFile::read_at_into`]), opened
     /// when first used, one per thread of the pool up to their number.
     readers: Vec<OnceLock<File>>,
-    /// The job's folder it is in, which goes after it.
-    folder: Option<Arc<Folder>>,
+    /// The job's claim on its name, which goes after it.
+    claim: Option<Arc<Claim>>,
 }
 
 /// Handles of [`TempFile::read_at_into`]: threads beyond share them.
@@ -216,15 +217,15 @@ impl TempFile {
             file: Mutex::new(Some(file)),
             written: Mutex::new(0),
             readers: (0..READERS).map(|_| OnceLock::new()).collect(),
-            folder: None,
+            claim: None,
         })
     }
 
-    /// [`TempFile::create`] in the job's own folder ([`Scratch::place`]).
+    /// [`TempFile::create`] under a name of the job's own ([`Scratch::place`]).
     pub fn create_in(scratch: &Scratch, path: &Path) -> Result<TempFile, String> {
-        let (path, folder) = scratch.place(path)?;
+        let (path, claim) = scratch.place(path)?;
         let mut file = TempFile::create(path)?;
-        file.folder = Some(folder);
+        file.claim = Some(claim);
         Ok(file)
     }
 
@@ -426,74 +427,113 @@ impl Drop for TempFile {
     }
 }
 
-/// A folder no other job has, removed (empty by then) with its last file.
-pub struct Folder(PathBuf);
+/// The names `snel-<n>-*` of one directory, held by the one job that made
+/// `snel-<n>.lock` there. The lock goes with the job's last file.
+pub struct Claim {
+    dir: PathBuf,
+    n: u64,
+    /// Names given so far.
+    given: AtomicUsize,
+}
 
-impl Folder {
-    /// Make `<parent>/gemclean-<pid>`, with a number when that one is taken.
-    /// The process id alone does not tell two jobs apart (two hosts or
-    /// containers can share `-temp-dir`, and a killed job leaves its folder),
-    /// so the file system decides: making a folder that exists fails.
-    fn claim(parent: &Path) -> Result<Folder, String> {
-        let pid = std::process::id();
-        let mut path = parent.join(format!("gemclean-{pid}"));
-        let mut n = 0u64;
+impl Claim {
+    /// Take the first free number. The file system decides: making a new
+    /// file fails where it exists. A process id would not tell two jobs apart
+    /// (two hosts or containers can share `-temp-dir`), and a killed job
+    /// leaves its lock and files, whose number is then not used again.
+    fn new(dir: &Path, name: &str) -> Result<Claim, String> {
+        let mut claim = Claim {
+            dir: dir.to_path_buf(),
+            n: 0,
+            given: AtomicUsize::new(0),
+        };
         loop {
-            match std::fs::create_dir(&path) {
-                Ok(()) => return Ok(Folder(path)),
-                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
-                    n += 1;
-                    path = parent.join(format!("gemclean-{pid}-{n}"));
+            let path = claim.lock();
+            let made = std::fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&path);
+            match made {
+                Ok(mut file) => {
+                    // For the person who finds the files of a killed job;
+                    // nothing reads it.
+                    let _ = writeln!(
+                        file,
+                        "gemclean -name {name}, process {}",
+                        std::process::id()
+                    );
+                    return Ok(claim);
                 }
-                Err(e) => return Err(format!("{}: {e}", path.display())),
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => claim.n += 1,
+                Err(e) => {
+                    // Not this job's: dropping the claim would remove it.
+                    std::mem::forget(claim);
+                    return Err(format!("{}: {e}", path.display()));
+                }
             }
         }
     }
+
+    fn lock(&self) -> PathBuf {
+        self.dir.join(format!("snel-{}.lock", self.n))
+    }
 }
 
-impl Drop for Folder {
+impl Drop for Claim {
     fn drop(&mut self) {
-        if let Err(e) = std::fs::remove_dir(&self.0)
+        let path = self.lock();
+        if let Err(e) = std::fs::remove_file(&path)
             && e.kind() != std::io::ErrorKind::NotFound
         {
-            eprintln!(
-                "warning: gemclean could not remove its temporary folder {}: {e}",
-                self.0.display()
-            );
+            eprintln!("warning: gemclean could not remove {}: {e}", path.display());
         }
     }
 }
 
-/// The folders of one job's temporary files (issue #735): one in each
-/// directory it keeps such files in, made when first needed. The files keep
-/// their names inside it, so jobs with the same names share none.
-#[derive(Default)]
-pub struct Scratch(Mutex<Vec<(PathBuf, Arc<Folder>)>>);
+/// The temporary file names of one job (issue #735): a [`Claim`] in each
+/// directory it keeps such files in, made when first needed. Only files are
+/// made, in the directory itself, so any directory that takes the files
+/// will do; and the names are short, so a `-name` that fits still does.
+pub struct Scratch {
+    name: String,
+    claims: Mutex<Vec<Arc<Claim>>>,
+}
 
 impl Scratch {
-    /// `path` moved into this job's folder beside it, and that folder, which
-    /// stays while the file's owner holds it.
-    pub fn place(&self, path: &Path) -> Result<(PathBuf, Arc<Folder>), String> {
-        let parent = path.parent().unwrap_or(Path::new(""));
-        let name = path
-            .file_name()
-            .ok_or_else(|| format!("{}: not a file name", path.display()))?;
-        let mut folders = self.0.lock().expect("no panic while making a folder");
-        let folder = match folders.iter().find(|f| f.0 == parent) {
-            Some((_, folder)) => Arc::clone(folder),
+    /// For the run with this `-name`.
+    pub fn new(name: &str) -> Scratch {
+        Scratch {
+            name: name.into(),
+            claims: Mutex::default(),
+        }
+    }
+
+    /// A path of this job's own for the file `path`: in the same directory,
+    /// with the same extension. No other job uses it, nor the same path with
+    /// another extension, while this [`Scratch`] or the claim is held.
+    pub fn place(&self, path: &Path) -> Result<(PathBuf, Arc<Claim>), String> {
+        let dir = path.parent().unwrap_or(Path::new(""));
+        let mut claims = self.claims.lock().expect("no panic while claiming");
+        let claim = match claims.iter().find(|c| c.dir == dir) {
+            Some(claim) => Arc::clone(claim),
             None => {
-                let folder = Arc::new(Folder::claim(parent)?);
-                folders.push((parent.to_path_buf(), Arc::clone(&folder)));
-                folder
+                let claim = Arc::new(Claim::new(dir, &self.name)?);
+                claims.push(Arc::clone(&claim));
+                claim
             }
         };
-        Ok((folder.0.join(name), folder))
+        let k = claim.given.fetch_add(1, Ordering::Relaxed);
+        let mut own = dir.join(format!("snel-{}-{k}", claim.n));
+        if let Some(extension) = path.extension() {
+            own.set_extension(extension);
+        }
+        Ok((own, claim))
     }
 }
 
 /// The path of a temporary file `<dir>/<stem of name>-<what>-<pid>.tmp`:
-/// `dir` is `-temp-dir`, else the directory of `-name`. A run's own files go
-/// in its folder there ([`Scratch::place`]).
+/// `dir` is `-temp-dir`, else the directory of `-name`. A run takes the
+/// directory and extension, and a name of its own ([`Scratch::place`]).
 pub fn temp_path(temp_dir: Option<&Path>, name: &str, what: &str) -> PathBuf {
     let name = Path::new(name);
     let stem = name
@@ -515,35 +555,126 @@ pub fn temp_path(temp_dir: Option<&Path>, name: &str, what: &str) -> PathBuf {
 mod tests {
     use super::*;
 
+    fn names(dir: &Path) -> Vec<String> {
+        let mut names: Vec<String> = std::fs::read_dir(dir)
+            .unwrap()
+            .map(|e| e.unwrap())
+            .inspect(|e| assert!(e.file_type().unwrap().is_file(), "{e:?}"))
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .collect();
+        names.sort();
+        names
+    }
+
     /// Two jobs with the same names in one directory (this process stands for
     /// both, so even the process id is the same) share no file, and each
-    /// removes only its own (issue #735).
+    /// removes only its own (issue #735). Neither makes a folder.
     #[test]
-    fn two_jobs_have_their_own_folders() {
+    fn two_jobs_have_their_own_names() {
         let dir = std::env::temp_dir().join(format!("snel-scratch-own-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
+        // What a killed job left: its number stays taken.
+        std::fs::write(dir.join("snel-0.lock"), b"").unwrap();
+        std::fs::write(dir.join("snel-0-0.spill"), b"left").unwrap();
         let wanted = dir.join("img-dirty-0.spill");
-        let (a, b) = (Scratch::default(), Scratch::default());
+        let (a, b) = (Scratch::new("a/img"), Scratch::new("b/img"));
         let first = TempFile::create_in(&a, &wanted).unwrap();
-        let other = TempFile::create_in(&a, &dir.join("img-read.tmp")).unwrap();
+        let other = TempFile::create_in(&a, &dir.join("img-read-7.tmp")).unwrap();
         let second = TempFile::create_in(&b, &wanted).unwrap();
-        assert_eq!(first.path().file_name(), wanted.file_name());
-        assert_eq!(first.path().parent(), other.path().parent());
-        assert_eq!(first.path().parent().unwrap().parent(), Some(dir.as_path()));
-        assert_ne!(first.path(), second.path());
+        let left = ["snel-0-0.spill", "snel-0.lock"];
+        assert_eq!(
+            names(&dir),
+            [
+                left[0],
+                left[1],
+                "snel-1-0.spill",
+                "snel-1-1.tmp",
+                "snel-1.lock",
+                "snel-2-0.spill",
+                "snel-2.lock"
+            ]
+        );
+        let whose = std::fs::read_to_string(dir.join("snel-2.lock")).unwrap();
+        assert!(whose.contains("-name b/img, process "), "{whose}");
         second.append_f32(&[1.0, 2.0]).unwrap();
-        let gone = first.path().parent().unwrap().to_path_buf();
-        // The folder goes with the last of its files, whatever goes first.
+        // The lock goes with the last of its files, whatever goes first.
         drop(a);
         drop(first);
-        assert!(gone.is_dir());
+        assert!(dir.join("snel-1.lock").exists());
         drop(other);
-        assert!(!gone.exists());
+        assert!(!dir.join("snel-1.lock").exists());
         assert_eq!(second.read_f32(0, 2).unwrap(), [1.0, 2.0]);
         drop(second);
         drop(b);
-        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0);
-        std::fs::remove_dir(&dir).unwrap();
+        assert_eq!(names(&dir), left);
+        assert_eq!(std::fs::read(dir.join(left[0])).unwrap(), b"left");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Many jobs that start at once in one directory get a number each.
+    #[test]
+    fn jobs_that_start_together_get_a_number_each() {
+        let dir = std::env::temp_dir().join(format!("snel-scratch-race-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let start = std::sync::Barrier::new(16);
+        let mut paths: Vec<PathBuf> = std::thread::scope(|s| {
+            let jobs: Vec<_> = (0..16)
+                .map(|_| {
+                    s.spawn(|| {
+                        let scratch = Scratch::new("img");
+                        start.wait();
+                        let path = scratch.place(&dir.join("img-dirty-0.spill")).unwrap().0;
+                        // Held until every job has its own.
+                        start.wait();
+                        path
+                    })
+                })
+                .collect();
+            jobs.into_iter().map(|j| j.join().unwrap()).collect()
+        });
+        paths.sort();
+        paths.dedup();
+        assert_eq!(paths.len(), 16);
+        assert!(names(&dir).is_empty());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// A directory that is not there is an error with its path, and nothing
+    /// is removed.
+    #[test]
+    fn a_missing_directory_is_an_error() {
+        let dir = std::env::temp_dir().join(format!("snel-scratch-none-{}", std::process::id()));
+        let e = Scratch::new("img")
+            .place(&dir.join("img.tmp"))
+            .err()
+            .unwrap();
+        assert!(e.contains("snel-scratch-none-"), "{e}");
+    }
+
+    /// A Windows directory in which files can be made but no folders.
+    #[cfg(windows)]
+    #[test]
+    fn a_directory_that_refuses_folders_will_do() {
+        let dir = std::env::temp_dir().join(format!("snel-scratch-ad-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let icacls = |change: &[&str]| {
+            let done = std::process::Command::new("icacls")
+                .arg(&dir)
+                .args(change)
+                .output()
+                .unwrap();
+            assert!(done.status.success(), "{done:?}");
+        };
+        // Everyone; AD on a directory is "create folders".
+        icacls(&["/deny", "*S-1-1-0:(AD)"]);
+        let refused = std::fs::create_dir(dir.join("sub")).is_err();
+        let made = TempFile::create_in(&Scratch::new("img"), &dir.join("img.tmp"))
+            .and_then(|f| f.append_f32(&[1.0]));
+        icacls(&["/remove:d", "*S-1-1-0"]);
+        assert!(refused, "the directory still takes folders");
+        assert!(made.is_ok(), "{made:?}");
+        assert!(names(&dir).is_empty());
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

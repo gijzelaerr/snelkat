@@ -41,7 +41,7 @@ use crate::gemclean::multiscale::{self, MultiscaleSettings};
 use crate::gemclean::narrow::{self, Image};
 use crate::gemclean::predict;
 use crate::gemclean::replay;
-use crate::gemclean::scratch::{self, Folder, Scratch, TempFile};
+use crate::gemclean::scratch::{self, Claim, Scratch, TempFile};
 use crate::gemclean::spectral::{self, PolynomialFit};
 use crate::gemclean::stale_bound::{BoundKind, StaleBound, StopBound};
 use crate::gemclean::stokes::{self, Pol};
@@ -145,11 +145,11 @@ const USAGE: &str = "usage: gemclean [options] <ms> [<ms> ...]
                             polarisation is read whole first. The files take 12 B per row, channel
                             and polarisation read plus 8 B per weighted visibility and polarisation
                             (about 28 GB for 115,000 rows of 4096 channels in IQUV); a killed run
-                            leaves them (a folder gemclean-<pid> with <name>-*.tmp, *.spill)
+                            leaves them (snel-<n>-*, and snel-<n>.lock, which names the run)
   -no-reorder               keep all of that in memory, also with -join-polarizations
   -temp-dir <dir>           where -reorder's files and the joined runs' dirty-image spill files
-                            (<name>-dirty-<n>.spill) go, in a folder gemclean-<pid> of the
-                            run's own (default: the directory of -name)
+                            go, as snel-<n>-*, with a number n of the run's own (default: the
+                            directory of -name)
   -beam-no-w                the 2n beam without the w-term (the major cycle keeps it)
   -beam-band                resyncs use the beam's spectrum only as far as the longest baseline and
                             the w-term reach; what is left out is logged
@@ -2246,8 +2246,8 @@ fn temp_warnings(args: &Args) -> Vec<String> {
 }
 
 /// The file a joined run's dirty images wait in (research/gemclean-memory.md):
-/// beside `-name`, or in `-temp-dir` when given (B-11), in the job's folder
-/// there ([`Scratch::place`]).
+/// beside `-name`, or in `-temp-dir` when given (B-11). The run takes its
+/// directory and a name of its own there ([`Scratch::place`]).
 fn spill_path(args: &Args, run: usize) -> PathBuf {
     let file = format!("{}-dirty-{run}.spill", args.name);
     match &args.temp_dir {
@@ -4921,8 +4921,8 @@ impl<T: Real + Send + Sync> PolBuild<T> {
 /// kept dirty images, also after an error).
 struct RemoveOnDrop {
     path: PathBuf,
-    /// The job's folder it is in, which goes after it.
-    _folder: Arc<Folder>,
+    /// The job's claim on its name, which goes after it.
+    _claim: Arc<Claim>,
 }
 
 impl Drop for RemoveOnDrop {
@@ -5090,10 +5090,10 @@ fn deconvolve_pols<T: Real + Send + Sync>(
             // pixels, as radler's (research/e2b-misses.md, arm A5).
             // The dirty images wait in a file beside the outputs
             // (research/gemclean-memory.md).
-            let (path, folder) = scratch.place(&spill_path(args, runs_json.len()))?;
+            let (path, claim) = scratch.place(&spill_path(args, runs_json.len()))?;
             let spill = RemoveOnDrop {
                 path,
-                _folder: folder,
+                _claim: claim,
             };
             let (mut integrated, auto, images) = if args.reorder {
                 let j = run_joined_spill_kept(
@@ -5421,8 +5421,8 @@ fn run_polarizations(
     // chunks into a temporary file per output channel, with the imaging-weight
     // grids filled from the same chunks; not with a channel selection.
     let reorder = args.reorder && !spectral_sel;
-    // The folders of this run's temporary files (issue #735).
-    let scratch = Scratch::default();
+    // The names of this run's temporary files (issue #735).
+    let scratch = Scratch::new(&args.name);
     let mut data: Vec<Option<input::StokesI>> = (0..npol).map(|_| None).collect();
     let mut widths = Vec::new();
     let mut t_read = 0.0;
@@ -6919,44 +6919,41 @@ mod tests {
         );
     }
 
-    /// The job's folder is where the files were before (issue #735), also for
-    /// a `-name` that ends in a separator, and the files keep their names, so
-    /// a name that fitted still does.
+    /// A run's files are in the directory they were in before (issue #735),
+    /// also for a `-name` that ends in a separator, and their names are no
+    /// longer than they were, so what fitted still does.
     #[test]
-    fn the_jobs_folder_is_where_its_files_were() {
+    fn the_runs_files_are_where_they_were() {
         let dir = std::env::temp_dir().join(format!("snel-spill-place-{}", std::process::id()));
         std::fs::create_dir_all(dir.join("out")).unwrap();
         std::fs::create_dir_all(dir.join("tmp")).unwrap();
-        let long = "n".repeat(232);
-        for (name, temp, parent, file) in [
-            ("out/img", false, "out", "img-dirty-0.spill".into()),
-            ("out/", false, "out", "-dirty-0.spill".into()),
-            ("out/", true, "tmp", "out-dirty-0.spill".into()),
-            ("out/img", true, "tmp", "img-dirty-0.spill".into()),
-            (
-                &format!("out/{long}"),
-                false,
-                "out",
-                format!("{long}-dirty-0.spill"),
-            ),
+        let long = format!("out/{}", "n".repeat(232));
+        for (name, temp, parent) in [
+            ("out/i", false, "out"),
+            ("out/", false, "out"),
+            ("out/", true, "tmp"),
+            ("out/i", true, "tmp"),
+            (&long, false, "out"),
         ] {
             let mut a = args_of("-size 64 64 -scale 2asec x.ms");
             a.name = format!("{}{}{name}", dir.display(), std::path::MAIN_SEPARATOR);
             a.temp_dir = temp.then(|| dir.join("tmp"));
-            let scratch = Scratch::default();
-            let (path, folder) = scratch.place(&spill_path(&a, 0)).unwrap();
-            assert_eq!(path.file_name().unwrap().to_str(), Some(&file[..]));
-            let own = path.parent().unwrap();
-            assert_eq!(own.parent(), Some(dir.join(parent).as_path()), "{name}");
-            // The spill and the longest file made from its name (a cycle's
-            // residuals) can be written: the long name leaves no room for more.
-            let residual = path.with_extension("residual-0.tmp");
-            assert!(residual.file_name().unwrap().len() <= 255);
-            for p in [&path, &residual] {
-                std::fs::write(p, b"x").unwrap_or_else(|e| panic!("{name}: {e}"));
-                std::fs::remove_file(p).unwrap();
+            let scratch = Scratch::new(&a.name);
+            let before = spill_path(&a, 0);
+            let (path, claim) = scratch.place(&before).unwrap();
+            assert_eq!(path.parent(), Some(dir.join(parent).as_path()), "{name}");
+            // The spill, and a cycle's residuals named after it.
+            for extension in ["spill", "residual-12.tmp"] {
+                let (new, old) = (
+                    path.with_extension(extension),
+                    before.with_extension(extension),
+                );
+                let length = |p: &Path| p.file_name().unwrap().len();
+                assert!(length(&new) <= length(&old), "{new:?}, {old:?}");
+                std::fs::write(&new, b"x").unwrap_or_else(|e| panic!("{name}: {e}"));
+                std::fs::remove_file(&new).unwrap();
             }
-            drop(folder);
+            drop(claim);
             drop(scratch);
             assert_eq!(std::fs::read_dir(dir.join(parent)).unwrap().count(), 0);
         }
