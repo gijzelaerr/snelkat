@@ -61,6 +61,7 @@ there was none to lower. The multiscale and single-image estimates describe loop
   fails. The run is compared bit for bit with one that keeps the maps: no mask, a FITS mask, the
   automatic mask, both, a stage that continues before the first component, and cycles taken back
   (`-repeat-lost-cycles`) with and without the automatic mask.
+- `tests/test_lost_cycles_joined_32.py`: the simulated case of section 4, with and without `-reorder`.
 - `resync_matches_separate_passes`: also the resync that keeps some pixels only.
 - `joined_clean_images_stay_under_the_frozen_bound`: 36.76 images on main, 29.48 now; the bound
   goes from 44 to 34.
@@ -111,5 +112,14 @@ of 80 % 2.879 GB (main 2.904). Images identical.
 | `-radler-residual` | same | same |
 | `-multiscale` | same | refused by gemclean |
 
-No data set was found on which `-repeat-lost-cycles` takes back a cycle of an auto-masked run; the
-unit test covers that with a measurement that lies.
+None of these data sets made `-repeat-lost-cycles` take back a cycle of an auto-masked run. A small
+simulation far from the phase centre does (`tests/test_lost_cycles_joined_32.py`: three polarised
+sources, 128², two output channels, `-mgain 0.95 -nmiter 100`). Run as a script it compares two
+builds. Main `bd71a813` against this change with #157's on top, with and without `-reorder`:
+
+| cycles taken back | Stokes I | IQUV |
+| --- | ---: | ---: |
+| no mask | 5 of 35 | 3 of 26 |
+| `-abs-auto-mask 0.1` | 8 of 98 | 7 of 63 |
+
+FITS files, masks (saved for Stokes I), kept and rejected cycles are the same in all eight pairs.
