@@ -844,8 +844,8 @@ options:
 
 ```text
 $ snel lightcurve -h
-usage: snel lightcurve [-h] [--position [NAME=]RA,DEC] [--positions CSV]
-                       --out OUT [--field FIELD] [--column COLUMN]
+usage: snel lightcurve [-h] [--position [NAME=]RA,DEC] [--positions CSV] --out
+                       OUT [--field FIELD] [--column COLUMN]
                        [--model-column MODEL_COLUMN] [--no-model]
                        [--allow-stale-model] [--interval-steps INTERVAL_STEPS]
                        [--size SIZE] [--scale SCALE] [--no-images] [--fits]
@@ -1059,7 +1059,7 @@ positional arguments:
 
 options:
   -h, --help            show this help message and exit
-  -o, --out OUT         the cube (default <name>-<kind>-cube.fits)
+  -o OUT, --out OUT     the cube (default <name>-<kind>-cube.fits)
   --kind {image,residual,model,psf,dirty}
                         which products to stack (repeatable; default every one
                         found)
@@ -1114,12 +1114,12 @@ per-channel rms against the predicted natural noise, flag fraction and
 continuum residual, as JSON (L13)
 
 positional arguments:
-  cube           the line cube (FITS, FREQ axis)
+  cube               the line cube (FITS, FREQ axis)
 
 options:
-  -h, --help     show this help message and exit
-  --ms MS        the MS it was made from: predicted noise, flags
-  -o, --out OUT  the JSON record (default <cube>-qa.json)
+  -h, --help         show this help message and exit
+  --ms MS            the MS it was made from: predicted noise, flags
+  -o OUT, --out OUT  the JSON record (default <cube>-qa.json)
 ```
 
 ```text
@@ -1141,7 +1141,7 @@ positional arguments:
 
 options:
   -h, --help            show this help message and exit
-  -o, --out OUT         the mask cube (default <cube>-mask.fits)
+  -o OUT, --out OUT     the mask cube (default <cube>-mask.fits)
   --kernels-xy KERNELS_XY
                         Gaussian FWHM in pixels, comma-separated, 0 = none
                         (0,3,6)
@@ -1250,8 +1250,7 @@ options:
   --name NAME          writes NAME-NNNN-<kind>.fits
   --channels CHANNELS  first~last channel (default every channel)
   --batch BATCH        channels per gemclean process (16)
-  --mask MASK          mask cube, one plane per channel (each channel then
-                       alone)
+  --mask MASK          mask cube, one plane per channel
 
 gemclean's own options (-size, -scale, -weight, -niter, ...) follow --
 ```
@@ -1323,12 +1322,11 @@ options:
 
 ```text
 $ snel spool submit -h
-usage: snel spool submit [-h] --scheduler {local,slurm,pbs,torque}
-                         --workers WORKERS [--threads THREADS]
-                         [--mem-gb MEM_GB] [--walltime WALLTIME]
-                         [--idle-exit IDLE_EXIT] [--name NAME]
-                         [--python PYTHON] [--dry-run] [--clear-stop] [--json]
-                         [--directive DIRECTIVE]
+usage: snel spool submit [-h] --scheduler {local,slurm,pbs,torque} --workers
+                         WORKERS [--threads THREADS] [--mem-gb MEM_GB]
+                         [--walltime WALLTIME] [--idle-exit IDLE_EXIT]
+                         [--name NAME] [--python PYTHON] [--dry-run]
+                         [--clear-stop] [--json] [--directive DIRECTIVE]
                          spool
 
 Write a worker script into SPOOL/launch/ and submit it (one worker per array
@@ -2076,7 +2074,8 @@ Selection and masks (research/g4-masks.md; WSClean's options):
   -taper-edge-tukey <l>     Tukey transition inside the edge
   -minuv-l / -maxuv-l <l>   uv distance range in wavelengths (on the weight grid's cells)
   -minuvw-m / -maxuvw-m <m> baseline |uvw| range in metres (rows)
-  -fits-mask <file>         clean only where the FITS image (same size, one plane) is nonzero
+  -fits-mask <file>         clean only where the FITS image (same size) is nonzero: one plane, or
+                            with -channels-out and no -join-channels one per output channel
                             (with -multiscale: the component centres, at every scale; their
                             scale shapes reach outside the mask, as in WSClean)
   -fits-mask-after-auto     with -fits-mask and -auto-mask: clean unmasked to the auto-mask

@@ -15,7 +15,8 @@
 //! (`Image::MedianAndStdDevFromMAD`):
 //!
 //! - **The FITS mask**: a pixel is in the mask when its value is nonzero
-//!   (NaN included, as `mask_data[i] != 0.0`). One plane only here.
+//!   (NaN included, as `mask_data[i] != 0.0`). One plane for every output
+//!   channel, or one per output channel, plane k for channel k (#210).
 //! - **Phase 1** (mask construction): every major iteration estimates the
 //!   noise `σ` of the integrated residual (1.48260221850560 MAD, single
 //!   precision, finite pixels, even counts averaged) and cleans to
@@ -637,10 +638,15 @@ pub fn masked_peak(x: &[f64], mask: Option<&[bool]>) -> Option<(usize, f64)> {
     best
 }
 
-/// Read a FITS mask of `n × n` pixels, one frequency and one Stokes plane
-/// (BITPIX 8, 16, 32, 64, −32 or −64, with BSCALE and BZERO), into the
-/// gridder's order: true where the value is nonzero (NaN included).
-pub fn read_fits_mask(path: &Path, n: usize) -> Result<Vec<bool>, String> {
+/// Read a FITS mask of `n × n` pixels and one Stokes plane (BITPIX 8, 16, 32,
+/// 64, −32 or −64, with BSCALE and BZERO) into the gridder's order: true where
+/// the value is nonzero (NaN included). The result holds one plane, or one per
+/// output channel in the file's order (radler's `ReadMask`, issue #210).
+pub fn read_fits_mask(
+    path: &Path,
+    n: usize,
+    channels_out: usize,
+) -> Result<Vec<Vec<bool>>, String> {
     let bytes = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
     let mut cards: Vec<(String, String)> = Vec::new();
     let mut pos = 0;
@@ -691,14 +697,29 @@ pub fn read_fits_mask(path: &Path, n: usize) -> Result<Vec<bool>, String> {
             path.display()
         ));
     }
+    // The frequency axis is the third, unless CTYPE4 names it (Stokes third).
+    let is_freq = |k: usize| get(&format!("CTYPE{k}")).is_some_and(|c| c.starts_with("FREQ"));
+    let freq = if naxis >= 4 && is_freq(4) { 4 } else { 3 };
+    let mut planes = 1;
     for k in 3..=naxis {
-        if num(&format!("NAXIS{k}"), 1.0)? != 1.0 {
+        let len = num(&format!("NAXIS{k}"), 1.0)?;
+        if len == 1.0 {
+            continue;
+        }
+        if k != freq {
             return Err(format!(
-                "{}: NAXIS{k} is not 1: masks with several planes (one per output channel) are \
-                 not implemented (research/g4-masks.md)",
+                "{}: NAXIS{k} is not 1: the mask takes one Stokes plane",
                 path.display()
             ));
         }
+        if len != channels_out as f64 {
+            return Err(format!(
+                "{}: the mask has {len} frequency planes and the run {channels_out} output \
+                 channels: give one plane, or one per output channel",
+                path.display()
+            ));
+        }
+        planes = channels_out;
     }
     let bitpix = num("BITPIX", 0.0)? as i64;
     if ![8, 16, 32, 64, -32, -64].contains(&bitpix) {
@@ -713,6 +734,7 @@ pub fn read_fits_mask(path: &Path, n: usize) -> Result<Vec<bool>, String> {
     let end = n
         .checked_mul(n)
         .and_then(|px| px.checked_mul(size))
+        .and_then(|len| len.checked_mul(planes))
         .and_then(|len| start.checked_add(len))
         .ok_or_else(|| format!("{}: image dimensions overflow", path.display()))?;
     let raw = bytes
@@ -730,12 +752,12 @@ pub fn read_fits_mask(path: &Path, n: usize) -> Result<Vec<bool>, String> {
         v * bscale + bzero
     };
     // FITS order (x fast) to the gridder's order: grid[x * n + y] = fits[y * n + x].
-    let mut mask = vec![false; n * n];
+    let mut masks = vec![vec![false; n * n]; planes];
     for (k, c) in raw.chunks_exact(size).enumerate() {
-        let (y, x) = (k / n, k % n);
-        mask[x * n + y] = value(c) != 0.0;
+        let (plane, y, x) = (k / (n * n), k / n % n, k % n);
+        masks[plane][x * n + y] = value(c) != 0.0;
     }
-    Ok(mask)
+    Ok(masks)
 }
 
 #[cfg(test)]
@@ -927,19 +949,62 @@ mod tests {
         cards.push(card("ORIGIN", Value::Str("x".into()), ""));
         let path = dir.join("m.fits");
         fits::write(&path, n, n, &pixels, -32, &cards).unwrap();
-        let mask = read_fits_mask(&path, n).unwrap();
+        let mask = read_fits_mask(&path, n, 1).unwrap().remove(0);
         assert_eq!(mask.iter().filter(|&&m| m).count(), 1);
         assert!(mask[3 * n + 1]);
         // The wrong size is an error, not a panic.
         assert!(
-            read_fits_mask(&path, 8)
+            read_fits_mask(&path, 8, 1)
                 .unwrap_err()
                 .contains("same dimensions")
         );
         // An all-zero mask reads as all-false, as WSClean 3.7 / Radler ReadMask (#570).
         let empty = dir.join("e.fits");
         fits::write(&empty, n, n, &[0.0; 16], -32, &cards).unwrap();
-        assert_eq!(read_fits_mask(&empty, n).unwrap(), vec![false; n * n]);
+        assert_eq!(read_fits_mask(&empty, n, 3).unwrap(), [[false; 16]]);
+        // One plane per output channel (#210), on the third axis or (Stokes
+        // third) the fourth; another count, or several Stokes planes, refused.
+        let cube = dir.join("c.fits");
+        fits::write(&cube, n, n, &pixels, -32, &cards).unwrap();
+        let one = std::fs::read(&cube).unwrap();
+        let data = one.len() - 2880;
+        let set = |bytes: &mut [u8], key: &str, value: &str| {
+            let at = (0..data / 80)
+                .map(|c| c * 80)
+                .find(|&o| bytes[o..o + 8] == *format!("{key:<8}").as_bytes())
+                .unwrap();
+            bytes[at..at + 80].copy_from_slice(format!("{key:<8}= {value:<70}").as_bytes());
+        };
+        let mut three = one[..data].to_vec();
+        for (plane, (x, y)) in [(3, 1), (0, 2), (1, 0)].into_iter().enumerate() {
+            let mut p = [0.0f32; 16];
+            p[y * n + x] = 1.0 + plane as f32;
+            three.extend(p.iter().flat_map(|v| v.to_be_bytes()));
+        }
+        three.resize(data + 2880, 0);
+        for (axis, other) in [("3", "4"), ("4", "3")] {
+            let mut bytes = three.clone();
+            set(&mut bytes, &format!("NAXIS{axis}"), "3");
+            set(&mut bytes, &format!("CTYPE{axis}"), "'FREQ    '");
+            set(&mut bytes, &format!("CTYPE{other}"), "'STOKES  '");
+            std::fs::write(&cube, &bytes).unwrap();
+            let planes = read_fits_mask(&cube, n, 3).unwrap();
+            assert_eq!(planes.len(), 3);
+            for (plane, at) in planes.iter().zip([3 * n + 1, 2, n]) {
+                let mut want = vec![false; n * n];
+                want[at] = true;
+                assert_eq!(*plane, want);
+            }
+            let e = read_fits_mask(&cube, n, 4).unwrap_err();
+            assert!(e.contains("one per output channel"), "{e}");
+            // A cube whose planes are missing is truncated, not short.
+            std::fs::write(&cube, &bytes[..data + 100]).unwrap();
+            assert!(read_fits_mask(&cube, n, 3).is_err());
+            set(&mut bytes, &format!("NAXIS{axis}"), "1");
+            set(&mut bytes, &format!("NAXIS{other}"), "3");
+            std::fs::write(&cube, &bytes).unwrap();
+            assert!(read_fits_mask(&cube, n, 3).unwrap_err().contains("Stokes"));
+        }
         // A non-ASCII byte at a card's value indicator.
         let mut bytes = std::fs::read(&path).unwrap();
         let at = (0..bytes.len() / 80)
@@ -948,10 +1013,10 @@ mod tests {
             .unwrap();
         bytes[at + 8] = 0xC3;
         std::fs::write(&path, &bytes).unwrap();
-        assert!(read_fits_mask(&path, n).unwrap()[3 * n + 1]);
+        assert!(read_fits_mask(&path, n, 1).unwrap()[0][3 * n + 1]);
         // A truncated file.
         std::fs::write(&path, &bytes[..2880]).unwrap();
-        assert!(read_fits_mask(&path, n).is_err());
+        assert!(read_fits_mask(&path, n, 1).is_err());
         // Unsupported BITPIX (0 or 128) is refused before payload slicing or chunks_exact.
         let header_end = ((0..bytes.len() / 80)
             .map(|c| c * 80)
@@ -970,7 +1035,7 @@ mod tests {
                 .copy_from_slice(format!("{:<8}= {:>20}{:<50}", "BITPIX", bad_bp, "").as_bytes());
             std::fs::write(&path, &bad).unwrap();
             assert!(
-                read_fits_mask(&path, n)
+                read_fits_mask(&path, n, 1)
                     .unwrap_err()
                     .contains(&format!("BITPIX {bad_bp} is not supported"))
             );

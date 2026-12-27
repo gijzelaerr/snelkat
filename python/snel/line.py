@@ -792,9 +792,7 @@ def _configure_image(p):
     p.add_argument(
         "--batch", type=int, default=16, help="channels per gemclean process (16)"
     )
-    p.add_argument(
-        "--mask", help="mask cube, one plane per channel (each channel then alone)"
-    )
+    p.add_argument("--mask", help="mask cube, one plane per channel")
     p.epilog = "gemclean's own options (-size, -scale, -weight, -niter, ...) follow --"
 
 

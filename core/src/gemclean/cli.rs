@@ -19,6 +19,7 @@
 //! `-residual` and `-image` FITS files in WSClean's orientation, plus
 //! `-report.json`.
 
+use std::borrow::Cow;
 use std::io::Write as _;
 
 use crate::clean_certified::{Complex, Measurement, misfit_floor};
@@ -275,7 +276,8 @@ Selection and masks (research/g4-masks.md; WSClean's options):
   -taper-edge-tukey <l>     Tukey transition inside the edge
   -minuv-l / -maxuv-l <l>   uv distance range in wavelengths (on the weight grid's cells)
   -minuvw-m / -maxuvw-m <m> baseline |uvw| range in metres (rows)
-  -fits-mask <file>         clean only where the FITS image (same size, one plane) is nonzero
+  -fits-mask <file>         clean only where the FITS image (same size) is nonzero: one plane, or
+                            with -channels-out and no -join-channels one per output channel
                             (with -multiscale: the component centres, at every scale; their
                             scale shapes reach outside the mask, as in WSClean)
   -fits-mask-after-auto     with -fits-mask and -auto-mask: clean unmasked to the auto-mask
@@ -513,6 +515,9 @@ struct Args {
     fits_after_auto: bool,
     auto_mask: Option<AutoMaskArgs>,
     masking: Masking,
+    /// `-fits-mask` with one plane per output channel (issue #210): the
+    /// planes, of which `masking.fits` holds the first. Empty with one plane.
+    fits_planes: Vec<Vec<bool>>,
     /// The header cards from the MS and the command line
     /// ([`observation_cards`]), known once the data column is.
     obs_cards: Vec<Card>,
@@ -687,6 +692,7 @@ fn parse_args(raw: &[String]) -> Result<Args, String> {
         fits_after_auto: false,
         auto_mask: None,
         masking: Masking::default(),
+        fits_planes: Vec::new(),
         obs_cards: Vec::new(),
     };
     let (mut am_sigma, mut am_abs, mut am_nmiter) = (None::<f64>, None::<f64>, None);
@@ -1812,6 +1818,21 @@ fn warn_lost_share<'a>(
     }
 }
 
+/// The masks of output channel `k` cleaned alone: the run's, with the
+/// channel's own plane where `-fits-mask` gave one per channel (issue #210).
+fn channel_masking(args: &Args, k: usize) -> Option<Cow<'_, Masking>> {
+    match args.fits_planes.get(k) {
+        None => args
+            .masking
+            .is_active()
+            .then_some(Cow::Borrowed(&args.masking)),
+        Some(plane) => Some(Cow::Owned(Masking {
+            fits: Some(plane.clone()),
+            ..args.masking.clone()
+        })),
+    }
+}
+
 /// The masks of a run (task G4): one log line per auto-masked major cycle
 /// and `<name>-mask.json` (nothing without a mask).
 fn report_masking(
@@ -1824,20 +1845,28 @@ fn report_masking(
     }
     // Picks outside the FITS mask (meaningful without the automatic mask,
     // whose phase 2 the FITS mask does not bind in multiscale).
-    let fits_outside = args.masking.fits.as_ref().map(|m| {
+    // One plane for every outcome, or outcome k's own (issue #210).
+    let planes: Vec<&Vec<bool>> = if args.fits_planes.is_empty() {
+        args.masking.fits.iter().collect()
+    } else {
+        args.fits_planes.iter().collect()
+    };
+    let fits_outside = (!planes.is_empty()).then(|| {
         outcomes
             .iter()
-            .flat_map(|o| o.steps.iter())
-            .filter(|s| !m[s.pixel])
-            .count()
+            .enumerate()
+            .map(|(k, o)| {
+                let m = planes[if planes.len() > 1 { k } else { 0 }];
+                o.steps.iter().filter(|s| !m[s.pixel]).count()
+            })
+            .sum::<usize>()
     });
-    let pixels = args
-        .masking
-        .fits
-        .as_ref()
-        .map(|m| m.iter().filter(|&&v| v).count());
-    if let Some(p) = pixels {
-        println!("fits mask: {p} pixels");
+    let pixels =
+        (!planes.is_empty()).then(|| planes.iter().flat_map(|m| m.iter()).filter(|&&v| v).count());
+    match (pixels, planes.len()) {
+        (Some(p), 1) => println!("fits mask: {p} pixels"),
+        (Some(p), k) => println!("fits mask: {p} pixels in {k} planes"),
+        _ => {}
     }
     let mut runs = Vec::new();
     for (a, o) in autos.iter().zip(outcomes) {
@@ -2001,7 +2030,22 @@ fn run(raw: &[String]) -> Result<(), String> {
         memory::trace_blocks();
     }
     if let Some(p) = &args.fits_mask {
-        args.masking.fits = Some(mask::read_fits_mask(p, args.size)?);
+        let planes = mask::read_fits_mask(p, args.size, args.channels_out)?;
+        if planes.len() > 1 {
+            // radler reads one plane per group of joined channels, the first
+            // channel's; the others would be dropped without a word.
+            if args.join_channels || args.replay {
+                return Err(format!(
+                    "{}: a mask with one plane per output channel does not go with \
+                     -join-channels or -replay",
+                    p.display()
+                ));
+            }
+        }
+        args.masking.fits = planes.first().cloned();
+        if planes.len() > 1 {
+            args.fits_planes = planes;
+        }
     }
     resolve_clean_defaults(&mut args);
     args.masking.fits_after_auto = args.fits_after_auto;
@@ -2756,7 +2800,11 @@ fn check_memory_multiscale(
         } else {
             0
         },
-        fits_mask: args.masking.fits.is_some(),
+        fits_masks: match args.fits_planes.len() {
+            0 => usize::from(args.masking.fits.is_some()),
+            // The planes, the first one's copy and the channel's own.
+            planes => planes + 2,
+        },
         shapes: sides.iter().map(|s| s * s * 8).sum(),
         reach: widest / 2,
         resident,
@@ -3583,7 +3631,12 @@ fn deconvolve_channels<T: Real + Send + Sync>(
                 masking,
             )?);
         } else {
-            for ((m, b), p) in measurements.iter().zip(&beams).zip(&psfs) {
+            for (k, ((m, b), p)) in measurements.iter().zip(&beams).zip(&psfs).enumerate() {
+                let masking = channel_masking(args, k);
+                let settings = Settings {
+                    max_components: channel_niter(args, k),
+                    ..settings
+                };
                 runs.push(multiscale::run_multiscale_masked(
                     &[(m, b, &p[..])],
                     &[1.0],
@@ -3591,7 +3644,7 @@ fn deconvolve_channels<T: Real + Send + Sync>(
                     &settings,
                     ms,
                     beam_pixels,
-                    masking,
+                    masking.as_deref(),
                 )?);
                 memory::mark(&format!("channel {}: clean", runs.len() - 1));
             }
@@ -3684,9 +3737,15 @@ fn deconvolve_channels<T: Real + Send + Sync>(
     } else {
         let mut separate = Vec::with_capacity(measurements.len());
         let mut autos = Vec::new();
-        for (m, b) in measurements.iter().zip(&beams) {
+        for (k, (m, b)) in measurements.iter().zip(&beams).enumerate() {
+            let masking = channel_masking(args, k);
+            let settings = Settings {
+                max_components: channel_niter(args, k),
+                ..settings
+            };
             if masking.is_some() {
-                let (o, auto) = gemclean::run_masked(m, b, &settings, None, None, masking)?;
+                let (o, auto) =
+                    gemclean::run_masked(m, b, &settings, None, None, masking.as_deref())?;
                 separate.push(o);
                 autos.push(auto);
             } else {
@@ -4348,13 +4407,29 @@ struct PolImages {
 /// components without running minor or major cycles (unless
 /// `-fits-mask-after-auto` runs phase 1 unmasked).
 fn effective_niter(args: &Args) -> usize {
-    if !args.fits_after_auto
-        && args
-            .masking
-            .fits
-            .as_ref()
-            .is_some_and(|m| !m.iter().any(|&v| v))
-    {
+    if args.fits_planes.is_empty() {
+        masked_niter(args, args.masking.fits.as_deref())
+    } else {
+        // The run's budget; each channel's own is `channel_niter`.
+        let planes = args.fits_planes.iter();
+        planes
+            .map(|m| masked_niter(args, Some(m)))
+            .max()
+            .unwrap_or(0)
+    }
+}
+
+/// `effective_niter` of output channel `k` cleaned alone: one empty plane of
+/// a mask cube stops its own channel only (issue #210).
+fn channel_niter(args: &Args, k: usize) -> usize {
+    match args.fits_planes.get(k) {
+        Some(plane) => masked_niter(args, Some(plane)),
+        None => effective_niter(args),
+    }
+}
+
+fn masked_niter(args: &Args, mask: Option<&[bool]>) -> usize {
+    if !args.fits_after_auto && mask.is_some_and(|m| !m.iter().any(|&v| v)) {
         0
     } else {
         args.niter

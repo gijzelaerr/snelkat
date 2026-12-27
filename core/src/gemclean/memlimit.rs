@@ -244,7 +244,7 @@ pub struct MultiscaleInputs {
     pub fourier: bool,
     /// Scales with a mask of their own (`-auto-mask`), and a FITS mask.
     pub scale_masks: usize,
-    pub fits_mask: bool,
+    pub fits_masks: usize,
     /// The scales' shapes together, and the half-width of the widest.
     pub shapes: usize,
     pub reach: usize,
@@ -305,7 +305,7 @@ impl MultiscaleInputs {
         // working images, the masks and the shapes.
         let always = kc * img * self.real / 8
             + 3 * img
-            + (self.scale_masks + usize::from(self.fits_mask)) * self.n * self.n
+            + (self.scale_masks + self.fits_masks) * self.n * self.n
             + self.shapes;
         // Models, residuals and maps; the models at the cycle's start, which
         // the Fourier resync copies only at its end.

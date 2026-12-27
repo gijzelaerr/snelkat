@@ -59,11 +59,12 @@ def test_a_mask_cube_gives_each_channel_its_plane(tmp_path):
     mask[1, 0:4, 0:4] = 1  # a corner: nothing cleaned there
     mask[2, 28:36, 28:36] = 1
     fits.PrimaryHDU(mask, h).writeto(tmp_path / "m.fits")
-    line_image.run(ms, tmp_path / "c", OPTS, channels=(2, 5), batch=8,
-                   mask=tmp_path / "m.fits")  # fmt: skip
+    out = line_image.run(ms, tmp_path / "c", OPTS, channels=(2, 5), batch=8,
+                         mask=tmp_path / "m.fits")  # fmt: skip
+    assert out["batches"] == 1  # one gemclean run, a plane per channel
     for k, c in enumerate(range(2, 5)):
         plane = tmp_path / f"p{k}.fits"
-        line_image._write_plane(h, mask[k], plane)
+        line_image._write_planes(h, mask[k : k + 1], plane)
         one_channel(ms, tmp_path / f"s{c}", c, ["-fits-mask", plane])
         for kind in ("model", "residual", "image"):
             got = fits.getdata(tmp_path / f"c-{k:04d}-{kind}.fits")
@@ -75,6 +76,50 @@ def test_a_mask_cube_gives_each_channel_its_plane(tmp_path):
         line_image.run(
             ms, tmp_path / "d", OPTS, channels=(0, 4), mask=tmp_path / "m.fits"
         )
+
+
+@pytest.mark.parametrize("empty", [0, 1])
+@pytest.mark.parametrize("extra", [["-multiscale"], ["-auto-mask", "4"]])
+def test_gemclean_takes_a_mask_plane_per_output_channel(tmp_path, extra, empty):
+    """#210 in gemclean itself, on its other masked loops: channel k of one
+    run with a mask cube is the one-channel run with plane k."""
+    ms = g8.tiny_ms(tmp_path / "x.ms")
+    mask = np.zeros((3, 64, 64), np.float32)
+    mask[0, 30:34, 30:34] = 1
+    mask[2, 28:36, 28:36] = 1  # plane 1 empty, then plane 0: only their own
+    if empty == 0:  # channel stays uncleaned (#570), the others go on
+        mask[:2] = mask[1::-1].copy()
+    line_image._write_planes(fits.Header(), mask, tmp_path / "m.fits")
+
+    def gemclean(*args):
+        return subprocess.run(
+            [sys.executable, "-m", "snel.gemclean", *map(str, args)],
+            capture_output=True, text=True, check=False,
+        )  # fmt: skip
+
+    cube = ["-channel-range", 2, 5, "-channels-out", 3, "-fits-mask"]
+    done = gemclean(
+        "-name", tmp_path / "c", *cube, tmp_path / "m.fits", *OPTS, *extra, ms
+    )
+    assert done.returncode == 0, done.stderr[-2000:]
+    models = []
+    for k, c in enumerate(range(2, 5)):
+        plane = tmp_path / f"p{k}.fits"
+        line_image._write_planes(fits.Header(), mask[k : k + 1], plane)
+        one_channel(ms, tmp_path / f"s{c}", c, ["-fits-mask", plane, *extra])
+        for kind in ("model", "residual", "image"):
+            got = fits.getdata(tmp_path / f"c-{k:04d}-{kind}.fits")
+            want = fits.getdata(tmp_path / f"s{c}-{kind}.fits")
+            assert got.tobytes() == want.tobytes(), (c, kind)
+        models.append(fits.getdata(tmp_path / f"s{c}-model.fits"))
+    assert [bool(np.any(m)) for m in models] == [k != empty for k in range(3)]
+    # Joined channels share one loop, and a cube of another length fits no run.
+    for bad, why in ((["-join-channels"], "-join-channels"),
+                     (["-channels-out", 2], "one per output channel")):  # fmt: skip
+        done = gemclean(
+            "-name", tmp_path / "d", *cube, tmp_path / "m.fits", *OPTS, *bad, ms
+        )
+        assert done.returncode != 0 and why in done.stderr
 
 
 def test_refusals_and_command_line(tmp_path):
