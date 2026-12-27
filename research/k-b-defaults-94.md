@@ -89,3 +89,40 @@ Second K cut, same truth, scores and rule, with antenna phases uniform in **±30
 solution is applied): D 0.5 and 10 ns, n 2 and 8, S/N 0.5, 3 and 100, fresh seeds **9421-9425**
 (`sim94.py OUT k2 SEED`). If it passes, the evidence supports "on" only for a K solved after a
 phase solution.
+
+## 8. Result (2026-12-27, cloud container, simulation; `results/k-b-defaults-94/`)
+
+**`bandpass_model_divided`: supported.** The divided arm's error is never above the undivided
+arm's (ratio at most 1.000) and falls to 0.370 of it. It equals the solve without averaging to
+six digits or better in the medians below, which is what an averaged solve should give. Medians of five seeds:
+
+| Drift inside the B interval | S/N | Averaged (default) | Divided | Not averaged |
+|---|---|---|---|---|
+| 5° | 3 | 0.01076 | 0.01064 | 0.01064 |
+| 20° | 3 | 0.01197 | 0.01066 | 0.01066 |
+| 60° | 3 | 0.02491 | 0.01072 | 0.01072 |
+| 60° | 100 | 0.000764 | 0.000319 | 0.000319 |
+
+Without drift the two arms are the same. The key does nothing without `calibrate.average_time`,
+which is off by default, so the change would reach only runs that set it.
+
+**`k_zero_start`, first cut (phases in ±180°): not supported, part 2.** Sparse outliers 117 with
+the key off and 117 with it on, of 120. The key changed no solution. The cause is in section 7.
+
+**`k_zero_start`, second cut (amendment 2, phases in ±30°): supported, for a K solved after a phase
+solution.** At D = 0.5 ns and S/N 100, sparse outliers fall from 117 to 0 of 120. Over the 0.5 ns
+cases together they fall from 473 to 0 of 720. No right solution becomes wrong, and the largest
+worsening of a right one is 0.0035 ns, at S/N 0.5. At D = 10 ns the key changes nothing: the zero
+start cannot reach such delays, and the FFT run is kept.
+
+What the key costs: a second K solve each time. That has to be timed on nash.
+
+Post hoc, `diag94.py` (`diag94.txt`; one draw, two of four intervals sparse): the zero start alone
+gives no wrong solution at phases of 0, ±30 and ±90°, and many at ±180°, mostly on antennas with
+good data.
+
+**Recommendation to the owner:**
+- `bandpass_model_divided` on. It is what CASA does, and it changes only runs with `average_time`.
+- `k_zero_start` on, once nash has timed it. On a K solved from raw phases it gives nothing for its
+  cost; choosing the start per antenna, or starting the second run from an estimated phase (#535's
+  fix for Sd), might cure that. Neither was tried here.

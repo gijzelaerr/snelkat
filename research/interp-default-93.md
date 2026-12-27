@@ -59,3 +59,35 @@ decision, and it ends CASA parity for `linear` tables with flags.
 
 Real data, bright sources whose gain errors dominate the image, self-calibration after the apply,
 and solutions that are unflagged but wrong.
+
+## 6. Result (2026-12-27, cloud container, simulation; `results/interp-default-93/`)
+
+**The rule passes for `edge` and fails for `scan`, on the flux at the largest drift only.** So the
+evidence does not support `linearvalid` as the default; it supports a limit on how far a solution
+is carried.
+
+`linearvalid` over `linear`, medians of five seeds; `linearvalid` keeps all the data in every case:
+
+| Flags | Drift | Kept, `linear` | Error rms ratio, 3 Jy noise | Error rms ratio, no noise | Flux change, 3 Jy |
+|---|---|---|---|---|---|
+| edge | 3° | 0.585 | 0.772 | 0.806 | -0.10 % |
+| edge | 10° | 0.587 | 0.770 | 0.874 | -0.20 % |
+| edge | 30° | 0.587 | 0.819 | 0.956 | +0.06 % |
+| scan | 3° | 0.525 | 0.737 | 1.046 | +0.03 % |
+| scan | 10° | 0.521 | 0.734 | 1.098 | -0.03 % |
+| scan | 30° | 0.531 | 0.851 | 1.215 | -1.75 % |
+
+- `linear` throws away 41 % (`edge`) and 47 to 48 % (`scan`) of the target data in this setup,
+  because one flagged neighbour of 15 or 9 antennas flags all their baselines between two scans.
+  With noise, that costs 18 to 27 % in image noise.
+- Without noise, the data it throws away after a lost scan are worse than the rest: `linearvalid`'s
+  error is 5, 10 and 21 % larger at 3, 10 and 30°. After a lost edge solution it is smaller.
+- The flux miss is the coherence loss of carrying a 30° (per 25 min) phase walk across a lost scan,
+  50 minutes: -1.8 % against `linear`, limit 1 %. At 3 and 10° the change is at most 0.2 %.
+- With no solution flagged (`full`) the flux at 30° is already 4 % low, so a field that drifts so
+  much needs self-calibration in either mode.
+
+**Recommendation to the owner:** keep `linear`, which is CASA's behaviour, as the default. Where
+the scan-edge loss matters, set `linearvalid` by hand on data whose phases drift 10° or less
+between scans. A carry limit (`linearvalid` up to a set time, flagged beyond) would take the gain
+of the `edge` case without the miss, and is a separate proposal.
