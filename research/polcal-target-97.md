@@ -1,7 +1,8 @@
 # Issue #97, part B: the target's X/Y amplitudes, KCROSS's scan, and CARACal files
 
 Issue #97, v0.8.0. On main `1887024e` with part A ([polcal-chain-97.md](polcal-chain-97.md)), 2026-12-27.
-**Status: reviewed by Codex; design and limits frozen by this commit, before the solver was written.**
+**Status: done, all limits met on `poldx` and on both held-out simulations (section 5). Design reviewed by Codex; design
+and limits frozen in the commit "Protocol: design and limits of #97 part B", before the solver was written.**
 
 ## 1. What CARACal does
 
@@ -160,3 +161,53 @@ two levels, unless one of these is within 1e-3 of its level. `polholdout` is not
 **What this cannot show.** The simulation's gain calibrator is unpolarised, so the correct X/Y table is 1 everywhere: the
 rows show that the table does no harm and equals CASA's, not that it helps. With a polarised gain calibrator the X/Y error
 of its gains follows its parallactic angle, and one constant table can only correct the mean.
+
+## 5. Results
+
+Run once more with the final code on `poldx`, then the two held-out simulations, generated after the code was final (the
+commit before this section's) and read once. CASA 6.7.6.14. Scores: `score-*.json` in [results/polcal-target-97/](results/polcal-target-97/),
+written by `target.py` there. Simulations only.
+
+| Row | Limit | `poldx` | `poltargetharsh` | `poltargetcalm` |
+|---|---|---|---|---|
+| X/Y table C against CASA, median / p95 | 7e-4 / 3e-3 | 9.8e-6 / 2.1e-5 | 1.6e-5 / 4.0e-5 | 7.2e-6 / 1.3e-5 |
+| X/Y table P against CASA, median / p95 | 7e-4 / 3e-3 | 8.5e-6 / 1.2e-5 | 6.8e-6 / 1.2e-5 | 7.4e-6 / 1.3e-5 |
+| `solnorm`, worst of C and P | 1e-6 | 5.7e-9 | 4.4e-9 | 1.0e-8 |
+| Largest phase | 0 | 0 | 0 | 0 |
+| KCROSS's scan, snelkat / CASA's table | equal | 14 / 14 | 14 / 14 | 14 / 14 |
+| Target with C, median / p95 | 7e-4 / 3e-3 | 6.2e-5 / 2.9e-4 | 5.9e-5 / 2.5e-4 | 6.0e-5 / 2.6e-4 |
+| Target with P, median / p95 | 7e-4 / 3e-3 | 6.2e-5 / 2.9e-4 | 5.5e-5 / 2.4e-4 | 6.0e-5 / 2.6e-4 |
+| P against the truth, I to Q / I | 1e-3 / 1e-2 | 7.3e-4 / 3.6e-3 | 8.4e-4 / 2.2e-3 | 9.3e-4 / 2.2e-3 |
+| Predicted loss per antenna, largest difference | 1e-3 | 2.9e-5 | 4.6e-5 | 2.4e-6 |
+| Loss I to Q, record / CASA's C over P | within 1e-3 | 5.161e-2 / 5.159e-2 | 5.825e-2 / 5.827e-2 | 3.80e-4 / 3.81e-4 |
+| Loss I, record / CASA's C over P | within 1e-3 | 0.1602 / 0.1602 | 0.2347 / 0.2346 | 2.01e-3 / 2.01e-3 |
+| C warns / P warns | yes / no; held out: as CASA's C over P | yes / no | yes / no | no / no |
+| Reported: C against the truth, I to Q / I | - | 5.2e-2 / 0.162 | 5.8e-2 / 0.235 | 9.1e-4 / 2.6e-3 |
+
+Flags are equal in every table and target, and every row has all 120 baselines. Part A's eight score files (strategies 2 and
+3, gated and default, on `poldx` and `polholdout`) are byte for byte those from before part B.
+
+Three things to read with the table:
+
+- On `poltargetcalm` the I to Q loss, 3.8e-4, lies within 1e-3 of its level, so the warning row there passes by its own
+  rule and tests nothing. Only the harsh simulations test the warning, and only its presence.
+- P against the truth comes to 73 to 93 % of its limit. What it consists of (noise, or errors
+  of the pre-applied tables) was not separated.
+- On calm phases CARACal's table and the one with `Gxyphase` are equally good (9.1e-4 and 9.3e-4). The extra step matters
+  only where phases move between scans.
+
+**Not known.** How far the gain phases of a real polarised calibrator differ between scans after the gain calibrator's gains,
+and so how large the loss is in practice. No real table was read, and nothing here shows a fault in a published CARACal
+result. Every solve with `calmode: a` over several scans now records it (`scan_phase_loss`).
+
+**CARACal files.** `snel config from-caracal` translates strategies 2 and 3. Both translations were run from the file to
+corrected data on a small noiseless track (`tests/test_polcal_strategies_97.py`): the calibrator's Q and U over I come back
+within 3e-3. The simulated calibrator has no CARACal model, so strategy 2 read the MS's own model column there.
+
+**Issue #714.** The same change stops polcal terms from interpolating in time between gains of several fields when none of
+them is the solved one. Such a term is refused unless it has a `gainfield`, which selects rows as `apply.targets` does. For
+CARACal files with several primary fields the translation of strategy 1 now writes `gainfield: nearest`, for the solves and
+for the apply to the calibrators; before, both pooled.
+
+**Issue #608** (KCROSS) is untouched: `scan_from` chooses the scan before the solve starts and hands it over as `scan`. A
+new KCROSS estimator there meets this change in `cal_chain._solve_pol` only.
