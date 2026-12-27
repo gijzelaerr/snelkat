@@ -21,7 +21,7 @@ Update this block when a merge changes it. The log below is the record.
 
 ## Log (newest first)
 
-usability-080, 2026-12-27 (#540 #395 #394 #181 #91; cloud): **`snel qa` fluxes corrected for the wings below 3 sigma, matching PyBDSF on eight held-out simulated images**, with no flux where the peak is too close to the island threshold to measure one ([qa-oracle-394.md](qa-oracle-394.md)). A noise-following bandpass smoother halves B's noise but misses one gate, not added ([bandpass-smooth-91b.md](bandpass-smooth-91b.md)). The remaining reads of #181, #394, #395 and #540 are scripted and frozen for a host ([real-data-checks.md](real-data-checks.md)).
+usability-080, 2026-12-27 (#540 #395 #394 #181 #91; cloud): **`snel qa` fluxes corrected for the wings below 3 sigma, matching PyBDSF on twelve held-out simulated images**, with no flux where the peak is too close to the island threshold to measure one ([qa-oracle-394.md](qa-oracle-394.md)). A noise-following bandpass smoother halves B's noise but misses one gate, not added ([bandpass-smooth-91b.md](bandpass-smooth-91b.md)). The remaining reads of #181, #394, #395 and #540 are scripted and frozen for a host ([real-data-checks.md](real-data-checks.md)).
 
 2026-12-25 [Tiled column reads on several threads, #637](results/reader-637/README.md) (implemented, tested; timed on a small synthetic cut in a cloud container only). Reads of 8 MiB or more: 2.6x faster on 4 threads (the most used) for 630 MiB from the page cache, about 30 % more CPU, the same arrays and peak memory. PR 661 keeps the threaded writes of PR 650 from hanging in a forked child. Expected on R0s: about 3 % of the selfcal wall (estimate; nash still to time). Other kernels hang in forked children too, also in 0.7.0: #660.
 

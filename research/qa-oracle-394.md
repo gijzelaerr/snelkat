@@ -2,7 +2,7 @@
 # `snel qa` against PyBDSF and aimfast (issue #394)
 
 Status: **limits frozen 2026-12-27** before the held-out images were made;
-**simulated part measured the same day: passes**, with amendment 1 (a guard, after a review) too. The real-image part has not
+**simulated part measured the same day: passes**, with the guard of amendments 1 and 2 (after two reviews) too. The real-image part has not
 run. Results go under "Measured result"; nothing above it changes except by a dated,
 labelled amendment. A correctness check of a tool, not a scientific claim.
 
@@ -163,12 +163,33 @@ The largest unblended ratio is 2.33 (PyBDSF's 2.27, the same image). On seeds
 11-14 the guard removes nothing at the default thresholds, and every number in
 the table above is unchanged to the last digit.
 
+### With amendment 2's guard
+
+2026-12-27, same container; `score-guard2-*.json`. Every gate passes on seeds
+31-34 at all three threshold pairs. Median flux ratio, `snel qa` / PyBDSF, with
+the number of matches left without a flux:
+
+| Seed | (3, 5) | (4, 5) | (5, 5) | below 10 sigma, (3, 5) |
+| --- | --- | --- | --- | --- |
+| 31 | 0.931 / 0.930, 0 | 0.931 / 0.931, 10 | 0.932 / 0.931, 25 | 1.02 / 1.02 |
+| 32 | 0.933 / 0.931, 0 | 0.932 / 0.931, 18 | 0.931 / 0.931, 30 | 1.21 / 1.18 |
+| 33 | 0.932 / 0.931, 0 | 0.932 / 0.931, 19 | 0.931 / 0.931, 29 | 1.03 / 1.06 |
+| 34 | 0.933 / 0.931, 0 | 0.932 / 0.931, 12 | 0.931 / 0.930, 25 | 1.07 / 1.06 |
+
+The earlier held-out images, run again at the default thresholds, still pass:
+seeds 11-14 give the same numbers, and on seeds 21-24 one source (seed 24) loses
+its flux. Over all twelve the median is within 0.003 of PyBDSF's and the faint
+median within 0.04.
+
 **A small high bias is left** (observation, after the measurement). 768
 unresolved sources in correlated noise, thresholds (3, 5), read 8 % high at 8
-sigma, 4 % at 12, 2 % at 30 and 0.7 % at 100. Part of it is the peak: the
-brightest pixel lies below a source's true peak when the source is not on a
-pixel's centre, so the correction is slightly too large. The rest was not traced.
-PyBDSF's faint fluxes read high as well, 0 to 4 % less so on these images.
+sigma, 4 % at 12, 2 % at 30 and 0.7 % at 100. A likely explanation, from the
+review and not measured here: a threshold keeps edge pixels that noise lifted
+and drops those it lowered, so islands grow. The leading term is about
+sigma^2 / (t (P - t)): 6.7 % at 8 sigma, 3.7 % at 12 and 0.34 % at 100 for t = 3
+sigma. Sub-pixel sampling adds to it, because the brightest pixel lies below the
+true peak. How the bias divides between the two has not been measured. PyBDSF's
+faint fluxes read high on these images as well.
 
 **Found on the way.** `qa.read_catalogue` failed on a VizieR export of a whole
 catalogue (the form of the repository's own `racs-low.tsv`), which holds the
