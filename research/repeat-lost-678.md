@@ -1,8 +1,8 @@
 # Repeating the major cycles that fit the beam error (issue #678)
 
-2026-12-26, cloud. Simulated data measured here; the nash runs of section 4 are
-frozen and not yet done. `-repeat-lost-cycles` is **off** by default until they
-pass.
+2026-12-26, cloud. Simulated data measured here. The real-data runs of section 4
+(nash, 2026-12-27) are read at its end: **B failed, C passed, A was not run**. So
+`-repeat-lost-cycles` stays **off** by default.
 
 ## 1. Cause
 
@@ -760,3 +760,94 @@ One failed pair fails B, and nash has up to 24 pairs of that arm. **So B is more
 to fail than to pass**, on that arm. The 3 % stays where it was frozen: moving it now,
 knowing this, would favour the option. The run is still worth the hour, for the errors of
 real images with the warning, and with the option.
+
+### Result of amendment 5 (2026-12-27, nash, post hoc): B fails, C passes
+
+Run on `73091e02` with build `3ad97fdc`. Kept: 12 UHF and 9 L-band cuts. Dropped: two L cuts
+with fewer than five islands and one whose reference stayed over the limit. Receipts:
+[b5.txt](results/repeat-lost-678/nash/receipts/b5.txt) and
+[b5.json](results/repeat-lost-678/nash/receipts/b5.json).
+
+By the frozen rule the option stays off by default. A is not run, and there is no third round.
+
+| Arm | Pairs | `off` over its limit | Failed | `on` with all five sources within 3 % |
+| --- | ---: | ---: | ---: | ---: |
+| default route, no mask | 21 | 21 | 0 | 18 |
+| `-fast-subminor -mgain 0.95`, no mask | 21 | 21 | 0 | 17 |
+| `-mgain 0.9 -auto-mask 5`, no fast loop | 21 | 9 | 2 | 2 |
+| `-mgain 0.9 -auto-mask 5` | 21 | 13 | 3 | 4 |
+
+- **C:** the summed wall time of `on` is 0.84 of that of `off`.
+- In the 20 pairs with `off` within its limit, `on` has the bytes of `off`. No `on` ended as `Diverged`.
+- Under the rule from before amendment 5, 14 pairs fail, all of them masked.
+
+**Without a mask the option repaired every image.** All 42 `off` images were over the limit. In 18 a
+source was wrong by more than its own flux, up to a factor of 10⁹; these ended on the component limit. In
+the other 24 the brightest source was 9 to 44 % low and the worst of the five 16 to 52 % off; these
+ended as `Threshold`, like a good image. With the option the brightest source is within 3 % of the
+reference in all 42. All five are in 35. The worst source is 11 % low (l/t1-c5,
+`-fast-subminor`), at 9 times the noise.
+
+**What this does not show.** The reference is also CLEAN without a mask, with the same stopping level. It
+shares the CLEAN bias (#724), so agreement with it is not agreement with the true flux. And every image
+here had the floor of 3 times the Stokes Q noise, which users do not have. **The option without that floor
+was not run on real data.** In simulation unmasked CLEAN then loses 3 to 4 times the noise per source.
+
+**The five failures are all masked.** The table gives the sources over the limit.
+
+| Pair | Error of `on` | Limit | Excess in units of the noise |
+| --- | --- | --- | --- |
+| uhf/t3-c7 mask | +4.4 % | 4.4 % | under 0.1 |
+| l/t3-c3 masked-fast | +3.5, +4.6 % | 3.0, 4.4 % | 0.4, 0.1 |
+| l/t5-c1 masked-fast | +8.7 % | 8.5 % | 0.1 |
+| l/t3-c1 mask | +3.9, +3.9, +6.5 % | 3.0 % | 1.4, 1.0, 3.7 |
+| l/t3-c1 masked-fast | +3.7, +6.1 % | 3.0 % | 1.1, 3.3 |
+
+Three are at the edge of the limit. The two of l/t3-c1 are not. Its fast one is also further
+from the reference with the option than without (6.1 against 3.0 %) and so breaks "nowhere worse". l/t5-c5 masked-fast
+is further too (7.9 against 4.8 %), within the limits.
+
+**Why masked images read high: likely causes, not proven.** They do so without the option too. In
+units of the noise (a third of the floor) the median offset of a masked `on` image is +0.3 (normal loop) and
++0.9 (fast) in UHF, and +1.4 and +1.6 in L band.
+
+1. *The reference is low.* The loss is about the same for every source in units of the noise, so it is a large
+   share of a faint one. Simulation gave 0.9 to 2.2 times the noise for this reference. This is enough for the L-band
+   median, and for l/t1-c5: its +3 to +28 % is 1.0 to 3.2 times the noise, on sources at 29 to 9 times
+   the noise. That image was never over its limit, so the option did not touch it.
+2. *A masked image is noisier.* It leaves what is outside the mask uncleaned. Its residual is 1.1 to 5.4 times
+   the noise, against 0.7 to 2.7 without a mask. That moves peaks both ways: errors go from -9 to +7
+   times the noise. The peak of an island is its highest pixel, which favours high values.
+
+These data have no true flux, so they cannot separate the two, and cannot say whether the masked or the
+unmasked image is right. The offsets of l/t3-c1 (3 to 7 times the noise on every source) are more than the first
+cause gives in simulation. Their cause is not known.
+
+**What the warning is worth on real images.** Among the 84 `off` images:
+
+| | Images | Brightest source more than 5 % off | Any of the five more than 10 % off |
+| --- | ---: | ---: | ---: |
+| no mask, warned | 42 | 42 | 42 |
+| no mask, silent | 0 | | |
+| mask, warned | 22 | 14 | 13 |
+| mask, silent | 20 | 0 | 10 |
+
+The ten silent ones have a faint source high or low against a reference that is itself low, so they are not
+known to be wrong. With a mask the option brought the worst error down in 20 of the 22 warned images.
+
+The first run's images, made without a floor as users make them, agree (UHF, nine cuts). All 18
+without a mask were warned. In 15 the brightest source was 9 to 46 % low, in 3 it was more than six times too
+bright. With a mask the brightest source was within 5 % in the 12 silent images, and 4 to 10 % low in the 6
+warned ones.
+
+**An idea these data suggest, and do not support yet.** Turning the option on by default only when no mask is
+active would have passed B. That rule was chosen after seeing the result, on the same images, with a floor that
+users do not have. It would need its own frozen test:
+
+- *New snapshots:* 12 cuts at other channels and times (6 per band), the two unmasked arms, `off` and `on`,
+  **without** the floor, against a reference with it. Same limits; one failure fails.
+- *Normal images:* the full-band UHF and L images without a mask, both arms, `off` and `on`. Where no
+  cycle of `off` is over its limit, `on` must have the same bytes; elsewhere the flux rule applies.
+
+Estimated from the times above: 1.3 h for the two selfcals, since the calibrated data were deleted, and 1 to 1.5 h
+of images. The cuts come from the same two fields, so a pass would still say nothing about other fields.

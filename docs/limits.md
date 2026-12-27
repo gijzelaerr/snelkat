@@ -50,7 +50,18 @@ sidelobes of a source away from the centre are different, and a deep major
 cycle adds up the error. The run can still end with `Threshold` and exit
 status 0. In simulated MeerKAT data at 2° this affected snapshots of 8 s to
 2 min with one to four 1 MHz channels: the brightest source of one was 18 %
-too faint. Full-band images from 8 s to 8 h were right. Compare `gap` with
+too faint. Full-band images from 8 s to 8 h were right.
+
+Real data are worse than the simulations. We made 2° images of single channels from two calibrated MeerKAT
+observations (UHF and L band), of one integration or 2 min. All 42 made without a mask were wrong by more than 15 % for at least one of the five brightest sources. In
+24 of them the brightest source was 9 to 44 % too faint, and the run ended as `Threshold`. In the other
+18 a source was wrong by more than its own flux. gemclean warned for all 42. With `-mgain 0.9 -auto-mask 5`
+it warned for 22 of 42 images, 14 of them with a brightest source more than 5 % off. In the 20 without a warning
+the brightest source was within 5 %, but in half of them a fainter one differed by more than 10 %.
+The fluxes were compared with a slower CLEAN of the same data, not with known values, and
+every run had a lower limit on its stopping level, from the Stokes Q noise.
+
+Compare `gap` with
 `dq_predicted` for each cycle in `<name>-report.json`; from 0.8.0 on gemclean
 warns when a cycle loses more than 10 % of the predicted decrease, or 6 % with
 fast sub-minor loops (the default since 0.8.0 with `-mgain`) and an automatic
@@ -58,8 +69,12 @@ mask. Asking for the mask sets the 6 % for the whole run, also before the mask i
 in use. The warning can
 miss a bad image, so a silent run is not proof: on 100 simulated snapshots
 with fast loops and an automatic mask it found 24 of the 25 bad ones.
-Try a smaller `-mgain`, such as 0.8 or 0.5, or `-repeat-lost-cycles`,
-which repeats such a cycle half as deep (0.8.0; tested on simulated data only).
+For short narrow-band data use a mask (`-mgain 0.8 -auto-mask 5`), and take a warning as a reason not to use
+the fluxes. Then try a smaller `-mgain`, such as 0.5, or `-repeat-lost-cycles`,
+which repeats such a cycle half as deep (0.8.0). On the real images above it brought the brightest
+source to within 3 % of the comparison in all 42 images without a mask, and in 17 of the 22 warned ones with
+a mask. It failed its test for becoming the default, because five masked images
+had a source 3.5 to 9 % brighter than the comparison, over the limit set before; why is not fully known. Without a limit from the noise it is tested on simulated data only.
 The repeats count for `-nmiter`, so the option needs `-nmiter` 9 or more (the
 default is 20). Without a mask they can also cost depth: of 22 snapshots that
 ended on `-nmiter` 20, five had a higher residual rms than without the option,
