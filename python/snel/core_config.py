@@ -1426,6 +1426,13 @@ TERM_KEYS = {
         "matters only on a polarised calibrator; experimental, unmeasured on "
         "real data; issue #418)",
     ),
+    "scan_from": _k(
+        None,
+        "str?",
+        "KCROSS: solve on the one scan where the named earlier Gpol term has the most "
+        "equal X and Y gain amplitudes, as CARACal does for a calibrator of unknown "
+        "polarisation (issue #97); not with scan",
+    ),
     "qu_from": _k(
         None,
         "str?",
@@ -1503,6 +1510,7 @@ ABSENT_TERM_KEYS = frozenset(
     {
         "scan", "timerange", "skip_filled_b", "minuvw_m", "gain_clip", "branch",
         "poltype", "reference", "qu_from", "exact", "solver_step", "start",
+        "scan_from",
     }
 )  # fmt: skip
 # Issue #75 (research/cal-select.md): Xf at solint inf combines scans unless
@@ -1518,7 +1526,7 @@ ALLOWED_TERM_KEYS = {
     "A": {"type", "name", "field", "strategy", "interp"},
     "F": _CASA | {"calmode", "smodel"},
     "Gpol": _CASA | {"calmode", "parang", "qu_from", "smodel"},
-    "KCROSS": _CASA | {"parang", "estimator", "skip_filled_b", "smodel"},
+    "KCROSS": _CASA | {"parang", "estimator", "skip_filled_b", "smodel", "scan_from"},
     "Xf": _CASA | {"parang", "preavg", "skip_filled_b", "branch", "poltype", "smodel"},
     "Df": _CASA
     | {
@@ -3364,6 +3372,8 @@ def _pol_term_errors(where, term, bad):
             )
         if term.get("qu_from") is not None:
             bad(f"{where}.smodel", "smodel or qu_from, not both")
+    if term.get("scan_from") is not None and term.get("scan") is not None:
+        bad(f"{where}.scan_from", "scan or scan_from, not both")
     allowed = {"Xf": ("Xf", "Xfparang+QU"), "Df": ("Df", "Dflls")}.get(kind, ())
     if poltype is not None and poltype not in allowed:
         bad(f"{where}.poltype", f"{kind} takes poltype {' or '.join(allowed)}")

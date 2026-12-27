@@ -217,3 +217,18 @@ def test_another_polcal_strategy_is_refused_not_replaced(polcal):
         caracal_config.convert(raw)
     raw["polcal"]["enable"] = False
     assert caracal_config.convert(raw).config["calibrate"]
+
+
+@pytest.mark.parametrize("change, match", [
+    ({"polcal__2": {"enable": True, "leakage_calib": "xcal"}}, "polcal__2: only one"),
+    ({"crosscal": {"enable": False}}, "polcal: enabled while crosscal is not"),
+])  # fmt: skip
+def test_a_polcal_worker_is_never_left_out_in_silence(change, match):
+    raw = yaml.safe_load((RESULTS / PAIRS[0][0]).read_text(encoding="utf-8"))
+    raw.update(change)
+    with pytest.raises(caracal_config.CaracalError, match=match):
+        caracal_config.convert(raw)
+    for name in raw:
+        if name.split("__")[0] == "polcal":
+            raw[name]["enable"] = False
+    caracal_config.convert(raw)

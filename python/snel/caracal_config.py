@@ -573,6 +573,22 @@ def convert(caracal, ms=None):
     r.use("crosscal.enable")
     pol = _worker(caracal, "polcal")
     pol_on = "polcal" in caracal and _enabled(pol)
+    # Issue #97: a polcal worker that would be left out is refused, as one
+    # with another strategy is (`_polcal`).
+    for name in caracal:
+        if name == "polcal" or name.split("__")[0] != "polcal":
+            continue
+        if _enabled(_merge(DEFAULTS["polcal"], caracal[name] or {})):
+            raise CaracalError(
+                f"{name}: only one polcal worker, named polcal, is translated. Rename "
+                f"it, or set {name}.enable: false to translate the other workers"
+            )
+    if pol_on and not _enabled(cc):
+        raise CaracalError(
+            "polcal: enabled while crosscal is not, so CARACal takes the crosscal "
+            "tables of an earlier run, which this translation cannot do. Set "
+            "polcal.enable: false to translate the other workers"
+        )
     if _enabled(cc):
         cal = cfg.setdefault("calibrate", {})
         model = _model(cc, fields, out, r)

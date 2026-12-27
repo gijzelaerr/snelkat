@@ -1784,6 +1784,32 @@ def _check_flux_scale(sums, what):
     }
 
 
+# -- the scan for KCROSS -----------------------------------------------------
+
+
+def equal_xy_scan(table, field_id):
+    """`(scan, {scan: spread})`: the scan of a Gpol table where the amplitudes
+    of X and Y are most equal, by the rms over the antennas of `|g_x| / |g_y|
+    - 1` (issue #97, CARACal's `select_best_scan`). Solved against an
+    unpolarised model, that ratio follows Q cos 2psi + U sin 2psi, so XY and
+    YX are strongest there. Unlike CARACal's, flagged solutions do not count;
+    the first scan wins a tie."""
+    amp = np.abs(table.params[:, 0, :2]).astype(float)
+    good = ~table.flags[:, 0, :2].any(1) & (amp > 0).all(1) & np.isfinite(amp).all(1)
+    good &= np.asarray(table.main["FIELD_ID"]) == field_id
+    scans = np.asarray(table.main["SCAN_NUMBER"])
+    ratio = amp[good, 0] / amp[good, 1] - 1
+    spread = {
+        int(s): float(np.sqrt(np.mean(ratio[scans[good] == s] ** 2)))
+        for s in np.unique(scans[good])
+    }
+    if not spread:
+        raise cal_gain.NoSolutions(
+            f"scan_from: no unflagged gain on field {field_id} to choose a scan by"
+        )
+    return min(spread, key=spread.get), spread
+
+
 # -- polfromgain ------------------------------------------------------------
 
 

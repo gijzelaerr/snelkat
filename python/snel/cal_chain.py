@@ -236,6 +236,13 @@ def _solve_pol(ms, term, field_id, tables, common):
     """One Gpol, KCROSS, Xf or Df solve on one field (task C6w,
     `snel.cal_pol`): `(CalTable, record)`."""
     kind = term["type"]
+    chosen = {}
+    if term.get("scan_from"):  # issue #97: KCROSS on the best scan
+        best, spread = cal_pol.equal_xy_scan(
+            tables[term["scan_from"]]["table"], field_id
+        )
+        chosen = {"scan": best, "xy_spread": spread}
+        term = {**term, "scan": str(best)}
     gaintable = [tables[n]["table"] for n in term["preapply"]]
     kwargs = {
         "field_id": field_id,
@@ -311,6 +318,7 @@ def _solve_pol(ms, term, field_id, tables, common):
             delay_ns=[float(v) for v in sol.delay_ns],
             err_ns=[float(v) for v in sol.err_ns],
             estimator=sol.settings["estimator"],
+            **chosen,
         )
         return table, record
     if kind == "Xf" and term.get("poltype") == "Xfparang+QU":

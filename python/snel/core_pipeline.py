@@ -3473,6 +3473,21 @@ def polcal_terms(config, info, types, primary_model):
                 )
             spec["model"] = "qu"
             spec["qu_from"] = src
+        if term.get("scan_from") is not None:  # issue #97
+            src = term["scan_from"]
+            gpol = {t["name"]: t for t in block["terms"][:i]}.get(src)
+            if (
+                gpol is None
+                or gpol["type"] != "Gpol"
+                or gpol.get("calmode") != "ap"
+                or gpol["combine"]
+            ):
+                raise Refused(
+                    f"calibrate.polcal.terms[{i}] ({name}): scan_from {src!r} must "
+                    "name an earlier Gpol term with calmode: ap and without combine, "
+                    "whose amplitudes in each scan are compared"
+                )
+            spec["scan_from"] = src
         if term.get("smodel") is not None:  # issue #97
             spec["model"] = "point"
             spec["smodel"] = [float(v) for v in term["smodel"]]

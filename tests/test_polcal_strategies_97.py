@@ -13,6 +13,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -513,6 +514,36 @@ def test_a_configuration_without_the_new_options_hashes_as_before():
     )
 
 
+def test_scan_from_must_name_an_ap_gpol_per_scan(tmp_path):
+    raw = copy.deepcopy(STRATEGY)
+    terms = raw["calibrate"]["polcal"]["terms"]
+    terms[1]["scan_from"] = "Gpol"
+    assert "calibrate.polcal.terms[1].scan_from" in _problems(raw)  # and scan
+    del terms[1]["scan"]
+    assert "calibrate.polcal.terms[1].scan_from" not in _problems(raw)
+
+
+def test_the_scan_with_the_most_equal_amplitudes_is_chosen(tmp_path):
+    amp = {3: (1.2, 1.0), 5: (1.01, 1.0), 7: (0.9, 1.0), 9: (1.01, 1.0)}
+    rows = [(scan, xy) for scan, xy in amp.items() for _ in range(4)]
+
+    table = SimpleNamespace(
+        params=np.array([[xy] for _, xy in rows], np.complex64),
+        flags=np.zeros((16, 1, 2), bool),
+        main={"FIELD_ID": np.ones(16, int), "SCAN_NUMBER": [s for s, _ in rows]},
+    )
+    best, spread = cal_pol.equal_xy_scan(table, 1)
+    assert best == 5 and list(spread) == [3, 5, 7, 9]
+    assert spread[3] == pytest.approx(0.2, abs=1e-6)
+    table.params[4] = 40  # one bad antenna in scan 5, flagged
+    table.flags[4] = True
+    assert cal_pol.equal_xy_scan(table, 1)[0] == 5
+    table.flags[4:8] = True
+    assert cal_pol.equal_xy_scan(table, 1)[0] == 9
+    with pytest.raises(cal_gain.NoSolutions, match="field 2"):
+        cal_pol.equal_xy_scan(table, 2)
+
+
 @pytest.fixture(scope="module")
 def track(tmp_path_factory):
     """A short noiseless track of a flux calibrator and a polarised one, with
@@ -561,7 +592,7 @@ def _recipe(calmode):
                 {**gpol, "name": "G1", "parang": False, "smodel": [1, 0, 0, 0],
                  "preapply": kb},
                 {"type": "KCROSS", "name": "Kc", "parang": False,
-                 "refantmode": "strict", "smodel": [1, 0, 1, 0],
+                 "scan_from": "G1", "refantmode": "strict", "smodel": [1, 0, 1, 0],
                  "preapply": [*kb, "G1"]},
                 {"type": "Xf", "name": "Xfp", "poltype": "Xfparang+QU",
                  "combine": "scan", "smodel": [1, 0, 0, 0],
