@@ -19,6 +19,8 @@
 //! `-residual` and `-image` FITS files in WSClean's orientation, plus
 //! `-report.json`.
 
+use std::io::Write as _;
+
 use crate::clean_certified::{Complex, Measurement, misfit_floor};
 use crate::gemclean::doppler;
 use crate::gemclean::fits::{self, Card, Value, card};
@@ -455,6 +457,8 @@ struct Args {
     stop_tolerance: f64,
     /// `-fast-subminor` (issue #541): radler's sub-minor candidate set.
     fast_subminor: bool,
+    /// `-stale-rule` was given.
+    stale_given: bool,
     /// `-radler-residual` (issue #541): the dual continued loop from radler's residual.
     radler_residual: bool,
     memory_report: bool,
@@ -645,6 +649,7 @@ fn parse_args(raw: &[String]) -> Result<Args, String> {
         lazy_bounds: true,
         stop_tolerance: 0.0,
         fast_subminor: false,
+        stale_given: false,
         radler_residual: false,
         memory_report: false,
         memory_limit: None,
@@ -1025,6 +1030,7 @@ fn parse_args(raw: &[String]) -> Result<Args, String> {
         i += 1;
     }
     // The rule does not depend on the order of the flags.
+    a.stale_given = stale_rho.is_some();
     a.cycle_stop = if certified {
         CycleStop::Certified { kappa }
     } else if to_threshold {
@@ -1730,6 +1736,82 @@ fn budget_log(o: &gemclean::Outcome) -> String {
     )
 }
 
+impl Args {
+    /// Whether a smaller `-mgain` makes every cycle shallower. The other rules
+    /// do not read it, and `-stale-rule` does so in the first cycle only.
+    fn mgain_helps(&self) -> bool {
+        match self.cycle_stop {
+            CycleStop::PeakFraction(_) => true,
+            CycleStop::MeasuredStale { .. } => !self.stale_given,
+            _ => false,
+        }
+    }
+}
+
+/// One warning line when a run's major cycles lost more than
+/// `LOST_SHARE_LIMIT` of the misfit decrease they predicted (#678), or `None`.
+/// `groups` holds the label and the cycles of every group that did, out of
+/// `total` cleaned separately; the worst one is named.
+fn lost_share_warning(
+    mgain: bool,
+    groups: &[(String, gemclean::LostShare)],
+    total: usize,
+) -> Option<String> {
+    let (label, l) = groups
+        .iter()
+        .max_by(|a, b| a.1.worst.total_cmp(&b.1.worst))?;
+    let place = if total > 1 {
+        format!(", {label} ({} of {total} groups affected)", groups.len())
+    } else {
+        String::new()
+    };
+    use std::cmp::Ordering::{Equal, Greater, Less};
+    let what = match l.misfit {
+        None => "left a misfit too large to measure".to_string(),
+        Some(Greater) => "raised the misfit instead of lowering it".to_string(),
+        Some(Equal) => "did not lower the misfit".to_string(),
+        Some(Less) => format!(
+            "lost {:.0} % of the predicted misfit decrease",
+            100.0 * l.worst
+        ),
+    };
+    let advice = if mgain {
+        "A smaller -mgain makes the cycles shallower"
+    } else {
+        "Shallower cycles help: use -mgain in place of the cycle rule given"
+    };
+    Some(format!(
+        "warning: gemclean {what} in report cycle {}{place}: source fluxes can be wrong. \
+         {advice} (#678)",
+        l.cycle,
+    ))
+}
+
+/// One line on stderr. Unlike `eprintln!` this does not panic when nobody
+/// reads it any more: a warning must not cost the run its images.
+fn warn(line: &str) {
+    let _ = writeln!(std::io::stderr(), "{line}");
+}
+
+/// Print [`lost_share_warning`] for `runs`, the label and outcome of each group.
+fn warn_lost_share<'a>(
+    mgain: bool,
+    runs: impl IntoIterator<Item = (String, &'a gemclean::Outcome)>,
+) {
+    let mut total = 0;
+    let mut lost = Vec::new();
+    for (label, o) in runs {
+        total += 1;
+        // A diverged run has its own warning (#681).
+        if o.stop != StopReason::Diverged {
+            lost.extend(o.lost_share().map(|l| (label, l)));
+        }
+    }
+    if let Some(w) = lost_share_warning(mgain, &lost, total) {
+        warn(&w);
+    }
+}
+
 /// The masks of a run (task G4): one log line per auto-masked major cycle
 /// and `<name>-mask.json` (nothing without a mask).
 fn report_masking(
@@ -1808,10 +1890,10 @@ fn print_multiscale(out: &multiscale::Multiscale, theoretic: Option<f64>, group:
     if run.stop == StopReason::Diverged
         && let Some(c) = run.cycles.last()
     {
-        eprintln!(
+        warn(&format!(
             "warning: gemclean multiscale Diverged in report cycle {}, channel group {group}, Q before {:e}, Q after {:e}",
             c.index, c.q_before, c.q_after
-        );
+        ));
     }
     println!(
         "multiscale: theoretic beam {:.4}\" ({:.4} pixels), {} scales, {} sub-minor loops, end {:?}",
@@ -2282,6 +2364,7 @@ fn run_parsed(mut args: Args, raw: &[String], wall: Instant) -> Result<(), Strin
         outcome.timings.major,
         budget_log(&outcome)
     );
+    warn_lost_share(args.mgain_helps(), [(String::new(), &outcome)]);
 
     let t = Instant::now();
     let mut base = fits::wcs_cards(phase_dir.0, phase_dir.1, n, args.scale, &freq);
@@ -3749,6 +3832,7 @@ fn run_replay(args: &Args, wall: Instant) -> Result<(), String> {
         o.stop,
         budget_log(o)
     );
+    warn_lost_share(args.mgain_helps(), [(String::new(), o)]);
     let mut fields = vec![
         ("dump", text(&args.ms.display().to_string())),
         ("channels", weights.len().to_string()),
@@ -4105,6 +4189,7 @@ fn run_channels(
             j.q_final / j.q0,
             budget_log(j)
         );
+        warn_lost_share(args.mgain_helps(), [(String::new(), j)]);
     } else {
         for (k, o) in out.separate.iter().enumerate() {
             println!(
@@ -4116,6 +4201,13 @@ fn run_channels(
                 budget_log(o)
             );
         }
+        warn_lost_share(
+            args.mgain_helps(),
+            out.separate
+                .iter()
+                .enumerate()
+                .map(|(k, o)| (format!("channel {k}"), o)),
+        );
     }
     let model_json = update_model(args)?;
     // -memory-report on this path too (research/gemclean-mem-32.md, arm 0).
@@ -4639,7 +4731,9 @@ fn deconvolve_pols<T: Real + Send + Sync>(
     // With -reorder the dirty images stay in their files until the
     // measurements and beams are dropped (research/gemclean-memory2.md).
     let mut kept_dirty: Vec<(RemoveOnDrop, Vec<usize>)> = Vec::new();
+    let mut lost = Vec::new();
     for (members, gpol) in groups {
+        let label = format!("polarization group {members:?}");
         let log_group = |o: &gemclean::Outcome| {
             if o.stop != StopReason::Threshold {
                 println!(
@@ -4656,6 +4750,7 @@ fn deconvolve_pols<T: Real + Send + Sync>(
             let (m, b) = pair(e);
             let o = gemclean::run(m, b, &settings, None)?;
             log_group(&o);
+            lost.extend(o.lost_share().map(|l| (label, l)));
             components[e] = o.steps.len();
             majors[e] = o.cycles.len();
             runs_json.push(o.to_json(None));
@@ -4728,6 +4823,7 @@ fn deconvolve_pols<T: Real + Send + Sync>(
                 reference_frequency = Some(f.reference);
             }
             log_group(&integrated);
+            lost.extend(integrated.lost_share().map(|l| (label, l)));
             runs_json.push(integrated.to_json(None));
             autos.extend(auto);
             let mut dirty_of = images.0.into_iter();
@@ -4741,6 +4837,9 @@ fn deconvolve_pols<T: Real + Send + Sync>(
             outcomes.push(integrated);
         }
         memory::mark(&format!("group of {}: clean", runs_json.len()));
+    }
+    if let Some(w) = lost_share_warning(args.mgain_helps(), &lost, runs_json.len()) {
+        warn(&w);
     }
     if !kept_dirty.is_empty() {
         drop(measurements);
