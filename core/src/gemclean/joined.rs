@@ -387,8 +387,8 @@ fn spill_write(path: &std::path::Path, images: &[Image]) -> Result<(), String> {
 }
 
 /// The `count` images of `len` pixels that [`run_joined_spill_kept`] left
-/// in `path`, as they went (each at its own width again). The file is the
-/// caller's to remove.
+/// in `path`, as they went (each at its own width again); the file is
+/// removed.
 pub(crate) fn spill_read(
     path: &std::path::Path,
     count: usize,
@@ -412,6 +412,8 @@ pub(crate) fn spill_read(
                 .collect(),
         ));
     }
+    drop(input);
+    std::fs::remove_file(path).map_err(|e| format!("{}: {e}", path.display()))?;
     Ok(images)
 }
 
@@ -1368,6 +1370,45 @@ mod tests {
         }
     }
 
+    /// A spill that cannot be removed after it was read is an error, as
+    /// a file left behind takes disk space nobody expects (issue #735).
+    #[test]
+    fn a_spill_that_cannot_be_removed_is_an_error() {
+        let dir = std::env::temp_dir().join(format!("snel-spill-held-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("img-dirty-0.spill");
+        spill_write(&path, &[Image::from_vec(vec![1.5; 16])]).unwrap();
+        // Windows: another reader that does not share deletion.
+        #[cfg(windows)]
+        let held = {
+            use std::os::windows::fs::OpenOptionsExt;
+            let mut open = std::fs::OpenOptions::new();
+            open.read(true).share_mode(1).open(&path).unwrap()
+        };
+        // Unix: a directory whose entries may not change.
+        #[cfg(unix)]
+        let mode = |m| {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(m)).unwrap();
+        };
+        #[cfg(unix)]
+        mode(0o500);
+        // The superuser may change them all the same: nothing to test then.
+        let blocked = cfg!(windows) || std::fs::write(dir.join("probe"), b"").is_err();
+        let read = spill_read(&path, 1, 16);
+        #[cfg(windows)]
+        drop(held);
+        #[cfg(unix)]
+        mode(0o700);
+        if blocked {
+            assert!(read.err().unwrap().contains("img-dirty-0.spill"));
+            assert!(path.exists());
+            assert_eq!(spill_read(&path, 1, 16).unwrap().len(), 1);
+        }
+        assert!(!path.exists());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
     /// One channel of weight one: the picks, components and residual of
     /// [`run`], bit for bit.
     /// A cycle taken back leaves no empty slots in the models (issue #678).
@@ -1484,9 +1525,7 @@ mod tests {
         let wide = run_joined_spilling(&pairs, 2, &[1.0], 1.0, None, &s, None, Some(&sa)).unwrap();
         let held =
             run_joined_spilling_compact(&pairs, 2, &[1.0], 1.0, None, &s, None, Some(&sb)).unwrap();
-        for path in [&sa, &sb] {
-            std::fs::remove_file(path).unwrap();
-        }
+        assert!(!sa.exists() && !sb.exists());
         let bits = |v: &[f64]| v.iter().map(|x| x.to_bits()).collect::<Vec<_>>();
         for (w, h) in [
             (&wide.dirty, &held.dirty),
