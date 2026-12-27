@@ -28,8 +28,8 @@ an `Xfparang+QU` table, as the calibration how-to showed, stops with
 `ValueError: tuple.index(x): x not in tuple`. No option avoids it. Fixed in
 0.8.0.
 
-**Two GeMClean jobs can write into each other's temporary files.** This needs
-joined imaging of several polarisations (`-pol IQUV -join-polarizations`, or
+**Two GeMClean jobs can write into each other's temporary files (issue #735).**
+This needs joined imaging of several polarisations (`-pol IQUV -join-polarizations`, or
 several polarisations with `-join-channels`), run at the same time with the
 same file name in `-name` and the same `-temp-dir`. One job usually stops with
 `No such file or directory`. The other can finish with exit status 0 and wrong
