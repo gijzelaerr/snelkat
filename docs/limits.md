@@ -370,10 +370,11 @@ refuses. Gate L-1 (issue #192) read the chain on one ESO 137-006 cut, where
 every row that was run passes; SoFiA-2 parity, injected sources, cost and the
 second data set (MIGHTEE COSMOS) were not run.
 
-**32k data (issue #194).** There is no ingest that cuts a channel range from a
-32k archive with SDP's L1 calibration applied, checked against `mvftoms -C -p
---applycal`. `snel ingest --channels` cuts channels without applying it, and
-`snel sdp-cal` writes the solutions as tables.
+**32k data (issue #194).** `snel ingest --channels A:B --pols HH,VV --applycal l1`
+cuts a channel range with SDP's calibration applied. It equals `mvftoms.py -C -p
+--applycal` column for column on a synthetic archive of 24 channels
+({gh}`research/ingest-sdp-cal-194.md`). It has not been run on a real 32k archive,
+so its memory, time and real-data behaviour there are not known.
 
 Refused, by CARACal key:
 

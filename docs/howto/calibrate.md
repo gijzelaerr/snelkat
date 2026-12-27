@@ -511,6 +511,23 @@ wrote sdp.G
   snelkat does not scale weights unless `calwt` is on.
 - The MS must keep the archive's channels: a channel range (`--channels`) is fine, `--chanbin` is refused.
 
+To write calibrated data directly, as `mvftoms.py --applycal` does, let the ingest apply the solutions. For a line, take
+only its channels and the parallel hands:
+
+```console
+$ snel ingest 1752418159_sdp_l0.rdb line.ms --channels 12000:14000 --pols HH,VV --applycal l1
+```
+
+- `--channels` is FIRST:STOP with STOP left out, so 12000:14000 is `mvftoms.py -C 12000,13999`.
+- DATA then holds calibrated visibilities, and the weights are scaled to match. Do not apply `snel sdp-cal`'s tables to
+  this MS as well.
+- Samples without a valid SDP solution are always flagged, also with `--flags` or `--native-flags`. An archive with none
+  of the solutions asked for is refused.
+- An MS with HH,VV only can be flagged and imaged, but `snel calibrate`, `apply` and `selfcal` need all four products.
+  Leave `--pols` out if you want to self-calibrate it.
+- The calibration is katdal's own. The MS equals katdal 0.24's `mvftoms.py -C -p --applycal` on a synthetic archive
+  (`research/ingest-sdp-cal-194.md`); no real archive has been compared this way.
+
 ## Self-calibration
 
 `snel selfcal` runs CARACal's rounds: image, predict the model, solve one

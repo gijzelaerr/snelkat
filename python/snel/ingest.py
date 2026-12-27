@@ -3,8 +3,9 @@
 snelkat's own table writer, no python-casacore (issue #262).
 
     snel ingest SOURCE OUT.ms [--scans 1,3] [--targets NAME,...]
-        [--antennas m000,...] [--channels A:B] [--no-auto] [--quack N]
-        [--native-flags] [--chanbin N] [--timebin S] [--overwrite]
+        [--antennas m000,...] [--channels A:B] [--pols HH,VV]
+        [--applycal l1] [--no-auto] [--quack N] [--native-flags]
+        [--chanbin N] [--timebin S] [--overwrite]
 
 SOURCE is an RDB URL (with its token) or a local `.rdb` beside its chunk
 store, as `snel.meerkat.open_mvf` opens it; katdal comes from the `[meerkat]`
@@ -18,7 +19,8 @@ specification, no code used):
 - SPECTRAL_WINDOW: the selected channels' centres, CHAN_WIDTH = EFFECTIVE_BW
   = RESOLUTION = the channel width, REF_FREQUENCY the middle channel's, TOPO
   (5), NAME and FREQ_GROUP_NAME `none`.
-- POLARIZATION: XX, XY, YX, YY (9-12); DATA_DESCRIPTION one row.
+- POLARIZATION: XX, XY, YX, YY (9-12), or those of `--pols`;
+  DATA_DESCRIPTION one row.
 - FIELD and SOURCE: one row per target in order of first scan, the target's
   (ra, dec) at the first dump of its first scan; CODE `T`.
 - STATE: `UNKNOWN`, then each target's intents (`bpcal` ->
@@ -32,6 +34,10 @@ specification, no code used):
   WEIGHT_SPECTRUM, SIGMA_SPECTRUM = WEIGHT_SPECTRUM**-0.5 and SIGMA =
   WEIGHT**-0.5; FLAG_ROW false; PROCESSOR_ID -1.
 
+`--applycal` (issue #194) has katdal apply SDP's calibration as it reads, as
+mvftoms' `--applycal` does: DATA times the correction, WEIGHT_SPECTRUM over its
+square, and samples without a valid solution flagged.
+
 Known differences from an mvftoms MS (checked by
 `tests/test_ingest_262.py` when python-casacore is installed):
 
@@ -40,6 +46,12 @@ Known differences from an mvftoms MS (checked by
   `(TIME, ANTENNA1, ANTENNA2)`;
 - no FLAG_CATEGORY column (mvftoms writes FLAG again as one category);
 - storage managers and tile shapes are snelkat's (as `snel split`'s);
+- without `--pols` all four products are written; mvftoms writes HH,VV unless
+  it gets `-f` or `-p`;
+- `--applycal` refuses an archive that has none of the products asked for
+  (mvftoms writes it uncalibrated), and always flags samples without a valid
+  solution (mvftoms only when its `--flags` hold `postproc`, as `all` does):
+  katdal leaves those uncalibrated with weight 0;
 - averaging (`--chanbin`, `--timebin`) uses `snel split`'s rule (a
   last shorter channel bin is kept); mvftoms drops the remainder channels.
   `--timebin` is rounded to whole dumps, as mvftoms' `--dumptime`, and the
@@ -207,9 +219,15 @@ def ingest(
     timebin=0.0,
     overwrite=False,
     log=None,
+    pols=None,
+    applycal=None,
     **open_kwargs,
 ):
-    """Write MVF archive `source` (selected) as MS `out`; returns a summary."""
+    """Write MVF archive `source` (selected) as MS `out`; returns a summary.
+
+    `pols` ('HH,VV' or a sequence; None for all four) selects correlation
+    products; `applycal` names the calibration products katdal applies
+    ('l1', 'K,B,G', ...; None for none)."""
     from . import meerkat
 
     started = time.perf_counter()
@@ -227,15 +245,34 @@ def ingest(
         or timebin < 0
     ):
         raise IngestError("--chanbin is 1 or more and --timebin 0 or more")
-    loader = meerkat.open_mvf(source, upgrade_flags=not native_flags, **open_kwargs)
+    pols = None if pols is None else meerkat.pol_names(pols)
+    flags = meerkat.NATIVE_FLAGS if native_flags else flags
+    if applycal:
+        open_kwargs["applycal"] = applycal
+        # A sample without a valid solution stays uncalibrated: always flagged.
+        if flags != "all":
+            names = flags.split(",") if isinstance(flags, str) else flags
+            flags = [*names, "postproc"]
+    try:
+        loader = meerkat.open_mvf(source, upgrade_flags=not native_flags, **open_kwargs)
+    except KeyError as exc:  # a product named in full (l1.G) that is not there
+        if not applycal:
+            raise
+        raise IngestError(f"--applycal {applycal}: the archive lacks {exc}") from None
+    applied = list(loader.dataset.applycal_products) if applycal else []
+    if applycal and not applied:
+        raise IngestError(
+            f"--applycal {applycal}: the archive has none of these solutions"
+        )
     loader.select(
         scans=scans,
         targets=targets,
         antennas=antennas,
         channels=channels,
         autos=autos,
-        flags=meerkat.NATIVE_FLAGS if native_flags else flags,
+        flags=flags,
         dumps=slice(int(quack), None) if quack else None,
+        pols=pols,
     )
     ds = loader.dataset
     plan = _scan_plan(loader)
@@ -261,7 +298,7 @@ def ingest(
         if target.name not in [f[0] for f in fields]:
             fields.append((target.name, target, first))
 
-    nchan_out, ncorr = len(chan_starts), len(meerkat.CORR_NAMES)
+    nchan_out, ncorr = len(chan_starts), len(loader.pols)
     desc, dminfo = _main_desc(nchan_out, ncorr, sigma_spectrum)
     out.parent.mkdir(parents=True, exist_ok=True)
     tmp_out = out.parent / f".{out.name}.partial-{os.getpid()}"
@@ -333,7 +370,16 @@ def ingest(
         centres = np.add.reduceat(freqs, chan_starts) / np.diff(
             np.r_[chan_starts, nchan_in]
         )
-        _subtables(tmp_out, ds, fields, obs_modes, centres, widths, final_out=out)
+        _subtables(
+            tmp_out,
+            ds,
+            fields,
+            obs_modes,
+            centres,
+            widths,
+            final_out=out,
+            pols=loader.pols,
+        )
         if out.exists():
             shutil.rmtree(out)
         os.replace(tmp_out, out)
@@ -347,12 +393,19 @@ def ingest(
         "channels": int(nchan_out),
         "scans": len(plan),
         "fields": [f[0] for f in fields],
+        "applied": applied,
         "seconds": round(time.perf_counter() - started, 3),
     }
 
 
-def _subtables(out, ds, fields, obs_modes, centres, widths, *, final_out=None):
+def _subtables(
+    out, ds, fields, obs_modes, centres, widths, *, final_out=None, pols=None
+):
     import katpoint
+
+    from . import meerkat
+
+    pols = meerkat.pol_names(pols)
 
     def sub(name, nrow):
         t = core_ms_write.table(str(out / name), readonly=False)
@@ -391,12 +444,12 @@ def _subtables(out, ds, fields, obs_modes, centres, widths, *, final_out=None):
         t.putcol("POLARIZATION_ID", np.array([0], np.int32))
         t.putcol("SPECTRAL_WINDOW_ID", np.array([0], np.int32))
     with sub("POLARIZATION", 1) as t:
-        t.putcell(
-            "CORR_PRODUCT", 0, np.array([[0, 0], [0, 1], [1, 0], [1, 1]], np.int32)
-        )
-        t.putcell("CORR_TYPE", 0, np.array([9, 10, 11, 12], np.int32))
+        receptors = [["hv".index(r) for r in p] for p in pols]
+        types = [meerkat.CORR_TYPES[meerkat.POLS.index(p)] for p in pols]
+        t.putcell("CORR_PRODUCT", 0, np.array(receptors, np.int32))
+        t.putcell("CORR_TYPE", 0, np.array(types, np.int32))
         t.putcol("FLAG_ROW", np.array([False]))
-        t.putcol("NUM_CORR", np.array([4], np.int32))
+        t.putcol("NUM_CORR", np.array([len(pols)], np.int32))
     start = ds.start_time.to_mjd() * 24 * 60 * 60
     end = ds.end_time.to_mjd() * 24 * 60 * 60
     with sub("OBSERVATION", 1) as t:
@@ -490,6 +543,16 @@ def main(argv=None):
     parser.add_argument("--antennas", help="antenna names, comma-separated")
     parser.add_argument("--channels", help="FIRST:STOP, a channel range")
     parser.add_argument(
+        "--pols",
+        help="correlation products, such as HH,VV (default all four; mvftoms' -p)",
+    )
+    parser.add_argument(
+        "--applycal",
+        metavar="NAMES",
+        help="SDP calibration applied by katdal while reading, as mvftoms' "
+        "--applycal: l1, K,B,G, default or all (default none)",
+    )
+    parser.add_argument(
         "--no-auto", action="store_true", help="cross-correlations only"
     )
     parser.add_argument(
@@ -538,6 +601,8 @@ def main(argv=None):
             chanbin=args.chanbin,
             timebin=args.timebin,
             overwrite=args.overwrite,
+            pols=args.pols,
+            applycal=args.applycal,
             log=lambda t: print(t, file=sys.stderr, flush=True),
         )
     except ImportError as exc:
@@ -549,7 +614,8 @@ def main(argv=None):
     print(
         f"{summary['out']}: {summary['rows']} rows, {summary['channels']} channels, "
         f"{summary['scans']} scans, fields {', '.join(summary['fields'])}, "
-        f"{summary['seconds']} s"
+        + (f"applied {', '.join(summary['applied'])}, " if summary["applied"] else "")
+        + f"{summary['seconds']} s"
     )
     return summary
 

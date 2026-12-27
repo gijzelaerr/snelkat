@@ -234,6 +234,9 @@ the release notes are the section of this file for that version.
 
 ### Options (unmeasured at full size)
 
+- **`snel ingest --pols HH,VV --applycal l1`** (#194) writes only those correlation products and has katdal apply SDP's
+  calibration while reading, also with `--channels`. On a synthetic archive the MS equals `mvftoms.py -C -p --applycal`
+  column for column (`research/ingest-sdp-cal-194.md`); a real 32k archive has not been read. Both are off by default.
 - Self-calibration Sd terms take `solver_step: least_squares` (issue #534), as Sp terms already do; off by default. The
   default step shrinks with the noise per visibility, so on noisy data the Sd solve stops unconverged at 50 iterations. In
   simulations started from `start: phase` the new step converges in 25 to 42 iterations, with a phase error 0.56 to 0.87
