@@ -1296,7 +1296,8 @@ def _unshippable(payload):
 class _Block:
     """A block of terms run by `run` in a spawned child process: its log
     lines reach `say` as they come; `wait()` returns its `run` result (the
-    block's tables and steps) and counts its FLAG writes in this process."""
+    block's tables and steps) and counts its FLAG writes in this process, also
+    when it failed."""
 
     def __init__(self, ms, terms, given, args, say):
         import multiprocessing
@@ -1332,7 +1333,8 @@ class _Block:
                     self._end = ("error", RuntimeError(
                         f"calibrate: the secondary block's process ended (exit code "
                         f"{code}) without a result"
-                    ))  # fmt: skip
+                    ), 1)  # fmt: skip
+                    # it may have written FLAG: counted as one write
                     return
             if message[0] == "log":
                 self._say(message[1])
@@ -1346,27 +1348,26 @@ class _Block:
         False, dropped: an error here is already on its way)."""
         self._thread.join()
         self._proc.join()
-        kind, *rest = self._end
+        kind, result, flag_writes = self._end
+        core_writeback.add_flag_writes(flag_writes)
         if kind == "done":
-            result, flag_writes = rest
-            core_writeback.add_flag_writes(flag_writes)
             return result
         if raise_error:
-            raise rest[0]
+            raise result
         return None
 
 
 def _block_main(ms, terms, given, args, queue, malloc=None):
     """The child process of `_Block`: `run` on `terms` with the earlier
     tables `given`; puts `("log", text)` lines, then `("done", result, FLAG
-    writes)` (the block's own tables) or `("error", exception)`. With
+    writes)` (the block's own tables) or `("error", exception, FLAG writes)`. With
     `malloc` (`core_malloc.inherit()` of the parent), glibc's malloc
     settings of the parent first, its watchdog on the same tree and limit
     (issue #523)."""
+    before = core_writeback.flag_writes()
     try:
         if malloc is not None:
             core_malloc.tune(**malloc)
-        before = core_writeback.flag_writes()
         out = run(
             ms, terms, log=lambda text: queue.put(("log", text)), _given=given, **args
         )
@@ -1383,7 +1384,7 @@ def _block_main(ms, terms, given, args, queue, malloc=None):
         except Exception:  # noqa: BLE001
             error = RuntimeError(text)
         queue.put(("log", f"secondary block failed:\n{text}"))
-        queue.put(("error", error))
+        queue.put(("error", error, core_writeback.flag_writes() - before))
 
 
 def run(
