@@ -31,6 +31,7 @@ if [ "$kind" = full ]; then
     step clearcal casa "$run" "from casatasks import clearcal; clearcal(vis='$run/msdir/$id-cal.ms', addmodel=True)"
   fi
   step phase-B cc -sw crosscal -ew inspect
+  [ "${K_STOP:-}" = B ] && exit 0   # caracal-rows-605: the calibration alone; a second call goes on
   step phase-C cc -sw transform__2 -ew flag__2
 else
   [ -d "$corr" ] || step stage cp -a "$src" "$corr"
