@@ -1,0 +1,2 @@
+constant errors        half of the power within    569 wavelengths; gain ratio at (1.25, 2.5, 5.0, 10.0, 25.0): 0.458 0.453 0.577 0.753 1.010
+a random sign per row  half of the power within   1474 wavelengths; gain ratio at (1.25, 2.5, 5.0, 10.0, 25.0): 0.923 0.835 0.895 0.990 1.068
