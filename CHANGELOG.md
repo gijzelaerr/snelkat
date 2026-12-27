@@ -140,6 +140,12 @@ the release notes are the section of this file for that version.
   image, selfcal and line. It can name a setting that makes no difference there. A stage finished by an earlier version
   has no record of its settings and gives the warning only. `state.json` now keeps the settings of each stage (`config`)
   and its calibrator fields (`calibrators`).
+- `snel apply` warns when 3C 286 or 3C 138, corrected with another field's flux scale, is more than 10 % off its
+  Perley and Butler (2017) flux density in any eighth of the band (#615). The ratios are in `flux_scale` of the apply
+  summary, or the reason why there is no comparison. The check reads at most 5,000 rows per field and window from the
+  data being written. It needs one of the two sources in `apply.targets` and changes no data. 3C 138 itself varies.
+  The cause of the remaining difference between the PKS 1934-638 scale and Perley and Butler at the bottom of UHF is
+  still not known.
 - `gemclean -repeat-lost-cycles` reduces that error (#678). On simulated snapshots the brightest source came back to
   within 2.2 % of the truth in all 24 masked images that the warning found. Without a mask 26 of 31 did, and five
   stayed up to 5.9 % low; a fainter source can stay further off. A major cycle that loses more than that limit is
