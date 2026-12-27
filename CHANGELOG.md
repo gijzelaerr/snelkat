@@ -64,6 +64,14 @@ the release notes are the section of this file for that version.
 
 ### Fixed
 
+- **Resuming a run sees edits that it missed** (#707). Some stages read a setting of another stage's section, and an edit of
+  it did not refuse the finished stage. For calibrate these are `flag.static_masks` (with an A term) and, with
+  `flag.residual`, `apply.targets`, `apply.parang` and `apply.parang_flags`. For selfcal they are `apply.column` and, where
+  `selfcal.refant` leaves the choice to them, `calibrate.refant`, `refant_maxdist` and `refant_minbase`. `state.json` now
+  records them per stage (`other_settings`), and an edit is refused until `--force`, like any other. The stage hashes do not
+  change, so runs from 0.7.0 resume as before. A stage from an earlier version is compared with `config.resolved.json` in the
+  run directory: it is refused when that file is the one the stage ran with, and gives a warning when a later run wrote
+  it again. An edit that an earlier version already resumed over cannot be seen.
 - **CARACal's polcal strategies 2 and 3 run as whole chains** (#97), for a polarisation calibrator that also gives the
   leakages. The documented recipe stopped with `tuple.index(x): x not in tuple` in 0.7.0. New options, all off unless
   set: `calmode: ap` on Gpol, and `smodel` on Gpol, KCROSS and Xf with `poltype: Xfparang+QU`. `Dflls`,

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MIT
 """Issue #353: `snel config from-caracal`."""
 
+import copy
 import subprocess
 import sys
 from pathlib import Path
@@ -272,6 +273,16 @@ def test_several_primary_fields_are_pooled_as_before_and_said():
         assert t["gainfield"] == ["", "all", *[""] * (len(t["preapply"]) - 2)]
     assert "gainfield" not in config["apply"]["targets"][1]
     assert any("gainfield: all" in n for n in converted.notes)
+    # The same solutions as 0.7.0's translation, so the same stages: its hashes.
+    resolved, _ = core_config.resolve(config)
+    for stage, digest in {
+        "calibrate": "fc9ab29e3397cbeffd4d5675102215dc22526d6b84552ed27065d42915a07442",
+        "apply": "dba54aa2b3a63f0e7110d5c85f3cb14097b1a4fb61e6c36b4e70c4898f4e06d2",
+    }.items():
+        assert core_config.stage_hash_matches(resolved, stage, digest, "0.7.0")
+        nearest = copy.deepcopy(resolved)
+        nearest["calibrate"]["polcal"]["terms"][0]["gainfield"][1] = "nearest"
+        assert not core_config.stage_hash_matches(nearest, stage, digest, "0.7.0")
 
 
 @pytest.mark.parametrize(

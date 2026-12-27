@@ -1922,6 +1922,33 @@ def stage_inputs(config, config_path, stage, info=None):
     return out
 
 
+def _settings_changed(entry, settings):
+    """Keys of `settings` (`core_config.other_settings`) whose values differ
+    from what the finished stage `entry` recorded."""
+    recorded = entry.get("other_settings", {})
+    return [
+        key
+        for key, value in settings.items()
+        if key in recorded and recorded[key] != value
+    ]
+
+
+def _earlier_settings(run, entry, stage):
+    """(settings, certain) of a finished stage from before issue #707, which
+    recorded no `other_settings`: those of `config.resolved.json`, the
+    configuration of the run directory's last run. `certain` when that file is
+    not newer than the stage, so that it is the one that made it; ({}, False)
+    when it cannot be read."""
+    path = run.path / "config.resolved.json"
+    try:
+        config = json.loads(path.read_text(encoding="utf-8"))
+        settings = core_config.other_settings(config, stage)
+        started = _dt.datetime.fromisoformat(entry["started"]).timestamp()
+        return settings, int(path.stat().st_mtime) <= started
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return {}, False
+
+
 def _inputs_changed(entry, inputs, config_path):
     """Keys of `inputs` whose contents differ from what the finished stage
     `entry` recorded. An entry from before issue #274 has no `inputs`: its
@@ -5749,8 +5776,9 @@ def execute(
     anything runs, or StageFailed with the state saved.
 
     A finished stage is skipped unless forced; it is refused when its
-    configuration (`core_config.stage_hash`) or the contents of its input
-    files (`stage_inputs`, issue #274) changed. A stage made
+    configuration (`core_config.stage_hash`), a setting of another section
+    that it reads (`core_config.other_settings`, issue #707) or the contents
+    of its input files (`stage_inputs`, issue #274) changed. A stage made
     by other code (`code_identity`) is a warning, and is marked stale (it
     runs again) when a release in `core_config.BEHAVIOUR_CHANGES` changed
     it, unless `keep_stale_code` (issue #272).
@@ -5812,6 +5840,24 @@ def execute(
             stage: stage_inputs(config, config_path, stage, None if store else info)
             for stage in stages
         }
+        settings = {s: core_config.other_settings(config, s) for s in stages}
+        for stage, entry in state["stages"].items():
+            # A stage finished before issue #707 takes the settings of the run
+            # that made it, before this run writes its own over them.
+            if entry.get("status") == "done" and "other_settings" not in entry:
+                earlier, certain = _earlier_settings(run, entry, stage)
+                if certain:
+                    entry["other_settings"] = earlier
+                    entry["other_settings_adopted"] = _iso()
+                elif stage in stages and stage not in force:
+                    for key in _settings_changed(
+                        {"other_settings": earlier}, settings[stage]
+                    ):
+                        log(
+                            f"snel: warning: {key} was edited since the last run, "
+                            f"and {stage}, which reads it, may have been made with "
+                            f"the old value; `--force {stage}` runs it again"
+                        )
         conflicts = []
         for stage in stages:  # before anything runs
             entry = state["stages"].get(stage, {})
@@ -5852,6 +5898,13 @@ def execute(
                 conflicts.append(
                     f"{stage} finished with a different configuration "
                     f"({STAGE_SECTIONS_TEXT[stage]}); {how}"
+                )
+                continue
+            changed = _settings_changed(entry, settings[stage])
+            if changed:
+                conflicts.append(
+                    f"{stage} finished with another value of {', '.join(changed)}, "
+                    f"which it reads as well; {how}"
                 )
                 continue
             edited = list(_inputs_changed(entry, inputs[stage], config_path))
@@ -5906,6 +5959,14 @@ def execute(
                         entry["inputs"][key] = inputs[stage][key]
                     entry["inputs_adopted"] = _iso()
                     run.save()
+                if set(settings[stage]) - set(entry.get("other_settings", {})):
+                    # Likewise a setting that the stage did not record (#707).
+                    entry["other_settings"] = {
+                        **settings[stage],
+                        **entry.get("other_settings", {}),
+                    }
+                    entry["other_settings_adopted"] = _iso()
+                    run.save()
                 log(f"snel: {stage}: done {entry.get('finished')}, skipped")
                 continue
             attempt = {
@@ -5913,6 +5974,7 @@ def execute(
                 "config_sha256": digest,
                 "sections": list(core_config.STAGE_SECTIONS[stage]),
                 "inputs": inputs[stage],
+                "other_settings": settings[stage],
                 "code": code,
                 "started": _iso(),
                 "pid": os.getpid(),

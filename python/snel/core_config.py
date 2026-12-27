@@ -1585,7 +1585,9 @@ TARGET_KEYS = {
 }
 
 # The configuration sections each stage depends on: a finished stage is
-# skipped only while the hash of these is unchanged.
+# skipped only while the hash of these is unchanged. A setting of another
+# section that a stage reads belongs in `other_settings`
+# (tests/test_stage_settings_707.py finds one that is missing).
 STAGE_SECTIONS = {
     "flag": ("fields", "data", "flag"),
     "calibrate": ("fields", "data", "calibrate"),
@@ -3799,6 +3801,40 @@ def stage_hash_matches(config, stage, digest, made_by):
     return False
 
 
+def other_settings(config, stage):
+    """{dotted key: value} of the settings outside STAGE_SECTIONS[stage] that
+    change the result of `stage` with the resolved `config` (issue #707); {}
+    for most. The state records them beside the stage hash, which leaves the
+    hash of every earlier run as it was. A key is there only while the stage
+    reads it, so that editing one without effect is not refused.
+
+    A terms without a `strategy` read the file of `flag.strategy`: its
+    contents are recorded with the input files (`core_pipeline.stage_inputs`).
+    `flag.residual` is in calibrate's hash (issue #51)."""
+    from .cal_refant import is_chosen
+
+    keys = []
+    cal = config["calibrate"]
+    if stage == "calibrate":
+        terms = cal["primary"]["terms"] + cal["secondary"]["terms"]
+        if any(term["type"] == "A" for term in terms):
+            keys.append("flag.static_masks")
+        if config["flag"]["residual"]["mode"] != "off":
+            # The calibrators' residuals are those of the apply stage's tables.
+            keys += ["apply.targets", "apply.parang"]
+            if config["apply"]["parang"]:
+                keys.append("apply.parang_flags")
+    elif stage == "selfcal":
+        keys.append("apply.column")  # copied into selfcal.input_column
+        refant = config["selfcal"]["refant"]
+        if not refant:
+            keys.append("calibrate.refant")
+            refant = cal["refant"]
+        if not refant or is_chosen(refant):
+            keys += ["calibrate.refant_maxdist", "calibrate.refant_minbase"]
+    return {key: config[key.split(".")[0]][key.split(".")[1]] for key in keys}
+
+
 _ABSENT = object()
 
 
@@ -3812,6 +3848,22 @@ def bandpass_divided(cal):
     `calibrate` section: null follows average_time (issue #94)."""
     divided = cal.get("bandpass_model_divided")
     return bool(cal.get("average_time") if divided is None else divided)
+
+
+def _hashed_polcal(polcal):
+    """`calibrate.polcal` for the hash: a `gainfield` of `all` solves as an empty
+    one (`cal_chain.field_rows`) and only lifts a refusal (issue #714), so a
+    configuration that now writes it hashes as before. Lists without `all` stay as
+    they are, as 0.7.0 hashed them."""
+
+    def one(term):
+        maps = [str(g).strip() for g in term.get("gainfield") or ()]
+        if "all" not in maps:
+            return term
+        maps = ["" if g == "all" else g for g in maps]
+        return {**term, "gainfield": maps if any(maps) else []}
+
+    return {**polcal, "terms": [one(term) for term in polcal["terms"]]}
 
 
 def _hashed_part(config, stage):
@@ -3851,6 +3903,8 @@ def _hashed_part(config, stage):
             # leaves the hash of calibrate and apply as before the key.
             model = {k: v for k, v in section["model"].items() if k != "extrapolate"}
             section = {**section, "model": model}
+        if name == "calibrate":
+            section = {**section, "polcal": _hashed_polcal(section["polcal"])}
         if name == "line" and section.get("doppler", {}).get("one_pass") is False:
             # #221, #576: line.doppler.one_pass at its default (false) leaves
             # the line stage's hash as before the key.
