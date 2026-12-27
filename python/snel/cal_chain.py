@@ -344,6 +344,8 @@ def _solve_pol(ms, term, field_id, tables, common):
         if term.get("poltype") is not None:
             kwargs["poltype"] = term["poltype"]  # issue #97
             record["poltype"] = term["poltype"]
+        if term["model"] == "qu":
+            kwargs["check_flux"] = True  # issue #97: that model has 1 Jy
         if term.get("exact"):
             kwargs["exact"] = True  # issue #418
             record["exact"] = True

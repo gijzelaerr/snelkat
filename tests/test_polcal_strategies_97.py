@@ -374,24 +374,79 @@ def test_the_strategies_tables_take_their_types_place_in_the_order():
         assert kind in cal_apply.KINDS and rank(kind) >= 0
 
 
+def _check(ld):
+    return cal_pol._check_flux_scale(cal_pol._flux_sums(ld), "x")
+
+
 def test_a_flux_scale_off_the_models_is_refused():
     ld, _ = _polarised()
-    got = cal_pol._check_flux_scale(*cal_pol._flux_sums(ld), "x")
+    got = _check(ld)
     assert abs(got["flux_ratio"] - 1) < 0.01
+    clean = ld.data.copy()
     for factor, refused in ((1.04, False), (0.96, False), (1.07, True), (18.0, True)):
-        num, den = cal_pol._flux_sums(ld)
+        ld.data[:] = factor * clean
         if refused:
             with pytest.raises(cal_gain.FluxScaleMismatch, match="calmode: ap"):
-                cal_pol._check_flux_scale(factor * num, den, "x")
+                _check(ld)
         else:
-            cal_pol._check_flux_scale(factor * num, den, "x")
+            _check(ld)
     # a flagged channel does not count
+    ld.data[:] = clean
     ld.data[:, 0] *= 50
     ld.flag[:, 0] = True
-    assert cal_pol._check_flux_scale(*cal_pol._flux_sums(ld), "x") == {
-        "flux_ratio": pytest.approx(got["flux_ratio"], abs=0.01),
-        "flux_ratio_range": pytest.approx(got["flux_ratio_range"], abs=0.01),
-    }
+    assert _check(ld)["flux_ratio"] == pytest.approx(got["flux_ratio"], abs=0.01)
+
+
+def test_a_flagged_nan_does_not_hide_a_wrong_flux_scale():
+    ld, _ = _polarised()
+    ld.data[:] *= 1.5
+    ld.model[0] = np.nan
+    ld.flag_row[0] = True
+    ld.model[1, :, 0] = np.nan
+    ld.flag[1, :, 0] = True
+    ld.data[2] = np.nan  # not flagged: the solve leaves it out as well
+    with pytest.raises(cal_gain.FluxScaleMismatch, match="are 1.5"):
+        _check(ld)
+
+
+@pytest.mark.parametrize("why", ["weight", "flag", "model"])
+def test_a_flux_scale_that_cannot_be_checked_is_refused(why):
+    ld, _ = _polarised()
+    for hand in (0, 3):
+        if why == "weight":
+            ld.weights[..., hand] = 0
+        elif why == "flag":
+            ld.flag[..., hand] = True
+        else:
+            ld.model[..., hand] = 0
+    if why == "weight":  # the solve's own gauge test refuses the other two
+        assert not cal_pol.df_solve(ld, refant=None, minblperant=1).flags.all()
+    with pytest.raises(cal_gain.FluxScaleMismatch, match="cannot be checked"):
+        _check(ld)
+    # nothing to solve from: the solve reports that itself
+    ld.flag[..., 1:3] = True
+    assert _check(ld) == {}
+
+
+def test_each_interval_is_checked_on_its_own():
+    """0.9 and 1.3 times the flux, weighted 3 to 1, average to 1."""
+    ld, _ = _polarised()
+    ld.keys = [(0, 0), (1, 0)]
+    first = np.asarray(ld.cols["TIME"]) < 8.0 * 9  # 9 of the 12 times
+    ld.time_bin[:] = np.where(first, 0, 1)
+    ld.data[first] *= 0.9
+    ld.data[~first] *= 1.3
+    whole = cal_pol._flux_sums(ld).sum(1, keepdims=True)
+    assert cal_pol._check_flux_scale(whole, "x")["flux_ratio"] == pytest.approx(
+        1, abs=0.03
+    )
+    with pytest.raises(
+        cal_gain.FluxScaleMismatch, match=r"interval 1 of 2: .* 0\.[89]"
+    ):
+        _check(ld)
+    ld.data[first] /= 0.9
+    with pytest.raises(cal_gain.FluxScaleMismatch, match="interval 2 of 2: .* 1.3"):
+        _check(ld)
 
 
 @pytest.mark.parametrize("change, path", [
@@ -559,3 +614,16 @@ def test_the_recipe_with_a_phase_only_gpol_is_refused(track, tmp_path, capsys):
     assert stop.value.code == 1
     assert "calmode: ap" in capsys.readouterr().err
     assert not [p for p in (tmp_path / "run").rglob("*Dl*") if p.is_dir()]
+
+
+def test_a_plain_df_on_the_unit_flux_model_is_checked_too(track, tmp_path, capsys):
+    """G1 ap, G2 phase only and no poltype: the model of qu_from has 1 Jy."""
+    ms, _ = track
+    raw = _recipe("ap")
+    g2, dl = raw["calibrate"]["polcal"]["terms"][3:]
+    del g2["calmode"], dl["poltype"], dl["reference"]
+    with pytest.raises(SystemExit):
+        _calibrate(ms, raw, tmp_path)
+    assert "Df field 1: the corrected data are" in capsys.readouterr().err
+    g2["calmode"] = "ap"
+    assert _calibrate(ms, raw, tmp_path) == 0

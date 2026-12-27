@@ -2,7 +2,7 @@
 
 Issue #97, v0.8.0, part A. On main `1887024e`, 2026-12-27.
 **Status: done; every gated row passes on `poldx` and on the held-out `polholdout`.** The protocol (sections 1 to 4)
-was frozen by commit before the code. Follows [polcal-strategies-97.md](polcal-strategies-97.md), whose
+was frozen by commit before the code. Section 6 corrects two statements after review and tightens the refusal. Follows [polcal-strategies-97.md](polcal-strategies-97.md), whose
 solvers were checked one at a time only.
 
 ## 1. What is wrong now
@@ -77,7 +77,7 @@ band is exposed to the same error. A fix of #608 would reach these chains unchan
 
 ## 5. Results
 
-`research/results/polcal-chain-97/chains.py` at `9fd5822d`, CASA 6.7.6.14, in a cloud container. The scores are the json
+`research/results/polcal-chain-97/chains.py`, with the code of the commit that added these scores, CASA 6.7.6.14, in a cloud container. The scores are the json
 files beside it. `polholdout` was generated and run once, after the code, the tests and the `poldx` rows were final.
 
 | Row | Limit | `poldx` S2 | `poldx` S3 | `polholdout` S2 | `polholdout` S3 |
@@ -102,12 +102,34 @@ snelkat's defaults, off, two rows of the four runs are over the limits:
   the opposite phase slope: 0.0075 ns is about 0.57 deg at 0.21 GHz from the reference. The composite is at 1.5e-4.
 
 **Against the truth** the leakages of strategy 3 are off by a median of 1.1e-2 in both tools, on both simulations. Strategy
-2 is off by 9.4e-3 on `poldx` and 3.2e-3 on `polholdout`, also in both tools. This is a property of the strategies as
-CARACal runs them, not of snelkat's solve. The flat model of strategy 3 against a calibrator with a spectral slope
-(`flux_ratio_range` 0.87 to 1.16 on `poldx`) is a suspect, but the cause is not shown.
+2 is off by 9.4e-3 on `poldx` and 3.2e-3 on `polholdout`, also in both tools. **The cause is not known.** The comparison
+cannot tell: both sides used the same K and B tables and the same flags (the simulation's RFI mask, without CARACal's
+tfcrop pass on the calibrator), so an error in any of those, or in the strategies, shows up alike in both.
 
 **0.7.0.** The documented recipe was also run on the released snelkat 0.7.0 wheel. It stops with the same `tuple.index`
 error. It is listed under the known problems of 0.7.0 in `docs/limits.md`.
 
 **Not covered.** Real data, a circular-feed or other telescope, and applying these tables to a target: CARACal adds a table
 of X/Y amplitude ratios there, which snelkat does not have yet.
+
+## 6. After review
+
+Codex's review of part A (2026-12-27) found the following. The comparison with CASA was not in question.
+
+- **Section 2 overstates compatibility.** A configuration without the new values resolves and hashes as before, but one
+  that already used `Xfparang+QU` or `Dflls` gets new fields in its calibrate summary, and can now be refused.
+- **The refusal of section 2, item 4 had three gaps**, each of which let wrong solutions through:
+  1. A Df term with `qu_from` and without `poltype: Dflls` was not checked. The check now also covers every solve against
+     `qu_from`'s model, which has a flux of 1 Jy.
+  2. Missing evidence passed. A NaN in a flagged model cell made the ratio of its channel NaN or empty, and parallel hands
+     without weight skipped the check while the cross hands were solved. Only usable cells count now, and a solve is
+     refused when more than half of the channels it would solve have no usable XX or YY.
+  3. Intervals were summed, so 0.9 and 1.3 times the flux could average to 1. Each interval is now checked on its own.
+     `flux_ratio` in the summary is the interval median furthest from 1.
+
+`poldx` was run again with the changed check: all four score files are identical to the byte, and the phase-only recipe is
+still refused. **`polholdout` was not run a second time.** Its gated solves have one interval and all their parallel hands,
+where the new check computes the same ratio as the old one (0.992 to 1.000 in the summaries of the first run).
+
+Not changed: a plain Df against the model column, or against `calibrate.model.source: unity`, which every solve of such a
+configuration uses, is not checked.

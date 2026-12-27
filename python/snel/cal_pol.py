@@ -1682,7 +1682,7 @@ def xfparang_qu(
     )  # fmt: skip
     if ld.angles is None:
         raise ValueError("Xfparang+QU needs parang (the angles of P)")
-    scale = _check_flux_scale(*_flux_sums(ld), f"Xfparang+QU field {field_id}")
+    scale = _check_flux_scale(_flux_sums(ld), f"Xfparang+QU field {field_id}")
     sol = xfparang_qu_solve(ld)
     sol.settings.update(scale)
     if not sol.ok.any():
@@ -1706,7 +1706,7 @@ def xfparang_qu(
     return table, sol, ld
 
 
-# -- the flux scale of Xfparang+QU and Dflls ---------------------------------
+# -- the flux scale of the data and the model ----------------------------------
 
 # The largest departure from 1 of the data's flux scale over the model's
 # (research/polcal-chain-97.md section 2).
@@ -1714,35 +1714,63 @@ FLUX_SCALE_LIMIT = 0.05
 
 
 def _flux_sums(ld):
-    """Per channel, `sum w Re(d conj(m))` and `sum w |m|^2` of the parallel
-    hands of loaded arrays."""
-    live = ~(ld.flag | ld.flag_row[:, None, None])[..., (0, 3)]
-    w = np.where(live, ld.weights[..., (0, 3)], 0.0)
-    d = np.where(live, ld.data[..., (0, 3)], 0.0)
-    m = ld.model[..., (0, 3)]
-    axes = (0, 2)
-    return (w * (d * np.conj(m)).real).sum(axes), (w * np.abs(m) ** 2).sum(axes)
+    """`(3, interval, chan)` of loaded arrays: `sum w Re(d conj(m))` and
+    `sum w |m|^2` of the usable parallel hands, and the number of usable
+    cross-hand cells, which are what the leakages are solved from."""
+    out = np.zeros((3, len(ld.keys), ld.data.shape[1]))
+    time_bin = np.asarray(ld.time_bin)
+    for k in range(len(ld.keys)):
+        rows = np.flatnonzero((time_bin == k) & ~ld.flag_row)
+        d, m, w = ld.data[rows], ld.model[rows], ld.weights[rows]
+        live = ~ld.flag[rows] & (w > 0) & np.isfinite(w)
+        live &= np.isfinite(d) & np.isfinite(m)
+        w = np.where(live, w, 0.0)[..., (0, 3)]
+        d, m = (np.where(live, a, 0.0)[..., (0, 3)] for a in (d, m))
+        out[0, k] = (w * (d * np.conj(m)).real).sum((0, 2), dtype=float)
+        out[1, k] = (w * np.abs(m) ** 2).sum((0, 2), dtype=float)
+        out[2, k] = live[..., 1:3].sum((0, 2))
+    return out
 
 
-def _check_flux_scale(num, den, what):
-    """Refuse a solve whose corrected data are not on its model's flux scale
-    (issue #97): the leakage, or Q and U, would be wrong by that factor.
-    `num`, `den` are `_flux_sums`' over the whole field. Returns the record:
-    the median over channels of their ratio, and its range."""
-    ratio = num[den > 0] / den[den > 0]
-    if not len(ratio):
-        return {}
-    middle = float(np.median(ratio))
-    if not abs(middle - 1) <= FLUX_SCALE_LIMIT:
-        raise cal_gain.FluxScaleMismatch(
-            f"{what}: the corrected data are {middle:.4g} times the model's flux "
-            f"(limit {FLUX_SCALE_LIMIT:.0%} from 1), so the solutions would be wrong "
-            "by that factor. Pre-apply a Gpol term with calmode: ap, solved against "
-            "a model of the same flux: the same smodel, qu_from or model column"
-        )
+def _check_flux_scale(sums, what):
+    """Refuse a solve whose corrected data are not on its model's flux scale,
+    or where that cannot be told (issue #97): the leakage, or Q and U, would
+    be wrong by that factor. `sums` are `_flux_sums`' over the whole field;
+    each interval, which is solved on its own, is checked on its own, by the
+    median of the ratio over its channels. Returns the record: the median
+    furthest from 1, and the range over every interval and channel."""
+    num, den, cross = sums
+    middles, ends = [], []
+    for k in range(len(num)):
+        used = cross[k] > 0
+        if not used.any():
+            continue  # nothing is solved
+        where = what if len(num) == 1 else f"{what}, interval {k + 1} of {len(num)}"
+        seen = used & (den[k] > 0)
+        if 2 * seen.sum() < used.sum():
+            raise cal_gain.FluxScaleMismatch(
+                f"{where}: {int(used.sum() - seen.sum())} of the {int(used.sum())} "
+                "channels to solve have no usable XX or YY (flagged, without weight, "
+                "or without a model), so the flux scale of the data cannot be checked "
+                "against the model's, and a wrong one gives wrong solutions"
+            )
+        ratio = num[k][seen] / den[k][seen]
+        middle = float(np.median(ratio))
+        if not abs(middle - 1) <= FLUX_SCALE_LIMIT:
+            raise cal_gain.FluxScaleMismatch(
+                f"{where}: the corrected data are {middle:.4g} times the model's flux "
+                f"(limit {FLUX_SCALE_LIMIT:.0%} from 1), so the solutions would be "
+                "wrong by that factor. Pre-apply a Gpol term with calmode: ap, solved "
+                "against a model of the same flux: the same smodel, qu_from or model "
+                "column"
+            )
+        middles.append(middle)
+        ends += [float(ratio.min()), float(ratio.max())]
+    if not middles:
+        return {}  # no usable cross hands: the solve itself reports that
     return {
-        "flux_ratio": middle,
-        "flux_ratio_range": [float(ratio.min()), float(ratio.max())],
+        "flux_ratio": max(middles, key=lambda v: abs(v - 1)),
+        "flux_ratio_range": [min(ends), max(ends)],
     }
 
 
@@ -2234,7 +2262,7 @@ def _df_chunks(
     """`df` over chunks: the gauge test over the whole field
     (`snel.cal_chunks.gauge`, three passes over the chunks), then the solve
     of each chunk. Returns `(DfSolution, data fraction or None, row_w)`.
-    `flux` (Dflls): two arrays per channel, `_flux_sums` added to them."""
+    `flux`: None, or the array that takes the whole field's `_flux_sums`."""
     from . import cal_chunks
 
     def cells():
@@ -2278,8 +2306,8 @@ def _df_chunks(
         if frac is not None:
             _place(frac, c, data_fraction(c_ld))
         if flux is not None:
-            for total, part in zip(flux, _flux_sums(c_ld)):
-                total[c.chans] += part
+            for total, value in zip(flux, _flux_sums(c_ld)):
+                _place(total, c, value)
     sol = _df_finish(raw, fld.settings, refants, order, degenerate, minsnr, minblperant)
     return sol, frac, row_w
 
@@ -2298,6 +2326,7 @@ def df(
     average_time=False,
     poltype="Df",
     exact=False,
+    check_flux=None,
     **load_options,
 ):
     """CARACal's Df: `polcal(poltype='Df')` on the (unpolarised) leakage
@@ -2321,9 +2350,10 @@ def df(
     (CARACal's `refant=''`), for a polarised calibrator only. `exact`
     (issue #418, research/df-exact-418.md; Dflls only, whose table is
     applied by its full inverse): the solve against the full Jones product,
-    `EXACT_ITERATIONS` fixed-point steps from the linear answer. Dflls
-    refuses data that are not on the model's flux scale
-    (`_check_flux_scale`, research/polcal-chain-97.md)."""
+    `EXACT_ITERATIONS` fixed-point steps from the linear answer. `check_flux`
+    refuses data that are not on the model's flux scale (`_check_flux_scale`,
+    research/polcal-chain-97.md); None: with `poltype='Dflls'`. A model of
+    unit flux (`qu_from`) needs it whatever the poltype."""
     if poltype not in DF_POLTYPES:
         raise ValueError(f"Df poltype {poltype!r}: one of {DF_POLTYPES}")
     if exact and poltype != "Dflls":
@@ -2339,11 +2369,13 @@ def df(
         field_id=field_id, solved="Df", solint=solint, combine=combine,
         average_time=average_time, gauge_model=average_time, **load_options,
     )  # fmt: skip
-    what = f"Dflls field {field_id}"
-    flux = None
+    if check_flux is None:
+        check_flux = poltype == "Dflls"
+    what = f"{poltype} field {field_id}"
+    scale, flux = {}, None
     if parts is None:
-        if poltype == "Dflls":  # issue #97
-            scale = _check_flux_scale(*_flux_sums(ld), what)
+        if check_flux:  # issue #97
+            scale = _check_flux_scale(_flux_sums(ld), what)
         sol = df_solve(
             ld, refant=refant, minsnr=minsnr, minblperant=minblperant, exact=iterations
         )
@@ -2352,8 +2384,8 @@ def df(
         from . import cal_chunks
 
         fld, (chunks, get) = ld, parts
-        if poltype == "Dflls":
-            flux = (np.zeros(len(fld.freq)), np.zeros(len(fld.freq)))
+        if check_flux:
+            flux = np.zeros((3, len(fld.keys), len(fld.freq)))
         refants, order = _refant_order(fld.names, fld.positions, refant)
         # Issue #478: Df reads its chunks four times (the gauge test's three
         # passes, then the solve). Averaged chunks are compact, so the first
@@ -2373,9 +2405,8 @@ def df(
                 passes.close()
         ld = fld.loaded({"row_w": row_w})
         if flux is not None:
-            scale = _check_flux_scale(*flux, what)
-    if poltype == "Dflls":
-        sol.settings.update(scale)
+            scale = _check_flux_scale(flux, what)
+    sol.settings.update(scale)
     if min_data_fraction is not None:
         low = frac < float(min_data_fraction)
         sol.flags = sol.flags | low[:, :, None, None]

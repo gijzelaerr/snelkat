@@ -61,8 +61,10 @@ the release notes are the section of this file for that version.
 
 - **CARACal's polcal strategies 2 and 3 run as whole chains** (#97), for a polarisation calibrator that also gives the
   leakages. The documented recipe stopped with `tuple.index(x): x not in tuple` in 0.7.0. New options, all off unless
-  set: `calmode: ap` on Gpol, and `smodel` on Gpol, KCROSS and Xf with `poltype: Xfparang+QU`. `Dflls` and
-  `Xfparang+QU` now refuse data that are more than 5 % off the model's flux, which gave wrong leakages without an error.
+  set: `calmode: ap` on Gpol, and `smodel` on Gpol, KCROSS and Xf with `poltype: Xfparang+QU`. `Dflls`,
+  `Xfparang+QU` and a `Df` with `qu_from` now refuse data that are more than 5 % off the model's flux in a solution
+  interval, or whose flux cannot be checked. Such data gave wrong leakages without an error. A configuration that already
+  used these terms can be refused too.
   Compared with CASA 6.7.6 on simulations only (`research/polcal-chain-97.md`).
 - `snel config from-caracal` refuses a CARACal polcal worker that takes the leakages from the polarised calibrator, or
   has none, instead of writing another strategy with a note (#97).

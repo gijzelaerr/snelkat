@@ -395,9 +395,10 @@ this strategy.
 - **`scan` (KCROSS)** names one scan of the calibrator. Its polarisation is not known yet at this point, so the
   cross-hand delay is fitted to a scan where the signal in XY and YX is strong. CARACal takes the scan where the gain
   amplitudes of X and Y are most alike. snelkat does not choose it for you.
-- **The flux check.** `Dflls` and `Xfparang+QU` stop when the corrected data are more than 5 % off the model's flux
-  (median over the channels), because the solutions would be wrong by that factor. The calibrate summary keeps
-  `flux_ratio` and its range over the channels. With a flat model the ratio follows the calibrator's spectrum, so
+- **The flux check.** `Dflls`, `Xfparang+QU` and any `Df` with `qu_from` stop when the corrected data of a solution
+  interval are more than 5 % off the model's flux (median over the channels), because the solutions would be wrong by
+  that factor. They also stop when most channels have no usable XX or YY to check it with. The calibrate summary keeps
+  `flux_ratio`, of the interval furthest from 1, and its range over the channels. With a flat model the ratio follows the calibrator's spectrum, so
   the leakages at the band edges are off by that ratio, in CASA as well.
 - **Targets.** CARACal also applies a table of X/Y amplitude ratios (`Gxyamp`) to the target. snelkat has no such
   term yet.
