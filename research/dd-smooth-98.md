@@ -1,5 +1,13 @@
 # Would smooth gains over frequency help weak directions? (#98)
 
+> **On hold, do not run (2026-12-27).** Moved to v0.9.0 by Gijs. Codex reviewed this plan and asked for fixes that have not been made. Still open:
+>
+> - Section 1's argument does not hold. A partly smoothed solution can be better than both ends, so splitting the band does not decide whether a
+>   Gaussian kernel helps.
+> - The held-out baselines were used to build M12, so choosing the split on their score leaks. The model loops would have to run again without them.
+>
+> The plan below is unchanged. It needs an open amendment on these points and a second review before anything runs. It also needs DD16's M12 model, which must be rebuilt first and pass its check ([dd16-rebuild.md](dd16-rebuild.md)).
+
 2026-12-27, cloud. **Plan, frozen by this commit before any reading.** Nothing here has run. No default changes.
 
 ## 1. Question

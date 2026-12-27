@@ -1,5 +1,12 @@
 # A blind search for transients: scope (#233)
 
+> **On hold, do not run (2026-12-27).** Moved to v0.9.0 by Gijs. Codex reviewed this plan and asked for fixes that have not been made. Still open:
+>
+> - Tracks in the negated images do not bound the positive artefacts. TS-P3 had 1,914 positive against 8 negative peaks at 7σ.
+> - #229 gives no ranking of arms that holds across scans, so "the best arm of #229" is not defined.
+>
+> The plan below is unchanged. It needs an open amendment on these points and a second review before anything runs.
+
 2026-12-27, cloud. **Scope note, frozen by this commit before any reading.** #233 asks for a scope note first. This is it, with one cheap test
 that says whether a search is worth building. Nothing here has run. Building it needs Gijs's yes.
 

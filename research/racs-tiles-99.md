@@ -1,5 +1,13 @@
 # Facet fluxes against RACS images (#99)
 
+> **On hold, do not run (2026-12-27).** Moved to v0.9.0 by Gijs. Codex reviewed this plan and asked for fixes that have not been made. Still open:
+>
+> - The rule cannot be met. A facet-flux claim needs **ext** and **faint** to agree in both facets, but all three extended apertures are in d1 and
+>   all three faint ones in d2.
+> - DD16's residual and WSClean's image of the same data are gone from glacier, so the comparison with WSClean needs a new image.
+>
+> The plan below is unchanged. It needs an open amendment on these points and a second review before anything runs. It also needs DD16's M12 model, which must be rebuilt first and pass its check ([dd16-rebuild.md](dd16-rebuild.md)).
+
 2026-12-27, cloud. **Plan, frozen by this commit before any reading.** Nothing here has run.
 
 **Amendment 1 (end of this note) changes the source: the run can start without a login.** The text up to there is

@@ -1,5 +1,11 @@
 # DD calibration against the other packages at matched cost (#396)
 
+> **On hold, do not run (2026-12-27).** Moved to v0.9.0 by Gijs. Codex reviewed this plan and asked for fixes that have not been made. Still open:
+>
+> - Arm S gets two chances: the better of its two updates is picked after scoring. One update must be fixed beforehand.
+>
+> The plan below is unchanged. It needs an open amendment on these points and a second review before anything runs. It also needs DD16's M12 model, which must be rebuilt first and pass its check ([dd16-rebuild.md](dd16-rebuild.md)).
+
 2026-12-27, cloud. **Plan, frozen by this commit before any reading.** Nothing here has run.
 
 ## 1. What cannot be answered in this release
