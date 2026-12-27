@@ -80,3 +80,49 @@ The outputs are byte-identical: full-block hashes, 442 fixture items, four model
 **Verdict: null, stopped before any nash run.** The run is split on the rule: one run saved 48 % and the other 56 %. Either way, the expansion itself is far smaller than the plan assumed. The plan priced it at about 3 s per full block, from the gaps between prediction calls on nash. The cut gives 0.8 s. At 16 threads the saving is about 0.4 s per block, so about 26 s over L's 65 full blocks (0.8 % of wall) and about 4 s on UHF. That is well below the 3 % bar. The rest of those 3 s gaps is something else, which the parent profile (`20261227-lprof`) should name.
 
 The code stays on this branch, unmerged.
+
+## Amendment 1 · 2026-12-27 · frozen before new code
+
+Reopen the null above. On nash, `20261227-lprof/RF-prof` (L R3, `fc0e33ea`,
+before #667, py-spy native at 20 Hz), lines 450–451 took 178.4 + 42.2 =
+220.6 s of 3,468 s wall (6.4%, 3.39 s/block over 65 blocks). NumPy strides
+through the output twice on the main thread. The first store also touches
+fresh pages. The old glacier cut cannot price this on nash. In `20261227-ft`
+the two-thread fresh/warm medians were 3.248/2.409 s, but even resident
+pages faulted (NUMA balancing on, THP off). The penalty alone is unresolved.
+
+For whole-band Sd with hands 0 and 3, pass one complex64 I per cell through
+`_Field.prepare`, delay trace/solve, replay, errors and the final flag fold.
+Keep one independent scalar array per visit through the callback, including
+all blocks and zeros for missing rows. No buffer reuse or budget change.
+Reconstruct both hands and zero cross hands on read. Expand for per-hand
+nonfinite masking. Retain four correlations for the public callable, other
+layouts, phase starts, Sp/Sa, averaging, pass caches, streaming, pre-apply,
+division, polarisation and column writes. See `outputs/review/first-touch/reuse-hazards.md`.
+
+On glacier (Windows, 16 threads, exclusive), time cached 131,072 × 1,024
+complex64 cells, seed 637, hands 0 and 3. A uses two NumPy assignments to
+four correlations (4 GiB), B assembles the scalar chunk (1 GiB). Also time
+the previous Rust expansion. Five alternating rounds, median seconds/block
+for fresh zeros per call including allocation, and for resident outputs.
+Check faults and bytes. Exclude prediction, hashing and free. Stop if B
+does not save fresh wall time. This cut is indicative only.
+
+### For the coordinator
+
+This replaces the earlier timing rule. Require byte-identical fixtures
+and passing gain and output hashes including Sd. On nash run the L RF
+protocol above only, A main and B with this change, three interleaved
+pairs AB BA AB. Require identical products and work, median paired
+whole-command wall B/A ≤ 0.980 (≥2% saved) and every ratio < 1.
+Kill on a mismatch or timing miss. Missing gates or pairs leave it open.
+
+**Glacier result, 2026-12-27.** [Five rounds](results/model-expand-637/glacier.json),
+indicative median fresh/warm seconds per block at 16 threads. NumPy took
+0.824/0.482, the Rust expansion 0.385/0.212 and compact I 0.111/0.050.
+The compact copy saved 0.713 s between fresh medians. Fresh median faults
+fell from 1,050,629 to 262,658. All warm writes had zero faults.
+All 442 A1 stage items, four model arrays, 48 FITS and mask files and
+335 Windows output hashes matched ([checks](tool-timings.md)).
+**Not decided.** The cut survives. The coordinator still needs the archived
+gain gate (inputs unavailable here) and the three nash L-band pairs.
