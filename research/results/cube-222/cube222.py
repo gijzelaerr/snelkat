@@ -1,0 +1,486 @@
+# SPDX-License-Identifier: MIT
+"""#222: line-cube throughput of snelkat against WSClean 3.8 (research/cube-throughput-222.md).
+
+    python3 cube222.py setup    # make the input again and hash it (shared hold)
+    python3 cube222.py smoke    # 4 channels, every setting once, not timed (shared hold)
+    python3 cube222.py all      # search, choose, rounds, score, table (ONE exclusive hold)
+
+`all` is `search`, `choose`, `rounds`, `score`, `table` in that order; each can be called alone, and
+a finished run is not repeated. The host's paths and the run root come from the environment, with
+nash's as defaults. Standard library only, except `score` (NumPy, astropy: run it with SNEL's python).
+"""
+
+import hashlib
+import json
+import os
+import resource
+import shutil
+import statistics
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+E = os.environ.get
+HOME = Path(E("HOME222", "/home/gijs"))
+R = Path(E("ROOT222", HOME / "rang-data/outputs/cube-222"))
+# The MS to cut the input from: the ESO 137-006 showcase MS after self-calibration (73 GB, 512
+# channels, with CORRECTED_DATA and MODEL_DATA).
+SOURCE = Path(
+    E("SOURCE222", HOME / "rang-data/outputs/dev-img-eso-src/eso137-lband-B.ms")
+)
+SNEL = Path(E("SNEL222", R / "venv/bin/python"))
+SIF = E(
+    "SIF222",
+    str(
+        HOME
+        / "rang-data/oracles/wsclean-native-nash-3.8/rang-wsclean-native-nash_3.8.sif"
+    ),
+)
+WSCLEAN = E("WSCLEAN222")  # a program instead of the SIF (container smoke test)
+FIELD, CHANNELS = E("FIELD222", "1"), int(E("CHANNELS222", "94"))
+SIDE = E("SIDE222", "1800")
+JMAX = int(E("JMAX222", "16"))
+PIN = {JMAX: ",".join(map(str, range(5, 36, 2))), 1: "35"}  # g7-nash section 5
+QUOTA, NEED = 9500, 15  # G; one run's own products
+TOTAL = 60  # G, the whole plan's peak
+MAX_NEIGHBOUR = 4.0
+MEASURE = HERE.parent / "g7-nash/measure.py"
+MS = R / "input/line.ms"
+
+COMMON = [
+    "-size", SIDE, SIDE, "-scale", "2asec", "-padding", "1.2", "-weight", "briggs", "0",
+    "-pol", "I", "-field", FIELD, "-data-column", "DATA", "-no-update-model-required",
+]  # fmt: skip
+JOBS = {
+    # D: the dirty cube and its PSFs, both tools at the accuracy of gate L-1's row L8.
+    "D": {
+        "both": ["-niter", "0", "-wgridder-accuracy", "1e-6"],
+        "wsclean": ["-no-min-grid-resolution", "-make-psf"],
+    },
+    # C: the pipeline's line cube (`line.cube` defaults, CARACal 1.2.2's), own default accuracy.
+    "C": {
+        "both": ["-niter", "1000000", "-gain", "0.1", "-mgain", "1",
+                 "-auto-mask", "10", "-auto-threshold", "0.5"],
+        "wsclean": [],
+    },
+}  # fmt: skip
+SETTINGS = {
+    "snelkat": {"b16": 16, "b4": 4, "b47": 47, "b94": 94},
+    "wsclean": {
+        "T0": [],
+        "T4": ["@shm"],
+        "T4m": ["@shm", "-in-memory"],
+        "T3": ["-no-reorder"],
+        "T1": ["-parallel-reordering", "16"],
+        "T2": ["-parallel-gridding", "4"],
+    },
+}
+SMALL = 0.02  # a setting replaces the default only if it is this much faster
+
+
+def log(*a):
+    print(time.strftime("%Y-%m-%dT%H:%M:%S%z"), *a, flush=True)
+
+
+def out(cmd):
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, check=False).stdout
+    except FileNotFoundError:
+        return ""
+
+
+def quota_g():
+    for line in out(["quota", "-w"]).splitlines():
+        if line.startswith("/"):
+            return int(line.split()[1].rstrip("*")) // 1048576
+    return 0
+
+
+def hashes(ms):
+    r = {}
+    for p in sorted(x for x in ms.rglob("*") if x.is_file() and x.name != "table.lock"):
+        h = hashlib.sha256()
+        with open(p, "rb") as f:
+            for b in iter(lambda: f.read(1 << 24), b""):
+                h.update(b)
+        r[str(p.relative_to(ms))] = h.hexdigest()
+    return r
+
+
+def command(tool, job, setting, j, d, channels):
+    """The argument list and the tmpfs directory it uses, if any."""
+    opts = [*COMMON, *JOBS[job]["both"], "-j", str(j)]
+    if tool == "snelkat":
+        batch = SETTINGS[tool][setting]
+        return [str(SNEL), "-m", "snel.core_cli", "line", "image", str(MS), "--name", str(d / "s"),
+                "--batch", str(batch), "--channels", f"0~{channels - 1}", "--", *opts], None  # fmt: skip
+    extra = list(SETTINGS[tool][setting])
+    shm = None
+    if "@shm" in extra:
+        extra.remove("@shm")
+        shm = Path(f"/dev/shm/cube222-{d.name}")
+    if j == 1:
+        if "-parallel-reordering" in extra:
+            i = extra.index("-parallel-reordering")
+            del extra[i : i + 2]
+        extra += ["-parallel-reordering", "1"]
+    tmp = shm or d / "tmp"
+    head = [WSCLEAN] if WSCLEAN else [
+        "apptainer", "exec", "--cleanenv", "--env", f"OMP_NUM_THREADS={j}", "--env",
+        "OPENBLAS_NUM_THREADS=1", "--bind", f"{R}:{R}", "--bind", f"{tmp}:{tmp}", SIF, "wsclean",
+    ]  # fmt: skip
+    return [*head, "-gridder", "wgridder", *opts, *JOBS[job]["wsclean"], *extra,
+            "-channel-range", "0", str(channels), "-channels-out", str(channels),
+            "-temp-dir", str(tmp), "-name", str(d / "w"), str(MS)], shm  # fmt: skip
+
+
+def du(p):
+    total = 0
+    for base, _, files in os.walk(p):
+        for f in files:
+            try:
+                total += os.stat(os.path.join(base, f)).st_blocks * 512
+            except OSError:
+                pass
+    return total
+
+
+def child(argv):
+    """Run a command; write its wall time and the CPU time of all its processes, however short."""
+    start = time.monotonic()
+    rc = subprocess.run(argv[1:], check=False).returncode
+    wall = time.monotonic() - start
+    u = resource.getrusage(resource.RUSAGE_CHILDREN)
+    Path(argv[0]).write_text(
+        json.dumps({"wall_s": wall, "user_s": u.ru_utime, "sys_s": u.ru_stime})
+    )
+    return rc
+
+
+def run(group, tool, job, setting, j, rep=1, channels=CHANNELS):
+    """One run; an invalid one (a busy host) is kept and repeated, at most twice."""
+    name = f"{tool}-{job}-{setting}-j{j}-r{rep}"
+    for attempt in range(3):
+        d = R / group / (name + (f"-again{attempt}" if attempt else ""))
+        if (d / "result.json").exists():
+            r = json.loads((d / "result.json").read_text())
+            if r["valid"] or r["rc"]:
+                return r
+            continue
+        if quota_g() + NEED > QUOTA:
+            sys.exit(f"quota {quota_g()} G + {NEED} G is over {QUOTA} G")
+        shutil.rmtree(d, ignore_errors=True)
+        (d / "tmp").mkdir(parents=True)
+        cmd, shm = command(tool, job, setting, j, d, channels)
+        if shm:
+            shutil.rmtree(shm, ignore_errors=True)
+            shm.mkdir()
+        pin = []
+        if shutil.which("numactl") and not E("NOPIN222"):
+            pin = ["numactl", f"--physcpubind={PIN[j]}", "--membind=1"]
+        # The input and the program are read whole first, so both tools find them cached.
+        for p in (MS, SNEL.parents[1] if tool == "snelkat" else (WSCLEAN or SIF)):
+            read = 'find -L "$1" -type f -print0 | xargs -0 cat > /dev/null'
+            subprocess.run([*pin, "bash", "-c", read, "_", str(p)], check=False)
+        (d / "cmd.txt").write_text(" ".join(cmd) + "\n")
+        env = {
+            k: v for k, v in os.environ.items() if not k.startswith(("RANG_", "SNEL_"))
+        }
+        env.update(
+            OMP_NUM_THREADS=str(j), RAYON_NUM_THREADS=str(j), OPENBLAS_NUM_THREADS="1"
+        )
+        peak, stop = [0], threading.Event()
+
+        def poll(shm=shm, peak=peak, stop=stop):
+            while not stop.wait(1.0):
+                peak[0] = max(peak[0], du(shm))
+
+        if shm:
+            threading.Thread(target=poll, daemon=True).start()
+        log("start", group, d.name)
+        with open(d / "log.txt", "w") as f:
+            rc = subprocess.run(
+                [*pin, sys.executable, str(MEASURE), str(d / "measure.json"), "--",
+                 sys.executable, str(HERE / "cube222.py"), "_child", str(d / "cpu.json"), *cmd],
+                env=env, stdout=f, stderr=subprocess.STDOUT, check=False,
+            ).returncode  # fmt: skip
+        stop.set()
+        if shm:
+            shutil.rmtree(shm, ignore_errors=True)
+        shutil.rmtree(d / "tmp", ignore_errors=True)
+        m = json.loads((d / "measure.json").read_text())
+        cpu = json.loads((d / "cpu.json").read_text())
+        planes = len(list(d.glob("[sw]-[0-9]*-dirty.fits")))
+        near = m["neighbour_cores_mean"]
+        r = {
+            "group": group, "tool": tool, "job": job, "setting": setting, "j": j, "rep": rep,
+            "dir": str(d), "rc": rc, "planes": planes, "wall_s": round(cpu["wall_s"], 2),
+            "cpu_s": round(cpu["user_s"] + cpu["sys_s"], 1),
+            "memory_gb": round((m["peak_rss_bytes"] + peak[0]) / 1e9, 3),
+            "tmpfs_gb": round(peak[0] / 1e9, 3), "neighbour_cores": near,
+            "channels_per_core_hour": round(3600 * planes / (cpu["wall_s"] * j), 2),
+            "valid": rc == 0 and planes == channels and near is not None and near <= MAX_NEIGHBOUR,
+        }  # fmt: skip
+        (d / "result.json").write_text(json.dumps(r, indent=1) + "\n")
+        log(
+            "end",
+            json.dumps(
+                {k: r[k] for k in ("rc", "wall_s", "cpu_s", "memory_gb", "valid")}
+            ),
+        )
+        if r["valid"] or rc or planes != channels:
+            return r
+    return r
+
+
+def drop_planes(d, keep=()):
+    for p in Path(d).glob("*.fits"):
+        if not p.name.endswith(tuple(f"-{k}.fits" for k in keep)):
+            p.unlink()
+
+
+def recipe():
+    """Gate L-1's input of 14 December (results/l1-line-gate/run.sh and rerun.sh), from SOURCE.
+
+    The one change: CASA's mstransform cut the 96 channels then; here `line regrid` picks them, in
+    the MS's own frame and grid.
+    """
+    if not SOURCE.is_dir():
+        sys.exit(f"{SOURCE} does not exist")
+    width = E("WIDTH222", "1.671875MHz")
+    grids = [
+        ["--outframe", "TOPO", "--nchan", E("CUT222", "96"), "--start",
+         E("CUTSTART222", "1351.6064453125MHz"), "--width", width, "--datacolumn", "all"],
+        ["--outframe", "BARY", "--nchan", str(CHANNELS), "--start",
+         E("START222", "1353.2783203125MHz"), "--width", width, "--datacolumn", "corrected"],
+    ]  # fmt: skip
+    cut, line = R / "input/cut.ms", [str(SNEL), "-m", "snel.core_cli", "line"]
+    fit = ["--fitspw", E("FITSPW222", "0:0~36;46~95"), "--fitorder", "1"]
+    steps = [
+        [
+            *line,
+            "regrid",
+            str(SOURCE),
+            str(cut),
+            *grids[0],
+            "--interpolation",
+            "nearest",
+        ],
+        [*line, "subtract", str(cut)],
+        [*line, "uvcontsub", str(cut), *fit],
+        [*line, "regrid", str(cut), str(MS), *grids[1], "--interpolation", "nearest"],
+    ]
+    return cut, steps
+
+
+def setup():
+    if quota_g() + TOTAL > QUOTA:
+        sys.exit(f"quota {quota_g()} G + {TOTAL} G is over {QUOTA} G")
+    if not MS.exists():
+        MS.parent.mkdir(parents=True, exist_ok=True)
+        cut, steps = recipe()
+        for cmd in steps:
+            log(" ".join(cmd))
+            subprocess.run(cmd, check=True)
+        shutil.rmtree(cut)
+        shutil.rmtree(f"{cut}.flagversions", ignore_errors=True)
+        (R / "source.txt").write_text(f"{SOURCE}\n")
+    (R / "input.json").write_text(json.dumps(hashes(MS), indent=1) + "\n")
+    log("input", MS, du(MS) / 1e9, "GB")
+
+
+def smoke():
+    bad = 0
+    for job in JOBS:
+        for tool, settings in SETTINGS.items():
+            for s in settings:
+                r = run("smoke", tool, job, s, JMAX, channels=4)
+                drop_planes(r["dir"])
+                bad += r["rc"] != 0 or r["planes"] != 4
+    log("SMOKE", "FAILED" if bad else "OK")
+    return bad
+
+
+def search():
+    for job in JOBS:
+        names = {t: list(s) for t, s in SETTINGS.items()}
+        for i in range(max(map(len, names.values()))):
+            for tool in (
+                ("snelkat", "wsclean") if i % 2 == 0 else ("wsclean", "snelkat")
+            ):
+                if i < len(names[tool]):
+                    r = run("search", tool, job, names[tool][i], JMAX)
+                    drop_planes(
+                        r["dir"], ("dirty", "psf") if job == "D" else ("residual",)
+                    )
+
+
+def planes_of(r, kind):
+    from astropy.io import fits
+
+    for p in sorted(Path(r["dir"]).glob(f"[sw]-[0-9]*-{kind}.fits")):
+        with fits.open(p, memmap=False) as h:
+            yield h[0].data.squeeze().astype(float), h[0].header.copy()
+
+
+def largest_gap(a, b, kind):
+    """The largest difference over the largest value, per channel."""
+    import numpy as np
+
+    gaps = []
+    for (x, _), (y, _) in zip(planes_of(a, kind), planes_of(b, kind), strict=True):
+        top = np.abs(y).max()
+        gaps.append(float(np.abs(x - y).max() / top) if top else float(np.abs(x).max()))
+    return gaps
+
+
+def rms_of(r):
+    return [float(x.std()) for x, _ in planes_of(r, "residual")]
+
+
+def same(a, b, job):
+    """Section 4: are the products of two runs equal in the sense of the plan?"""
+    if job == "D":
+        gaps = {k: max(largest_gap(a, b, k)) for k in ("dirty", "psf")}
+        return max(gaps.values()) <= 3e-7, gaps
+    x, y = rms_of(a), rms_of(b)
+    ratios = [p / q for p, q in zip(x, y, strict=True) if q > 0]
+    empty = sum(1 for p, q in zip(x, y, strict=True) if (p == 0) != (q == 0))
+    rec = {"rms_ratio_min": min(ratios), "rms_ratio_max": max(ratios),
+           "rms_ratio_median": statistics.median(ratios), "empty_in_one_only": empty}  # fmt: skip
+    return 0.98 <= min(ratios) and max(ratios) <= 1.02 and not empty, rec
+
+
+def choose():
+    """The fastest valid setting per tool and job, if 2 % faster than the default and equal to it."""
+    won = {}
+    for job in JOBS:
+        for tool, settings in SETTINGS.items():
+            runs = {s: run("search", tool, job, s, JMAX) for s in settings}
+            default = next(iter(settings))
+            base = runs[default]
+            if not base["valid"]:
+                sys.exit(f"{tool} {job}: the default setting has no valid run")
+            pick, checks = default, {}
+            for s, r in sorted(runs.items(), key=lambda kv: kv[1]["wall_s"]):
+                if (
+                    s == default
+                    or not r["valid"]
+                    or r["wall_s"] > (1 - SMALL) * base["wall_s"]
+                ):
+                    continue
+                ok, checks[s] = same(r, base, job)
+                if ok:
+                    pick = s
+                    break
+            won[f"{tool}-{job}"] = {"setting": pick, "checks": checks}
+            for r in runs.values():
+                drop_planes(r["dir"])
+    (R / "choice.json").write_text(json.dumps(won, indent=1) + "\n")
+    log("choice", json.dumps({k: v["setting"] for k, v in won.items()}))
+
+
+def rounds():
+    won = {
+        k: v["setting"] for k, v in json.loads((R / "choice.json").read_text()).items()
+    }
+    plan = [(JMAX, "D", 3), (JMAX, "C", 3), (1, "C", 3), (1, "D", 1)]
+    for j, job, reps in plan:
+        for rep in range(1, reps + 1):
+            for tool in ("snelkat", "wsclean") if rep % 2 else ("wsclean", "snelkat"):
+                r = run("rounds", tool, job, won[f"{tool}-{job}"], j, rep)
+                keep = ()
+                if rep == 1:
+                    keep = ("dirty", "psf") if job == "D" else ("residual", "image")
+                drop_planes(r["dir"], keep)
+
+
+def results():
+    return [json.loads(p.read_text()) for p in sorted(R.glob("rounds/*/result.json"))]
+
+
+def score():
+    import numpy as np
+
+    rec = {}
+    for j in (JMAX, 1):
+        for job in JOBS:
+            pair = {r["tool"]: r for r in results()
+                    if r["job"] == job and r["j"] == j and r["rep"] == 1 and r["valid"]}  # fmt: skip
+            if len(pair) < 2:
+                rec[f"{job}-j{j}"] = {"same": False, "why": "no valid pair"}
+                continue
+            ok, r = same(pair["snelkat"], pair["wsclean"], job)
+            if job == "C":  # reported, not gated
+                diffs = []
+                images = zip(planes_of(pair["snelkat"], "image"),
+                             planes_of(pair["wsclean"], "image"),
+                             rms_of(pair["wsclean"]), strict=True)  # fmt: skip
+                for (x, _), (y, _), sigma in images:
+                    if sigma:
+                        diffs.append(float(np.sqrt(np.mean((x - y) ** 2)) / sigma))
+                r["image_difference_over_rms_median"] = statistics.median(diffs)
+                r["image_difference_over_rms_max"] = max(diffs)
+            rec[f"{job}-j{j}"] = {"same": ok, **r}
+    before = json.loads((R / "input.json").read_text())
+    rec["input_unchanged"] = hashes(MS) == before
+    (R / "score.json").write_text(json.dumps(rec, indent=1) + "\n")
+    log("score", json.dumps(rec))
+
+
+def table():
+    scored = json.loads((R / "score.json").read_text())
+    lines = [
+        "| job | -j | products equal | measure | snelkat | WSClean | snelkat/WSClean, per pair | wall |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- |",
+    ]
+    for j in (JMAX, 1):
+        for job in JOBS:
+            runs = {t: {r["rep"]: r for r in results() if r["valid"] and
+                        (r["tool"], r["job"], r["j"]) == (t, job, j)} for t in SETTINGS}  # fmt: skip
+            reps = sorted(set(runs["snelkat"]) & set(runs["wsclean"]))
+            if not reps:
+                continue
+            s, w = ([runs[t][k] for k in reps] for t in ("snelkat", "wsclean"))
+            a, b = [r["wall_s"] for r in s], [r["wall_s"] for r in w]
+            verdict = "level"
+            if len(reps) < 3:
+                verdict = f"not decided ({len(reps)} pair)"
+            elif max(a) < min(b):
+                verdict = "snelkat faster"
+            elif max(b) < min(a):
+                verdict = "WSClean faster"
+            for key in ("channels_per_core_hour", "wall_s", "cpu_s", "memory_gb"):
+                x, y = [r[key] for r in s], [r[key] for r in w]
+                q = [p / o for p, o in zip(x, y, strict=True)]
+                lines.append(
+                    f"| {job} | {j} | {scored[f'{job}-j{j}']['same']} | {key} | "
+                    f"{statistics.median(x):.2f} | {statistics.median(y):.2f} | "
+                    f"{statistics.median(q):.3f} [{min(q):.3f}-{max(q):.3f}] | {verdict} |"
+                )
+    text = "\n".join(lines) + "\n"
+    (R / "table.md").write_text(text)
+    print(text)
+
+
+def everything():
+    search()
+    choose()
+    rounds()
+    score()
+    table()
+    (R / "DONE").write_text(time.strftime("%Y-%m-%dT%H:%M:%S%z") + "\n")
+
+
+if __name__ == "__main__":
+    if sys.argv[1:2] == ["_child"]:
+        sys.exit(child(sys.argv[2:]))
+    steps = {"all": everything} | {
+        f.__name__: f for f in (setup, smoke, search, choose, rounds, score, table)
+    }
+    if len(sys.argv) != 2 or sys.argv[1] not in steps:
+        sys.exit(__doc__)
+    sys.exit(steps[sys.argv[1]]() or 0)
