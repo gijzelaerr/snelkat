@@ -1809,8 +1809,8 @@ fn lost_share_warning(
     let mask = if masked {
         ""
     } else {
-        ". For short narrow-band data also use a mask, such as -auto-mask 5: without one all \
-         sources there come out too faint"
+        ". For short narrow-band data also use a mask, such as -auto-mask 5 together with \
+         -mgain: without one all sources there come out too faint"
     };
     Some(format!(
         "warning: gemclean {what} in report cycle {}{place}: source fluxes can be wrong. \
