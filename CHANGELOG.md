@@ -59,6 +59,10 @@ the release notes are the section of this file for that version.
 
 ### Fixed
 
+- GeMClean now marks the model column in MAIN before the first write and clears the mark after the last, both for
+  `-predict` and for the model update after imaging (#682). After an interruption, snelkat refuses to read the marked
+  column until the same command finishes. With the original inputs, the rerun writes a model column byte-identical
+  to that of an uninterrupted run.
 - GeMClean warns when a major cycle loses more than 10 % of the misfit decrease its minor loop predicted (#678). With
   w-gridding the minor loop uses the phase-centre PSF for every source, so a deep cycle on strong sidelobes can fit that
   error and end with wrong fluxes, exit status 0 and stop `Threshold`. One 8 s MeerKAT snapshot of a single 1 MHz

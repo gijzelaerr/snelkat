@@ -1,0 +1,103 @@
+{
+ "model_identical": true,
+ "B_median_wall_s": 62.77,
+ "P_median_wall_s": 64.57,
+ "overhead_s": 1.79999999999999,
+ "overhead_share": 0.028676119165206147,
+ "bound_share": 0.02,
+ "parts_median_s": {
+  "mark_seconds": 0.465573514,
+  "begin_seconds": 0.001434329,
+  "sync_seconds": 1.318681599,
+  "finish_seconds": 0.000762899
+ },
+ "rc": {
+  "B1": 0,
+  "P1": 0,
+  "P2": 0,
+  "B2": 0,
+  "B3": 0,
+  "P3": 0
+ },
+ "runs": {
+  "B1": {
+   "rc": 0,
+   "wall_s": 62.77,
+   "cpu_s": 385.65999999999997,
+   "peak_rss_gb": 3.894616,
+   "written": null
+  },
+  "P1": {
+   "rc": 0,
+   "wall_s": 63.4,
+   "cpu_s": 386.52,
+   "peak_rss_gb": 3.893924,
+   "written": {
+    "column": "MODEL_DATA",
+    "added": true,
+    "rows_selected": 439425,
+    "rows_total": 439425,
+    "channels_predicted": 1024,
+    "blocks": 4,
+    "begin_seconds": 0.001006694,
+    "mark_seconds": 0.465573514,
+    "sync_seconds": 1.295070399,
+    "finish_seconds": 0.000832056,
+    "seconds": 62.978144912
+   }
+  },
+  "P2": {
+   "rc": 0,
+   "wall_s": 64.57,
+   "cpu_s": 388.09,
+   "peak_rss_gb": 3.893012,
+   "written": {
+    "column": "MODEL_DATA",
+    "added": true,
+    "rows_selected": 439425,
+    "rows_total": 439425,
+    "channels_predicted": 1024,
+    "blocks": 4,
+    "begin_seconds": 0.001561552,
+    "mark_seconds": 0.489142352,
+    "sync_seconds": 1.318681599,
+    "finish_seconds": 0.000762899,
+    "seconds": 64.375491199
+   }
+  },
+  "B2": {
+   "rc": 0,
+   "wall_s": 63.65,
+   "cpu_s": 385.94,
+   "peak_rss_gb": 3.89204,
+   "written": null
+  },
+  "B3": {
+   "rc": 0,
+   "wall_s": 62.17,
+   "cpu_s": 385.23999999999995,
+   "peak_rss_gb": 3.891276,
+   "written": null
+  },
+  "P3": {
+   "rc": 0,
+   "wall_s": 68.23,
+   "cpu_s": 387.6,
+   "peak_rss_gb": 3.892548,
+   "written": {
+    "column": "MODEL_DATA",
+    "added": true,
+    "rows_selected": 439425,
+    "rows_total": 439425,
+    "channels_predicted": 1024,
+    "blocks": 4,
+    "begin_seconds": 0.001434329,
+    "mark_seconds": 0.458139018,
+    "sync_seconds": 1.403819682,
+    "finish_seconds": 0.000744276,
+    "seconds": 68.03550846
+   }
+  }
+ },
+ "merges": false
+}

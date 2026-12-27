@@ -25,7 +25,7 @@ use rayon::prelude::*;
 use crate::aipsio::{KeywordValue, Writer, read_int_map};
 use crate::ms::{BUCKET_START, ColumnData, Cursor, DataType, MsError, Result};
 use crate::ms_desc::{ColBinding, ColDesc, TableDat};
-use crate::ms_pending::{self, Rows};
+use crate::ms_pending;
 
 fn err<T>(message: impl Into<String>) -> Result<T> {
     Err(MsError(message.into()))
@@ -5731,6 +5731,13 @@ impl NewColumn {
     }
 }
 
+/// The kill harness runs only in the Rust test executable.
+#[inline]
+pub(crate) fn boundary(_phase: &str, _event: &str) {
+    #[cfg(test)]
+    crate::gemclean::predict::tests::boundary(_phase, _event);
+}
+
 /// A casacore table opened for writing; holds the write lock until closed.
 pub struct TableWriter {
     pub dir: PathBuf,
@@ -5739,6 +5746,8 @@ pub struct TableWriter {
     pub nrows: u64,
     mgrs: Vec<Mgr>,
     table_changed: bool,
+    /// Explicit publications own the final header write, even on error.
+    explicit: bool,
     /// `table.info` contents to write with the next `table.dat` write
     /// (`TableInfo::flush` writes only a changed info).
     info: Option<String>,
@@ -5835,6 +5844,7 @@ impl TableWriter {
             fresh: Vec::new(),
             files: dir,
             mf,
+            explicit: false,
             read_files: crate::ms::OpenFiles::default(),
             reader: None,
         })
@@ -5924,6 +5934,7 @@ impl TableWriter {
             fresh,
             files,
             mf,
+            explicit: false,
             read_files: crate::ms::OpenFiles::default(),
             reader: None,
         }
@@ -6125,15 +6136,16 @@ impl TableWriter {
     }
 
     /// Read guard for the value probes and cache that bypass Table.
-    pub fn pending(&self) -> Result<Option<ms_pending::Pending>> {
-        ms_pending::from_dat(&self.dat, self.nrows)
+    pub fn check_fallback(&self, name: &str) -> Result<()> {
+        if let Some(p) = ms_pending::from_dat(&self.dat, self.nrows)? {
+            p.check(&self.dir, name)?;
+        }
+        Ok(())
     }
 
     /// Whether a row of a column has a value (`isDefined`).
     pub fn is_defined(&mut self, name: &str, row: u64) -> Result<bool> {
-        if let Some(p) = self.pending()? {
-            p.check(&self.dir, name, Rows::Scattered(&[row]), None)?;
-        }
+        self.check_fallback(name)?;
         self.rows(row, 1)?;
         let (_, slot, k) = self.binding(name)?;
         match &mut self.mgrs[slot] {
@@ -6201,6 +6213,17 @@ impl TableWriter {
         })
     }
 
+    /// Only for preserving unselected bytes during a marked model write.
+    /// Use the current reader, since each flush can change the manager index.
+    pub(crate) fn read_model_storage(
+        &mut self,
+        name: &str,
+        start: u64,
+        count: u64,
+    ) -> Result<ColumnData> {
+        self.read_direct(|t| t.read_storage(name, start, count, None))
+    }
+
     /// Flush, then read rows of a column with the task E reader, without
     /// touching `table.lock` (which would drop this process's lock).
     pub fn read_column(&mut self, name: &str, start: u64, count: u64) -> Result<ColumnData> {
@@ -6223,14 +6246,7 @@ impl TableWriter {
             Err(e) => {
                 // A pending read must not turn into a missing column or
                 // a successful cell-by-cell retry.
-                if let Some(p) = self.pending()? {
-                    let end = if count == 0 {
-                        self.nrows
-                    } else {
-                        start.saturating_add(count)
-                    };
-                    p.check(&self.dir, name, Rows::Range(start, end), slice)?;
-                }
+                self.check_fallback(name)?;
                 // The task E reader does not read every kind E5 writes
                 // (IncrementalStMan strings and arrays, ...): pack the
                 // writer's own cell reads when every cell has one shape.
@@ -6242,9 +6258,8 @@ impl TableWriter {
                 let dtype = DataType::from_code(self.dat.columns[self.dat.column(name)?].dtype)?;
                 // A failed retry must not hide the column and physical file
                 // identified by the direct reader.
-                let cells =
-                    read_cells_for_slice(&self.dir, name, start, count, Some(self.nrows), slice)
-                        .map_err(|retry| MsError(format!("{e} (cell read: {retry})")))?;
+                let cells = read_cells(&self.dir, name, start, count, Some(self.nrows))
+                    .map_err(|retry| MsError(format!("{e} (cell read: {retry})")))?;
                 let packed = pack_cells(dtype, count, cells).ok_or(e)?;
                 match slice {
                     Some(s) if packed.nrows > 0 => crate::ms::cut_cells(packed, s),
@@ -6267,9 +6282,7 @@ impl TableWriter {
         match direct {
             Ok(d) => Ok(d),
             Err(e) => {
-                if let Some(p) = self.pending()? {
-                    p.check(&self.dir, name, Rows::Scattered(rows), slice)?;
-                }
+                self.check_fallback(name)?;
                 // As `read_column_slice`: each run of consecutive rows through
                 // the writer's own cell reads.
                 let mut out: Option<ColumnData> = None;
@@ -6816,6 +6829,158 @@ impl TableWriter {
         Ok(())
     }
 
+    /// An open_to_check writer holds the lock but leaves an IncrementalStMan
+    /// with no array file read-only. Upgrade that manager only after every
+    /// member passed preflight, without dropping the lock.
+    pub(crate) fn enable_model_puts(&mut self, name: &str) -> Result<()> {
+        let (index, slot, _) = self.binding(name)?;
+        let seq = self.dat.bindings[index].seq;
+        if let Mgr::Ism(s) = &self.mgrs[slot]
+            && !std::fs::metadata(self.files.join(format!("table.f{seq}i")))
+                .is_ok_and(|m| m.len() > 0)
+        {
+            let log = self.mf.as_ref().map(|m| m.log.clone());
+            let manager = crate::multifile::with_log(log.as_ref(), || {
+                crate::ism::IsmW::open(
+                    &self.files,
+                    seq,
+                    &self.dat.blobs[slot],
+                    s.cols.clone(),
+                    self.nrows,
+                    !self.dat.little_endian,
+                    true,
+                )
+            })?;
+            self.mgrs[slot] = Mgr::Ism(Box::new(manager));
+        }
+        Ok(())
+    }
+
+    /// A prediction owns this session through close. Neither close nor Drop
+    /// may retry a failed publication, or flush after a failed preflight.
+    pub(crate) fn explicit_publication(&mut self) {
+        self.explicit = true;
+        self.set_sync(true);
+    }
+
+    pub(crate) fn revision(&self) -> Result<i64> {
+        let kw = &self.dat.keywords;
+        let Some(i) = kw.field("SNEL_REV") else {
+            return Ok(0);
+        };
+        if kw.desc.fields[i].dtype == crate::aipsio::tp::INT64
+            && let crate::aipsio::Value::Raw(b) = &kw.values[i]
+            && let Ok(bytes) = b.as_slice().try_into()
+            && (0..=i64::MAX - 2).contains(&i64::from_be_bytes(bytes))
+        {
+            return Ok(i64::from_be_bytes(bytes));
+        }
+        err("invalid SNEL_REV")
+    }
+
+    /// Publish only a candidate. Before rename the old header is authoritative,
+    /// afterwards the new one stands even if the acknowledgement is lost.
+    pub(crate) fn publish(
+        &mut self,
+        phase: &str,
+        revision: i64,
+        pending: Option<String>,
+    ) -> Result<()> {
+        self.guard()?;
+        let mut next = self.dat.clone();
+        next.nrows = self.nrows;
+        next.keywords.define(
+            "SNEL_REV",
+            KeywordValue::Scalar(crate::aipsio::tp::INT64, revision.to_ne_bytes().to_vec()),
+        )?;
+        if let Some(json) = pending {
+            next.keywords
+                .define(ms_pending::KEY, KeywordValue::String(json))?;
+        } else {
+            next.keywords.remove(ms_pending::KEY)?;
+        }
+        ms_pending::from_dat(&next, self.nrows)?;
+        let bytes = next.serialise();
+        self.replace_header(&bytes, &vec![false; self.mgrs.len()], phase)?;
+        self.dat = next;
+        self.reader = None;
+        self.read_files.clear();
+        Ok(())
+    }
+
+    fn replace_header(&mut self, bytes: &[u8], changed: &[bool], phase: &str) -> Result<()> {
+        let tmp = self.dir.join("table.dat_tmp");
+        let target = self.dir.join("table.dat");
+        let result = (|| -> Result<()> {
+            let mut file = File::create(&tmp)?;
+            file.write_all(bytes)?;
+            file.sync_all()?;
+            drop(file);
+            self.lock
+                .as_mut()
+                .ok_or_else(|| MsError("table is closed".into()))?
+                .write_sync(self.nrows, self.dat.columns.len() as u32, true, changed)?;
+            boundary(phase, "before rename");
+            std::fs::rename(&tmp, &target).map_err(|e| {
+                let hint = if cfg!(windows) && e.raw_os_error() == Some(5) {
+                    ". Close readers of table.dat and rerun the command"
+                } else {
+                    ""
+                };
+                MsError(format!(
+                    "{phase}: cannot replace {}: {e}{hint}",
+                    target.display()
+                ))
+            })?;
+            boundary(phase, "after rename");
+            Ok(())
+        })();
+        if result.is_err() {
+            let _ = std::fs::remove_file(tmp);
+        }
+        result
+    }
+
+    /// Sync the changed manager's header and payload files. MultiFile's
+    /// pack already syncs the container.
+    pub(crate) fn sync_column(&mut self, name: &str) -> Result<()> {
+        self.flush()?;
+        self.reader = None;
+        self.read_files.clear();
+        if self.mf.is_none() {
+            let (index, slot, _) = self.binding(name)?;
+            let stem = format!("table.f{}", self.dat.bindings[index].seq);
+            let sync = |path| OpenOptions::new().write(true).open(path)?.sync_all();
+            // Sync the payloads the manager actually opened. Other tile files
+            // may be read-only and outside every checked step (#669).
+            match &self.mgrs[slot] {
+                Mgr::Tsm(t) => {
+                    sync(self.dir.join(stem))?;
+                    for f in t.files.values() {
+                        f.sync_all()?;
+                    }
+                }
+                Mgr::Ssm(s) => {
+                    s.file.sync_all()?;
+                    if let Some(arrays) = &s.arrays {
+                        arrays.io.file.sync_all()?;
+                    }
+                }
+                Mgr::Ism(s) => {
+                    sync(self.dir.join(&stem))?;
+                    if s.cols
+                        .iter()
+                        .any(|c| matches!(c.kind, crate::ism::IsmKind::Indirect(_)))
+                    {
+                        sync(self.dir.join(format!("{stem}i")))?;
+                    }
+                }
+                Mgr::Msm | Mgr::Other(_) => {}
+            }
+        }
+        Ok(())
+    }
+
     /// `PlainTable::putFile(always)`: the managers' data; `table.dat`
     /// (through `table.dat_tmp` and a rename) when the table changed or
     /// `always`; then the sync record when anything was written.
@@ -6864,15 +7029,21 @@ impl TableWriter {
                     self.dat.blobs[i] = s.blob.serialise();
                 }
             }
-            let tmp = self.dir.join("table.dat_tmp");
-            std::fs::write(&tmp, self.dat.serialise())?;
-            std::fs::rename(&tmp, self.dir.join("table.dat"))?;
+            if self.explicit {
+                // Column creation also publishes a header. Keep the begin mark.
+                self.replace_header(&self.dat.serialise(), &dm_changed, "schema")?;
+            } else {
+                let tmp = self.dir.join("table.dat_tmp");
+                std::fs::write(&tmp, self.dat.serialise())?;
+                std::fs::rename(&tmp, self.dir.join("table.dat"))?;
+            }
             // `flushTableInfo`: a changed info is written with table.dat.
             if let Some(info) = self.info.take() {
                 std::fs::write(self.dir.join("table.info"), info)?;
             }
         }
         if (write_table || dm_changed.iter().any(|&c| c))
+            && !(self.explicit && write_table)
             && let Some(lock) = self.lock.as_mut()
         {
             lock.write_sync(
@@ -6906,7 +7077,11 @@ impl TableWriter {
     /// record on every release of a write lock (`putFile(True)`), so a
     /// table whose `table.dat` row count is stale gets it corrected.
     pub fn close(mut self) -> Result<()> {
-        let result = self.put_file(true);
+        let result = if self.explicit {
+            Ok(())
+        } else {
+            self.put_file(true)
+        };
         if let Some(mf) = self.mf.as_ref() {
             mf.close()?;
         }
@@ -6936,7 +7111,9 @@ impl TableWriter {
 impl Drop for TableWriter {
     fn drop(&mut self) {
         if self.lock.is_some() {
-            let _ = self.put_file(true);
+            if !self.explicit {
+                let _ = self.put_file(true);
+            }
             if let Some(mf) = self.mf.as_ref() {
                 let _ = mf.close();
             }
@@ -7200,26 +7377,14 @@ pub fn read_cells(
     count: u64,
     nrows: Option<u64>,
 ) -> Result<Vec<Cell>> {
-    read_cells_for_slice(dir.as_ref(), name, start, count, nrows, None)
-}
-
-/// A packed retry may read whole cells internally. Only its caller above
-/// may request a slice, which it cuts before returning any values.
-fn read_cells_for_slice(
-    dir: &Path,
-    name: &str,
-    start: u64,
-    count: u64,
-    nrows: Option<u64>,
-    slice: Option<&[(i64, i64)]>,
-) -> Result<Vec<Cell>> {
+    let dir = dir.as_ref();
     if dir.join(crate::multifile::CONTAINER).is_file() {
         let tmp = extracted(dir)?;
-        let out = read_cells_in(&tmp, dir, name, start, count, nrows, slice);
+        let out = read_cells_in(&tmp, dir, name, start, count, nrows);
         let _ = std::fs::remove_dir_all(&tmp);
         return out;
     }
-    read_cells_in(dir, dir, name, start, count, nrows, slice)
+    read_cells_in(dir, dir, name, start, count, nrows)
 }
 
 /// A MultiFile table's files in a temporary directory (`table.dat` and
@@ -7248,18 +7413,12 @@ fn read_cells_in(
     start: u64,
     count: u64,
     nrows: Option<u64>,
-    slice: Option<&[(i64, i64)]>,
 ) -> Result<Vec<Cell>> {
     let dat = TableDat::parse(&std::fs::read(dir.join("table.dat"))?)?;
     if dat.keywords.field("SNEL_PENDING").is_some()
         && let Some(p) = ms_pending::from_dat(&dat, nrows.unwrap_or_else(|| table_rows(dir, &dat)))?
     {
-        p.check(
-            path,
-            name,
-            Rows::Range(start, start.saturating_add(count)),
-            slice,
-        )?;
+        p.check(path, name)?;
     }
     check_storage(dir, &dat)?;
     let index = dat.column(name)?;
