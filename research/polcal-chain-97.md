@@ -1,7 +1,8 @@
 # Issue #97: CARACal's polcal strategies 2 and 3 as whole chains, against CASA
 
 Issue #97, v0.8.0, part A. On main `1887024e`, 2026-12-27.
-**Status: protocol, frozen by commit before the code.** Follows [polcal-strategies-97.md](polcal-strategies-97.md), whose
+**Status: done; every gated row passes on `poldx` and on the held-out `polholdout`.** The protocol (sections 1 to 4)
+was frozen by commit before the code. Follows [polcal-strategies-97.md](polcal-strategies-97.md), whose
 solvers were checked one at a time only.
 
 ## 1. What is wrong now
@@ -73,3 +74,40 @@ is post hoc and needs another held-out case. The protocol is not edited after th
 #608 is about KCROSS delays that come out wrong at UHF. These chains use the same KCROSS solve and do not change it. Strategy
 3 solves it on one scan, with an assumed model of constant sign, so a calibrator whose feed-frame U changes sign inside the
 band is exposed to the same error. A fix of #608 would reach these chains unchanged.
+
+## 5. Results
+
+`research/results/polcal-chain-97/chains.py` at `9fd5822d`, CASA 6.7.6.14, in a cloud container. The scores are the json
+files beside it. `polholdout` was generated and run once, after the code, the tests and the `poldx` rows were final.
+
+| Row | Limit | `poldx` S2 | `poldx` S3 | `polholdout` S2 | `polholdout` S3 |
+|---|---|---|---|---|---|
+| Gpol products, median (p95) | 7e-4 (3e-3) | 1.9e-7 (7.7e-7) | 6.6e-5 (1.0e-4) | 8.1e-7 (1.6e-6) | 9.3e-5 (1.2e-4) |
+| KCROSS, largest difference, ns | 0.02 | 3.4e-5 | 5.0e-6 | 2.6e-6 | 7.2e-7 |
+| Xf, median (p95), deg | 0.5 (2) | 0.006 (0.012) | 0.004 (0.089) | 0.007 (0.012) | 0.001 (0.078) |
+| Q, U against CASA | 1e-3 | - | 8.0e-5 | - | 9.5e-5 |
+| Dflls, median (p95) | 1e-3 (5e-3) | 1.7e-5 (3.6e-5) | 2.5e-4 (3.1e-4) | 2.1e-5 (3.3e-5) | 4.1e-4 (4.5e-4) |
+| Composite, median (p95) | 7e-4 (3e-3) | 1.4e-6 (1.1e-5) | 5.6e-5 (9.1e-5) | 2.7e-6 (2.1e-5) | 1.0e-4 (1.6e-4) |
+| Q, U against the truth | 1e-3 | 9.4e-5 | 2.2e-4 | 4.0e-5 | 1.8e-4 |
+| Flags equal | all | yes | yes | yes | yes |
+
+**Refusal.** The recipe with a phase-only Gpol stops at `Xfparang+QU` on both simulations (data 15.1 and 0.61 times the
+model's flux). No gated run was refused.
+
+**Defaults, reported.** The gated runs weight the solves as CASA does (`gpol_calwt`, `kcross_calwt`, `df_calwt`). With
+snelkat's defaults, off, two rows of the four runs are over the limits:
+
+- `poldx` S2, Dflls median 1.09e-3 (limit 1e-3). The composite is at 1.6e-4.
+- `polholdout` S3, Xf median 0.58 deg (limit 0.5). KCROSS differs by 0.0075 ns there, and Xf, solved after it, takes up
+  the opposite phase slope: 0.0075 ns is about 0.57 deg at 0.21 GHz from the reference. The composite is at 1.5e-4.
+
+**Against the truth** the leakages of strategy 3 are off by a median of 1.1e-2 in both tools, on both simulations. Strategy
+2 is off by 9.4e-3 on `poldx` and 3.2e-3 on `polholdout`, also in both tools. This is a property of the strategies as
+CARACal runs them, not of snelkat's solve. The flat model of strategy 3 against a calibrator with a spectral slope
+(`flux_ratio_range` 0.87 to 1.16 on `poldx`) is a suspect, but the cause is not shown.
+
+**0.7.0.** The documented recipe was also run on the released snelkat 0.7.0 wheel. It stops with the same `tuple.index`
+error. It is listed under the known problems of 0.7.0 in `docs/limits.md`.
+
+**Not covered.** Real data, a circular-feed or other telescope, and applying these tables to a target: CARACal adds a table
+of X/Y amplitude ratios there, which snelkat does not have yet.
