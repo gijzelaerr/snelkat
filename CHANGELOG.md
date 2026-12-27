@@ -68,6 +68,16 @@ the release notes are the section of this file for that version.
   `-predict` and for the model update after imaging (#682). After an interruption, snelkat refuses to read the marked
   column until the same command finishes. With the original inputs, the rerun writes a model column byte-identical
   to that of an uninterrupted run.
+- `snel qa` reported fluxes too low, most of all for faint sources (#394, in 0.7.0). Its own source finder summed only the
+  pixels above 3 sigma, which for a source at 5 sigma is 40 % of the flux. **This changes results:** each flux is now
+  corrected for the part of a Gaussian below that edge. On twelve simulated images the median flux ratio is within 0.003 of
+  PyBDSF 1.14.1's, and within 0.04 for sources below 10 sigma. Before, on three others, those read 0.3 to 0.5 too low.
+  The median is what improves: a single faint source can still be far off, as in PyBDSF. A source gets no flux (`null`,
+  counted in `sources.flux_not_measured`) when the image's edge or a masked pixel beside it cuts its island, when the beam is under 2 pixels
+  wide, or when it peaks too close to the island threshold; the last is rare with a beam of 4 pixels or more.
+  Positions, and results from a PyBDSF list (`--sources`), are unchanged. Not yet compared on real images (`research/qa-oracle-394.md`).
+- `snel qa` reads a VizieR export that holds several tables, such as a query for all of RACS-low. It used to stop on the
+  second table's header. It takes the sources, each table in its own units, and leaves out their Gaussian components (#394).
 - GeMClean warns when a major cycle loses more than 10 % of the misfit decrease its minor loop predicted, or more than
   6 % in a run with fast Högbom sub-minor loops and an automatic mask, also in its cycles before the mask is in use
   (#678). With w-gridding the minor loop uses the phase-centre PSF for every source, so a deep cycle on strong

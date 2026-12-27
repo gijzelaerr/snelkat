@@ -1,0 +1,64 @@
+seed 1: 21171 fluxes reported, 17353 islands without one
+error: median 0.0033, 99th percentile 0.120, largest 0.325; 0 over a third
+uncorrected: median 0.1487, 99th percentile 0.704, largest 0.792
+uncorrected closer to the truth: 34 (0.16%), by over 0.1 of the flux: 4, at most 0.171
+seed 2: 21304 fluxes reported, 17878 islands without one
+error: median 0.0032, 99th percentile 0.122, largest 0.333; 0 over a third
+uncorrected: median 0.1444, 99th percentile 0.699, largest 0.821
+uncorrected closer to the truth: 43 (0.20%), by over 0.1 of the flux: 7, at most 0.148
+seed 3: 21083 fluxes reported, 17718 islands without one
+error: median 0.0032, 99th percentile 0.116, largest 0.332; 0 over a third
+uncorrected: median 0.1459, 99th percentile 0.700, largest 0.794
+uncorrected closer to the truth: 38 (0.18%), by over 0.1 of the flux: 1, at most 0.117
+seed 4: 21426 fluxes reported, 18721 islands without one
+error: median 0.0030, 99th percentile 0.112, largest 0.325; 0 over a third
+uncorrected: median 0.1440, 99th percentile 0.704, largest 0.790
+uncorrected closer to the truth: 38 (0.18%), by over 0.1 of the flux: 3, at most 0.141
+seed 5: 21012 fluxes reported, 18058 islands without one
+error: median 0.0030, 99th percentile 0.123, largest 0.333; 0 over a third
+uncorrected: median 0.1464, 99th percentile 0.693, largest 0.792
+uncorrected closer to the truth: 60 (0.29%), by over 0.1 of the flux: 11, at most 0.183
+seed 6: 21067 fluxes reported, 17869 islands without one
+error: median 0.0033, 99th percentile 0.125, largest 0.331; 0 over a third
+uncorrected: median 0.1511, 99th percentile 0.713, largest 0.782
+uncorrected closer to the truth: 41 (0.19%), by over 0.1 of the flux: 6, at most 0.181
+seed 7: 21513 fluxes reported, 17566 islands without one
+error: median 0.0032, 99th percentile 0.121, largest 0.319; 0 over a third
+uncorrected: median 0.1531, 99th percentile 0.703, largest 0.791
+uncorrected closer to the truth: 27 (0.13%), by over 0.1 of the flux: 4, at most 0.166
+seed 8: 21368 fluxes reported, 17950 islands without one
+error: median 0.0035, 99th percentile 0.126, largest 0.327; 0 over a third
+uncorrected: median 0.1490, 99th percentile 0.703, largest 0.792
+uncorrected closer to the truth: 57 (0.27%), by over 0.1 of the flux: 2, at most 0.172
+seed 9: 21217 fluxes reported, 18077 islands without one
+error: median 0.0034, 99th percentile 0.124, largest 0.331; 0 over a third
+uncorrected: median 0.1455, 99th percentile 0.706, largest 0.776
+uncorrected closer to the truth: 54 (0.25%), by over 0.1 of the flux: 6, at most 0.178
+seed 10: 21091 fluxes reported, 18406 islands without one
+error: median 0.0031, 99th percentile 0.109, largest 0.370; 2 over a third
+uncorrected: median 0.1459, 99th percentile 0.693, largest 0.817
+uncorrected closer to the truth: 30 (0.14%), by over 0.1 of the flux: 4, at most 0.164
+seed 11: 21063 fluxes reported, 17854 islands without one
+error: median 0.0033, 99th percentile 0.125, largest 0.332; 0 over a third
+uncorrected: median 0.1441, 99th percentile 0.699, largest 0.795
+uncorrected closer to the truth: 34 (0.16%), by over 0.1 of the flux: 5, at most 0.191
+seed 12: 21401 fluxes reported, 17192 islands without one
+error: median 0.0033, 99th percentile 0.121, largest 0.332; 0 over a third
+uncorrected: median 0.1454, 99th percentile 0.691, largest 0.783
+uncorrected closer to the truth: 47 (0.22%), by over 0.1 of the flux: 9, at most 0.184
+seed 13: 21311 fluxes reported, 18122 islands without one
+error: median 0.0031, 99th percentile 0.128, largest 0.333; 0 over a third
+uncorrected: median 0.1467, 99th percentile 0.705, largest 0.804
+uncorrected closer to the truth: 45 (0.21%), by over 0.1 of the flux: 7, at most 0.183
+seed 14: 21021 fluxes reported, 17764 islands without one
+error: median 0.0030, 99th percentile 0.120, largest 0.347; 1 over a third
+uncorrected: median 0.1448, 99th percentile 0.693, largest 0.780
+uncorrected closer to the truth: 49 (0.23%), by over 0.1 of the flux: 7, at most 0.162
+seed 15: 21073 fluxes reported, 18830 islands without one
+error: median 0.0029, 99th percentile 0.113, largest 0.331; 0 over a third
+uncorrected: median 0.1458, 99th percentile 0.702, largest 0.798
+uncorrected closer to the truth: 42 (0.20%), by over 0.1 of the flux: 1, at most 0.102
+seed 16: 21374 fluxes reported, 17483 islands without one
+error: median 0.0030, 99th percentile 0.118, largest 0.327; 0 over a third
+uncorrected: median 0.1453, 99th percentile 0.691, largest 0.790
+uncorrected closer to the truth: 42 (0.20%), by over 0.1 of the flux: 7, at most 0.194
