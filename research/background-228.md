@@ -139,3 +139,53 @@ Estimated from the kernel's speed in the cloud container (0.6e9 samples a second
   no residual offset and no background was read from them, and no choice in this plan rests on them. Those runs compared
   images, fluxes and timings. The self-calibrated copies were deleted, so the chain has to run again first, and only if
   the development data show a gain.
+
+**A2 (2026-12-27, after the simulations, before any reading of real data).** S3 missed its expected range at 10 r½ (0.83, expected
+0.85 to 1.20). Section 9 has the cause: the expectation was wrong, not the script. No rule, ring or limit changes. What
+does change is the reading of a gain: it does not say that flux is missing from the model, because constant gain errors
+give one as well.
+
+The model predicted in memory uses the gridder at 1e-6, where gemclean writes its column at 1e-4. On a small simulation the
+offsets differ by at most 1.2e-6 Jy between the two; at 1e-4 the prediction is the column, bit for bit.
+
+## 9. Results of the simulations
+
+2026-12-27, cloud container, `measure.py` with seed 20262281; r½ = 8.5", 100 positions, 4,100 points. The full tables are in
+[S1.json](results/background-228/S1.json), [S2.json](results/background-228/S2.json) and
+[S3.json](results/background-228/S3.json).
+
+| Set | out0 | gain ratio T at 1.25, 2.5, 5, 10, 25 r½ | Verdict | As expected |
+| --- | --- | --- | --- | --- |
+| S1, noise | 0.00 | 1.33, 1.10, 1.10, 1.16, 1.09 | null: nothing to correct | yes |
+| S2, extended flux | 0.70 | 0.09, 0.08, 0.13, 0.33, 0.97 | gain, T at 2.5 r½ | yes |
+| S3, gain errors | 0.61 | 0.26, 0.29, 0.43, 0.83, 1.05 | gain, T at 1.25 r½ | **no**: 0.83 at 10 r½ is below 0.85 |
+
+The noise ratio of I is 1.34 to 1.37 at 1.25 r½ and 1.19 to 1.21 at 2.5 r½, so there I never counts by the limit of 1.10; T keeps the
+noise. The reference of another position gives 1.04 to 1.44 times the offset in all sets, so the gain is local.
+
+**Why S3 missed.** First guess: the extended sources of the simulated sky (20" to 120"). Wrong: with its point sources alone the ratio
+at 10 r½ is 0.83, 0.89 and 0.83 for three draws of the antenna errors ([s3_cause.txt](results/background-228/s3_cause.txt),
+1,500 positions, no noise). The cause is that the errors are constant in time. Their visibilities add up where
+the uv coverage is dense, at short spacings, while noise adds up as its root. Half of the power of the offsets lies within 570
+wavelengths, so offsets are still partly shared 85" away. The uv spectrum alone, without any position or light curve,
+predicts 0.75 at 10 r½ and 1.01 at 25 r½; with a random sign per row, which breaks the constancy and nothing else, half of the
+power lies within 1,470 wavelengths and the ratio at 10 r½ is 0.99
+([s3_power.txt](results/background-228/s3_power.txt)). The expected range had assumed that errors spread as noise does.
+
+A run took 8 minutes on one thread at 64 channels, with 0.14 GB of memory, so 512 channels are about an hour plus the model's
+prediction. That is an estimate from the cloud container, not a speed claim.
+
+## 10. The command for the development data
+
+`FINAL` is the final image's name in that run, `.../selfcal/ESO137-001/final/image`; `M` is its `-channels-out`, from the
+command line in `final/gemclean.log`. First with `--check`, which reads the inputs and prints the memory of the prediction
+but no visibility:
+
+```sh
+python research/results/background-228/measure.py ~/rang-data/outputs/20261222-batch/eso137-l/defaults/eso137-lband-B.ms \
+    --field ESO137-001 --image FINAL-MFS-image.fits --model FINAL --channels-out M \
+    --seed 20262281 --out OUT/check --check
+```
+
+Then the same with `--out OUT/dev` and without `--check`. Exit status 0 is a verdict, 2 is void. `OUT/dev/result.json` and
+`curves.npz` hold everything; nothing is written into the MS.
