@@ -70,8 +70,9 @@ K_ALONE = (
 )
 
 
+# What the flux check records in the summary (Xfparang+QU, Dflls; issue #97).
+FLUX_KEYS = ("flux_ratio", "flux_ratio_range", "flux_unchecked_channels")
 # The solve types `run`'s `solve_calwt` takes (task calwt-terms).
-FLUX_KEYS = ("flux_ratio", "flux_ratio_range")  # Xfparang+QU, Dflls (#97)
 CALWT_TYPES = frozenset({"K", "G", "Gpol", "KCROSS", "Df"})
 
 

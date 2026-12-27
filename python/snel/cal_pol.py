@@ -1732,13 +1732,22 @@ def _flux_sums(ld):
     return out
 
 
+def _unchecked(sums):
+    """`(interval, chan)`: the channels with usable cross hands and no usable
+    XX or YY. Nothing shows the flux scale of their data, so they get no
+    solution: `df` flags them, and `xfparang_qu_solve` leaves out every cell
+    without XX and YY itself."""
+    return (sums[2] > 0) & ~(sums[1] > 0)
+
+
 def _check_flux_scale(sums, what):
     """Refuse a solve whose corrected data are not on its model's flux scale,
     or where that cannot be told (issue #97): the leakage, or Q and U, would
     be wrong by that factor. `sums` are `_flux_sums`' over the whole field;
     each interval, which is solved on its own, is checked on its own, by the
     median of the ratio over its channels. Returns the record: the median
-    furthest from 1, and the range over every interval and channel."""
+    furthest from 1, the range over every interval and channel, and the number
+    of `_unchecked` channels, which get no solution."""
     num, den, cross = sums
     middles, ends = [], []
     for k in range(len(num)):
@@ -1746,7 +1755,7 @@ def _check_flux_scale(sums, what):
         if not used.any():
             continue  # nothing is solved
         where = what if len(num) == 1 else f"{what}, interval {k + 1} of {len(num)}"
-        seen = used & (den[k] > 0)
+        seen = used & ~_unchecked(sums)[k]
         if 2 * seen.sum() < used.sum():
             raise cal_gain.FluxScaleMismatch(
                 f"{where}: {int(used.sum() - seen.sum())} of the {int(used.sum())} "
@@ -1771,6 +1780,7 @@ def _check_flux_scale(sums, what):
     return {
         "flux_ratio": max(middles, key=lambda v: abs(v - 1)),
         "flux_ratio_range": [min(ends), max(ends)],
+        "flux_unchecked_channels": int(_unchecked(sums).sum()),
     }
 
 
@@ -2375,7 +2385,8 @@ def df(
     scale, flux = {}, None
     if parts is None:
         if check_flux:  # issue #97
-            scale = _check_flux_scale(_flux_sums(ld), what)
+            flux = _flux_sums(ld)
+            scale = _check_flux_scale(flux, what)
         sol = df_solve(
             ld, refant=refant, minsnr=minsnr, minblperant=minblperant, exact=iterations
         )
@@ -2406,6 +2417,8 @@ def df(
         ld = fld.loaded({"row_w": row_w})
         if flux is not None:
             scale = _check_flux_scale(flux, what)
+    if flux is not None:
+        sol.flags = sol.flags | _unchecked(flux)[:, :, None, None]
     sol.settings.update(scale)
     if min_data_fraction is not None:
         low = frac < float(min_data_fraction)

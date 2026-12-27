@@ -9,6 +9,7 @@ a unit test."""
 
 import copy
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -27,6 +28,7 @@ from snel import (
     core_ms,
     core_ms_write,
     core_pipeline,
+    core_writeback,
 )
 from snel.formats import caltable
 
@@ -428,6 +430,24 @@ def test_a_flux_scale_that_cannot_be_checked_is_refused(why):
     assert _check(ld) == {}
 
 
+def test_channels_without_weight_in_xx_and_yy_are_counted():
+    """A Df of the same data gives leakages in such a channel (`df` flags
+    them), wrong by the flux scale of its XY and YX."""
+    ld, d = _polarised()
+    ld.data[:, 1] *= 1.5
+    ld.weights[:, 1, 0] = ld.weights[:, 1, 3] = 0
+    got = _check(ld)
+    assert got["flux_ratio"] == pytest.approx(1, abs=0.02)
+    assert got["flux_unchecked_channels"] == 1
+    assert (cal_pol._unchecked(cal_pol._flux_sums(ld)) == [[False, True, False]]).all()
+    sol = cal_pol.df_solve(ld, refant=None, minblperant=1)
+    assert not sol.flags[0, 1].all()
+    assert np.median(np.abs(sol.d[0, 1] - d[:, 1])) > 5e-3
+    # Xfparang+QU leaves the channel out itself
+    ok = cal_pol.xfparang_qu_solve(ld).ok
+    assert (ok == [[True, False, True]]).all()
+
+
 def test_each_interval_is_checked_on_its_own():
     """0.9 and 1.3 times the flux, weighted 3 to 1, average to 1."""
     ld, _ = _polarised()
@@ -499,7 +519,7 @@ def track(tmp_path_factory):
     its model column, and the polarised one's Q and U over I."""
     if not core_ms_write.has_creator():
         pytest.skip("extension built without the table writer")
-    from snel import core_writeback, simtruth
+    from snel import simtruth
 
     out = tmp_path_factory.mktemp("poldx")
     # its own process: the generator forks, which hangs after the extension
@@ -603,6 +623,47 @@ def test_the_documented_recipe_runs_and_finds_q_and_u(track, tmp_path):
             budget=budget,
             **options,
         )
+
+
+def test_channels_whose_flux_scale_cannot_be_checked_get_no_solution(track, tmp_path):
+    """XX and YY of two channels are lost: the ratio shows nothing about the
+    flux scale of their XY and YX."""
+    ms = tmp_path / "part.ms"
+    shutil.copytree(track[0], ms)
+    with core_ms.open_table(ms) as t:
+        xcal = np.asarray(t.getcol("FIELD_ID")) == 1
+        flag = t.getcol("FLAG")
+    nchan = flag.shape[1]
+    bad = [3, nchan - 2]
+    flag[np.ix_(xcal, bad, [0, 3])] = True
+    with core_writeback.WriteBack(ms, stage="test") as w:
+        w.write_flags(0, flag)
+    assert _calibrate(ms, _recipe("ap"), tmp_path) == 0
+    summary = (tmp_path / "run/calibrate/summary.json").read_text()
+    assert re.findall(r'"flux_unchecked_channels": (\d+)', summary) == ["2", "2"]
+    found = {p.name: p for p in (tmp_path / "run").rglob("*") if p.is_dir()}
+    found = {n: caltable.read(found[n]) for n in ("K", "B", "G2", "Kc", "Xfp", "Dl")}
+    lost = np.zeros(nchan, bool)
+    lost[bad] = True
+    for name in ("Xfp", "Dl"):
+        assert (found[name].flags.all((0, 2)) == lost).all(), name
+    # Without the Xf table's flags, whole and in chunks of channels.
+    x = found["Xfp"]
+    x.main["FLAG"] = [np.zeros_like(f) for f in x.flags]
+    q, u = np.ravel(x.keywords["QU"]["QU"])
+    nrow = int(xcal.sum())
+    budget = core_chunks.ChainBudget(
+        chunk_bytes=core_chunks.CHAIN_ROW_BYTES * nrow
+        + nrow * nchan // 4 * core_chunks.CELL_BYTES["chain"]
+    )
+    for b in (None, budget):
+        table, sol, _ = cal_pol.df(
+            ms, field_id=1, refant=None, poltype="Dflls", combine="scan", budget=b,
+            gaintable=[found[n] for n in ("K", "B", "G2", "Kc", "Xfp")],
+            model=cal_fluxscale.smodel_view(nrow, nchan, (1, q, u, 0)),
+        )  # fmt: skip
+        assert sol.settings["flux_unchecked_channels"] == 2
+        assert (table.flags.all((0, 2)) == lost).all()
 
 
 def test_the_recipe_with_a_phase_only_gpol_is_refused(track, tmp_path, capsys):

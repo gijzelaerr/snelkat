@@ -128,8 +128,15 @@ Codex's review of part A (2026-12-27) found the following. The comparison with C
      `flux_ratio` in the summary is the interval median furthest from 1.
 
 `poldx` was run again with the changed check: all four score files are identical to the byte, and the phase-only recipe is
-still refused. **`polholdout` was not run a second time.** Its gated solves have one interval and all their parallel hands,
+still refused. `polholdout` was not run again at this point. Its gated solves have one interval and all their parallel hands,
 where the new check computes the same ratio as the old one (0.992 to 1.000 in the summaries of the first run).
+
+A last gap, found in the second round: a channel whose XX and YY are all flagged or without weight, while XY and YX are
+not, was left out of the ratio and still solved by Df. Codex's case, a 15 % flux error in 8 such channels of 256, raised
+the median leakage error from 8.2e-4 to 1.36e-2 with a ratio near 1. Df now flags the leakages of those channels.
+`Xfparang+QU` already left them out of its solve. The summary counts them (`flux_unchecked_channels`).
+Both simulations were scored again with this change: all eight score files are identical to the byte, and no solve had
+such a channel. This was the second run of `polholdout`, as a check that nothing moved.
 
 Not changed: a plain Df against the model column, or against `calibrate.model.source: unity`, which every solve of such a
 configuration uses, is not checked.

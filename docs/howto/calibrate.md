@@ -397,7 +397,9 @@ this strategy.
   amplitudes of X and Y are most alike. snelkat does not choose it for you.
 - **The flux check.** `Dflls`, `Xfparang+QU` and any `Df` with `qu_from` stop when the corrected data of a solution
   interval are more than 5 % off the model's flux (median over the channels), because the solutions would be wrong by
-  that factor. They also stop when most channels have no usable XX or YY to check it with. The calibrate summary keeps
+  that factor. They also stop when most channels have no usable XX or YY to check it with, and give the
+  few channels without any no solution (`flux_unchecked_channels` in the summary). A plain `Df`, without
+  `poltype: Dflls` or `qu_from`, is solved against the model column and is **not** checked. The calibrate summary keeps
   `flux_ratio`, of the interval furthest from 1, and its range over the channels. With a flat model the ratio follows the calibrator's spectrum, so
   the leakages at the band edges are off by that ratio, in CASA as well.
 - **Targets.** CARACal also applies a table of X/Y amplitude ratios (`Gxyamp`) to the target. snelkat has no such
