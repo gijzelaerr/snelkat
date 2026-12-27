@@ -631,6 +631,9 @@ fn check_column(
             Ok(())
         })?;
         w.check_room(name, &target.rows).map_err(ms_err)?;
+        if initialize || !target.rows.is_empty() {
+            w.check_column_sync(name).map_err(ms_err)?;
+        }
         return Ok(None);
     }
     let data = w.dat.column("DATA").map_err(ms_err)?;
@@ -1670,6 +1673,32 @@ pub(crate) mod tests {
         put(&ms, "UVW", 3, &[3], &original);
         run(&cmd);
         assert!(Table::open(&ms).unwrap().pending().is_none());
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn ms_joint_preflights_tiled_header_sync() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let root = fresh_dir("model-header-sync");
+        setup(&root, true);
+        let b = root.join("b.ms");
+        copy_dir(&root.join("a.ms"), &b);
+        let table = Table::open(&b).unwrap();
+        let seq = table.columns[table.column("MODEL_DATA").unwrap()].manager_seq;
+        let before = files(&root);
+        // Like mode 0444 in a writable Unix directory: allow replacement
+        // but deny the write open needed to sync an unchanged header.
+        let pin = std::fs::OpenOptions::new()
+            .read(true)
+            .share_mode(5) // FILE_SHARE_READ | FILE_SHARE_DELETE
+            .open(b.join(format!("table.f{seq}")))
+            .unwrap();
+        let cmd = args(&root, true, "MODEL_DATA", true);
+        assert_eq!(crate::gemclean::cli::main(&cmd), 2);
+        assert!(files(&root) == before);
+        drop(pin);
+        run(&cmd);
         std::fs::remove_dir_all(root).unwrap();
     }
 

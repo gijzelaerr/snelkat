@@ -6941,6 +6941,18 @@ impl TableWriter {
         result
     }
 
+    /// Preflight the extra write open in `sync_column` once per existing
+    /// tiled column. On Unix a header can be replaceable but read-only.
+    /// A flush keeps that file when its bytes are unchanged (#491).
+    pub(crate) fn check_column_sync(&self, name: &str) -> Result<()> {
+        let (index, slot, _) = self.binding(name)?;
+        if self.mf.is_none() && matches!(self.mgrs[slot], Mgr::Tsm(_)) {
+            let seq = self.dat.bindings[index].seq;
+            check_writable(&self.dir.join(format!("table.f{seq}")))?;
+        }
+        Ok(())
+    }
+
     /// Sync the changed manager's header and payload files. MultiFile's
     /// pack already syncs the container.
     pub(crate) fn sync_column(&mut self, name: &str) -> Result<()> {
