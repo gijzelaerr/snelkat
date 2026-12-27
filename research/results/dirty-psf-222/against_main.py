@@ -3,11 +3,14 @@
 
     python against_main.py OUT.json MS WORKDIR -- OLD COMMAND ... -- NEW COMMAND ...
 
-Reports, per run and kind of file, whether the pixels are byte-identical, else the largest
-difference, and the largest relative difference of the fitted beam's axes.
+Reports, per run: the kinds of file whose pixels differ and the largest difference as a share of the
+file's peak; the header cards that differ, per kind of file; the largest relative difference of the
+fitted beam's axes; and the reports' `f_outside_patch` values where they differ. The runs that need an earlier
+one (`-start-model`, `-replay`) take it from the OLD command, both tools the same.
 """
 
 import json
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -39,6 +42,9 @@ RUNS = {
                                    "-join-polarizations"],
     "dirty IQUV -reorder": ["-niter", "0", "-pol", "IQUV", "-reorder"],
     "dirty multiscale": ["-niter", "0", "-multiscale"],
+    "dirty start model": ["-niter", "0", "-start-model", "MODEL"],
+    "dirty replay dump": ["-niter", "0", *CHANS, "-join-channels", "-replay-dump", "NEWDUMP"],
+    "dirty replay": ["-replay", "-niter", "0", "-join-channels"],
     "dirty certified": ["-niter", "0", "-stop-rule", "certified"],
     "clean": ["-niter", "300"],
     "clean channels": ["-niter", "300", *CHANS],
@@ -50,6 +56,24 @@ RUNS = {
     "one empty mask plane": ["-niter", "300", *CHANS, "-fits-mask", "PLANES"],
     "empty planes, multiscale": ["-niter", "300", *CHANS, "-fits-mask", "PLANES", "-multiscale"],
 }  # fmt: skip
+
+# Cards that name the time or the command of a run.
+OWN = {"DATE", "HISTORY", "COMMENT", "CHECKSUM", "DATASUM", ""}
+
+
+def cards(a, b):
+    """The names of the header cards that differ."""
+    return sorted(k for k in {*a, *b} - OWN if a.get(k) != b.get(k))
+
+
+def unmeasured(report):
+    """Every `f_outside_patch` of a report, in order."""
+    if isinstance(report, dict):
+        return [x for k, v in report.items()
+                for x in ([v] if k == "f_outside_patch" else unmeasured(v))]  # fmt: skip
+    return (
+        [x for v in report for x in unmeasured(v)] if isinstance(report, list) else []
+    )
 
 
 def main():
@@ -64,34 +88,65 @@ def main():
     planes[0, 2] = 0
     h = fits.Header({"CTYPE3": "FREQ", "CRVAL3": 1e9, "CDELT3": 1e6, "CRPIX3": 1.0})
     fits.writeto(work / "PLANES", planes, h, overwrite=True)
+
+    def gemclean(command, *opts, what):
+        done = subprocess.run(
+            [*command, *BASE, *opts], capture_output=True, text=True, check=False
+        )
+        if done.returncode:
+            sys.exit(f"{what}: {done.stderr[-2000:]}")
+
+    gemclean(
+        tools["old"], "-niter", "300", "-name", str(work / "MODEL"), ms, what="model"
+    )
+    gemclean(tools["old"], "-niter", "0", *CHANS, "-join-channels", "-name", str(work / "x"),
+             "-replay-dump", str(work / "DUMP"), ms, what="dump")  # fmt: skip
     record = {}
     for name, opts in RUNS.items():
-        opts = [str(work / o) if o in ("EMPTY", "PLANES") else o for o in opts]
+        opts = [str(work / o) if o in ("EMPTY", "PLANES", "MODEL") else o for o in opts]
+        source = str(work / "DUMP") if "-replay" in opts else ms
         for tool, command in tools.items():
             for p in work.glob(f"{tool}-*"):
-                p.unlink()
-            done = subprocess.run(
-                [*command, "-name", str(work / tool), *BASE, *opts, ms],
-                capture_output=True, text=True, check=False,
-            )  # fmt: skip
-            if done.returncode:
-                sys.exit(f"{name}, {tool}: {done.stderr[-2000:]}")
-        old = sorted(p.name[4:] for p in work.glob("old-*.fits"))
-        assert old == sorted(p.name[4:] for p in work.glob("new-*.fits")), name
-        r = {"files": len(old), "differ": {}, "largest": 0.0, "beam": 0.0}
+                shutil.rmtree(p) if p.is_dir() else p.unlink()
+            mine = [str(work / f"{tool}-dump") if o == "NEWDUMP" else o for o in opts]
+            gemclean(
+                command,
+                "-name",
+                str(work / tool),
+                *mine,
+                source,
+                what=f"{name}, {tool}",
+            )
+        old = sorted(p.name[4:] for p in work.glob("old-*.fits")) + sorted(
+            f"dump/{p.name}" for p in work.glob("old-dump/*.fits")
+        )
+        new = sorted(p.name[4:] for p in work.glob("new-*.fits")) + sorted(
+            f"dump/{p.name}" for p in work.glob("new-dump/*.fits")
+        )
+        assert old == new and old, name
+        r = {"files": len(old), "differ": {}, "cards": {}, "largest": 0.0, "beam": 0.0}
         for f in old:
             (a, ha), (b, hb) = (
                 fits.getdata(work / f"{t}-{f}", header=True, memmap=False)
                 for t in tools
             )
+            kind = f.removesuffix(".fits").rsplit("-", 1)[-1]
+            if changed := cards(ha, hb):
+                r["cards"][kind] = sorted({*r["cards"].get(kind, []), *changed})
             for key in ("BMAJ", "BMIN"):
                 if ha.get(key):
                     r["beam"] = max(r["beam"], abs(hb[key] / ha[key] - 1))
             if a.tobytes() != b.tobytes():
-                kind = f.removesuffix(".fits").rsplit("-", 1)[-1]
                 r["differ"][kind] = r["differ"].get(kind, 0) + 1
                 gap = float(np.abs(a.astype(float) - b).max() / np.abs(a).max())
                 r["largest"] = max(r["largest"], gap)
+        if "-replay" not in opts:
+            f_old, f_new = (
+                unmeasured(json.loads((work / f"{t}-report.json").read_text()))
+                for t in tools
+            )
+            if f_old != f_new:
+                r["f_outside_patch"] = {"old": f_old, "new": f_new}
         record[name] = r
         print(name, json.dumps(r), flush=True)
     Path(out).write_text(json.dumps(record, indent=1) + "\n")

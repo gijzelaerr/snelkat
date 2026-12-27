@@ -4,120 +4,435 @@
   "differ": {
    "psf": 1
   },
+  "cards": {
+   "dirty": [
+    "BMAJ",
+    "BMIN",
+    "BPA"
+   ],
+   "image": [
+    "BMAJ",
+    "BMIN",
+    "BPA"
+   ],
+   "model": [
+    "BMAJ",
+    "BMIN",
+    "BPA"
+   ],
+   "psf": [
+    "BMAJ",
+    "BMIN",
+    "BPA"
+   ],
+   "residual": [
+    "BMAJ",
+    "BMIN",
+    "BPA"
+   ]
+  },
   "largest": 2.342474407573023e-05,
-  "beam": 8.766953571548441e-06
+  "beam": 8.766953571548441e-06,
+  "f_outside_patch": {
+   "old": [
+    0.005136726371749735,
+    0.005136726371749735
+   ],
+   "new": [
+    null,
+    null
+   ]
+  }
  },
  "dirty 1e-6": {
   "files": 5,
   "differ": {
    "psf": 1
   },
+  "cards": {
+   "dirty": [
+    "BMAJ",
+    "BMIN",
+    "BPA"
+   ],
+   "image": [
+    "BMAJ",
+    "BMIN",
+    "BPA"
+   ],
+   "model": [
+    "BMAJ",
+    "BMIN",
+    "BPA"
+   ],
+   "psf": [
+    "BMAJ",
+    "BMIN",
+    "BPA"
+   ],
+   "residual": [
+    "BMAJ",
+    "BMIN",
+    "BPA"
+   ]
+  },
   "largest": 1.7881394498431355e-07,
-  "beam": 7.62001024501302e-08
+  "beam": 7.62001024501302e-08,
+  "f_outside_patch": {
+   "old": [
+    0.005136693037217953,
+    0.005136693037217953
+   ],
+   "new": [
+    null,
+    null
+   ]
+  }
  },
  "dirty channels": {
   "files": 25,
   "differ": {
    "psf": 5
   },
+  "cards": {
+   "dirty": [
+    "BMAJ",
+    "BMIN",
+    "BPA"
+   ],
+   "image": [
+    "BMAJ",
+    "BMIN",
+    "BPA"
+   ],
+   "model": [
+    "BMAJ",
+    "BMIN",
+    "BPA"
+   ],
+   "psf": [
+    "BMAJ",
+    "BMIN",
+    "BPA"
+   ],
+   "residual": [
+    "BMAJ",
+    "BMIN",
+    "BPA"
+   ]
+  },
   "largest": 1.1801716851778781e-05,
-  "beam": 8.658422288032597e-06
+  "beam": 8.658422288032597e-06,
+  "f_outside_patch": {
+   "old": [
+    0.011653657102331112,
+    0.011653657102331112,
+    0.011613254460512529,
+    0.011613254460512529,
+    0.011993876330403887,
+    0.011993876330403887,
+    0.01123276149018914,
+    0.01123276149018914
+   ],
+   "new": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ]
+  }
  },
  "dirty joined": {
   "files": 25,
   "differ": {
    "psf": 5
   },
+  "cards": {
+   "dirty": [
+    "BMAJ",
+    "BMIN",
+    "BPA"
+   ],
+   "image": [
+    "BMAJ",
+    "BMIN",
+    "BPA"
+   ],
+   "model": [
+    "BMAJ",
+    "BMIN",
+    "BPA"
+   ],
+   "psf": [
+    "BMAJ",
+    "BMIN",
+    "BPA"
+   ],
+   "residual": [
+    "BMAJ",
+    "BMIN",
+    "BPA"
+   ]
+  },
   "largest": 1.1086459963395609e-05,
-  "beam": 7.810612571601538e-06
+  "beam": 7.810612571601538e-06,
+  "f_outside_patch": {
+   "old": [
+    0.012611895373751939,
+    0.013851603195987989,
+    0.012611782257943384,
+    0.011854370027635078,
+    0.013851603195987989
+   ],
+   "new": [
+    null,
+    null,
+    null,
+    null,
+    null
+   ]
+  }
  },
  "dirty IQUV": {
   "files": 17,
   "differ": {
    "psf": 1
   },
+  "cards": {
+   "dirty": [
+    "BMAJ",
+    "BMIN",
+    "BPA"
+   ],
+   "image": [
+    "BMAJ",
+    "BMIN",
+    "BPA"
+   ],
+   "model": [
+    "BMAJ",
+    "BMIN",
+    "BPA"
+   ],
+   "residual": [
+    "BMAJ",
+    "BMIN",
+    "BPA"
+   ],
+   "psf": [
+    "BMAJ",
+    "BMIN",
+    "BPA"
+   ]
+  },
   "largest": 2.342474407573023e-05,
-  "beam": 8.766953571548441e-06
+  "beam": 8.766953571548441e-06,
+  "f_outside_patch": {
+   "old": [
+    0.005136726371749735,
+    0.005136726371749735,
+    0.005136726371749735,
+    0.005136726371749735
+   ],
+   "new": [
+    null,
+    null,
+    null,
+    null
+   ]
+  }
  },
  "dirty IQUV joined channels": {
   "files": 85,
   "differ": {
    "psf": 5
   },
+  "cards": {
+   "dirty": [
+    "BMAJ",
+    "BMIN",
+    "BPA"
+   ],
+   "image": [
+    "BMAJ",
+    "BMIN",
+    "BPA"
+   ],
+   "model": [
+    "BMAJ",
+    "BMIN",
+    "BPA"
+   ],
+   "residual": [
+    "BMAJ",
+    "BMIN",
+    "BPA"
+   ],
+   "psf": [
+    "BMAJ",
+    "BMIN",
+    "BPA"
+   ]
+  },
   "largest": 1.1086459963395609e-05,
-  "beam": 7.810612571601538e-06
+  "beam": 7.810612571601538e-06,
+  "f_outside_patch": {
+   "old": [
+    0.013851603195987989
+   ],
+   "new": [
+    null
+   ]
+  }
  },
  "dirty IQUV -reorder": {
   "files": 17,
   "differ": {
    "psf": 1
   },
+  "cards": {
+   "dirty": [
+    "BMAJ",
+    "BMIN",
+    "BPA"
+   ],
+   "image": [
+    "BMAJ",
+    "BMIN",
+    "BPA"
+   ],
+   "model": [
+    "BMAJ",
+    "BMIN",
+    "BPA"
+   ],
+   "residual": [
+    "BMAJ",
+    "BMIN",
+    "BPA"
+   ],
+   "psf": [
+    "BMAJ",
+    "BMIN",
+    "BPA"
+   ]
+  },
   "largest": 2.342474407573023e-05,
-  "beam": 8.766953571548441e-06
+  "beam": 8.766953571548441e-06,
+  "f_outside_patch": {
+   "old": [
+    0.005136726371749735,
+    0.005136726371749735,
+    0.005136726371749735,
+    0.005136726371749735
+   ],
+   "new": [
+    null,
+    null,
+    null,
+    null
+   ]
+  }
  },
  "dirty multiscale": {
   "files": 5,
   "differ": {},
+  "cards": {},
+  "largest": 0.0,
+  "beam": 0.0
+ },
+ "dirty start model": {
+  "files": 5,
+  "differ": {},
+  "cards": {},
+  "largest": 0.0,
+  "beam": 0.0
+ },
+ "dirty replay dump": {
+  "files": 33,
+  "differ": {},
+  "cards": {},
+  "largest": 0.0,
+  "beam": 0.0
+ },
+ "dirty replay": {
+  "files": 8,
+  "differ": {},
+  "cards": {},
   "largest": 0.0,
   "beam": 0.0
  },
  "dirty certified": {
   "files": 5,
   "differ": {},
+  "cards": {},
   "largest": 0.0,
   "beam": 0.0
  },
  "clean": {
   "files": 5,
   "differ": {},
+  "cards": {},
   "largest": 0.0,
   "beam": 0.0
  },
  "clean channels": {
   "files": 25,
   "differ": {},
+  "cards": {},
   "largest": 0.0,
   "beam": 0.0
  },
  "clean joined": {
   "files": 25,
   "differ": {},
+  "cards": {},
   "largest": 0.0,
   "beam": 0.0
  },
  "clean IQUV": {
   "files": 17,
   "differ": {},
+  "cards": {},
   "largest": 0.0,
   "beam": 0.0
  },
  "clean multiscale": {
   "files": 5,
   "differ": {},
+  "cards": {},
   "largest": 0.0,
   "beam": 0.0
  },
  "clean automatic mask": {
   "files": 5,
   "differ": {},
+  "cards": {},
   "largest": 0.0,
   "beam": 0.0
  },
  "empty mask": {
   "files": 5,
   "differ": {},
+  "cards": {},
   "largest": 0.0,
   "beam": 0.0
  },
  "one empty mask plane": {
   "files": 25,
   "differ": {},
+  "cards": {},
   "largest": 0.0,
   "beam": 0.0
  },
  "empty planes, multiscale": {
   "files": 25,
   "differ": {},
+  "cards": {},
   "largest": 0.0,
   "beam": 0.0
  }

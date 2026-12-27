@@ -1,6 +1,7 @@
 # The PSF of a dirty run at the image's size (#222)
 
-2026-12-27, cloud container. **Changes the PSF files of runs with `-niter 0`, in their last digits.** Not timed on nash.
+2026-12-27, cloud container. **Changes plain dirty runs (`-niter 0`) in the last digits: the pixels of
+the PSF files, and the fitted beam's keywords (BMAJ, BMIN, BPA) in every file.** Not timed on nash.
 
 ## What was wasted
 
@@ -13,29 +14,39 @@ WSClean grids its PSF at the image's size. It writes the same PSF with and witho
 
 ## The change
 
-- `-niter 0`: the PSF is gridded at `n x n`, for one image, channels (joined or not) and polarisations. CLEAN's beam is not
-  made; the report says `null` for `f_outside_patch`.
-- A channel with nothing to clean because its mask is empty: only the unused beam is left out. Its PSF is still made at `2n`,
-  so all its files keep their bytes.
-- Unchanged: runs with components, `-multiscale`, `-stop-rule certified` and `-replay-dump`.
+- A **plain dirty run** is `-niter 0` without `-start-model`, `-replay`, `-replay-dump`, `-multiscale` or `-stop-rule certified`. Its
+  PSF is gridded at `n x n`, for one image, channels (joined or not) and polarisations. CLEAN's beam is not made. The
+  report says `null` for `f_outside_patch`, because nothing measured it.
+- Every other run is unchanged, also one with nothing to clean because its mask is empty.
 
-## Results are the same, except the PSF
+The first version went further, and the review found three faults in it, now tests in `tests/test_dirty_psf_222.py`:
 
-[`against_main.py`](results/dirty-psf-222/against_main.py), 18 kinds of run on a simulated MS (512 x 512, 4 arcsec),
-before (a3785ec3) and after ([record](results/dirty-psf-222/against-main.json)):
+- `-replay -niter 0` stopped with a panic: a replay convolves its model with the beam, also an empty model. It keeps its beam.
+- With `-start-model` the restored image moved by 1e-6 of its peak, because the model is restored with the fitted beam. Such a run
+  keeps the double-size PSF.
+- Joined runs reported 0 for `f_outside_patch`: the largest value over the channels was taken with `f64::max`, which skips NaN.
 
-- the 9 cleaning runs, including three with empty masks, and the dirty runs with `-multiscale` and
-  `-stop-rule certified`: every FITS file byte-identical;
-- the other 7 dirty runs: only the PSF files differ. Dirty, image, residual and model keep their bytes.
+## Results are the same, except the PSF and the beam keywords
+
+[`against_main.py`](results/dirty-psf-222/against_main.py), 21 kinds of run on a simulated MS (512 x 512, 4 arcsec), main
+(d56a34e8) against this change: pixels, header cards and the reports' `f_outside_patch`
+([record](results/dirty-psf-222/against-main.json)).
+
+- 14 kinds are equal in all three: the 9 cleaning runs, including three with empty masks, and `-niter 0` with `-multiscale`,
+  `-stop-rule certified`, `-start-model`, `-replay-dump` and `-replay`.
+- In the 7 plain dirty runs only the PSF's pixels differ. Dirty, image, residual and model keep theirs. BMAJ, BMIN and BPA
+  change in all their files, and no other card does.
 
 The gridder is only exact to `-wgridder-accuracy`, and another grid makes another error. Largest error of the
-PSF, as a fraction of its peak, against a double-precision run at 1e-9:
+PSF, as a fraction of its peak, against a double-precision run at 1e-9 on the `2n` grid
+([`accuracy.py`](results/dirty-psf-222/accuracy.py), [record](results/dirty-psf-222/accuracy.json); one 1.67 MHz channel at
+1800 pixels, eight 20 MHz channels together at 512 pixels):
 
 | Image | Accuracy | Before (2n) | Now (n) | WSClean 3.7 |
 | --- | --- | --- | --- | --- |
 | 1800 x 2 arcsec | 1e-6 | 6.0e-8 | 6.0e-8 | 6.0e-8 |
 | 1800 x 2 arcsec | 1e-4 (default) | 3.2e-7 | 2.8e-6 | 6.1e-7 |
-| 512 x 4 arcsec | 1e-6 | 6.0e-8 | 1.2e-7 | - |
+| 512 x 4 arcsec | 1e-6 | 6.0e-8 | 1.2e-7 | 3.0e-8 |
 | 512 x 4 arcsec | 1e-4 (default) | 5.1e-6 | 1.8e-5 | 5.3e-6 |
 
 **At the default accuracy the new PSF is further from the reference than the old one**, by 3.6 and 9 times, and

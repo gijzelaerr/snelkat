@@ -726,8 +726,8 @@ impl Beam {
         })
     }
 
-    /// The stand-in for a run that takes no component (`-niter 0`, an empty
-    /// mask): the loops need a beam only from the first component on. It holds
+    /// The stand-in for a plain dirty run (`-niter 0`): the loops need a beam
+    /// only from the first component on. It holds
     /// the peak; no exterior, no patch values and no spectrum, and `f` is NaN,
     /// `null` in the report (research/dirty-psf-222.md).
     pub fn unused(n: usize, psf2n: &[f64], patch: usize) -> Result<Beam, String> {

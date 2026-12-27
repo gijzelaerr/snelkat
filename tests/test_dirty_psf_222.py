@@ -25,7 +25,8 @@ def _run(ms, name, *opts):
         capture_output=True, text=True, check=False,
     )  # fmt: skip
     assert done.returncode == 0, done.stderr[-2000:]
-    return json.loads(name.with_name(f"{name.name}-report.json").read_text())
+    report = name.with_name(f"{name.name}-report.json")
+    return json.loads(report.read_text()) if "-replay" not in opts else None
 
 
 def _image(name, kind):
@@ -52,15 +53,64 @@ def test_a_dirty_run_makes_the_same_images(tmp_path, accuracy, channels):
     assert f[1]["f_outside_patch"] is not None
 
 
+JOINED = ["-channels-out", "2", "-join-channels"]
+
+
+@pytest.mark.parametrize("opts", [JOINED, ["-pol", "IQUV"], ["-pol", "IQUV", *JOINED, "-join-polarizations"]])  # fmt: skip
+def test_nothing_measured_is_null(tmp_path, opts):
+    """The joined loop's largest `f` skips NaN, and once reported 0 for a beam that was not made."""
+
+    def measured(report):
+        if isinstance(report, dict):
+            for k, v in report.items():
+                yield from [v] if k == "f_outside_patch" else measured(v)
+        elif isinstance(report, list):
+            for v in report:
+                yield from measured(v)
+
+    ms = g8.tiny_ms(tmp_path / "x.ms")
+    dirty = list(measured(_run(ms, tmp_path / "d", "-niter", "0", *opts)))
+    clean = list(measured(_run(ms, tmp_path / "c", "-niter", "1", *opts)))
+    assert len(dirty) == len(clean) > 0
+    assert set(dirty) == {None}
+    assert None not in clean
+
+
+def _same_psf(a, b):
+    """The PSF and the fitted beam, bit for bit."""
+    assert _image(a, "psf").tobytes() == _image(b, "psf").tobytes()
+    x, y = (fits.getheader(f"{p}-image.fits") for p in (a, b))
+    assert [x[k] for k in ("BMAJ", "BMIN", "BPA")] == [y[k] for k in ("BMAJ", "BMIN", "BPA")]  # fmt: skip
+
+
 def test_an_empty_mask_keeps_the_psf(tmp_path):
-    """Nothing to clean, but -niter was given: the files stay as they were."""
+    """Nothing to clean, but -niter was given: the files and the report stay as they were."""
     ms = g8.tiny_ms(tmp_path / "x.ms")
     mask = tmp_path / "m.fits"
     fits.writeto(mask, np.zeros((1, 1, 64, 64), np.uint8))
     empty = _run(ms, tmp_path / "e", "-niter", "5", "-fits-mask", str(mask))
-    _run(ms, tmp_path / "c", "-niter", "5")
-    for kind in ("dirty", "psf"):
-        a, b = _image(tmp_path / "e", kind), _image(tmp_path / "c", kind)
-        assert a.tobytes() == b.tobytes()
-    assert empty["beam"]["f_outside_patch"] is None
+    clean = _run(ms, tmp_path / "c", "-niter", "5")
+    _same_psf(tmp_path / "e", tmp_path / "c")
+    assert empty["beam"]["f_outside_patch"] == clean["beam"]["f_outside_patch"]
     assert not _image(tmp_path / "e", "model").any()
+
+
+def test_a_start_model_keeps_the_psf(tmp_path):
+    """Its model is restored with the fitted beam, so the beam must not move."""
+    ms = g8.tiny_ms(tmp_path / "x.ms")
+    clean = _run(ms, tmp_path / "c", "-niter", "20")
+    start = _run(ms, tmp_path / "s", "-niter", "0", "-start-model", str(tmp_path / "c"))
+    _same_psf(tmp_path / "s", tmp_path / "c")
+    assert start["beam"]["f_outside_patch"] == clean["beam"]["f_outside_patch"]
+    assert _image(tmp_path / "s", "model").any()
+
+
+def test_a_replay_of_no_components(tmp_path):
+    """`-replay` convolves its models with the beam, also the empty one of `-niter 0`."""
+    ms, dump = g8.tiny_ms(tmp_path / "x.ms"), tmp_path / "dump"
+    _run(ms, tmp_path / "c", "-niter", "0", *JOINED, "-replay-dump", str(dump))
+    _run(dump, tmp_path / "r", "-replay", "-niter", "0", "-join-channels")
+    for k in ("0000", "0001"):
+        assert not _image(tmp_path / f"r-{k}", "model").any()
+        dirty = _image(tmp_path / f"c-{k}", "dirty")
+        assert abs(_image(tmp_path / f"r-{k}", "residual") - dirty).max() < 1e-6

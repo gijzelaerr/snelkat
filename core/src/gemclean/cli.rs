@@ -1410,15 +1410,23 @@ struct Cleaned {
     multiscale: Option<String>,
 }
 
-/// Whether a run of at most `niter` components never reads its beam.
-fn beam_unused(args: &Args, niter: usize) -> bool {
+/// A plain dirty run: `-niter 0` and nothing else that reads CLEAN's beam or
+/// the PSF beyond the image. `-replay` convolves its models with the beam,
+/// `-replay-dump` writes the whole PSF, and `-start-model` restores a model
+/// with the fitted beam, so its images would change with the PSF's rounding.
+fn plain_dirty(args: &Args) -> bool {
     let certified = matches!(args.cycle_stop, CycleStop::Certified { .. });
-    niter == 0 && args.multiscale.is_none() && !certified
+    args.niter == 0
+        && args.multiscale.is_none()
+        && !certified
+        && args.start_model.is_none()
+        && !args.replay
+        && args.replay_dump.is_none()
 }
 
 /// The PSF on the `2n` grid, holding `held` w-planes' grids at a time. CLEAN's
 /// beam needs all of it, the written PSF and the restoring-beam fit only its
-/// central `n × n`. With `-niter 0` that part alone is gridded, at the image's
+/// central `n × n`. In a [`plain_dirty`] run that part alone is gridded, at the image's
 /// size as in WSClean, and the rest is zero (research/dirty-psf-222.md).
 fn double_psf<T: Real + Send + Sync>(
     args: &Args,
@@ -1427,30 +1435,37 @@ fn double_psf<T: Real + Send + Sync>(
 ) -> Result<Vec<f64>, String> {
     let n = args.size;
     let wgridding = args.wgridding && !args.beam_no_w;
-    if beam_unused(args, args.niter) && args.replay_dump.is_none() {
+    if plain_dirty(args) {
         Ok(embed_double(n, &m.psf_image_held(n, wgridding, held)?))
     } else {
         m.psf_image_held(2 * n, wgridding, held)
     }
 }
 
-/// The beam of a run of at most `niter` components from its `2n` PSF: none
-/// when nothing reads it; the multiscale loop only convolves with it
-/// ([`Beam::convolving`]), the others need it whole.
+/// The run's beam from its `2n` PSF: none in a [`plain_dirty`] run; the
+/// multiscale loop only convolves with it ([`Beam::convolving`]), the others
+/// need it whole.
 fn make_beam(
     args: &Args,
     n: usize,
     psf2n: &[f64],
     patch: usize,
     columns: usize,
-    niter: usize,
 ) -> Result<Beam, String> {
-    if beam_unused(args, niter) {
+    if plain_dirty(args) {
         Beam::unused(n, psf2n, patch)
     } else if let Some(ms) = &args.multiscale {
         Beam::convolving_in(n, psf2n, patch, columns, ms.single)
     } else {
         Beam::from_double_band(n, psf2n, patch, columns)
+    }
+}
+
+/// The joined loop's largest `f` skips the NaN of a beam that was not made
+/// and would report 0; nothing was measured then.
+fn unmeasured_f(args: &Args, integrated: &mut gemclean::Outcome) {
+    if plain_dirty(args) {
+        integrated.f = f64::NAN;
     }
 }
 
@@ -1553,7 +1568,7 @@ fn deconvolve<T: Real + Send + Sync>(
     } else {
         n + 1
     };
-    let beam = make_beam(args, n, &psf2n, args.patch, columns, effective_niter(args))?;
+    let beam = make_beam(args, n, &psf2n, args.patch, columns)?;
     let t_beam = t.elapsed().as_secs_f64();
     let restoring = gemclean::fit_restoring_beam(n, &psf2n, fit_estimate);
     memory::mark("beam");
@@ -3735,12 +3750,7 @@ fn deconvolve_channels<T: Real + Send + Sync>(
         } else {
             n + 1
         };
-        let niter = if args.join_channels {
-            effective_niter(args)
-        } else {
-            channel_niter(args, k)
-        };
-        beams.push(make_beam(args, n, &psf2n, args.patch, columns, niter)?);
+        beams.push(make_beam(args, n, &psf2n, args.patch, columns)?);
         restoring.push(gemclean::fit_restoring_beam(n, &psf2n, fit_estimates[k]));
         let mut psf = vec![0.0; n * n];
         for i in 0..n {
@@ -3923,11 +3933,12 @@ fn deconvolve_channels<T: Real + Send + Sync>(
         let fit = args
             .fit_spectral_pol
             .map(|terms| PolynomialFit::new(terms, central.to_vec(), weights.to_vec()));
-        let j = if masking.is_some() {
+        let mut j = if masking.is_some() {
             run_joined_masked(&pairs, 1, weights, 1.0, fit.as_ref(), &settings, masking)?
         } else {
             run_joined(&pairs, weights, fit.as_ref(), &settings)?
         };
+        unmeasured_f(args, &mut j.integrated);
         report_masking(args, &[j.auto.as_ref()], &[&j.integrated])?;
         if args.save_masks {
             let models: Vec<&[f64]> = j.model.iter().map(|m| &m[..]).collect();
@@ -4006,7 +4017,7 @@ fn run_replay(args: &Args, wall: Instant) -> Result<(), String> {
     }
     let beams = chans
         .iter()
-        .map(|c| make_beam(args, n, &c.psf2n, c.patch, c.columns, args.niter))
+        .map(|c| make_beam(args, n, &c.psf2n, c.patch, c.columns))
         .collect::<Result<Vec<_>, _>>()?;
     let psfs: Vec<Vec<f64>> = chans
         .iter()
@@ -4838,8 +4849,7 @@ impl<T: Real + Send + Sync> PolBuild<T> {
                 } else {
                     n + 1
                 };
-                let niter = effective_niter(args);
-                let mut beam = make_beam(args, n, &psf2n, args.patch, columns, niter)?;
+                let mut beam = make_beam(args, n, &psf2n, args.patch, columns)?;
                 // -reorder: the resyncs read the beam's spectrum from the
                 // file (research/iquv-mem2.md).
                 if let Some(f) = &self.vis_file {
@@ -5074,7 +5084,7 @@ fn deconvolve_pols<T: Real + Send + Sync>(
             // The dirty images wait in a file beside the outputs
             // (research/gemclean-memory.md).
             let spill = spill_path(args, runs_json.len());
-            let (integrated, auto, images) = if args.reorder {
+            let (mut integrated, auto, images) = if args.reorder {
                 let j = run_joined_spill_kept(
                     &pairs,
                     gpol,
@@ -5116,6 +5126,7 @@ fn deconvolve_pols<T: Real + Send + Sync>(
             if let Some(f) = &fit {
                 reference_frequency = Some(f.reference);
             }
+            unmeasured_f(args, &mut integrated);
             log_group(&integrated);
             lost.add(label, &integrated);
             runs_json.push(integrated.to_json(None));
