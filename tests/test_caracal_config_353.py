@@ -273,6 +273,7 @@ def test_several_primary_fields_are_pooled_as_before_and_said():
         assert t["gainfield"] == ["", "all", *[""] * (len(t["preapply"]) - 2)]
     assert "gainfield" not in config["apply"]["targets"][1]
     assert any("gainfield: all" in n for n in converted.notes)
+    assert any(n.startswith("WARNING, obsconf.fcal") for n in converted.notes)
     # 0.7.0's translation, without the entry, hashes as it did there; the entry is an
     # edit, because a fresh solve without it is refused.
     resolved, _ = core_config.resolve(config)
