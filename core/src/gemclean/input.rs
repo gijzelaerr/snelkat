@@ -28,6 +28,7 @@
 use super::stokes::{self, Pol};
 use crate::cal::apply::{Direction, PreparedJones};
 use crate::ms::{ColumnData, DataType, Table};
+use crate::ms_pending::{ROW_IDS, RowDigest};
 use crate::weights::{
     GridOptions, UvTapers, WeightClass, WeightSettings, imaging_weights_tapered, padded_size,
 };
@@ -1068,14 +1069,27 @@ pub fn row_mask(
 }
 
 fn mask_rows(main: &Main, sel: &Selection, start: u64, count: u64) -> Result<Vec<bool>, String> {
-    let field = ints(&main.read("FIELD_ID", start, count)?, "FIELD_ID")?;
-    let ant1 = ints(&main.read("ANTENNA1", start, count)?, "ANTENNA1")?;
-    let ant2 = ints(&main.read("ANTENNA2", start, count)?, "ANTENNA2")?;
-    let ddid = ints(&main.read("DATA_DESC_ID", start, count)?, "DATA_DESC_ID")?;
+    mask_columns(main, sel, start, count, |name| {
+        ints(&main.read(name, start, count)?, name)
+    })
+}
+
+/// `mask_rows` with the integer columns from `id`.
+fn mask_columns(
+    main: &Main,
+    sel: &Selection,
+    start: u64,
+    count: u64,
+    id: impl Fn(&str) -> Result<Vec<i32>, String>,
+) -> Result<Vec<bool>, String> {
+    let field = id("FIELD_ID")?;
+    let ant1 = id("ANTENNA1")?;
+    let ant2 = id("ANTENNA2")?;
+    let ddid = id("DATA_DESC_ID")?;
     let scan = if sel.scans.is_empty() {
         Vec::new()
     } else {
-        ints(&main.read("SCAN_NUMBER", start, count)?, "SCAN_NUMBER")?
+        id("SCAN_NUMBER")?
     };
     let cut = sel.min_uvw_m != 0.0 || sel.max_uvw_m != 0.0;
     let uvw = if cut {
@@ -1128,8 +1142,27 @@ pub fn selected_rows(path: &Path, sel: &Selection) -> Result<Vec<u64>, String> {
     selected(&opened.main(), sel)
 }
 
-pub(super) fn selected_locked(table: &Table, sel: &Selection) -> Result<Vec<u64>, String> {
-    selected(&Main::Table(table), sel)
+/// The rows of the writer's `table` the selection takes, and the digest of the
+/// row identifiers of all its rows, from one read of both (issue #698).
+pub(super) fn selected_locked(
+    table: &Table,
+    sel: &Selection,
+) -> Result<(Vec<u64>, String), String> {
+    let mut rows = Vec::new();
+    let mut digest = RowDigest::default();
+    let at = |e: crate::ms::MsError| format!("{}: {e}", table.path.display());
+    for start in (0..table.nrows).step_by(65536) {
+        let count = (table.nrows - start).min(65536);
+        let ids = table.read_scalars(&ROW_IDS, start, count).map_err(at)?;
+        digest.update(&ids, count).map_err(at)?;
+        let id = |name: &str| {
+            let i = ROW_IDS.iter().position(|n| *n == name).expect("an id");
+            ints(&ids[i], name)
+        };
+        let keep = mask_columns(&Main::Table(table), sel, start, count, id)?;
+        rows.extend((0..count).filter(|&i| keep[i as usize]).map(|i| start + i));
+    }
+    Ok((rows, digest.finish(table.nrows).map_err(at)?))
 }
 
 fn selected(main: &Main, sel: &Selection) -> Result<Vec<u64>, String> {
@@ -2473,6 +2506,95 @@ pub fn write_ms(path: &Path, a: &MsArrays) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Issue #698: the writer's one read gives the rows and the digest that
+    /// separate column reads give, over more than one of its chunks, and
+    /// rows of every read start and length equal `read_column`'s.
+    #[test]
+    fn one_read_gives_the_selection_and_the_row_digest() {
+        use sha2::{Digest, Sha256};
+        let dir = std::env::temp_dir().join(format!("gemclean-ids-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("t.ms");
+        let nrow = 65536 + 4321;
+        let ant1: Vec<i32> = (0..nrow).map(|i| (i % 7) as i32).collect();
+        let ant2: Vec<i32> = (0..nrow).map(|i| (i % 11) as i32).collect();
+        let time: Vec<f64> = (0..nrow).map(|i| 5.0e9 + (i / 77) as f64).collect();
+        let uvw: Vec<f64> = (0..3 * nrow).map(|i| (i % 1013) as f64).collect();
+        write_ms(
+            &path,
+            &MsArrays {
+                uvw: &uvw,
+                antenna1: &ant1,
+                antenna2: &ant2,
+                time: &time,
+                interval: 60.0,
+                freq: &[1.0e9],
+                data: &vec![0.0; 2 * nrow * 4],
+                weight_spectrum: &vec![1.0; nrow * 4],
+                antennas: &[[1.0, 2.0, 3.0]; 11],
+                dish_diameter: 13.5,
+                phase_dir: (1.25, -0.5),
+            },
+        )
+        .unwrap();
+        let table = Table::open(&path).unwrap();
+        let column = |name: &str| table.read_column(name, 0, 0).unwrap().bytes;
+        let all: Vec<Vec<u8>> = ROW_IDS.iter().map(|n| column(n)).collect();
+        let n = nrow as u64;
+        for (start, count) in [(0, 1), (0, n), (31, 2), (4000, 9000), (n - 1, 1)] {
+            let got = table.read_scalars(&ROW_IDS, start, count).unwrap();
+            for ((name, d), all) in ROW_IDS.iter().zip(&got).zip(&all) {
+                let width = all.len() / nrow;
+                let (a, b) = (start as usize * width, (start + count) as usize * width);
+                assert_eq!(d.nrows, count);
+                assert_eq!(d.bytes, &all[a..b], "{name} {start} {count}");
+            }
+        }
+        let past = table.read_scalars(&ROW_IDS, n - 1, 2).err().unwrap();
+        let single = table.read_column("TIME", n - 1, 2).err().unwrap();
+        assert_eq!(past.0, single.0);
+
+        let mut hash = Sha256::new();
+        for row in 0..nrow {
+            for all in &all {
+                let width = all.len() / nrow;
+                hash.update(&all[row * width..(row + 1) * width]);
+            }
+        }
+        let want = format!("{:x}", hash.finalize());
+        let cut = Selection {
+            min_uvw_m: 300.0,
+            max_uvw_m: 1200.0,
+            ..Selection::default()
+        };
+        let scans = Selection {
+            scans: vec![0],
+            ..Selection::default()
+        };
+        let none = Selection {
+            scans: vec![5],
+            ..Selection::default()
+        };
+        for (sel, some) in [
+            (Selection::default(), true),
+            (cut, true),
+            (scans, true),
+            (none, false),
+        ] {
+            let (rows, digest) = selected_locked(&table, &sel).unwrap();
+            assert_eq!(rows, selected_rows(&path, &sel).unwrap());
+            assert_eq!(rows.is_empty(), !some);
+            assert_eq!(digest, want, "the digest is of all rows");
+        }
+        // Rows left out are an error, not another digest.
+        let part = table.read_scalars(&ROW_IDS, 0, 10).unwrap();
+        let mut digest = RowDigest::default();
+        digest.update(&part, 10).unwrap();
+        assert!(digest.finish(n).is_err());
+        drop(table);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     #[test]
     fn perturbation_is_bounded_seeded_and_chunk_independent() {

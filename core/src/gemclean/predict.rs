@@ -589,6 +589,8 @@ pub struct Written {
     pub channels_predicted: usize,
     pub blocks: usize,
     pub begin_seconds: f64,
+    /// Selecting the rows, with the digest of the row identifiers.
+    pub select_seconds: f64,
     pub mark_seconds: f64,
     pub sync_seconds: f64,
     pub finish_seconds: f64,
@@ -968,6 +970,7 @@ struct Plan {
     mapped: Vec<usize>,
     revision: i64,
     marks: ModelMarks,
+    select_seconds: f64,
     mark_seconds: f64,
     begin_seconds: f64,
 }
@@ -999,7 +1002,9 @@ impl Plan {
                 pred.map.len()
             ));
         }
-        let rows = input::selected_locked(&table, sel)?;
+        let start = Instant::now();
+        let (rows, digest) = input::selected_locked(&table, sel)?;
+        let select_seconds = start.elapsed().as_secs_f64();
         let per_chunk = layout
             .chunk_rows
             .unwrap_or(chunk_rows(nchan * ncorr) as u64)
@@ -1020,6 +1025,7 @@ impl Plan {
         let start = Instant::now();
         let marks = ModelMarks::prepare(
             &table,
+            digest,
             id,
             command,
             column,
@@ -1046,6 +1052,7 @@ impl Plan {
             mapped,
             revision,
             marks,
+            select_seconds,
             mark_seconds,
             begin_seconds: 0.0,
         })
@@ -1189,6 +1196,7 @@ impl Plan {
         let sync_seconds = t.elapsed().as_secs_f64();
         boundary("data", "after sync");
         let written = Written {
+            select_seconds: self.select_seconds,
             mark_seconds: self.mark_seconds,
             begin_seconds: self.begin_seconds,
             sync_seconds,

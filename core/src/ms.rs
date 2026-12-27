@@ -621,6 +621,14 @@ fn product(shape: &[i64]) -> usize {
 // ---------------------------------------------------------------------------
 // StandardStMan.
 
+/// The slots of a bucket from byte `at` on; a damaged index can name a row
+/// that its bucket has no room for.
+fn slots(bucket: &[u8], at: usize) -> Result<&[u8]> {
+    bucket
+        .get(at..)
+        .ok_or_else(|| MsError(format!("StandardStMan slot at byte {at} beyond its bucket")))
+}
+
 struct SsmIndex {
     last_row: Vec<u64>,
     bucket: Vec<u32>,
@@ -635,6 +643,11 @@ impl SsmIndex {
         }
         let first = if i == 0 { 0 } else { self.last_row[i - 1] + 1 };
         Ok((i, first))
+    }
+
+    /// Whether the entries' last rows rise, as casacore writes them.
+    fn ordered(&self) -> bool {
+        self.last_row.is_sorted_by(|a, b| a < b)
     }
 }
 
@@ -808,10 +821,16 @@ impl Ssm {
     }
 
     /// Bucket `n` into `buf` (its allocation reused).
+    fn index_of(&self, col: usize) -> &SsmIndex {
+        &self.indices[self.col_index[col] as usize]
+    }
+
     fn bucket_into(&self, file: &mut File, n: u32, buf: &mut Vec<u8>) -> Result<()> {
         if n >= self.nr_buckets {
             return err(format!("StandardStMan bucket {n} beyond the file"));
         }
+        #[cfg(test)]
+        tests::LOADS.with_borrow_mut(|loads| loads.push(n));
         read_at_into(
             file,
             BUCKET_START + u64::from(n) * self.bucket_size as u64,
@@ -881,6 +900,70 @@ impl Ssm {
         Ok(offsets)
     }
 
+    /// Rows `start..start + count` of the numeric scalar columns `cols` with
+    /// one load of each bucket: it holds its rows of every column of its index
+    /// (issue #698). The indices of the columns must be `ordered`. An error
+    /// names its column by the place in `cols`.
+    fn read_numbers(
+        &self,
+        cols: &[usize],
+        start: u64,
+        count: u64,
+    ) -> std::result::Result<Vec<ColumnData>, (usize, MsError)> {
+        let mut file = open_data(&self.data_file).map_err(|e| (0, e.into()))?;
+        let mut cache = std::collections::HashMap::new();
+        let mut out: Vec<ColumnData> = cols
+            .iter()
+            .map(|&col| {
+                let dtype = self.columns[col].dtype;
+                ColumnData {
+                    dtype: Some(dtype),
+                    nrows: count,
+                    bytes: Vec::with_capacity(count as usize * dtype.native_size()),
+                    ..Default::default()
+                }
+            })
+            .collect();
+        let mut used: Vec<u32> = cols.iter().map(|&c| self.col_index[c]).collect();
+        used.sort_unstable();
+        used.dedup();
+        // `visit_runs` drops its whole cache at 64 buckets, so a step takes
+        // fewer over all indices, with those that the last step read partly.
+        let step = (64 / used.len().max(1)).clamp(1, 16);
+        let (mut row, end) = (start, start + count);
+        while row < end {
+            let mut next = end;
+            let mut partly = Vec::with_capacity(used.len());
+            for (i, &col) in cols.iter().enumerate() {
+                let index = &self.indices[self.col_index[col] as usize];
+                let entry = index.find(row).map_err(|e| (i, e))?.0;
+                partly.push(index.bucket[entry]);
+                // Not before `row`: the index rises from `entry` on.
+                if let Some(last) = index.last_row.get(entry + step - 1) {
+                    next = next.min(last.saturating_add(1));
+                }
+            }
+            cache.retain(|bno, _| partly.contains(bno));
+            let runs = [(row, next - row)];
+            for (i, (data, &col)) in out.iter_mut().zip(cols).enumerate() {
+                let dtype = self.columns[col].dtype;
+                self.visit_runs(
+                    &mut file,
+                    &mut cache,
+                    col,
+                    &runs,
+                    |bucket, at, first, n, _| {
+                        let bytes = slots(bucket, at + first * dtype.size())?;
+                        convert_into(&mut data.bytes, bytes, dtype, n, self.big)
+                    },
+                )
+                .map_err(|e| (i, e))?;
+            }
+            row = next;
+        }
+        Ok(out)
+    }
+
     fn read(&self, desc: &ColumnDesc, col: usize, start: u64, count: u64) -> Result<ColumnData> {
         self.read_runs(desc, col, &[(start, count)])
     }
@@ -910,13 +993,8 @@ impl Ssm {
                         if dtype == DataType::Bool {
                             bits_into(&mut data.bytes, &bucket[offset..], first, n)
                         } else {
-                            convert_into(
-                                &mut data.bytes,
-                                &bucket[offset + first * dtype.size()..],
-                                dtype,
-                                n,
-                                big,
-                            )
+                            let bytes = slots(bucket, offset + first * dtype.size())?;
+                            convert_into(&mut data.bytes, bytes, dtype, n, big)
                         }
                     },
                 )?;
@@ -3309,6 +3387,56 @@ impl Table {
         self.read_column_slice(name, start, count, None)
     }
 
+    /// `read_column` of several numeric scalar columns in one pass: those that
+    /// share a StandardStMan file load each of its buckets once in this call,
+    /// not once per column (issue #698). Values and errors are those of
+    /// `read_column`, which also reads a column whose bucket index is damaged.
+    pub(crate) fn read_scalars(
+        &self,
+        names: &[&str],
+        start: u64,
+        count: u64,
+    ) -> Result<Vec<ColumnData>> {
+        let mut out: Vec<Option<ColumnData>> = names.iter().map(|_| None).collect();
+        let mut shared: Vec<(usize, Vec<usize>)> = Vec::new();
+        for (i, name) in names.iter().enumerate() {
+            self.check_fallback(name)?;
+            let index = self.column(name)?;
+            let slot = self.binding[index].0;
+            let desc = &self.columns[index];
+            let number = !desc.is_array && !matches!(desc.dtype, DataType::Str | DataType::Bool);
+            let inside = start < self.nrows && (1..=self.nrows - start).contains(&count);
+            let ordered = match &self.managers[slot].manager {
+                Manager::Ssm(ssm) => ssm.index_of(self.binding[index].1).ordered(),
+                _ => false,
+            };
+            if number && inside && ordered {
+                match shared.iter_mut().find(|(s, _)| *s == slot) {
+                    Some((_, members)) => members.push(i),
+                    None => shared.push((slot, vec![i])),
+                }
+            } else {
+                out[i] = Some(self.read_column(name, start, count)?);
+            }
+        }
+        for (slot, members) in shared {
+            let Manager::Ssm(ssm) = &self.managers[slot].manager else {
+                unreachable!("grouped above");
+            };
+            let columns = members
+                .iter()
+                .map(|&i| Ok(self.binding[self.column(names[i])?].1))
+                .collect::<Result<Vec<_>>>()?;
+            let read = ssm
+                .read_numbers(&columns, start, count)
+                .map_err(|(i, e)| MsError(format!("{}: {e}", names[members[i]])))?;
+            for (i, data) in members.into_iter().zip(read) {
+                out[i] = Some(data);
+            }
+        }
+        Ok(out.into_iter().map(|d| d.expect("read above")).collect())
+    }
+
     /// Read rows `start..start+count` of a column (`count` 0: to the end),
     /// each cell cut to `slice`: per cell axis (casacore order) the first
     /// pixel and the length; None reads whole cells. The tiled managers read
@@ -3516,6 +3644,152 @@ fn json_escape(s: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    thread_local! {
+        /// The StandardStMan buckets this thread has loaded.
+        pub(super) static LOADS: std::cell::RefCell<Vec<u32>> = const { std::cell::RefCell::new(Vec::new()) };
+    }
+
+    /// Issue #698: columns of several bucket indices, whose buckets end at
+    /// different rows, in one pass load no bucket twice, and give the values
+    /// that separate reads give.
+    #[test]
+    fn one_pass_loads_each_bucket_once() {
+        const ROWS: u64 = 1000;
+        let path = std::env::temp_dir().join(format!("snel-698-{}", std::process::id()));
+        let mut bytes = vec![0u8; BUCKET_START as usize];
+        let (mut indices, mut buckets) = (Vec::new(), 0);
+        // Two columns per index: 10, 7 and 3 rows in each bucket.
+        for (i, per) in [10u64, 7, 3].into_iter().enumerate() {
+            let (mut last_row, mut bucket) = (Vec::new(), Vec::new());
+            for first in (0..ROWS).step_by(per as usize) {
+                let mut data = [0u8; 80];
+                for row in first..(first + per).min(ROWS) {
+                    let at = 4 * (row - first) as usize;
+                    let value = row as i32 * 10 + i as i32;
+                    data[at..at + 4].copy_from_slice(&value.to_le_bytes());
+                    data[40 + at..44 + at].copy_from_slice(&(-value).to_le_bytes());
+                }
+                bytes.extend(data);
+                last_row.push((first + per).min(ROWS) - 1);
+                bucket.push(buckets);
+                buckets += 1;
+            }
+            indices.push(SsmIndex { last_row, bucket });
+        }
+        std::fs::write(&path, bytes).unwrap();
+        let ssm = Ssm {
+            data_file: path.clone(),
+            big: false,
+            bucket_size: 80,
+            nr_buckets: buckets,
+            col_offset: vec![0, 40, 0, 40, 0, 40],
+            col_index: vec![0, 0, 1, 1, 2, 2],
+            indices,
+            columns: (0..6)
+                .map(|_| SsmColumn {
+                    dtype: DataType::Int,
+                    kind: SsmKind::Scalar,
+                    external_bits: 32,
+                })
+                .collect(),
+        };
+        let cols = [0, 2, 4, 1, 3, 5];
+        for (start, count) in [(0, ROWS), (13, 500), (999, 1)] {
+            LOADS.take();
+            let got = ssm.read_numbers(&cols, start, count).map_err(|e| e.1);
+            let mut loads = LOADS.take();
+            let n = loads.len();
+            loads.sort_unstable();
+            loads.dedup();
+            assert_eq!(loads.len(), n, "a bucket was loaded twice");
+            for (data, &col) in got.unwrap().iter().zip(&cols) {
+                let sign = if col % 2 == 0 { 1 } else { -1 };
+                let want: Vec<u8> = (start..start + count)
+                    .flat_map(|row| (sign * (row as i32 * 10 + col as i32 / 2)).to_le_bytes())
+                    .collect();
+                assert_eq!(data.bytes, want, "column {col} from {start}");
+            }
+        }
+        std::fs::remove_file(&path).unwrap();
+    }
+
+    /// Issue #698: a damaged bucket index gives `read_scalars` the result of
+    /// `read_column`, value or error; it looped for ever.
+    #[test]
+    fn a_damaged_bucket_index_reads_as_column_by_column() {
+        let dir = std::env::temp_dir().join(format!("snel-698i-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("t.ms");
+        let nrow = 20_000;
+        let ids: Vec<i32> = (0..nrow).map(|i| (i % 7) as i32).collect();
+        let time: Vec<f64> = (0..nrow).map(|i| i as f64).collect();
+        crate::gemclean::input::write_ms(
+            &path,
+            &crate::gemclean::input::MsArrays {
+                uvw: &vec![1.0; 3 * nrow],
+                antenna1: &ids,
+                antenna2: &ids,
+                time: &time,
+                interval: 60.0,
+                freq: &[1.0e9],
+                data: &vec![0.0; 2 * nrow * 4],
+                weight_spectrum: &vec![1.0; nrow * 4],
+                antennas: &[[1.0, 2.0, 3.0]; 7],
+                dish_diameter: 13.5,
+                phase_dir: (1.25, -0.5),
+            },
+        )
+        .unwrap();
+        let names = ["TIME", "ANTENNA1", "FIELD_ID"];
+        type Damage = fn(&mut Vec<u64>);
+        let damages: [(&str, Damage); 6] = [
+            ("none", |_| {}),
+            ("zero ahead", |v| v[15] = 0),
+            ("zeros from 15 on", |v| v[15..].fill(0)),
+            ("repeated", |v| v[16] = v[15]),
+            ("largest", |v| v[15] = u64::MAX),
+            ("short", |v| v.truncate(20)),
+        ];
+        let mut errors = 0;
+        for (what, damage) in damages {
+            let mut table = Table::open(&path).unwrap();
+            let slot = table.binding[table.column("TIME").unwrap()].0;
+            let Manager::Ssm(ssm) = &mut table.managers[slot].manager else {
+                panic!("TIME is in a StandardStMan");
+            };
+            for index in &mut ssm.indices {
+                assert!(
+                    index.last_row.len() > 20,
+                    "{} buckets",
+                    index.last_row.len()
+                );
+                damage(&mut index.last_row);
+            }
+            let (table, sent) = (std::sync::Arc::new(table), std::sync::mpsc::channel());
+            let (reader, send) = (table.clone(), sent.0);
+            std::thread::spawn(move || {
+                let got = reader.read_scalars(&names, 0, reader.nrows);
+                send.send(got.map(|c| c.into_iter().map(|d| d.bytes).collect::<Vec<_>>()))
+            });
+            let got = sent
+                .1
+                .recv_timeout(std::time::Duration::from_secs(20))
+                .expect(what);
+            let want: Result<Vec<_>> = names
+                .iter()
+                .map(|n| Ok(table.read_column(n, 0, table.nrows)?.bytes))
+                .collect();
+            errors += usize::from(want.is_err());
+            match (got, want) {
+                (Ok(a), Ok(b)) => assert!(a == b, "{what}"),
+                (Err(a), Err(b)) => assert_eq!(a.0, b.0, "{what}"),
+                (a, b) => panic!("{what}: {} {}", a.is_ok(), b.is_ok()),
+            }
+        }
+        assert!(errors > 0);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     fn object(kind: &str, version: u32, body: &[u8]) -> Vec<u8> {
         let mut out = Vec::new();
