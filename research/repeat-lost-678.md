@@ -41,23 +41,26 @@ FITS mask, which was not measured, and for multiscale. The joined rows hold
 only two bad images; they follow the masked limit because the loop is the same.
 
 The 6 % was fixed after the first row and before the 48 new snapshots were
-simulated. A false alarm costs a repeat, not an image: the repeated cycle is
-right too, only shallower. With 6 % and the option on, 65 masked snapshots (the
-48 new ones and 17 of the known) were run. All 24 bad images that it finds come
-back, the brightest source within 2.2 %. What is left:
+simulated. A false alarm costs a repeat, and the repeated cycle is right too,
+only shallower. But it counts for `-nmiter`: with a small `-nmiter` the run
+stops before the shallower cycles are done, or with `-nmiter 1` before any is
+kept. On five false alarms the residual rms was 4 to 6 times that of the option
+off at `-nmiter 1`, 5 to 8 times at 2, 2.5 to 5.5 times at 3, 1.0 to 1.3 times
+at 4 and 0.8 to 0.9 times at 5 and 20. With 6 % and the option on, 65 masked
+snapshots (the 48 new ones and 17 of the known) were run. All 24 bad images
+that it finds come back, the brightest source within 2.2 %. What is left:
 
 - *Case 12* is missed. Its brightest two sources are 4 and 5 % too bright at a
-  lost share of 0.4 %, so no limit on that share finds it. The cause is not
-  known.
+  lost share of 0.4 %, so neither limit finds it. The cause is not known.
 - *Case 3022*: the third source stays 8 % low after the repeat (25 % without).
 
-Without a mask, 10 % finds every bad image, but the repeat at 10 % does not cure
-each one fully. On the 31 bad ones the brightest source ends within 2 % in 26
-and 2.0 to 5.9 % low in five (cases 23, 37, 1010, 3016 and 3019). Cases 24 and 3022 keep
-a third source 6 and 10 % low. All still have kept cycles that lost 7 to 10 %.
-A lower limit may cure more of them at more repeats; that was not tested. The 31
-runs took 0.37 of the wall time of those without the option, because the latter
-often run on to the component limit.
+Without a mask, 10 % finds every bad image, but the repeat at 10 % does not
+cure each one fully. On the 31 bad ones the brightest source ends within 2 % in
+26 and 2.0 to 5.9 % low in five (cases 23, 37, 1010, 3016 and 3019). Cases 24
+and 3022 keep a third source 6 and 10 % low. All still have kept cycles that
+lost 7 to 10 %. A lower limit may cure more of them at more repeats; that was
+not tested. The 31 runs took 0.37 of the wall time of those without the option,
+because the latter often run on to the component limit.
 
 ## 2. Rule
 
@@ -242,6 +245,10 @@ with every baseline's w set to 0, and with shallower cycles.
   back, worst share kept 0.002. Its five brightest sources do not change: each is within
   0.4 % of the option off in the model, and the restored peaks agree to 0.1 %. Two images
   ran at a time, so their times are not a speed test.
+- The dev-smoke cut (real data, nash, 27 December; not used to choose a limit): its
+  two cycles lose 0.570 and 0.643 with w-gridding, about 0 with `-no-wgridding`, and 0.273
+  and 0.093 with `-mgain 0.5`. So nearly all of the loss there comes with
+  w-gridding. Source: `nash:~/rang-data/outputs/20261227-ds678/lost.txt`.
 - Not done: real data, Windows, more than 4 cores, memory at full size.
 
 ## 4. Nash runs that decide the default (frozen 2026-12-26, before any of them)

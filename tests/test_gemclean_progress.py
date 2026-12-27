@@ -396,6 +396,47 @@ def test_a_lost_cycle_is_repeated_shallower(tmp_path, options):
         assert run["q_final_over_q0"] < bad["q_final_over_q0"]
 
 
+def test_joined_channels_use_the_masked_limit_before_the_mask(tmp_path):
+    """A loss of 9 % in a cycle that still makes the mask: over the 6 % of the
+    masked fast loops, under the 10 % of the others (#678)."""
+    ms = g8.tiny_ms(tmp_path / "tiny.ms")
+    _offset_sky(ms, 20)
+    argv = [g8.script(), "-name", tmp_path / "img", *WIDE, "-scale", "20asec"]
+    argv += ["-channels-out", 2, "-join-channels", "-mgain", 0.35]
+
+    def run(*options):
+        done = g8.run([*argv, "-abs-auto-mask", 0.2, *options, ms])
+        assert done.returncode == 0, done.stderr
+        read = [
+            json.loads((tmp_path / f"img-{name}.json").read_text(encoding="utf-8"))
+            for name in ("report", "mask")
+        ]
+        (auto,) = read[1]["auto"]
+        return done.stderr, read[0]["run"], auto
+
+    # Cycle 2 loses it, cycle 3 finishes the mask and later ones use it.
+    said, off, auto = run()
+    assert off["lost_share_limit"] == 0.06 and off["major_cycles_over_lost_share"] == 1
+    assert [c["index"] for c in off["cycles"] if c["over_lost_share"]] == [1]
+    assert 0.06 < off["cycles"][1]["lost_share"] < 0.1
+    assert "lost 9 % of the predicted misfit decrease in report cycle 1" in said
+    assert auto["finishing_iteration"] == 3 and auto["masked_picks"] > 0
+
+    said, on, auto = run("-repeat-lost-cycles")
+    assert "warning: gemclean" not in said
+    assert on["lost_share_limit"] == 0.06 and on["major_cycles_over_lost_share"] == 0
+    rejected = on["rejected"]["cycles"]
+    assert rejected[0]["lost_share"] == off["cycles"][1]["lost_share"]
+    assert all(0.06 < c["lost_share"] < 0.1 for c in rejected)
+    assert all(c["index"] < auto["finishing_iteration"] for c in rejected)
+    assert all((c["lost_share"] or 0) <= 0.06 for c in on["cycles"])
+    # The kept cycles go on into the mask, with the numbering of the report.
+    phases = [c["phase2"] for c in auto["cycles"]]
+    assert phases == sorted(phases) and phases[-1]
+    assert len(phases) == len(on["cycles"]) and on["stop"] == "Threshold"
+    assert auto["masked_picks"] > 0
+
+
 def test_repeats_hold_on_a_field_far_too_wide(tmp_path):
     """Where the default overflows, and the peak hardly falls in a cycle."""
     ms = g8.tiny_ms(tmp_path / "tiny.ms")

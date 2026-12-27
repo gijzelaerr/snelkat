@@ -48,7 +48,8 @@ too faint. Full-band images from 8 s to 8 h were right. Compare `gap` with
 `dq_predicted` for each cycle in `<name>-report.json`; from 0.8.0 on gemclean
 warns when a cycle loses more than 10 % of the predicted decrease, or 6 % with
 fast sub-minor loops (the default since 0.8.0 with `-mgain`) and an automatic
-mask. The warning can
+mask. Asking for the mask sets the 6 % for the whole run, also before the mask is
+in use. The warning can
 miss a bad image, so a silent run is not proof: on 100 simulated snapshots
 with fast loops and an automatic mask it found 24 of the 25 bad ones.
 Try a smaller `-mgain`, such as 0.8 or 0.5, or `-repeat-lost-cycles`,
