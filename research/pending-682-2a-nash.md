@@ -70,3 +70,7 @@ The parts, as the rule requires (medians over P1–P3):
 | finish | 0.0008 |
 
 Sync and mark add up to 1.78 s, which is the whole measured overhead. The CPU medians are B 385.7 s and P 387.6 s. Peak RSS is 3.89 GB in both arms. Under the rule, the cause goes to the writer before any change of design. On 21 GB the final sync costs about 1.3 s and the fingerprint about 0.5 s.
+
+## Owner decision (2026-12-27): the cost is accepted, the rule's result stays a fail
+
+The frozen 2 % rule failed (2.87 %), and the diagnosis in [results/pending-682-2a/README.md](results/pending-682-2a/README.md) shows the final sync alone (1.319 s) is over the 1.255 s budget and cannot be removed without weakening the protection. On 2026-12-27 at 05:25 UTC the owner wrote "I accept the slowdown", so 2a merges for v0.8.0 at this cost. This is an owner decision, not a pass: the measurement above is unchanged and is not re-scored. Trimming the 0.5 s selection fingerprint (it re-reads four identifier columns the selection has already read) is a follow-up issue, queued behind the speed work.
