@@ -12,6 +12,32 @@ the release notes are the section of this file for that version.
 
 ### Behaviour changes (changes results)
 
+- **GeMClean now uses fast Högbom sub-minor loops by default** when
+  `-mgain` or `-minor-to-threshold` sets the stopping rule (#541). Each
+  minor loop fixes its candidate pixels at the start, so even unmasked images
+  can change. After an automatic mask is made, the fast loop allows 12 major
+  cycles by default. Other routes, including multiscale, keep 2. An explicit
+  `-auto-mask-nmiter` still wins.
+  Use `-no-fast-subminor` to restore the full pixel search and the two-cycle
+  default. Set `image.fast_subminor: false` for image and selfcal, or
+  `line.cube.extra_args: [-no-fast-subminor]` for line cubes. From 0.8.0,
+  resume reruns earlier images, selfcal and line cubes affected by this change.
+  On **UHF R0s**, the earlier fast loop exhausted its two masked cycles
+  and missed the model-flux bound. The whole-PSF loop (#674) passed all
+  five image bounds with a limit of 12. With that limit on both routes,
+  median wall time on nash was 1,260.1 s for full search (R) and 1,005.9 s
+  for fast CLEAN (RF) across three pairs. RF/R was **0.798** for wall time
+  and **0.684** for CPU time (`research/fast-subminor-674.md`, amendment 1).
+  On **L-band R3** (WD40), the fast loop passed the frozen image bounds
+  on `9a7c0288` with the previous two-cycle limit. Over three pairs on nash,
+  median wall time was 3,414.4 s for R and 3,352.3 s for RF. RF/R was
+  **0.983** for wall time and **0.963** for CPU time, with peak memory
+  unchanged at 73.2 GB (`research/fast-subminor-r3.md`, run of 2026-12-26).
+  The limit never came into play there. In all 12 RF images (RF-img and
+  the three cost runs, two selfcal rounds and the final image each), the run
+  stopped at Threshold in the second cycle after the mask was finished. The
+  budget is checked only after a cycle's own stop, so 2 and 12 give the same
+  run on these data.
 - **3C 286 and 3C 138 follow the published flux scale** (#615): the `nrao` and `pb2013` polarisation-calibrator models now follow
   Perley and Butler (2017). They were copied from CARACal's `nrao_xcal.yml`, which gives those authors' coefficients, defined
   about 1 GHz, with a reference frequency of 1.47 GHz, so Stokes I was right only there. At 578 MHz 3C 286 is now 6.2 % and
@@ -37,6 +63,18 @@ the release notes are the section of this file for that version.
   `-predict` and for the model update after imaging (#682). After an interruption, snelkat refuses to read the marked
   column until the same command finishes. With the original inputs, the rerun writes a model column byte-identical
   to that of an uninterrupted run.
+- GeMClean warns when a major cycle loses more than 10 % of the misfit decrease its minor loop predicted (#678). With
+  w-gridding the minor loop uses the phase-centre PSF for every source, so a deep cycle on strong sidelobes can fit that
+  error and end with wrong fluxes, exit status 0 and stop `Threshold`. One 8 s MeerKAT snapshot of a single 1 MHz
+  channel came out up to 18 % too faint at the default settings. `snel image` and `snel selfcal` repeat the warning and
+  keep it in their summaries; `snel line image` repeats it with the output planes of the cube. The report has
+  `lost_share` and `over_lost_share` for each cycle, and `major_cycles_over_lost_share`. A `lost_share` of null means
+  that the cycle predicted no decrease or, when `over_lost_share` is true, that the misfit or the share was too large to
+  measure. The 10 % was chosen on simulated snapshots with the full pixel search. There it flagged all 31 bad images
+  of 155 and gave 19 false alarms. It was chosen before fast Högbom sub-minor loops became the default (#659). With
+  fast loops and an automatic mask it misses some bad images: 2 of 14 simulated masked images, 5-10 % low in model
+  flux, lost 6.5 % and 9.5 %. Silence does not mean the fluxes are right. Images, models and exit status are
+  unchanged, and the warning does not cure the error.
 - GeMClean now reports `Diverged` when the multiscale loop detects divergence (#681).
   The log, run and final cycle previously could disagree. A warning gives the cycle, channel
   group and Q before and after the cycle. Exit status, images and models are unchanged.
@@ -46,7 +84,7 @@ the release notes are the section of this file for that version.
   `Threshold` with the final residual peak inside the mask still near the mask level. This affected `single` mode
   always and `dual` when the loop that finished the mask left no gain for a continuation, on every CLEAN route.
   The default `image.auto_threshold` of 3 protected `snel image` and `snel run`.
-- `gemclean -fast-subminor` (off by default) could diverge in a deep clean without a mask, and end with a wrong or negative
+- `gemclean -fast-subminor` (off by default in 0.7.0) could diverge in a deep clean without a mask, and end with a wrong or negative
   model flux (#674, also in 0.7.0). Its picks read a residual from which only the image-sized part of the PSF had been
   subtracted, as in WSClean. It now subtracts the whole PSF. Results with the option change wherever two candidate pixels
   are more than half the image apart (`research/major-single-541.md`, section 10). From 0.8.0, resume makes image, selfcal
@@ -133,6 +171,9 @@ the release notes are the section of this file for that version.
   0.69 s on a small synthetic cut with 4 threads; not measured at full size (`research/results/writer-637/README.md`).
   Such writes could hang in a child process forked after rayon's threads had started; children forked after `snel._core` is
   loaded now write on one thread.
+- Reads of 8 MiB or more of a tiled column use up to four threads, with the same values (issue #637): 0.077 s instead of
+  0.20 s for 630 MiB with 4 threads and the file in the page cache; not measured at full size
+  (`research/results/reader-637/README.md`). A damaged table that claims huge tiles no longer takes the memory for them.
 - Predicting a model with few nonzero pixels (at most 1 in 64) works from a list of those pixels instead of the dense image
   and w-screen, in CLEAN's major cycles and in the self-calibration solve (issue #620). Every visibility is bit-identical.
   About 30 % less time per prediction on a small cut at 4096² in a 4-core container; a full prediction gains less, since its
