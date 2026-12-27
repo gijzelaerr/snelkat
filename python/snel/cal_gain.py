@@ -54,6 +54,20 @@ DIRECTION_UPDATES = {
 # VisCal::Type order (C1 section 1.1): lower types correct the data while G
 # is solved, equal or higher types corrupt the model.
 TYPE_ORDER = ("B", "K", "Kcross", "G", "J", "Df", "Xf", "C", "P", "E", "T", "F")
+# The table kinds that take another's place in that order (issue #97).
+_ORDER_AS = {"Xfparang": "Xf", "DfLLS": "Df"}
+
+
+def type_rank(kind):
+    """The place of a table kind or solved type in `TYPE_ORDER`: a table
+    ranked below the solved type corrects the data, any other corrupts the
+    model."""
+    return TYPE_ORDER.index(_ORDER_AS.get(kind, kind))
+
+
+class FluxScaleMismatch(RuntimeError):
+    """The corrected data are not on the model's flux scale (issue #97):
+    `snel run` reports it as the stage's failure, not a traceback."""
 
 
 class NoSolutions(RuntimeError):
@@ -1016,11 +1030,7 @@ def _pack_pre_apply(tables, interp, nant, field_id=0, solved="G"):
     `None` when that side has no table."""
     if not tables:
         return None, None
-    lower = [
-        i
-        for i, t in enumerate(tables)
-        if TYPE_ORDER.index(t.kind) < TYPE_ORDER.index(solved)
-    ]
+    lower = [i for i, t in enumerate(tables) if type_rank(t.kind) < type_rank(solved)]
     upper = [i for i in range(len(tables)) if i not in lower]
     interp = cal_apply._interps(tables, interp)
     nant = int(nant)
@@ -1158,11 +1168,7 @@ def _pre_apply(
     for `snel.cal_delay`): lower types correct the data, the others corrupt
     the model. `channels` (a slice of `freq`, the whole band): the arrays
     hold only those channels (`snel.cal_apply.apply`)."""
-    lower = [
-        i
-        for i, t in enumerate(tables)
-        if TYPE_ORDER.index(t.kind) < TYPE_ORDER.index(solved)
-    ]
+    lower = [i for i, t in enumerate(tables) if type_rank(t.kind) < type_rank(solved)]
     upper = [i for i in range(len(tables)) if i not in lower]
     interp = cal_apply._interps(tables, interp)
     if lower:
@@ -1206,11 +1212,7 @@ def calwt_factor(tables, interp, solved, time, a1, a2, nant, field_id=0):
     calwt-terms, research/calwt-terms.md section 2): float64 `(row, 4)`
     from the pre-applied tables that correct the data (a lower VisCal type,
     as `_pre_apply`), by `snel.cal_apply.calwt_scale`."""
-    lower = [
-        i
-        for i, t in enumerate(tables)
-        if TYPE_ORDER.index(t.kind) < TYPE_ORDER.index(solved)
-    ]
+    lower = [i for i, t in enumerate(tables) if type_rank(t.kind) < type_rank(solved)]
     if not lower:
         return np.ones((len(time), 4))
     interp = cal_apply._interps(tables, interp)

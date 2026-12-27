@@ -3473,6 +3473,11 @@ def polcal_terms(config, info, types, primary_model):
                 )
             spec["model"] = "qu"
             spec["qu_from"] = src
+        if term.get("smodel") is not None:  # issue #97
+            spec["model"] = "point"
+            spec["smodel"] = [float(v) for v in term["smodel"]]
+        if kind == "Gpol" and term.get("calmode") == "ap":
+            spec["calmode"] = "ap"  # only when given (p is the default)
         if kind == "KCROSS":
             spec["estimator"] = term["estimator"] or "casa"
         if term.get("skip_filled_b"):
@@ -5926,8 +5931,9 @@ def execute(
                     ) from exc
                 from . import solver_flags as _sf
 
-                if isinstance(exc, _sf.TripwireFired):
-                    # Issue #58: the re-solve lost solutions.
+                if isinstance(exc, (_sf.TripwireFired, cal_gain.FluxScaleMismatch)):
+                    # Issue #58: the re-solve lost solutions. Issue #97: data
+                    # and model on different flux scales.
                     raise StageFailed(f"{stage}: {exc}") from exc
                 raise
             if profiling:

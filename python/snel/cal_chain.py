@@ -71,6 +71,7 @@ K_ALONE = (
 
 
 # The solve types `run`'s `solve_calwt` takes (task calwt-terms).
+FLUX_KEYS = ("flux_ratio", "flux_ratio_range")  # Xfparang+QU, Dflls (#97)
 CALWT_TYPES = frozenset({"K", "G", "Gpol", "KCROSS", "Df"})
 
 
@@ -268,6 +269,9 @@ def _solve_pol(ms, term, field_id, tables, common):
     if term["model"] == "unit":
         nrow, nchan = _rows_of(ms, field_id, sel)
         kwargs["model"] = cal_fluxscale.smodel_view(nrow, nchan)
+    elif term["model"] == "point":  # issue #97: the term's smodel
+        nrow, nchan = _rows_of(ms, field_id, sel)
+        kwargs["model"] = cal_fluxscale.smodel_view(nrow, nchan, term["smodel"])
     elif term["model"] == "qu":
         # Issue #97: CARACal's smodel [1, Q, U, 0] from an Xfparang+QU table.
         q, u = np.asarray(
@@ -277,6 +281,8 @@ def _solve_pol(ms, term, field_id, tables, common):
         kwargs["model"] = cal_fluxscale.smodel_view(nrow, nchan, (1.0, q, u, 0.0))
     record = {"field_id": int(field_id)}
     if kind == "Gpol":
+        if term.get("calmode") is not None:
+            kwargs["calmode"] = term["calmode"]  # issue #97: ap
         table, sol, info = cal_pol.gpol(
             ms,
             refant=term["refant"],
@@ -308,6 +314,7 @@ def _solve_pol(ms, term, field_id, tables, common):
         return table, record
     if kind == "Xf" and term.get("poltype") == "Xfparang+QU":
         kwargs.pop("budget", None)  # issue #97: one load (Q, U span channels)
+        kwargs.pop("average_time", None)  # the fit averages each time itself
         table, sol, ld = cal_pol.xfparang_qu(ms, **kwargs)
         _note_pol(record, sol)
         record.update(
@@ -316,6 +323,7 @@ def _solve_pol(ms, term, field_id, tables, common):
             poltype="Xfparang+QU",
             flagged_fraction=float((~sol.ok).mean()),
             **{k: sol.settings[k] for k in ("q", "u", "p", "chi_deg")},
+            **{k: sol.settings[k] for k in FLUX_KEYS if k in sol.settings},
         )
         return table, record
     if kind == "Xf":
@@ -353,6 +361,7 @@ def _solve_pol(ms, term, field_id, tables, common):
             intervals=len(ld.keys),
             flagged_fraction=float(sol.flags.mean()),
             gauge_fixed=sol.gauge_fixed,
+            **{k: sol.settings[k] for k in FLUX_KEYS if k in sol.settings},
             data_fraction_flagged_channels=sol.settings.get(
                 "data_fraction_flagged_channels", 0
             ),

@@ -59,6 +59,13 @@ the release notes are the section of this file for that version.
 
 ### Fixed
 
+- **CARACal's polcal strategies 2 and 3 run as whole chains** (#97), for a polarisation calibrator that also gives the
+  leakages. The documented recipe stopped with `tuple.index(x): x not in tuple` in 0.7.0. New options, all off unless
+  set: `calmode: ap` on Gpol, and `smodel` on Gpol, KCROSS and Xf with `poltype: Xfparang+QU`. `Dflls` and
+  `Xfparang+QU` now refuse data that are more than 5 % off the model's flux, which gave wrong leakages without an error.
+  Compared with CASA 6.7.6 on simulations only (`research/polcal-chain-97.md`).
+- `snel config from-caracal` refuses a CARACal polcal worker that takes the leakages from the polarised calibrator, or
+  has none, instead of writing another strategy with a note (#97).
 - GeMClean warns when a major cycle loses more than 10 % of the misfit decrease its minor loop predicted, or more than
   6 % in a run with fast Högbom sub-minor loops and an automatic mask, also in its cycles before the mask is in use
   (#678). With w-gridding the minor loop uses the phase-centre PSF for every source, so a deep cycle on strong

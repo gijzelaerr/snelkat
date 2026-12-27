@@ -771,6 +771,18 @@ def _polcal(pol, fields, primary, out, r):
         "polcal.gain_solint",
         "polcal.time_solint",
     )
+    if pol["pol_calib"] in ("none", None, pol["leakage_calib"]):
+        # Issue #97: leakages from the polarised calibrator itself (CARACal's
+        # strategies 2 and 3) or without one are another calibration, so
+        # they are not written as the strategy that maps.
+        raise CaracalError(
+            "polcal: only CARACal's strategy with pol_calib xcal and leakage_calib "
+            f"fcal is translated; this file has pol_calib {pol['pol_calib']} and "
+            f"leakage_calib {pol['leakage_calib']}. Set polcal.enable: false to "
+            "translate the other workers, and write calibrate.polcal by hand "
+            "(docs/howto/calibrate.md, a polarisation calibrator with an unknown "
+            "model)"
+        )
     if pol["pol_calib"] != "xcal" or pol["leakage_calib"] != "fcal":
         out.notes.append(
             "calibrate.polcal: only CARACal's xcal-angle, fcal-leakage strategy "

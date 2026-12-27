@@ -1343,7 +1343,13 @@ TERM_KEYS = {
         "the times the term solves on, CASA's gaincal timerange, such as "
         "2026/03/01/20:10:00~20:40:00 or 20:10:00+00:30:00 (default all)",
     ),
-    "calmode": _k(None, "choice?", "ap, p or a", ("ap", "p", "a")),
+    "calmode": _k(
+        None,
+        "choice?",
+        "ap, p or a (not ported); Gpol: p by default, ap for CARACal's strategies 2 "
+        "and 3 (issue #97)",
+        ("ap", "p", "a"),
+    ),
     "refant": _k(None, "refant", "overrides calibrate.refant"),
     "refantmode": _k(None, "choice?", "flex or strict", ("flex", "strict")),
     "uvrange": _k(None, "str?", "overrides calibrate.uvrange"),
@@ -1361,7 +1367,12 @@ TERM_KEYS = {
     "gainfield": _k([], "strs", "per pre-applied term: a field, nearest or empty"),
     "fillgaps": _k(None, "int?", "B: channels bridged (CARACal: 70)"),
     "solnorm": _k(None, "bool?", "B: normalise"),
-    "smodel": _k(None, "floats?", "F: a point model, such as [1, 0, 0, 0]"),
+    "smodel": _k(
+        None,
+        "floats?",
+        "F, Gpol, KCROSS, Xf with poltype Xfparang+QU: solve against a point model "
+        "[I, Q, U, V], such as [1, 0, 0, 0], instead of the model column (issue #97)",
+    ),
     "parang": _k(
         None, "bool?", "apply the parallactic angle while solving (default true)"
     ),
@@ -1506,9 +1517,9 @@ ALLOWED_TERM_KEYS = {
     "B": _CASA | {"fillgaps", "solnorm"},
     "A": {"type", "name", "field", "strategy", "interp"},
     "F": _CASA | {"calmode", "smodel"},
-    "Gpol": _CASA | {"calmode", "parang", "qu_from"},
-    "KCROSS": _CASA | {"parang", "estimator", "skip_filled_b"},
-    "Xf": _CASA | {"parang", "preavg", "skip_filled_b", "branch", "poltype"},
+    "Gpol": _CASA | {"calmode", "parang", "qu_from", "smodel"},
+    "KCROSS": _CASA | {"parang", "estimator", "skip_filled_b", "smodel"},
+    "Xf": _CASA | {"parang", "preavg", "skip_filled_b", "branch", "poltype", "smodel"},
     "Df": _CASA
     | {
         "parang",
@@ -1970,7 +1981,9 @@ def _terms(path, value, errors):
                 term[name] = _check(f"{where}.{name}", key, raw[name], errors)
             else:
                 term[name] = copy.deepcopy(key.default)
-            if name in ABSENT_TERM_KEYS and term[name] is None:
+            # smodel: an F term had it, as null, before the others (#97)
+            absent = name in ABSENT_TERM_KEYS or (name == "smodel" and kind != "F")
+            if absent and term[name] is None:
                 del term[name]
         if kind == "K":
             # Issue #100: left out when not given (the hash as before), and
@@ -3332,12 +3345,6 @@ def _pol_term_errors(where, term, bad):
     """What `snel.cal_pol` cannot run as written in a Gpol, KCROSS, Xf or
     Df term (task C6w, research/c6w-polwire.md)."""
     kind = term["type"]
-    if kind == "Gpol" and term.get("calmode") not in (None, "p"):
-        bad(
-            f"{where}.calmode",
-            "Gpol is phase-only (CARACal's gaincal calmode p); use a G term for "
-            "amplitudes",
-        )
     if kind in ("Xf", "Df") and term.get("parang") is False:
         bad(
             f"{where}.parang",
@@ -3345,6 +3352,18 @@ def _pol_term_errors(where, term, bad):
             "parang argument)",
         )
     poltype = term.get("poltype")
+    smodel = term.get("smodel")
+    if smodel is not None:
+        if len(smodel) != 4 or not smodel[0] > 0:
+            bad(f"{where}.smodel", "[I, Q, U, V] with I above 0, such as [1, 0, 0, 0]")
+        if kind == "Xf" and poltype != "Xfparang+QU":
+            bad(
+                f"{where}.smodel",
+                "Xf with poltype Xfparang+QU only: a plain Xf solves against the "
+                "calibrator's known model (calibrate.polcal.model)",
+            )
+        if term.get("qu_from") is not None:
+            bad(f"{where}.smodel", "smodel or qu_from, not both")
     allowed = {"Xf": ("Xf", "Xfparang+QU"), "Df": ("Df", "Dflls")}.get(kind, ())
     if poltype is not None and poltype not in allowed:
         bad(f"{where}.poltype", f"{kind} takes poltype {' or '.join(allowed)}")

@@ -364,19 +364,43 @@ absolute flux scale from it. 3C 286 is stable.
 
 ## A polarisation calibrator with an unknown model
 
-CASA's polcal strategies 2 and 3, as CARACal runs them, solve on the polarised calibrator itself when its
-polarisation model is not known (issue #97):
+CASA's polcal strategies 2 and 3, as CARACal runs them, solve the leakages on the polarised calibrator itself
+(issue #97). This is strategy 3, for a calibrator whose polarisation is not known:
 
 ```yaml
 calibrate:
   polcal:
+    model: {source: column}   # nothing is written for the calibrator; the terms bring their own models
     terms:
-      - {type: Gpol, solint: 60s, preapply: [K, G]}
-      - {type: KCROSS, name: Kc, preapply: [K, G, Gpol]}
-      - {type: Xf, name: Xfp, poltype: Xfparang+QU, combine: scan, preapply: [K, G, Gpol, Kc]}
+      - {type: Gpol, name: G1, calmode: ap, solint: inf, parang: false, refantmode: strict,
+         smodel: [1, 0, 0, 0], preapply: [K, B]}
+      - {type: KCROSS, name: Kc, scan: 8, parang: false, refantmode: strict,
+         smodel: [1, 0, 1, 0], preapply: [K, B, G1]}
+      - {type: Xf, name: Xfp, poltype: Xfparang+QU, combine: scan, smodel: [1, 0, 0, 0],
+         preapply: [K, B, G1, Kc]}
+      - {type: Gpol, name: G2, calmode: ap, solint: inf, refantmode: strict, qu_from: Xfp,
+         preapply: [K, B]}
       - {type: Df, name: Dl, poltype: Dflls, reference: none, qu_from: Xfp, combine: scan,
-         preapply: [K, G, Gpol, Kc, Xfp]}
+         clip: [-0.9, 0.9], preapply: [K, B, G2, Kc, Xfp]}
 ```
+
+The recipe on this page for 0.7.0 stopped at the last term with `tuple.index(x): x not in tuple`. 0.7.0 cannot run
+this strategy.
+
+- **`calmode: ap` (Gpol)** solves amplitude and phase. The default is phase only. Here the amplitudes are needed:
+  they bring the calibrator's data to the flux of the model, 1 Jy in this recipe. The calibrator's corrected data
+  are then in units of its own flux.
+- **`smodel`** solves against a point model `[I, Q, U, V]` instead of the model column. `Gpol`, `KCROSS`, `F` and
+  `Xf` with `poltype: Xfparang+QU` take it.
+- **`scan` (KCROSS)** names one scan of the calibrator. Its polarisation is not known yet at this point, so the
+  cross-hand delay is fitted to a scan where the signal in XY and YX is strong. CARACal takes the scan where the gain
+  amplitudes of X and Y are most alike. snelkat does not choose it for you.
+- **The flux check.** `Dflls` and `Xfparang+QU` stop when the corrected data are more than 5 % off the model's flux
+  (median over the channels), because the solutions would be wrong by that factor. The calibrate summary keeps
+  `flux_ratio` and its range over the channels. With a flat model the ratio follows the calibrator's spectrum, so
+  the leakages at the band edges are off by that ratio, in CASA as well.
+- **Targets.** CARACal also applies a table of X/Y amplitude ratios (`Gxyamp`) to the target. snelkat has no such
+  term yet.
 
 - **`poltype: Xfparang+QU` (Xf)** fits the X–Y phase per channel and the calibrator's fractional Q and U. It uses
   the way the parallactic angle turns the calibrator's polarisation through the cross hands, so the calibrator
@@ -387,6 +411,8 @@ calibrate:
   calibrator with parallactic coverage. An unpolarised one is refused.
 - **`qu_from`** makes a Gpol or Df term solve against the point model `[1, Q, U, 0]`, using the Q and U fitted by
   the named Xfparang+QU term.
+- **Strategy 2**, for a calibrator with a known model: one `Gpol` with `calmode: ap`, then `KCROSS`, `Xf` and
+  `Dflls` without `smodel`, `scan` and `qu_from`. They solve against `calibrate.polcal.model`.
 - **`exact: true`** (Df with `poltype: Dflls`, experimental) solves against the full Jones product instead of CASA's
   linear model. This only matters on a polarised calibrator with large leakages (|d| of several per cent). On an
   unpolarised calibrator, the linear solve is already exact (`research/df-exact-418.md`).
@@ -398,7 +424,8 @@ calibrate:
   (default 30 degrees) sets the coverage each antenna needs. snelkat's Xfparang+QU needs no starting model, so the
   calibrate chain does not call it.
 
-Measured against CASA 6.7.6 on a simulation (`research/polcal-strategies-97.md`).
+The solvers were measured against CASA 6.7.6 one at a time (`research/polcal-strategies-97.md`), and strategies 2 and 3
+as whole chains (`research/polcal-chain-97.md`), on simulations only.
 
 ## Starting from SARAO's SDP solutions
 

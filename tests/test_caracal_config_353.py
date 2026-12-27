@@ -206,3 +206,14 @@ def test_refuses_what_is_not_caracal(tmp_path, capsys):
         main(["config", "from-caracal", str(bad)])
     assert exc.value.code == 2
     assert "not a CARACal configuration" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("polcal", [{"leakage_calib": "xcal"}, {"pol_calib": "none"}])
+def test_another_polcal_strategy_is_refused_not_replaced(polcal):
+    """Issue #97: CARACal's strategies 2 and 3 were written as strategy 1."""
+    raw = yaml.safe_load((RESULTS / PAIRS[0][0]).read_text(encoding="utf-8"))
+    raw["polcal"] = {**raw.get("polcal", {}), "enable": True, **polcal}
+    with pytest.raises(caracal_config.CaracalError, match="polcal.enable: false"):
+        caracal_config.convert(raw)
+    raw["polcal"]["enable"] = False
+    assert caracal_config.convert(raw).config["calibrate"]

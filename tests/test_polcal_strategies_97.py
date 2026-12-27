@@ -8,11 +8,26 @@ with CASA 6.7.6 is the note's oracle run (research/results/polcal-97/), not
 a unit test."""
 
 import copy
+import re
+import subprocess
+import sys
 from pathlib import Path
 
 import numpy as np
 import pytest
-from snel import cal_apply, cal_pol, core_config, core_ms_write, core_pipeline
+import yaml
+from snel import (
+    cal_apply,
+    cal_fluxscale,
+    cal_gain,
+    cal_pol,
+    core_chunks,
+    core_cli,
+    core_config,
+    core_ms,
+    core_ms_write,
+    core_pipeline,
+)
 from snel.formats import caltable
 
 pytest.importorskip("snel._core")
@@ -212,11 +227,14 @@ STRATEGY = {
         "model": {"source": "unity"},
         "primary": {"terms": [{"type": "K"}, {"type": "G", "preapply": ["K"]}]},
         "polcal": {
-            "model": {"source": "nrao", "name": "3C286"},
+            "model": {"source": "column"},
             "terms": [
-                {"type": "Gpol", "solint": "60s", "preapply": ["K", "G"]},
-                {"type": "KCROSS", "name": "Kc", "preapply": ["K", "G", "Gpol"]},
+                {"type": "Gpol", "calmode": "ap", "smodel": [1, 0, 0, 0],
+                 "solint": "60s", "preapply": ["K", "G"]},
+                {"type": "KCROSS", "name": "Kc", "scan": 1, "parang": False,
+                 "smodel": [1, 0, 1, 0], "preapply": ["K", "G", "Gpol"]},
                 {"type": "Xf", "name": "Xfp", "poltype": "Xfparang+QU",
+                 "smodel": [1, 0, 0, 0],
                  "combine": "scan", "preapply": ["K", "G", "Gpol", "Kc"]},
                 {"type": "Df", "name": "Dl", "poltype": "Dflls", "reference": "none",
                  "qu_from": "Xfp", "combine": "scan",
@@ -249,6 +267,9 @@ def test_the_strategy_configures_and_its_errors_name_the_key(tmp_path):
     assert pol["Dl"]["poltype"] == "Dflls" and pol["Dl"]["reference"] == "none"
     assert pol["Dl"]["model"] == "qu" and pol["Dl"]["qu_from"] == "Xfp"
     assert pol["Dl"]["fields"] == [1]  # on the polarised calibrator
+    gpol = next(t for t in terms if t.get("type") == "Gpol")
+    assert gpol["calmode"] == "ap" and gpol["model"] == "point"
+    assert gpol["smodel"] == [1.0, 0.0, 0.0, 0.0]
     raw = copy.deepcopy(STRATEGY)
     terms = raw["calibrate"]["polcal"]["terms"]
     terms[2]["poltype"] = "Dflls"
@@ -283,7 +304,7 @@ def test_xf_branch_reaches_the_solve(tmp_path):
         pytest.skip("extension built without the table writer")
     raw = copy.deepcopy(STRATEGY)
     terms = raw["calibrate"]["polcal"]["terms"]
-    del terms[2]["poltype"]
+    del terms[2]["poltype"], terms[2]["smodel"]
     terms[2]["branch"] = "continuous"
     del terms[3]
     config = core_config.validate(raw, ["calibrate"])
@@ -338,3 +359,203 @@ def test_polfromgain_angle_is_lifted_above_the_cycle():
     pa = cal_pol.polfromgain_angle(t0 + np.arange(0, 6 * 3600, 600.0), 3.54, 0.53, xyz)
     assert np.all(pa >= 0.0)
     assert np.all(np.abs(np.diff(pa)) < 0.5)  # continuous through +-180
+
+
+# -- the strategies as whole chains (research/polcal-chain-97.md) ---------------
+
+
+def test_the_strategies_tables_take_their_types_place_in_the_order():
+    rank = cal_gain.type_rank
+    assert rank("Xfparang") == rank("Xf") and rank("DfLLS") == rank("Df")
+    for kind in cal_gain.TYPE_ORDER:
+        assert rank(kind) == cal_gain.TYPE_ORDER.index(kind)
+    # Every kind that an apply takes can also be pre-applied by a solve.
+    for kind in ("K", "B", "G", "Kcross", "Xf", "Df", "Xfparang", "DfLLS"):
+        assert kind in cal_apply.KINDS and rank(kind) >= 0
+
+
+def test_a_flux_scale_off_the_models_is_refused():
+    ld, _ = _polarised()
+    got = cal_pol._check_flux_scale(*cal_pol._flux_sums(ld), "x")
+    assert abs(got["flux_ratio"] - 1) < 0.01
+    for factor, refused in ((1.04, False), (0.96, False), (1.07, True), (18.0, True)):
+        num, den = cal_pol._flux_sums(ld)
+        if refused:
+            with pytest.raises(cal_gain.FluxScaleMismatch, match="calmode: ap"):
+                cal_pol._check_flux_scale(factor * num, den, "x")
+        else:
+            cal_pol._check_flux_scale(factor * num, den, "x")
+    # a flagged channel does not count
+    ld.data[:, 0] *= 50
+    ld.flag[:, 0] = True
+    assert cal_pol._check_flux_scale(*cal_pol._flux_sums(ld), "x") == {
+        "flux_ratio": pytest.approx(got["flux_ratio"], abs=0.01),
+        "flux_ratio_range": pytest.approx(got["flux_ratio_range"], abs=0.01),
+    }
+
+
+@pytest.mark.parametrize("change, path", [
+    ({"smodel": [1, 0, 0]}, "smodel"),
+    ({"smodel": [0, 0, 0, 0]}, "smodel"),
+    ({"calmode": "a"}, "calmode"),
+])  # fmt: skip
+def test_gpol_errors_name_the_key(change, path):
+    raw = copy.deepcopy(STRATEGY)
+    raw["calibrate"]["polcal"]["terms"][0].update(change)
+    assert f"calibrate.polcal.terms[0].{path}" in _problems(raw)
+
+
+def test_a_plain_xf_takes_no_smodel_and_qu_from_excludes_it():
+    raw = copy.deepcopy(STRATEGY)
+    terms = raw["calibrate"]["polcal"]["terms"]
+    del terms[2]["poltype"]
+    assert "calibrate.polcal.terms[2].smodel" in _problems(raw)
+    raw = copy.deepcopy(STRATEGY)
+    terms = raw["calibrate"]["polcal"]["terms"]
+    terms.append({"type": "Gpol", "name": "G2", "calmode": "ap", "qu_from": "Xfp",
+                  "smodel": [1, 0, 0, 0], "preapply": ["K"]})  # fmt: skip
+    assert "calibrate.polcal.terms[4].smodel" in _problems(raw)
+
+
+def test_a_configuration_without_the_new_options_hashes_as_before():
+    raw = copy.deepcopy(STRATEGY)
+    raw["calibrate"]["polcal"] = {
+        "model": {"source": "nrao", "name": "3C286"},
+        "terms": [
+            {"type": "Gpol", "preapply": ["K"]},
+            {"type": "KCROSS", "name": "kc", "preapply": ["K"]},
+            {"type": "Xf", "name": "xf", "preapply": ["K"]},
+            {"type": "Df", "name": "df", "preapply": ["K"]},
+        ],
+    }
+    config, errors = core_config.resolve(raw)
+    assert errors == []
+    for term in config["calibrate"]["polcal"]["terms"]:
+        assert "smodel" not in term and "poltype" not in term
+    # main at 1887024e
+    assert core_config.stage_hash(config, "calibrate") == (
+        "5153e1c2691edba1ce64162e62e7f762ff6acf5e0ccdd82d5efd863af0d977bc"
+    )
+
+
+@pytest.fixture(scope="module")
+def track(tmp_path_factory):
+    """A short noiseless track of a flux calibrator and a polarised one, with
+    its model column, and the polarised one's Q and U over I."""
+    if not core_ms_write.has_creator():
+        pytest.skip("extension built without the table writer")
+    from snel import core_writeback, simtruth
+
+    out = tmp_path_factory.mktemp("poldx")
+    # its own process: the generator forks, which hangs after the extension
+    # has used its threads here (issue #660)
+    subprocess.run(
+        [sys.executable, "-m", "snel.simtruth_ms", "generate", "poldx", str(out),
+         "--workers", "1", "--max-per-scan", "2", "--noiseless", "--name", "poldx"],
+        check=True, capture_output=True,
+    )  # fmt: skip
+    ms = out / "poldx.ms"
+    stokes = simtruth.calibrator_stokes(simtruth.design("poldx"))
+    with core_ms.open_table(ms) as t:
+        s = stokes[np.asarray(t.getcol("FIELD_ID"))]
+    i, q, u, v = np.moveaxis(s, -1, 0)
+    model = np.stack([i + q, u + 1j * v, u - 1j * v, i - q], -1).astype(np.complex64)
+    with core_writeback.WriteBack(ms, stage="test") as w:
+        w.ensure_column("MODEL_DATA")
+        w.write("MODEL_DATA", 0, model)
+    return ms, (stokes[1, :, 1:3] / stokes[1, :, :1]).mean(0)
+
+
+def _recipe(calmode):
+    kb = ["K", "B"]
+    gpol = {"type": "Gpol", "solint": "inf", "refantmode": "strict"}
+    if calmode:
+        gpol["calmode"] = calmode
+    return {
+        "version": 1,
+        "fields": {"fcal": [0], "xcal": [1], "gcal": [2], "target": [3]},
+        "calibrate": {
+            "model": {"source": "column"},
+            "refant": "m000",
+            "primary": {"terms": [
+                {"type": "K", "combine": "scan"},
+                {"type": "G", "solint": "int", "preapply": ["K"]},
+                {"type": "B", "combine": "scan", "preapply": ["K", "G"]},
+            ]},
+            "polcal": {"model": {"source": "column"}, "terms": [
+                {**gpol, "name": "G1", "parang": False, "smodel": [1, 0, 0, 0],
+                 "preapply": kb},
+                {"type": "KCROSS", "name": "Kc", "parang": False,
+                 "refantmode": "strict", "smodel": [1, 0, 1, 0],
+                 "preapply": [*kb, "G1"]},
+                {"type": "Xf", "name": "Xfp", "poltype": "Xfparang+QU",
+                 "combine": "scan", "smodel": [1, 0, 0, 0],
+                 "preapply": [*kb, "G1", "Kc"]},
+                {**gpol, "name": "G2", "qu_from": "Xfp", "preapply": kb},
+                {"type": "Df", "name": "Dl", "poltype": "Dflls",
+                 "reference": "none", "qu_from": "Xfp", "combine": "scan",
+                 "preapply": [*kb, "G2", "Kc", "Xfp"]},
+            ]},
+        },
+    }  # fmt: skip
+
+
+def _calibrate(ms, raw, tmp_path):
+    path = tmp_path / "c.yaml"
+    path.write_text(yaml.safe_dump(raw))
+    return core_cli.main(
+        ["calibrate", str(path), str(ms), "--run-dir", str(tmp_path / "run")]
+    )
+
+
+def test_the_documented_recipe_runs_and_finds_q_and_u(track, tmp_path):
+    ms, q_u = track
+    assert _calibrate(ms, _recipe("ap"), tmp_path) == 0
+    summary = (tmp_path / "run/calibrate/summary.json").read_text()
+    ratios = [float(v) for v in re.findall(r'"flux_ratio": ([-\d.e]+)', summary)]
+    tables = {p.name: p for p in (tmp_path / "run").rglob("*") if p.is_dir()}
+    x = next(p for n, p in tables.items() if "Xfp" in n)
+    assert np.abs(np.ravel(caltable.read(x).keywords["QU"]["QU"]) - q_u).max() < 1e-3
+    assert any("Dl" in n for n in tables)
+    assert len(ratios) == 2 and np.abs(np.array(ratios) - 1).max() < 0.05
+    # Read in chunks, Dflls sees the same flux scale and refuses the same.
+    found = {n: caltable.read(tables[n]) for n in ("K", "B", "G2", "Kc", "Xfp")}
+    with core_ms.open_table(ms) as t:
+        nrow = int((np.asarray(t.getcol("FIELD_ID")) == 1).sum())
+        nchan = t.getcol("DATA", 0, 1).shape[1]
+    budget = core_chunks.ChainBudget(
+        chunk_bytes=core_chunks.CHAIN_ROW_BYTES * nrow
+        + nrow * nchan // 4 * core_chunks.CELL_BYTES["chain"]
+    )
+    q, u = np.ravel(found["Xfp"].keywords["QU"]["QU"])
+    options = {"field_id": 1, "refant": None, "poltype": "Dflls", "combine": "scan",
+               "gaintable": list(found.values())}  # fmt: skip
+    one, two = (
+        cal_pol.df(
+            ms,
+            model=cal_fluxscale.smodel_view(nrow, nchan, (1, q, u, 0)),
+            budget=b,
+            **options,
+        )[1].settings
+        for b in (None, budget)
+    )
+    assert two["flux_ratio"] == pytest.approx(one["flux_ratio"], rel=1e-6)
+    assert two["flux_ratio_range"] == pytest.approx(one["flux_ratio_range"], rel=1e-6)
+    with pytest.raises(cal_gain.FluxScaleMismatch):
+        cal_pol.df(
+            ms,
+            model=cal_fluxscale.smodel_view(nrow, nchan, (2, q, u, 0)),
+            budget=budget,
+            **options,
+        )
+
+
+def test_the_recipe_with_a_phase_only_gpol_is_refused(track, tmp_path, capsys):
+    """0.7.0's recipe. With only the solve order repaired it gave leakages of
+    order 1 with exit status 0."""
+    ms, _ = track
+    with pytest.raises(SystemExit) as stop:
+        _calibrate(ms, _recipe(None), tmp_path)
+    assert stop.value.code == 1
+    assert "calmode: ap" in capsys.readouterr().err
+    assert not [p for p in (tmp_path / "run").rglob("*Dl*") if p.is_dir()]

@@ -678,7 +678,7 @@ run:
 #   combine: ""  # CASA combine, such as scan (Xf at solint inf: scan unless given, as CASA polcal and CARACal; combine: '' solves per scan)
 #   scan: null  # the scans the term solves on, CASA's gaincal scan: 21, 17,21~23 or a list (default every scan)
 #   timerange: null  # the times the term solves on, CASA's gaincal timerange, such as 2026/03/01/20:10:00~20:40:00 or 20:10:00+00:30:00 (default all)
-#   calmode: null  # ap, p or a
+#   calmode: null  # ap, p or a (not ported); Gpol: p by default, ap for CARACal's strategies 2 and 3 (issue #97)
 #   refant: null  # overrides calibrate.refant
 #   refantmode: null  # flex or strict
 #   uvrange: null  # overrides calibrate.uvrange
@@ -689,7 +689,7 @@ run:
 #   gainfield: []  # per pre-applied term: a field, nearest or empty
 #   fillgaps: null  # B: channels bridged (CARACal: 70)
 #   solnorm: null  # B: normalise
-#   smodel: null  # F: a point model, such as [1, 0, 0, 0]
+#   smodel: null  # F, Gpol, KCROSS, Xf with poltype Xfparang+QU: solve against a point model [I, Q, U, V], such as [1, 0, 0, 0], instead of the model column (issue #97)
 #   parang: null  # apply the parallactic angle while solving (default true)
 #   preavg: null  # Xf, Df: pre-averaging in seconds (not ported)
 #   clip: null  # Df: amplitude range kept, [-a, a] (default CARACal's [-0.6, 0.6]; [] for none)
