@@ -169,6 +169,8 @@ pub struct TempFile {
     /// Handles for reads at an offset ([`TempFile::read_at_into`]), opened
     /// when first used, one per thread of the pool up to their number.
     readers: Vec<OnceLock<File>>,
+    /// The job's folder it is in, which goes after it.
+    folder: Option<Arc<Folder>>,
 }
 
 /// Handles of [`TempFile::read_at_into`]: threads beyond share them.
@@ -200,8 +202,7 @@ fn read_exact_at(file: &File, mut buf: &mut [u8], mut offset: u64) -> std::io::R
 }
 
 impl TempFile {
-    /// Create (truncate) `path`. For a path that is this job's already; a
-    /// run's own files come from [`TempFile::create_owned`].
+    /// Create (truncate) `path`.
     pub fn create(path: PathBuf) -> Result<TempFile, String> {
         let file = std::fs::OpenOptions::new()
             .read(true)
@@ -210,27 +211,21 @@ impl TempFile {
             .truncate(true)
             .open(&path)
             .map_err(|e| format!("{}: {e}", path.display()))?;
-        Ok(TempFile::of(path, file))
-    }
-
-    /// A new file no other job has (`claim`): `temp_dir` and `name` as
-    /// `-temp-dir` and `-name`, `what` it holds.
-    pub fn create_owned(
-        temp_dir: Option<&Path>,
-        name: &str,
-        what: &str,
-    ) -> Result<TempFile, String> {
-        let (path, file) = claim(temp_dir, name, what, "tmp")?;
-        Ok(TempFile::of(path, file))
-    }
-
-    fn of(path: PathBuf, file: File) -> TempFile {
-        TempFile {
+        Ok(TempFile {
             path,
             file: Mutex::new(Some(file)),
             written: Mutex::new(0),
             readers: (0..READERS).map(|_| OnceLock::new()).collect(),
-        }
+            folder: None,
+        })
+    }
+
+    /// [`TempFile::create`] in the job's own folder ([`Scratch::place`]).
+    pub fn create_in(scratch: &Scratch, path: &Path) -> Result<TempFile, String> {
+        let (path, folder) = scratch.place(path)?;
+        let mut file = TempFile::create(path)?;
+        file.folder = Some(folder);
+        Ok(file)
     }
 
     pub fn path(&self) -> &Path {
@@ -431,66 +426,74 @@ impl Drop for TempFile {
     }
 }
 
-/// A path this job made and that goes when this is dropped, also after an
-/// error: nothing else removes it, so it is never another job's by then.
-pub struct OwnedPath(PathBuf);
+/// A folder no other job has, removed (empty by then) with its last file.
+pub struct Folder(PathBuf);
 
-impl OwnedPath {
-    pub fn create(
-        temp_dir: Option<&Path>,
-        name: &str,
-        what: &str,
-        extension: &str,
-    ) -> Result<OwnedPath, String> {
-        Ok(OwnedPath(claim(temp_dir, name, what, extension)?.0))
-    }
-
-    pub fn path(&self) -> &Path {
-        &self.0
+impl Folder {
+    /// Make `<parent>/gemclean-<pid>`, with a number when that one is taken.
+    /// The process id alone does not tell two jobs apart (two hosts or
+    /// containers can share `-temp-dir`, and a killed job leaves its folder),
+    /// so the file system decides: making a folder that exists fails.
+    fn claim(parent: &Path) -> Result<Folder, String> {
+        let pid = std::process::id();
+        let mut path = parent.join(format!("gemclean-{pid}"));
+        let mut n = 0u64;
+        loop {
+            match std::fs::create_dir(&path) {
+                Ok(()) => return Ok(Folder(path)),
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+                    n += 1;
+                    path = parent.join(format!("gemclean-{pid}-{n}"));
+                }
+                Err(e) => return Err(format!("{}: {e}", path.display())),
+            }
+        }
     }
 }
 
-impl Drop for OwnedPath {
+impl Drop for Folder {
     fn drop(&mut self) {
-        let _ = std::fs::remove_file(&self.0);
+        if let Err(e) = std::fs::remove_dir(&self.0)
+            && e.kind() != std::io::ErrorKind::NotFound
+        {
+            eprintln!(
+                "warning: gemclean could not remove its temporary folder {}: {e}",
+                self.0.display()
+            );
+        }
     }
 }
 
-/// Make a file that did not exist: the path of [`temp_path`], with a number
-/// when that one is taken. The process id alone does not tell two jobs apart
-/// (two hosts or containers can share `-temp-dir`), and one job writing into
-/// another's file mixes their images, so the file system decides.
-fn claim(
-    temp_dir: Option<&Path>,
-    name: &str,
-    what: &str,
-    extension: &str,
-) -> Result<(PathBuf, File), String> {
-    let first = temp_path(temp_dir, name, what);
-    let stem = first.with_extension("");
-    for n in 0u32.. {
-        let mut path = stem.clone().into_os_string();
-        if n > 0 {
-            path.push(format!("-{n}"));
-        }
-        path.push(format!(".{extension}"));
-        let path = PathBuf::from(path);
-        let made = std::fs::OpenOptions::new()
-            .read(true)
-            .write(true)
-            .create_new(true)
-            .open(&path);
-        match made {
-            Ok(file) => return Ok((path, file)),
-            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
-            Err(e) => return Err(format!("{}: {e}", path.display())),
-        }
+/// The folders of one job's temporary files (issue #735): one in each
+/// directory it keeps such files in, made when first needed. The files keep
+/// their names inside it, so jobs with the same names share none.
+#[derive(Default)]
+pub struct Scratch(Mutex<Vec<(PathBuf, Arc<Folder>)>>);
+
+impl Scratch {
+    /// `path` moved into this job's folder beside it, and that folder, which
+    /// stays while the file's owner holds it.
+    pub fn place(&self, path: &Path) -> Result<(PathBuf, Arc<Folder>), String> {
+        let parent = path.parent().unwrap_or(Path::new(""));
+        let name = path
+            .file_name()
+            .ok_or_else(|| format!("{}: not a file name", path.display()))?;
+        let mut folders = self.0.lock().expect("no panic while making a folder");
+        let folder = match folders.iter().find(|f| f.0 == parent) {
+            Some((_, folder)) => Arc::clone(folder),
+            None => {
+                let folder = Arc::new(Folder::claim(parent)?);
+                folders.push((parent.to_path_buf(), Arc::clone(&folder)));
+                folder
+            }
+        };
+        Ok((folder.0.join(name), folder))
     }
-    Err(format!("{}: every name is taken", first.display()))
 }
 
 /// The path of a temporary file `<dir>/<stem of name>-<what>-<pid>.tmp`:
-/// `dir` is `-temp-dir`, else the directory of `-name`.
+/// `dir` is `-temp-dir`, else the directory of `-name`. A run's own files go
+/// in its folder there ([`Scratch::place`]).
 pub fn temp_path(temp_dir: Option<&Path>, name: &str, what: &str) -> PathBuf {
     let name = Path::new(name);
     let stem = name
@@ -511,6 +514,37 @@ pub fn temp_path(temp_dir: Option<&Path>, name: &str, what: &str) -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Two jobs with the same names in one directory (this process stands for
+    /// both, so even the process id is the same) share no file, and each
+    /// removes only its own (issue #735).
+    #[test]
+    fn two_jobs_have_their_own_folders() {
+        let dir = std::env::temp_dir().join(format!("snel-scratch-own-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let wanted = dir.join("img-dirty-0.spill");
+        let (a, b) = (Scratch::default(), Scratch::default());
+        let first = TempFile::create_in(&a, &wanted).unwrap();
+        let other = TempFile::create_in(&a, &dir.join("img-read.tmp")).unwrap();
+        let second = TempFile::create_in(&b, &wanted).unwrap();
+        assert_eq!(first.path().file_name(), wanted.file_name());
+        assert_eq!(first.path().parent(), other.path().parent());
+        assert_eq!(first.path().parent().unwrap().parent(), Some(dir.as_path()));
+        assert_ne!(first.path(), second.path());
+        second.append_f32(&[1.0, 2.0]).unwrap();
+        let gone = first.path().parent().unwrap().to_path_buf();
+        // The folder goes with the last of its files, whatever goes first.
+        drop(a);
+        drop(first);
+        assert!(gone.is_dir());
+        drop(other);
+        assert!(!gone.exists());
+        assert_eq!(second.read_f32(0, 2).unwrap(), [1.0, 2.0]);
+        drop(second);
+        drop(b);
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0);
+        std::fs::remove_dir(&dir).unwrap();
+    }
 
     #[test]
     fn values_come_back_bit_for_bit_and_the_file_goes() {
