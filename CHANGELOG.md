@@ -114,6 +114,13 @@ the release notes are the section of this file for that version.
   automatic mask they have their own limit. On 100 simulated masked snapshots it flagged 24 of 25 bad images and gave
   11 false alarms; 10 % flagged 21 and gave 4. Silence does not mean the fluxes are right. Images, models and exit
   status are unchanged, and the warning does not cure the error.
+- **`snel apply` on its own no longer applies the tables of an older calibrate configuration without a word** (#705). It is
+  refused when the `calibrate` section, the calibrator fields or the contents of an input file of calibrate changed since
+  calibrate ran, until calibrate runs again. The same holds for `snel run` with apply but not calibrate in `run.stages`.
+  Any other edit since an earlier stage ran is one warning that names the settings and the stage to run again, also for
+  image, selfcal and line. It can name a setting that makes no difference there. A stage finished by an earlier version
+  has no record of its settings and gives the warning only. `state.json` now keeps the settings of each stage (`config`)
+  and its calibrator fields (`calibrators`).
 - `gemclean -repeat-lost-cycles` reduces that error (#678). On simulated snapshots the brightest source came back to
   within 2.2 % of the truth in all 24 masked images that the warning found. Without a mask 26 of 31 did, and five
   stayed up to 5.9 % low; a fainter source can stay further off. A major cycle that loses more than that limit is

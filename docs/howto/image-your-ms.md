@@ -96,6 +96,14 @@ recorded by SHA-256 in `state.json` (by size and modification time above
 v0.7.0 has no record; it takes the files as they are when the run resumes
 (the flag stage compares its recorded strategy digest first).
 
+A stage run without the earlier ones, such as `snel image` on its own, starts
+from what they left in the MS. If you edited a setting or an input file since an
+earlier stage ran, snelkat warns that this stage may be out of date and names
+the edit. The warning can be about a setting that makes no difference there.
+`snel apply` refuses instead when you edited the `calibrate` section, the
+calibrator fields or an input file of calibrate, because it would apply the old
+solutions: run `snel calibrate --force` first.
+
 Each stage also records the code that made it (snelkat version, `git
 describe` of a checkout, the extension's SHA-256). Resuming with other code
 prints a warning and keeps the stage unless a release between the two
