@@ -9,6 +9,7 @@ deleted. See README.md, "The second run".
 """
 
 import argparse
+import hashlib
 import json
 import math
 import re
@@ -27,6 +28,8 @@ GAINS = {"reference": "0.3", "reference-2": "0.15", "reference-3": "0.075"}
 OFF = {arm: plan.ARMS[arm] for arm in plan.OFF}
 MIN_TOTAL, MIN_BAND, MIN_OVER = 12, 4, 3
 GROWTH = 30  # GiB
+BUILD = "3ad97fdc568539d7c44698ad51437066ea6a43b8"
+LABEL = "post hoc"  # amendment 5 was written after the first run was read
 KINDS = ("dirty", "psf", "model", "residual", "image")
 
 
@@ -63,10 +66,14 @@ def load(new):
     return rows
 
 
-def plane(directory, kind="image"):
+def stored(directory, kind):
     from astropy.io import fits
 
-    return fits.getdata(directory / f"image-{kind}.fits", memmap=False).squeeze()
+    return fits.getdata(directory / f"image-{kind}.fits", memmap=False)
+
+
+def plane(directory):
+    return stored(directory, "image").squeeze()
 
 
 def brightest(restored, sigma):
@@ -102,6 +109,11 @@ def no_worse(on, off, peaks, sigma):
     return abs(on[k]) <= allowed
 
 
+def same_bytes(a, b):
+    """Not `array_equal`, which passes +0.0 against -0.0 and any two NaNs."""
+    return a.shape == b.shape and a.dtype == b.dtype and a.tobytes() == b.tobytes()
+
+
 def judge_pair(off, on, off_errors, on_errors, identical, peaks, sigma):
     """The reasons why a pair fails. An empty list is a pass."""
     reasons = []
@@ -112,6 +124,12 @@ def judge_pair(off, on, off_errors, on_errors, identical, peaks, sigma):
         if not identical:
             reasons.append("off within its limit, but on differs")
         return reasons
+    return reasons + every_pair(off_errors, on_errors, peaks, sigma)
+
+
+def every_pair(off_errors, on_errors, peaks, sigma):
+    """The two flux conditions. Before amendment 5 every pair had to meet them."""
+    reasons = []
     if not flux_ok(on_errors, peaks, sigma):
         reasons.append("flux")
     if not no_worse(on_errors, off_errors, peaks, sigma):
@@ -201,33 +219,35 @@ def eligible(new, chosen):
     return kept, dropped
 
 
-def first_run(root, new, kept):
-    """How wrong the first run's images are. Read, and not part of any rule."""
+def first_run(root, new, kept, dropped):
+    """How wrong the first run's off images are. Read, and not part of any rule."""
     result = []
     for line in (root / "runs.jsonl").read_text().splitlines():
         row = json.loads(line)
-        key = row["band"], row["cut"]
-        if row["arm"] == "selfcal" or key not in kept or not good(row):
+        if row["arm"] not in OFF:
             continue
-        ref = kept[key]
-        old = plane(root / key[0] / "b" / key[1] / row["arm"])
-        errs = errors(old, plane(new / key[0] / key[1] / ref["arm"]), ref["five"])
-        result.append(
-            {
-                "image": "/".join((*key, row["arm"])),
-                "over": row["major_cycles_over_lost_share"],
-                "worst_lost_share": row["worst_lost_share"],
-                "stop": row["stop"],
-                "errors": errs,
-                "flux_ok": flux_ok(errs, ref["peaks"], ref["sigma"]),
-            }
-        )
+        key = row["band"], row["cut"]
+        require(good(row), f"{key}: the first run's {row['arm']} image failed")
+        entry = {
+            "image": "/".join((*key, row["arm"])),
+            "over": row["major_cycles_over_lost_share"],
+            "worst_lost_share": row["worst_lost_share"],
+            "stop": row["stop"],
+        }
+        if key in kept:
+            ref = kept[key]
+            old = plane(root / key[0] / "b" / key[1] / row["arm"])
+            truth = plane(new / key[0] / key[1] / ref["arm"])
+            errs = errors(old, truth, ref["five"])
+            entry["errors"] = errs
+            entry["flux_ok"] = flux_ok(errs, ref["peaks"], ref["sigma"])
+        else:
+            entry["no_reference"] = dropped["/".join(key)]
+        result.append(entry)
     return result
 
 
 def score(new, kept):
-    import numpy as np
-
     rows, result = load(new), []
     for (band, cut), ref in kept.items():
         directory = new / band / cut
@@ -239,14 +259,14 @@ def score(new, kept):
                 for name in (arm, arm + "-on")
             ]
             identical = all(
-                np.array_equal(
-                    plane(directory / arm, kind),
-                    plane(directory / (arm + "-on"), kind),
-                    equal_nan=True,
+                same_bytes(
+                    stored(directory / arm, kind),
+                    stored(directory / (arm + "-on"), kind),
                 )
                 for kind in KINDS
             )
-            failed = judge_pair(off, on, *errs, identical, ref["peaks"], ref["sigma"])
+            limits = ref["peaks"], ref["sigma"]
+            failed = judge_pair(off, on, *errs, identical, *limits)
             result.append(
                 {
                     "pair": f"{band}/{cut}/{arm}",
@@ -261,6 +281,7 @@ def score(new, kept):
                     "on_errors": errs[1],
                     "wall_s": [off["wall_s"], on["wall_s"]],
                     "failed": failed,
+                    "failed_old_rule": every_pair(*errs, *limits),
                 }
             )
     return result
@@ -278,12 +299,15 @@ def verdict(result):
         b = "not tested"
     else:
         b = "fail" if any(pair["failed"] for pair in result) else "pass"
+    old = {p["pair"]: p["failed_old_rule"] for p in result if p["failed_old_rule"]}
     return {
+        "rule": LABEL,
         "B": b,
         "C": "pass" if on <= 1.1 * off else "fail",
         "wall_ratio": on / off,
         "off_images_over_limit": over,
         "failed": {p["pair"]: p["failed"] for p in result if p["failed"]},
+        "failed_old_rule": old,
     }
 
 
@@ -291,18 +315,38 @@ def table(answer):
     def cells(errs):
         return " ".join("nan" if e is None else f"{100 * e:+.1f}" for e in errs)
 
-    lines = ["first run: image, cycles over, worst share, five errors in %"]
+    lines = [f"{LABEL}: first run, image, cycles over, worst share, five errors in %"]
     for r in answer["first_run"]:
         worst = r["worst_lost_share"]
         worst = f"{worst:.2f}" if isinstance(worst, float) else worst
-        lines.append(f"{r['image']} {r['over']} {worst} | {cells(r['errors'])}")
-    lines.append("pairs: over off/on, taken back, five errors in % off | on, failed")
+        errs = cells(r["errors"]) if "errors" in r else f"none: {r['no_reference']}"
+        lines.append(f"{r['image']} {r['over']} {worst} | {errs}")
+    lines.append(
+        f"{LABEL}: pairs, over off/on, taken back, five errors in % off | on, "
+        "failed | failed by the rule before amendment 5"
+    )
     for p in answer.get("pairs", []):
         lines.append(
             f"{p['pair']} {p['off_over']}/{p['on_over']} {p['taken_back']} | "
-            f"{cells(p['off_errors'])} | {cells(p['on_errors'])} | {p['failed']}"
+            f"{cells(p['off_errors'])} | {cells(p['on_errors'])} | "
+            f"{p['failed']} | {p['failed_old_rule']}"
         )
     return "\n".join(lines)
+
+
+def check_build(root):
+    """The running Python is the first run's venv, with the wheel of the pinned commit."""
+    venv = root / "venv-RL"
+    receipt = read(venv / "BUILD")
+    require(Path(sys.prefix).samefile(venv), f"run this with {venv}/bin/python")
+    require(
+        receipt["commit"] == read(root / "commits.json")["build"] == BUILD,
+        f"not a build of {BUILD}",
+    )
+    found = list(venv.glob("lib/python3.*/site-packages/snel/_core*.so"))
+    require(len(found) == 1, f"{len(found)} snel extensions in {venv}")
+    digest = hashlib.sha256(found[0].read_bytes()).hexdigest()
+    require(digest == receipt["so_sha256"], f"{found[0]} is not the one of BUILD")
 
 
 def main():
@@ -328,10 +372,7 @@ def main():
         and root.resolve() == root,
         f"unsafe root {root}",
     )
-    build = read(root / "commits.json")["build"]
-    require(
-        read(root / "venv-RL/BUILD")["commit"] == build, "not the first run's wheel"
-    )
+    check_build(root)
     plan.check_quota(plan.quota_text(), GROWTH)
     run(root)
 
@@ -355,19 +396,21 @@ def run(root):
             }
             for (band, cut), ref in kept.items()
         },
-        "first_run": first_run(root, new, kept),
+        "first_run": first_run(root, new, kept, dropped),
     }
     if enough:
         pairs(root, new, kept, floors)
         answer["pairs"] = score(new, kept)
         answer.update(verdict(answer["pairs"]))
     else:
-        answer.update(B="not tested", C="not run")
+        answer.update(rule=LABEL, B="not tested", C="not run")
     save(new / "b5.json", answer)
     text = table(answer)
     (new / "b5.txt").write_text(text + "\n")
     print(text)
-    print({k: answer.get(k) for k in ("kept", "dropped", "B", "C", "wall_ratio")})
+    print(
+        {k: answer.get(k) for k in ("kept", "dropped", "rule", "B", "C", "wall_ratio")}
+    )
 
 
 if __name__ == "__main__":

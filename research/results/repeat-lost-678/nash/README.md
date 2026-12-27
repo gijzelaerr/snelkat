@@ -171,7 +171,8 @@ python3 ~/Github/rang/tools/heavy_lock.py run --slots 16 --mem 16 -- \
     nice -n 19 ionice -c3 "$R/venv-RL/bin/python" -I "$H/snapshots.py" --root "$R"
 ```
 
-It needs `R/{uhf,l}/cuts`, the images under `R/{uhf,l}/b`, `R/runs.jsonl`,
+It stops unless its Python is that venv's, both receipts name `3ad97fdc`, and the
+installed extension has the hash in `BUILD`. It needs `R/{uhf,l}/cuts`, the images under `R/{uhf,l}/b`, `R/runs.jsonl`,
 `R/commits.json` and `R/venv-RL`. It writes only to `R/b5`, which must not exist, and
 deletes nothing. Four images at once with four threads each, about 5 GB of memory in
 all, up to 25 GB of disk (it refuses unless 30 G fit under 9,500 G), 30 to 60 minutes.
@@ -183,12 +184,13 @@ all, up to 25 GB of disk (it refuses unless 30 G fit under 9,500 G), 30 to 60 mi
 
 `b5.json` has everything and `b5.txt` the table. Only these two need to come back;
 they hold numbers, and the pixel positions of sources are left out. `B` is `pass`,
-`fail` or `not tested`, and `C` compares the summed wall times. `chain.sh` does not
+`fail` or `not tested`, by the post hoc rule of amendment 5, and `failed_old_rule` has the
+pairs that the rule before it would have failed. `C` compares the summed wall times. `chain.sh` does not
 start this, and neither starts A.
 
 ## Checks
 
-Cloud container, 2026-12-27, the second run: 54 synthetic tests pass (10 of them for
+Cloud container, 2026-12-27, the second run: 57 synthetic tests pass (13 of them for
 `snapshots.py`). A rehearsal of the whole script on four simulated snapshots (two UHF,
 two L band, one thread per image, lower minimum counts, the imager at 20500d55) gave
 33 images, dropped one cut with too few sources, and scored 12 pairs: B `fail` on
