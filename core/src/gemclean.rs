@@ -1399,7 +1399,8 @@ pub(crate) enum Verdict {
     Keep,
     /// Take it back and clean again, no deeper than [`Repeats::level`].
     Repeat,
-    /// Take it back and end the run: it raises the misfit however shallow.
+    /// Take it back and end the run: no try lowered the misfit, or its loop
+    /// ran away.
     Stop,
 }
 
@@ -1869,24 +1870,30 @@ impl Cycle {
 
 impl Outcome {
     /// Why a run that takes cycles back ended as `Diverged`, and the index of
-    /// the cycle it could not make: that one did not lower the misfit, and no
-    /// shallower one followed. `None` for every other end.
+    /// the cycle it could not make: its minor loop ran away or it did not lower
+    /// the misfit, and no shallower one followed. `None` for every other end.
     pub fn stopped_repeating(&self) -> Option<(usize, String)> {
         if self.stop != StopReason::Diverged {
             return None;
         }
         let tried = &self.rejected.as_ref()?.cycles;
         let last = tried.last()?;
-        let why = if tried.iter().filter(|c| c.index == last.index).count() > 1 {
-            "repeating it shallower did not help"
-        } else if last.components <= 1 {
-            "it did not lower the misfit and cannot be made shallower"
+        // A loop that ran away is taken back whatever its misfit did.
+        let what = if last.stop == MinorStop::Diverged {
+            "its minor loop ran away"
         } else {
-            "it did not lower the misfit and no major cycle was left to repeat it"
+            "it did not lower the misfit"
         };
-        let model = if self.cycles.is_empty() {
-            "no major cycle lowered the misfit, so nothing was cleaned and the model holds no \
-             component of this run"
+        let why = if tried.iter().filter(|c| c.index == last.index).count() > 1 {
+            "repeating it shallower did not help".to_string()
+        } else if last.components <= 1 {
+            format!("{what} and it cannot be made shallower")
+        } else {
+            format!("{what} and no major cycle was left to repeat it")
+        };
+        // Not `cycles`: a cycle that found nothing to clean is kept too.
+        let model = if self.steps.is_empty() {
+            "nothing was cleaned, and the model holds no component of this run"
         } else {
             "the model is that of the last good cycle"
         };
@@ -4540,6 +4547,91 @@ mod tests {
                 check(&j.integrated, &[&j.model[0]]);
             }
         }
+    }
+
+    /// The same where a cycle without a component comes first: it is kept, but
+    /// it is no good cycle. `-abs-auto-mask` above the first peak ends phase 1
+    /// with no pick, and phase 2 cleans in the FITS mask (issue #678).
+    #[test]
+    fn a_kept_cycle_without_components_is_no_good_model() {
+        let (m, _, _, _) = strong_w_field(&[(14, 20, 1.0), (110, 30, 0.7)]);
+        let beam = Beam::from_double(128, &m.psf_image(256).unwrap(), 16).unwrap();
+        let small = m.psf_image(128).unwrap();
+        let cliff = Cliff { m: &m, most: 0.0 };
+        let masking = mask::Masking {
+            fits: Some(vec![true; 128 * 128]),
+            auto: Some(mask::AutoMask {
+                sigma: None,
+                absolute: Some(100.0),
+                nmiter: 12,
+                single: true,
+            }),
+            fits_after_auto: true,
+            ..Default::default()
+        };
+        let settings = Settings {
+            threshold: 2e-3,
+            max_major: 20,
+            cycle_stop: CycleStop::PeakFraction(0.5),
+            repeat_lost: true,
+            ..Settings::default()
+        };
+        let check = |o: &Outcome, model: &[f64]| {
+            assert_eq!(o.stop, StopReason::Diverged);
+            assert_eq!(o.cycles.len(), 1);
+            assert_eq!(o.cycles[0].components, 0);
+            assert!(model.iter().all(|&x| x == 0.0));
+            let (cycle, why) = o.stopped_repeating().unwrap();
+            assert_eq!(cycle, 1);
+            assert!(why.contains("nothing was cleaned"), "{why}");
+            assert!(!why.contains("good cycle"), "{why}");
+        };
+        let (o, _) = run_masked(&cliff, &beam, &settings, None, None, Some(&masking)).unwrap();
+        check(&o, &o.model);
+        let one = [(&cliff, &beam)];
+        let j = joined::run_joined_masked(&one, 1, &[1.0], 1.0, None, &settings, Some(&masking))
+            .unwrap();
+        check(&j.integrated, &j.model[0]);
+        let ms = multiscale::MultiscaleSettings {
+            scales: vec![0.0],
+            ..Default::default()
+        };
+        let one = [(&cliff, &beam, &small[..])];
+        let j = multiscale::run_multiscale_masked(
+            &one,
+            &[1.0],
+            None,
+            &settings,
+            &ms,
+            1.0,
+            Some(&masking),
+        )
+        .unwrap()
+        .joined;
+        check(&j.integrated, &j.model[0]);
+
+        // One try left: the text follows what the cycle did.
+        let mut o = o;
+        let tries = &mut o.rejected.as_mut().unwrap().cycles;
+        tries.truncate(1);
+        tries[0].components = 9;
+        assert!(tries[0].q_after > tries[0].q_before);
+        let (_, why) = o.stopped_repeating().unwrap();
+        assert!(
+            why.starts_with("it did not lower the misfit and no"),
+            "{why}"
+        );
+        let last = &mut o.rejected.as_mut().unwrap().cycles[0];
+        (last.stop, last.q_after) = (MinorStop::Diverged, 0.5 * last.q_before);
+        let (_, why) = o.stopped_repeating().unwrap();
+        assert!(why.starts_with("its minor loop ran away and no"), "{why}");
+        assert!(!why.contains("misfit"), "{why}");
+        o.rejected.as_mut().unwrap().cycles[0].components = 1;
+        let (_, why) = o.stopped_repeating().unwrap();
+        assert!(
+            why.starts_with("its minor loop ran away and it cannot"),
+            "{why}"
+        );
     }
 
     /// The loops `repeat_lost` works in.

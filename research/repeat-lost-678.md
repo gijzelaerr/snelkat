@@ -185,12 +185,17 @@ A cycle that is taken back counts for `-nmiter`. One that lowered the misfit is
 taken back only while at least 8 cycles are left (section 1), and is kept with
 the warning when fewer are. One that raised the misfit is never kept, so it is
 repeated while any cycle is left, and as the last one it ends the run with the
-model before it. The warning then says whether it was repeated at all.
+model before it. A cycle whose minor loop ran away counts as one that raised the
+misfit, also when its misfit fell. The warning says which of the two it was,
+and whether it was repeated at all.
 
-If no cycle lowers the misfit, the first included, none is kept and the model
-is empty: every try made the fit worse, so there is nothing right to give. With
-`-nmiter 9` that is nine tries, and the shallowest can still hold more than one
-component. The run ends as `Diverged`, never as `Threshold` or `MajorCycles`, and
+If no cycle that cleaned anything is good, the first included, the run adds no
+component: every try made the fit worse or ran away, so there is nothing right to
+give. The model is then empty, or the `-start-model` that was given. With `-nmiter 9`
+that is up to nine tries: a try of one component ends them sooner, and otherwise the
+shallowest can still hold more than one. A cycle that found nothing to clean
+may be kept before it, for example when `-abs-auto-mask` is above the first
+peak. The run ends as `Diverged`, never as `Threshold` or `MajorCycles`, and
 the warning says that nothing was cleaned. The exit status is 0, as for every
 diverged run (#681). No simulated snapshot did this; a unit test forces it.
 

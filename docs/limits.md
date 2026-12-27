@@ -59,8 +59,9 @@ default is 20). Without a mask they can also cost depth: of 22 snapshots that
 ended on `-nmiter` 20, five had a higher residual rms than without the option,
 up to 2.37 times, although their bright sources were closer to the truth.
 gemclean warns when a run ends there. A larger `-nmiter` can help but did not
-always: with 40, two of the three worst stayed 1.6 and 1.8 times above. If no cycle lowers
-the misfit, the model is empty and the run ends as `Diverged`, with a warning.
+always: with 40, two of the three worst stayed 1.6 and 1.8 times above. If no
+cycle that cleans anything is good, the run adds no component: the model is
+empty, or the `-start-model` given. It then ends as `Diverged`, with a warning.
 
 ## Scope
 

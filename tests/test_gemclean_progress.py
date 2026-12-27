@@ -542,11 +542,21 @@ def test_a_cycle_is_taken_back_with_8_left_and_kept_with_7(tmp_path):
     assert not eight["cycles"][1]["over_lost_share"]
 
 
-def test_a_last_cycle_that_raises_the_misfit_says_it_was_not_repeated(tmp_path):
+@pytest.mark.parametrize(
+    "options, what",
+    [
+        ("", "it did not lower the misfit"),
+        (
+            "-multiscale -multiscale-scales 0 -multiscale-gain 1 -gain 1.9 -mgain 0.99",
+            "its minor loop ran away",
+        ),
+    ],
+)
+def test_a_last_bad_cycle_says_it_was_not_repeated(tmp_path, options, what):
     ms = g8.tiny_ms(tmp_path / "tiny.ms")
     _offset_sky(ms, 240)
     argv = [g8.script(), "-name", tmp_path / "img", *WIDE, "-scale", "240asec"]
-    done = g8.run([*argv, "-nmiter", 9, "-repeat-lost-cycles", ms])
+    done = g8.run([*argv, "-nmiter", 9, "-repeat-lost-cycles", *options.split(), ms])
     assert done.returncode == 0, done.stderr
     run = json.loads((tmp_path / "img-report.json").read_text(encoding="utf-8"))["run"]
     last = len(run["cycles"])
@@ -554,7 +564,7 @@ def test_a_last_cycle_that_raises_the_misfit_says_it_was_not_repeated(tmp_path):
     assert [c["index"] for c in run["rejected"]["cycles"]].count(last) == 1
     (line,) = (s for s in done.stderr.splitlines() if "Diverged" in s)
     assert line == (
-        f"warning: gemclean Diverged in report cycle {last}: it did not lower the misfit "
+        f"warning: gemclean Diverged in report cycle {last}: {what} "
         "and no major cycle was left to repeat it; the model is that of the last good "
         "cycle (#678)"
     )
