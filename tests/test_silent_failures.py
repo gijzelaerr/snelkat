@@ -2,6 +2,7 @@
 """Reproducers for research/results/silent-failures."""
 
 import json
+import shutil
 from contextlib import nullcontext
 from hashlib import sha256
 from unittest.mock import Mock
@@ -116,6 +117,36 @@ def test_weights_needs_every_run_of_the_protocol(tmp_path, lost, failed):
     assert verdict["passed"] is (not failed) and verdict["exit"] == bool(failed)
     summary = json.loads((tmp_path / "precondition.json").read_text(encoding="utf-8"))
     assert summary["summary"]["missing_runs"] == ([lost] if lost else [])
+
+
+def test_weights_refuses_a_repeat_without_its_first_run(tmp_path, monkeypatch):
+    """All 21 runs and a repeat of a run that is not there."""
+    oracle = _weight_runs(tmp_path)
+    record = json.loads((oracle / "clean-full--repeat.json").read_text("utf-8"))
+    record["name"] = "stale--repeat"
+    (oracle / "stale--repeat.json").write_text(json.dumps(record), encoding="utf-8")
+    shutil.copy(oracle / "clean-full--repeat.npz", oracle / "stale--repeat.npz")
+    verdict = core_compare.run("weights", [str(tmp_path), "--oracle-only"])
+    assert verdict["exit"] == 1 and not verdict["passed"], verdict
+    assert verdict["counts"]["repeat_pattern_pass"] is False
+    summary = json.loads((tmp_path / "precondition.json").read_text(encoding="utf-8"))
+    assert summary["summary"]["unmatched_repeats"] == ["stale--repeat"]
+
+    # The full comparison refuses it too, with every job itself passing.
+    def job(run, tolerance):
+        names = ("stokes_i_exact", "stokes_weight_exact", "weights_pass", "sums_pass")
+        return {
+            **dict.fromkeys((*names, "weights_identical", "pass"), True),
+            "mode": core_compare._run_mode(run),
+            "weights_max_relative_difference": 0.0,
+            "sums": {"WSCVWSUM": {"relative_difference": 0.0}},
+        }
+
+    monkeypatch.setattr(core_compare, "weights_core_job", job)
+    argv = [str(tmp_path), "--tolerance", "1e-6"]
+    assert core_compare.run("weights", argv)["exit"] == 1
+    (oracle / "stale--repeat.json").unlink()
+    assert core_compare.run("weights", argv)["exit"] == 0
 
 
 def test_weights_compare_without_runs_fails(tmp_path):

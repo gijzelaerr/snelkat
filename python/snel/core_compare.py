@@ -1065,11 +1065,13 @@ def weights_oracle_only(runs):
                 "pass": image <= W_IMAGE_TOLERANCE_JY and header <= W_HEADER_RELATIVE,
             }
     repeat_spread = 0.0
+    unmatched = []
     for name, run in runs.items():
         if not name.endswith("--repeat"):
             continue
         first = runs.get(name[: -len("--repeat")])
-        if first is None:  # reported in `missing_runs`
+        if first is None:  # nothing to compare it with
+            unmatched.append(name)
             continue
         pattern, spread = relative_spread(
             run["arrays"]["IMAGING_WEIGHT_SPECTRUM"],
@@ -1102,6 +1104,7 @@ def weights_oracle_only(runs):
     missing = [name for name in jobs + repeats + extra if name not in runs]
     report["summary"] = {
         "missing_runs": missing,
+        "unmatched_repeats": unmatched,
         "worst_image_difference_jy": worst_image,
         "worst_header_relative_difference": worst_header,
         "wsclean_repeat_relative_spread": repeat_spread,
@@ -1110,7 +1113,8 @@ def weights_oracle_only(runs):
         and all(v["pass"] for v in report["archive"].values()),
         "structure_pass": not missing
         and all(v["pass"] for v in report["structure"].values()),
-        "repeat_pattern_pass": all(name in report["repeat"] for name in repeats)
+        "repeat_pattern_pass": not unmatched
+        and all(name in report["repeat"] for name in repeats)
         and all(v["pattern_identical"] for v in report["repeat"].values()),
     }
     return report
@@ -1259,7 +1263,8 @@ def _weights(argv):
     briggs = [j for j in report["jobs"].values() if j["mode"] == "briggs"]
     extra = [j for j in report["jobs"].values() if j["mode"] != "briggs"]
     # Every criterion is over the protocol's full set of runs.
-    complete = not report["precondition"]["summary"]["missing_runs"]
+    summary = report["precondition"]["summary"]
+    complete = not summary["missing_runs"] and not summary["unmatched_repeats"]
     report["criteria"] = {
         "1_reproduction": report["precondition"]["summary"]["archive_pass"],
         "2_briggs_weights": all(j["weights_pass"] for j in briggs)
