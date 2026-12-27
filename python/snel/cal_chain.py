@@ -368,7 +368,7 @@ def _solve_pol(ms, term, field_id, tables, common):
             intervals=len(ld.keys),
             flagged_fraction=float((~sol.ok).mean()),
         )
-        for key in ("branch_jumps", "branch_moved", "branch_check"):
+        for key in ("branch_jumps", "branch_moved"):
             if key in sol.settings:
                 record[key] = sol.settings[key]
         return table, record

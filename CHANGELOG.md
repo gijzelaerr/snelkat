@@ -229,10 +229,9 @@ the release notes are the section of this file for that version.
 
 ### Warnings (no result changes)
 
-- Two reports on the cross-hand solves (#608), `snel.cal_polcheck`. KCROSS warns when its delay and the sign-free delay of the
-  squared spectrum differ by 0.5 ns or more (`delay_check`). Xf on 3C 286 or 3C 138 compares each scan with the published
-  polarisation angle and one fitted rotation measure, and warns when all or part of the band is on the wrong half turn
-  (`branch_check`). No solution, table or hash changes. Tested on simulations; not yet against a known answer on real data.
+- KCROSS warns when its delay and the sign-free delay of the squared spectrum differ by 0.5 ns or more (#608,
+  `snel.cal_polcheck`; `delay_check` in the record). No solution, table or hash changes. Tested on simulations; not yet on
+  real data with a known answer.
 
 ### Options (unmeasured at full size)
 

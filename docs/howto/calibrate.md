@@ -398,33 +398,22 @@ The models give the polarised fraction, so Q and U in Jy scale with Stokes I.
 epoch (2017.0) and does not follow the date of the data, so do not take an
 absolute flux scale from it. 3C 286 is stable.
 
-## A calibrator whose U changes sign in the band
+## A KCROSS delay on a side peak
 
-The cross-hand solves assume that the calibrator's polarisation angle is the
-model's. At UHF, and at the bottom of L band, it is not: the angle turns with
-frequency and the ionosphere adds Faraday rotation. Where the calibrator's U in
-the feed frame then has the opposite sign from the model's, two things go wrong
-without any jump that has to look odd. snelkat reports both and changes no
-solution (issue #608).
+Where a calibrator's cross-hand signal changes sign within the band, its parts
+cancel at the true delay and KCROSS can land about a nanosecond away. This is
+seen at UHF. The likely reason is the calibrator's polarisation angle, which
+turns with frequency, with Faraday rotation on top. snelkat also finds the
+delay of the squared spectrum, which has no sign, and warns when the two differ
+by 0.5 ns or more (`snel.cal_polcheck.KcrossDelayDoubt`, issue #608). Both are
+under `delay_check` in the KCROSS record. The solution is not changed. If no
+delay stands out of the noise the warning can appear too.
 
-- **The KCROSS delay sits on a side peak** (`snel.cal_polcheck.KcrossDelayDoubt`).
-  Parts of the band with opposite signs cancel at the true delay. snelkat also
-  finds the delay of the squared spectrum, which has no sign, and warns when the
-  two differ by 0.5 ns or more. Both are under `delay_check` in the KCROSS
-  record. If no delay stands out of the noise the warning can appear too.
-- **Xf is on the wrong half turn** (`snel.cal_polcheck.XfBranchDoubt`). For
-  3C 286 and 3C 138, found by position and solved with a point model, snelkat
-  compares each scan with the published polarisation angle turned by one fitted
-  rotation measure. The record's `branch_check` holds a verdict per scan:
-  `passed`, `mixed` (with the channels, `wrong_mhz`), `wrong_branch`,
-  `undecided` or `model_failure`. Where it says wrong, the solution flips the
-  sign of U and V on a target.
-
-`undecided` is common: a scan with the calibrator near the feed axis, or one
-that both signs fit, can't be judged. The delay check can't see a band that is
-reversed as a whole. Neither check has been tested against a known answer on
-real data; they are tested on simulations. The fitted rotation measure is what
-makes the scan fit, not a measurement of the ionosphere.
+The check runs on each solution interval. With `combine: scan` that is the sum
+of the scans, so a single scan that turns can go unseen. `passed` says nothing
+about the sign of U and V: a band that is reversed as a whole has the right
+delay. The check is tested on simulations, not yet on real data with a known
+answer.
 
 ## A polarisation calibrator with an unknown model
 

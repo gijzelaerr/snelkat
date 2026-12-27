@@ -282,11 +282,10 @@ learned stage that you can turn on:
   `branch_jumps`; `branch: continuous` on the Xf term joins the branches and is
   off by default. The cause is open.
 - **Calibrator angle in the cross-hand solves (issue #608).** Where the
-  calibrator's feed-frame U has the opposite sign from the model's, the KCROSS
-  delay can sit on a side peak and Xf on the wrong half turn, a whole band
-  included. snelkat warns (`delay_check`, `branch_check`) and corrects nothing.
-  The checks are tested on simulations only, and the angle check knows only
-  3C 286 and 3C 138 from 570 MHz (3C 138 to 1.95 GHz).
+  calibrator's feed-frame U has the opposite sign from the model's in
+  part of the band, the KCROSS delay can sit on a side peak; there, or over the
+  whole band, Xf can be on the wrong half turn. snelkat warns of such a delay (`delay_check`, tested on simulations
+  only) and corrects nothing. It does not detect the wrong half turn.
 - **Overwritten weights (issue #540).** snelkat keeps the MS's own weights as
   `snel_original` before it changes them. Weights that rang-core 0.6.0 or
   another tool overwrote are not rebuilt from SIGMA_SPECTRUM.
