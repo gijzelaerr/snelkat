@@ -340,6 +340,7 @@ def _solve_pol(ms, term, field_id, tables, common):
             delay_ns=[float(v) for v in sol.delay_ns],
             err_ns=[float(v) for v in sol.err_ns],
             estimator=sol.settings["estimator"],
+            delay_check=sol.settings["delay_check"],
             **chosen,
         )
         return table, record
@@ -367,7 +368,7 @@ def _solve_pol(ms, term, field_id, tables, common):
             intervals=len(ld.keys),
             flagged_fraction=float((~sol.ok).mean()),
         )
-        for key in ("branch_jumps", "branch_moved"):
+        for key in ("branch_jumps", "branch_moved", "branch_check"):
             if key in sol.settings:
                 record[key] = sol.settings[key]
         return table, record

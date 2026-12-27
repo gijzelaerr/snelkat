@@ -227,6 +227,13 @@ the release notes are the section of this file for that version.
   it with nothing written. A step that stops in the middle of a column still leaves the rest of it as it was; see the limits
   page (#646).
 
+### Warnings (no result changes)
+
+- Two reports on the cross-hand solves (#608), `snel.cal_polcheck`. KCROSS warns when its delay and the sign-free delay of the
+  squared spectrum differ by 0.5 ns or more (`delay_check`). Xf on 3C 286 or 3C 138 compares each scan with the published
+  polarisation angle and one fitted rotation measure, and warns when all or part of the band is on the wrong half turn
+  (`branch_check`). No solution, table or hash changes. Tested on simulations; not yet against a known answer on real data.
+
 ### Options (unmeasured at full size)
 
 - Self-calibration Sd terms take `solver_step: least_squares` (issue #534), as Sp terms already do; off by default. The

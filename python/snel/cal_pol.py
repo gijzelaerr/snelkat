@@ -60,12 +60,20 @@ the least-squares answer is the same, see the note).
 """
 
 import warnings
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import numpy as np
 
-from . import cal_apply, cal_gain, cal_select, core_ms, core_profile, core_writeback
+from . import (
+    cal_apply,
+    cal_gain,
+    cal_polcheck,
+    cal_select,
+    core_ms,
+    core_profile,
+    core_writeback,
+)
 from .formats import caltable
 
 FRAMES = ("casa", "rang")
@@ -1261,7 +1269,9 @@ def kcross(
     in time within each interval, after P and the pre-apply per row.
     `skip_channels` (issue #92, `skip_filled_b`; bool per channel, or None):
     channels left out of the fit, as if flagged; None leaves the solve as
-    it was."""
+    it was. `sol.settings["delay_check"]` and the warning `KcrossDelayDoubt`
+    (issue #608, `snel.cal_polcheck.delay_check`) report a delay that the
+    squared spectrum does not support; the delay is not changed."""
     if estimator not in KCROSS_ESTIMATORS:
         raise ValueError(f"estimator must be one of {KCROSS_ESTIMATORS}")
     ld, parts = _chunked(
@@ -1287,6 +1297,12 @@ def kcross(
         )
         del got
         ld = fld.loaded({"row_w": row_w})
+    # Issue #608: a report on CASA's peak; no solution depends on it.
+    checks = cal_polcheck.delay_check(sol.spectrum, ld.freq, sol.delay_ns, sol.ok)
+    sol.settings["delay_check"] = checks
+    message = cal_polcheck.delay_message(checks, field_id)
+    if message:
+        warnings.warn(message, cal_polcheck.KcrossDelayDoubt, stacklevel=2)
     if estimator == "refined":
         sol.settings["fft_delay_ns"] = sol.delay_ns.tolist()
         sol.delay_ns = np.array(
@@ -1495,6 +1511,99 @@ def _place(out, chunk, values):
     out[chunk.t0 : chunk.t1, chunk.chans] = values
 
 
+class _BranchCheck:
+    """The inputs of `cal_polcheck.branch_check` gathered during an Xf solve
+    (issue #608): per scan of each interval, the mean of data over model of the
+    cross hands, from KCROSS's kernel on the arrays Xf just solved."""
+
+    @classmethod
+    def of(cls, src, model, column):
+        """The check of a field (`Loaded` or `_PolField`), or None where it
+        does not apply: not 3C 286 or 3C 138, no parallactic angles, or a model
+        that is not one point source."""
+        meta = getattr(src, "meta", None)
+        if meta is None:
+            meta, angles = src.cols, src.angles
+        elif src.table is not None:
+            angles = table_angles(
+                src.table, meta["TIME"], meta["ANTENNA1"], meta["ANTENNA2"]
+            )
+        else:
+            angles = None
+        if angles is None or len(src.freq) < 3:
+            return None
+        with core_ms.open_table(Path(src.ms) / "FIELD") as t:
+            ra, dec = np.reshape(t.getcol("PHASE_DIR", int(src.field_id), 1), -1)[:2]
+        source = cal_polcheck.calibrator_at(np.degrees(ra), np.degrees(dec))
+        if source is None:
+            return None
+        self = cls()
+        self.source, self.freq = source, np.asarray(src.freq, float)
+        scan = np.asarray(meta["SCAN_NUMBER"], np.int64)
+        both = np.stack([np.asarray(src.time_bin, np.int64), scan], axis=1)
+        self.units, unit = np.unique(both, axis=0, return_inverse=True)
+        unit = unit.ravel()
+        self.angles, self.sky = [], []
+        for k in range(len(self.units)):
+            rows = np.flatnonzero(unit == k)
+            _, at = np.unique(np.asarray(meta["TIME"])[rows], return_inverse=True)
+            turn = np.exp(2j * np.asarray(angles[0])[rows])
+            total = np.bincount(at, turn.real) + 1j * np.bincount(at, turn.imag)
+            self.angles.append(np.angle(total) / 2)
+            ends = [_model_row(src, model, column, rows[i], len(unit)) for i in (0, -1)]
+            same = np.allclose(ends[0], ends[1], rtol=1e-4, atol=0)
+            self.sky.append(cal_polcheck.sky_model(ends[0]) if same else None)
+        if not any(s is not None for s in self.sky):
+            return None
+        average = getattr(src, "average", None)
+        if average is not None:  # no averaged row holds two scans (`psi_groups`)
+            cross = average.inverse >= 0
+            rows = np.zeros(len(average), np.int64)
+            rows[average.inverse[cross]] = unit[cross]
+            unit = rows
+        self.unit = unit
+        self.spectrum = np.zeros((len(self.units), len(self.freq)), np.complex128)
+        return self
+
+    def add(self, ld, pos, chans):
+        """The arrays of field rows `pos` and channels `chans`."""
+        here, local = np.unique(self.unit[pos], return_inverse=True)
+        parts = replace(
+            ld, time_bin=local.ravel().astype(np.int64), keys=[(k,) for k in here]
+        )
+        if len(ld.freq) == 1:  # the kernel's delay needs two: the same one twice
+            twice = ("data", "model", "weights", "flag")
+            parts = replace(
+                parts,
+                freq=np.r_[ld.freq, ld.freq + 1.0],
+                **{n: np.repeat(getattr(ld, n), 2, axis=1) for n in twice},
+            )
+        at = np.arange(len(self.freq))[chans]
+        spectrum = kcross_solve(parts).spectrum[:, : len(at)]
+        self.spectrum[np.ix_(here, at)] = spectrum
+
+    def verdicts(self, sol):
+        """`branch_check` per scan of each solved interval."""
+        out = []
+        for k, (t, scan) in enumerate(self.units):
+            if self.sky[k] is None or not sol.ok[t].any():
+                continue
+            got = cal_polcheck.branch_check(
+                self.source, self.spectrum[k], sol.x[t], sol.ok[t], self.freq,
+                self.angles[k], *self.sky[k],
+            )  # fmt: skip
+            out.append({"interval": int(t), "scan": int(scan), **got})
+        return out
+
+
+def _model_row(src, model, column, k, nrow):
+    """The sky model `(chan, 4)` of the field's row `k`, before P."""
+    if model is not None:
+        return np.asarray(cal_gain._model_rows(model, np.array([k]), nrow))[0]
+    with core_ms.open_table(src.ms) as t:
+        return np.asarray(t.getcol(column, int(src.rows[k]), 1))[0]
+
+
 def xf(
     ms, *, field_id, solint="inf", combine="scan", budget=None, average_time=False,
     branch="casa", **load_options,
@@ -1512,7 +1621,11 @@ def xf(
     `sol.settings["branch_jumps"]` when there are any: under `casa` those
     with SNR at least `BRANCH_MIN_SNR`, under `continuous` every moved
     channel, those below `BRANCH_MIN_SNR` marked (`low_snr`,
-    `low_snr_channels`; issue #598)."""
+    `low_snr_channels`; issue #598). On 3C 286 and 3C 138 the solution's sign is
+    compared per scan with the published polarisation angle (issue #608,
+    `snel.cal_polcheck.branch_check`): the verdicts are in
+    `sol.settings["branch_check"]`, `XfBranchDoubt` warns of a wrong one, and
+    the solution is left as solved."""
     if branch not in ("casa", "continuous"):
         raise ValueError(f"Xf branch {branch!r}: casa or continuous")
     ld, parts = _chunked(
@@ -1520,10 +1633,16 @@ def xf(
         field_id=field_id, solved="Xf", solint=solint, combine=combine,
         average_time=average_time, **load_options,
     )  # fmt: skip
+    model = load_options.get("model")
+    column = load_options.get("model_column", "MODEL_DATA")
     if parts is None:
         sol = xf_solve(ld)
+        check = _BranchCheck.of(ld, model, column)
+        if check is not None:
+            check.add(ld, slice(None), slice(None))
     else:
         fld, (chunks, get) = ld, parts
+        check = _BranchCheck.of(fld, model, column)
         shape = (len(fld.keys), len(fld.freq))
         x = np.empty(shape, np.complex128)
         ok = np.empty(shape, bool)
@@ -1536,6 +1655,8 @@ def xf(
             _place(ok, c, s.ok)
             _place(err, c, s.err)
             parts.append(s.settings)
+            if check is not None:
+                check.add(c_ld, c.pos, c.chans)
         sol = XfSolution(
             x=x, ok=ok, err=err, settings=_summed_settings(fld.settings, parts)
         )
@@ -1562,6 +1683,12 @@ def xf(
             XfBranchJump,
             stacklevel=2,
         )
+    if check is not None:  # issue #608: a report; the solution is as solved
+        checks = check.verdicts(sol)
+        sol.settings["branch_check"] = checks
+        message = cal_polcheck.branch_message(checks, field_id)
+        if message:
+            warnings.warn(message, cal_polcheck.XfBranchDoubt, stacklevel=2)
     ntime, nant = len(ld.keys), ld.nant
     nchan = len(ld.freq)
     values = np.broadcast_to(sol.x[:, None, :, None], (ntime, nant, nchan, 1))
