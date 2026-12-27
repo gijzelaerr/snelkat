@@ -124,6 +124,7 @@ python/snel/beam_holography.py,656,b-copyleft,EIDOS,GPL-3.0,"EIDOS 1.1.2 recon_p
 python/snel/beam_identifiability.py,1170,a,-,-,-,0,-,-
 python/snel/beams.py,279,a,-,-,-,0,-,-
 python/snel/blocked.py,275,a,-,-,-,0,-,-
+python/snel/cal_amplitude.py,215,a,-,-,-,0,-,-
 python/snel/cal_apply.py,395,c-src,CARACal,GPL-2.0,CARACal 8f7bb363 interpolation table,0,CARACal interpolation table; calwt opt-in (calwt-terms),-
 python/snel/cal_bandpass.py,338,c-src,CASA,LGPL-2.0-or-later,"StandardVisCal, Calibrater::genericGatherAndSolve",0,bandpass solve rules,-
 python/snel/cal_chain.py,825,c-src,CARACal,GPL-2.0,CARACal crosscal and polcal worker order,0,CARACal crosscal and polcal order,-
