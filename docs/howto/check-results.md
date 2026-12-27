@@ -6,8 +6,8 @@ already trust.
 ## What was run
 
 - `<run>/state.json`: per stage, its status, wall time, the SHA-256 of the
-  configuration sections it depends on, and the flag version saved before it
-  wrote.
+  configuration sections it depends on, those settings themselves (`config`),
+  and the flag version saved before it wrote.
 - `<run>/<stage>/summary.json`: what the stage did, with the hashes of the
   flags, solutions and images written and the tables and settings behind
   each written column; the image stage's holds the exact `gemclean` command.

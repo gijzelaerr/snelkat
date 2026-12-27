@@ -3796,6 +3796,100 @@ def _hashed_part(config, stage):
     return part
 
 
+# Settings in a stage's hash that the stage does not read (issue #705), as
+# (section, key): an edit of one leaves what the stage made as it is.
+_UNREAD = {
+    "flag": {("data", "weights"), ("data", "write_weights")},
+    "calibrate": {("data", "write_weights")},
+    "apply": {("data", "weights")},
+    "image": {("data", "write_weights")},
+    "selfcal": {
+        ("data", "write_weights"),
+        ("image", "column"),
+        ("image", "write_model"),
+        ("image", "primary_beam"),
+        ("image", "primary_beam_limit"),
+        ("image", "alpha_pb"),
+        ("image", "alpha_snr"),
+    },
+}
+
+
+def _names(value):
+    """Every string in a nested setting, the keys of maps included."""
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, dict):
+        for key, item in value.items():
+            yield from _names(key)
+            yield from _names(item)
+    elif isinstance(value, (list, tuple)):
+        for item in value:
+            yield from _names(item)
+
+
+def _roles_read(part):
+    """The field roles that the settings of `part` (`stage_part`) name."""
+    named = set(_names({k: v for k, v in part.items() if k != "fields"}))
+    if (
+        "calibrators" in named  # flag.strategy, flag.line_safe.galactic_hi
+        or part.get("flag", {}).get("calibrator_model", {}).get("mode") == "smooth"
+        or "flag.residual" in part
+    ):
+        named |= set(ROLES) - {"target"}
+    if "bpcal" in named and not part["fields"]["bpcal"]:
+        named.add("fcal")
+    return named & set(ROLES)
+
+
+def _edits(old, new, path=""):
+    """The settings that differ between two nested ones, as dotted names."""
+    if isinstance(old, dict) and isinstance(new, dict):
+        items = [
+            (f"{path}.{key}" if path else str(key), old.get(key), new.get(key))
+            for key in dict.fromkeys([*old, *new])
+        ]
+    elif (
+        isinstance(old, list)
+        and isinstance(new, list)
+        and len(old) == len(new)
+        and all(isinstance(v, dict) for v in [*old, *new])
+    ):
+        items = [(f"{path}[{i}]", a, b) for i, (a, b) in enumerate(zip(old, new))]
+    else:
+        return [] if old == new else [path]
+    return [name for key, a, b in items for name in _edits(a, b, key)]
+
+
+def stage_part(config, stage):
+    """What `stage_hash` hashes of the resolved `config`, as state.json keeps
+    it (issue #705)."""
+    return json.loads(json.dumps(_hashed_part(config, stage), default=str))
+
+
+def stage_edits(config, stage, part):
+    """The settings read by `stage` whose values in the resolved `config`
+    differ from those of `part`, the `stage_part` it ran with (issue #705).
+    Not read are `_UNREAD`, a calibrate section without terms, and a field
+    role that no other setting names."""
+    parts = [
+        {
+            name: {
+                k: v
+                for k, v in section.items()
+                if (name, k) not in _UNREAD.get(stage, ())
+                and not (k in CALIBRATE_SECTIONS and not v["terms"])
+            }
+            for name, section in one.items()
+        }
+        for one in (part, stage_part(config, stage))
+    ]
+    roles = _roles_read(parts[0]) | _roles_read(parts[1])
+    for one in parts:
+        one["fields"] = {k: v for k, v in one["fields"].items() if k in roles}
+    return _edits(*parts)
+
+
 # -- the defaults, written down ----------------------------------------------------
 
 

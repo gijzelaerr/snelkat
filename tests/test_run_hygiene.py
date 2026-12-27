@@ -275,10 +275,11 @@ def test_apply_alone_refuses_an_edited_calibrate(
     assert {k: harness.config[section][k] for k in change} != change
     harness.config[section].update(change)
     with pytest.raises(
-        pipe.Refused, match="apply: calibrate made its tables with a different conf"
+        pipe.Refused, match="apply: calibrate was made before an edit of"
     ) as err:
         harness(["apply"], force=force)
-    assert "snel calibrate ... --force" in str(err.value)
+    assert f"an edit of {section}.{next(iter(change))}" in str(err.value)
+    assert "old solutions. Run `snel calibrate ... --force`" in str(err.value)
     assert harness.state.read_bytes() == before
     assert harness(["calibrate"], force=("calibrate",))[0] == ["calibrate"]
     assert harness(["apply"])[0] == ["apply"]
@@ -289,7 +290,7 @@ def test_apply_alone_refuses_an_edited_sky_model_but_not_a_missing_one(
 ):
     lsm = _calibrated(harness, tmp_path)
     lsm.write_bytes(b"another sky")
-    with pytest.raises(pipe.Refused, match="other contents of calibrate.model.lsm"):
+    with pytest.raises(pipe.Refused, match="the contents of calibrate.model.lsm"):
         harness(["apply"])
     lsm.unlink()
     assert harness(["apply"])[0] == ["apply"]
@@ -308,7 +309,7 @@ def test_apply_alone_takes_its_own_edits_and_a_released_default(harness, tmp_pat
     state = json.loads(harness.state.read_text(encoding="utf-8"))
     entry = state["stages"]["calibrate"]
     entry["config_sha256"] = core_config._digest(part)
-    del entry["code"]
+    del entry["code"], entry["config"]
     harness.state.write_text(json.dumps(state), encoding="utf-8")
     assert harness(["apply"], force=("apply",))[0] == ["apply"]
 
@@ -322,6 +323,139 @@ def test_calibrate_and_apply_together_are_as_before(harness, tmp_path):
     assert "apply:" not in str(err.value)
     ran, _ = harness(["calibrate", "apply"], force=("calibrate",))
     assert ran == ["calibrate", "apply"]
+
+
+CHAIN = ["flag", "calibrate", "apply", "image", "selfcal"]
+
+
+def _started(lines):
+    """The warnings of #705: [(the stages that run, the earlier stage, the
+    settings)]."""
+    out = []
+    for line in lines:
+        if " was made before an edit of " in line:
+            head, tail = line.split(" was made before an edit of ")
+            users, stage = head.removeprefix("snel: warning: ").split(": ")
+            assert f"Run `snel {stage} ... --force`" in tail
+            out.append((users, stage, tail.split(", so ")[0]))
+    return out
+
+
+@pytest.mark.parametrize("run, section, change, expect", [
+    ("image", "flag", {"column": "OTHER"}, [("image", "flag", "flag.column")]),
+    ("image", "calibrate", {"minsnr": 7.0},
+     [("image", "calibrate", "calibrate.minsnr")]),
+    ("image", "apply", {"parang": None}, [("image", "apply", "apply.parang")]),
+    # read by several: named once, at the first
+    ("image", "data", {"scans": [3]}, [("image", "flag", "data.scans")]),
+    ("image", "data", {"weights": "uniform"},
+     [("image", "calibrate", "data.weights")]),
+    ("image", "data", {"weights": "uniform", "write_weights": True},
+     [("image", "calibrate", "data.weights"),
+      ("image", "apply", "data.write_weights")]),
+    ("image", "fields", {"fcal": ["0"]}, [("image", "calibrate", "fields.fcal")]),
+    ("selfcal", "calibrate", {"minblperant": 5, "minsnr": 7.0},
+     [("selfcal", "calibrate", "calibrate.minblperant, calibrate.minsnr")]),
+    ("line", "selfcal", {"rounds": 5}, [("line", "selfcal", "selfcal.rounds")]),
+    # not read by an earlier stage
+    ("image", "fields", {"target": ["1"]}, []),
+    ("image", "fields", {"xcal": ["1"]}, []),
+    ("image", "image", {"niter": 7}, []),
+    ("selfcal", "image", {"niter": 7}, []),
+    ("selfcal", "selfcal", {"rounds": 5}, []),
+    ("line", "image", {"column": "DATA"}, []),
+    ("image", "data", {"memory_limit_gb": 3.0}, []),
+])  # fmt: skip
+def test_a_later_stage_warns_of_edits_before_it(harness, run, section, change, expect):
+    assert harness(CHAIN)[0] == CHAIN
+    values = harness.config[section]
+    if change == {"parang": None}:
+        change = {"parang": not values["parang"]}
+    assert {k: values[k] for k in change} != change
+    values.update(change)
+    ran, lines = harness([run], force=(run,))
+    assert ran == [run]
+    assert _started(lines) == expect
+    values.update({k: core_config.resolve({"version": 1})[0][section][k]
+                   for k in change})  # fmt: skip
+
+
+def test_an_undone_edit_and_a_stage_that_runs_again_do_not_warn(harness):
+    harness(CHAIN)
+    harness.config["calibrate"]["minsnr"] = 7.0
+    assert _started(harness(["image"], force=("image",))[1])
+    harness.config["calibrate"]["minsnr"] = None
+    assert _started(harness(["image"], force=("image",))[1]) == []
+    harness.config["calibrate"]["minsnr"] = 7.0
+    ran, lines = harness(CHAIN, force=("calibrate", "apply"))
+    assert ran == CHAIN[1:] and _started(lines) == []
+    # nothing runs, so nothing starts from anything
+    harness.config["calibrate"]["minsnr"] = 8.0
+    assert _started(harness(["image"])[1]) == []
+
+
+def test_apply_refuses_an_edit_that_flag_reads_too(harness):
+    harness(["flag", "calibrate"])
+    harness.config["data"]["scans"] = [3]
+    with pytest.raises(pipe.Refused, match="calibrate was made .* data.scans"):
+        harness(["apply"])
+
+
+def test_one_warning_for_several_stages_that_run(harness):
+    harness(CHAIN)
+    harness.config["flag"]["column"] = "OTHER"
+    _, lines = harness(["image", "selfcal"], force=("image", "selfcal"))
+    assert _started(lines) == [("image, selfcal", "flag", "flag.column")]
+
+
+def test_image_of_uncalibrated_data_does_not_warn_of_calibrate(harness):
+    harness(["flag", "calibrate"])
+    harness.config["calibrate"]["minsnr"] = 7.0
+    assert _started(harness(["image"])[1]) == []
+
+
+def test_a_later_stage_warns_of_an_edited_input_file(harness):
+    harness(CHAIN)
+    path = harness.tmp / "s.yaml"
+    path.write_text(GOOD + "\n# edited\n", encoding="utf-8")
+    _, lines = harness(["image"], force=("image",))
+    assert _started(lines) == [
+        ("image", "flag", f"the contents of flag.strategy ({path})")
+    ]
+
+
+def test_apply_takes_fields_and_sections_calibrate_does_not_read(harness, tmp_path):
+    _calibrated(harness, tmp_path)
+    harness.config["fields"]["target"] = ["1"]
+    harness.config["calibrate"]["polcal"]["extendflags"] = True  # no terms
+    assert harness(["apply"])[0] == ["apply"]
+    harness.config["calibrate"]["secondary"]["terms"] = [{"type": "G"}]
+    with pytest.raises(pipe.Refused) as err:
+        harness(["apply"], force=("apply",))
+    assert "an edit of calibrate.secondary, so apply" in str(err.value)
+
+
+def test_settings_of_a_run_from_before_705(harness):
+    """Such a state has only hashes: the settings come from the run's last
+    config.resolved.json when it has the stage's hash, once and for all."""
+
+    def forget():
+        state = json.loads(harness.state.read_text(encoding="utf-8"))
+        for entry in state["stages"].values():
+            del entry["config"]
+        harness.state.write_text(json.dumps(state), encoding="utf-8")
+
+    harness(CHAIN)
+    forget()
+    harness.config["calibrate"]["minsnr"] = 7.0
+    for _ in range(2):  # the second time the file holds the edit
+        _, lines = harness(["image"], force=("image",))
+        assert _started(lines) == [("image", "calibrate", "calibrate.minsnr")]
+    forget()
+    _, lines = harness(["image"], force=("image",))
+    (users, stage, text) = _started(lines)[0]
+    assert (users, stage) == ("image", "calibrate")
+    assert text == "a setting of sections fields, data, calibrate"
 
 
 # -- #276: an MS changed between stages ------------------------------------------

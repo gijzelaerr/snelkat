@@ -1932,41 +1932,87 @@ def _inputs_changed(entry, inputs, config_path):
     ]
 
 
-def _tables_conflicts(config, config_path, entry, info):
-    """[message] where `config` is not the one that made the tables of the
-    finished calibrate stage `entry` (issue #705), for an apply that runs
-    without calibrate: the same tests as for a stage run again
-    (`stage_hash_matches`, `_inputs_changed`), but an input file that is gone
-    is no edit, as nothing reads it here. Nor is `data.write_weights`, which
-    only apply reads."""
-    if entry.get("status") != "done":
-        return []  # apply itself refuses it
-    made_by = (entry.get("code") or {}).get("snelkat")
-    how = (
-        "apply would use the old solutions. Run `snel calibrate ... --force` "
-        "first, which restores the flags saved before it, or undo the edit"
-    )
-    if not any(
-        core_config.stage_hash_matches(
-            {**config, "data": {**config["data"], "write_weights": written}},
-            "calibrate",
+def _adopt_settings(state, configs):
+    """Give each finished stage of before issue #705 the settings it ran with
+    (`config`), from the first of `configs` that has its hash."""
+    for stage, entry in state["stages"].items():
+        if entry.get("status") != "done" or "config" in entry:
+            continue
+        made_by = (entry.get("code") or {}).get("snelkat")
+        for config in configs:
+            with contextlib.suppress(KeyError, TypeError, AttributeError):
+                # another release's config.resolved.json may lack a section
+                if core_config.stage_hash_matches(
+                    config,
+                    stage,
+                    entry.get("config_sha256"),
+                    made_by or core_config.UNRECORDED_VERSION,
+                ):
+                    entry["config"] = core_config.stage_part(config, stage)
+                    break
+
+
+def _feeds(config, stages, stage):
+    """The finished stages (of the state's `stages`) whose outputs `stage`
+    starts from, in order: the flags, then the tables through apply, then
+    what later stages wrote into the MS."""
+    earlier = core_config.STAGES[: core_config.STAGES.index(stage)]
+    done = [s for s in earlier if stages.get(s, {}).get("status") == "done"]
+    return [
+        s
+        for s in done
+        if (s != "calibrate" or stage == "apply" or "apply" in done)
+        # only the model it writes (image.write_model), for line.subtract_model
+        and (s != "image" or (stage == "line" and config["image"]["write_model"]))
+    ]
+
+
+def _earlier_edits(config, config_path, stages, running, info):
+    """[(earlier stage, the stages of `running` that start from it, what was
+    edited)] (issue #705): the finished stages of the state's `stages`, not
+    run now, that `running` starts from and that were made with other values
+    of settings they read, or other contents of input files (one that is gone
+    is no edit, as nothing reads it here)."""
+    out = []
+    for stage in core_config.STAGES:
+        users = [s for s in running if stage in _feeds(config, stages, s)]
+        if not users or stage in running:
+            continue
+        entry = stages[stage]
+        made_by = (entry.get("code") or {}).get("snelkat")
+        if core_config.stage_hash_matches(
+            config,
+            stage,
             entry.get("config_sha256"),
             made_by or core_config.UNRECORDED_VERSION,
-        )
-        for written in (False, True)
-    ):
-        text = (
-            "apply: calibrate made its tables with a different configuration "
-            f"({STAGE_SECTIONS_TEXT['calibrate']}); {how}"
-        )
-        return [text]
-    inputs = stage_inputs(config, config_path, "calibrate", info)
-    return [
-        f"apply: calibrate made its tables with other contents of {key} "
-        f"({inputs[key]['path']}); {how}"
-        for key in _inputs_changed(entry, inputs, config_path)
-        if inputs[key]["sha256"] is not None
-    ]
+        ):
+            edited = []
+        elif "config" in entry:
+            edited = core_config.stage_edits(config, stage, entry["config"])
+        else:  # only the hash of its settings is known
+            edited = [f"a setting of {STAGE_SECTIONS_TEXT[stage]}"]
+        inputs = stage_inputs(config, config_path, stage, info)
+        edited += [
+            f"the contents of {key} ({inputs[key]['path']})"
+            for key in _inputs_changed(entry, inputs, config_path)
+            if inputs[key]["sha256"] is not None
+        ]
+        if edited:
+            out.append((stage, users, edited))
+    return out
+
+
+def _edited_text(stage, users, edited):
+    """The message on one row of `_earlier_edits`."""
+    text = (
+        f"{', '.join(users)}: {stage} was made before an edit of "
+        f"{', '.join(edited)}, so {' and '.join(users)} would start from the old "
+        f"{'solutions' if stage == 'calibrate' else 'results'}. Run "
+        f"`snel {stage} ... --force`"
+    )
+    if stage in WRITES_FLAGS:
+        text += ", which first restores the flags saved before it,"
+    return text + " and the stages after it, or undo the edit"
 
 
 def code_identity():
@@ -5825,20 +5871,34 @@ def execute(
                 changed += core_config.behaviour_changes_if(*versions, stage, config)
                 if changed:
                     _mark_stale(entry, stage, changed, log)
-        if (
-            "apply" in stages
-            and "calibrate" not in stages
-            and (
-                "apply" in force
-                or state["stages"].get("apply", {}).get("status") != "done"
-            )
+        previous = []
+        with contextlib.suppress(OSError, ValueError):
+            text = (run.path / "config.resolved.json").read_text(encoding="utf-8")
+            previous = [json.loads(text)]
+        # and with the other data.write_weights, which calibrate does not read
+        data = {**config["data"], "write_weights": not config["data"]["write_weights"]}
+        _adopt_settings(state, [config, *previous, {**config, "data": data}])
+        # Issue #705: stages that run now on what an earlier one made before
+        # its settings were edited. A warning, as they share settings; for
+        # apply on calibrate's tables a refusal.
+        running = [
+            s
+            for s in stages
+            if s in force or state["stages"].get(s, {}).get("status") != "done"
+        ]
+        warned = set()
+        for stage, users, edited in _earlier_edits(
+            config, config_path, state["stages"], running, None if store else info
         ):
-            conflicts += _tables_conflicts(
-                config,
-                config_path,
-                state["stages"].get("calibrate", {}),
-                None if store else info,
-            )
+            if stage in stages:
+                continue
+            if stage == "calibrate" and "apply" in users:
+                conflicts.append(_edited_text(stage, users, edited))
+            else:  # a setting that several stages read: once, at the first
+                edited = [key for key in edited if key not in warned]
+                if edited:
+                    log(f"snel: warning: {_edited_text(stage, users, edited)}")
+            warned.update(edited)
         if not store and any(
             state["stages"].get(s, {}).get("status") != "done" or s in force
             for s in stages
@@ -5884,6 +5944,7 @@ def execute(
                 "status": "running",
                 "config_sha256": digest,
                 "sections": list(core_config.STAGE_SECTIONS[stage]),
+                "config": core_config.stage_part(config, stage),
                 "inputs": inputs[stage],
                 "code": code,
                 "started": _iso(),

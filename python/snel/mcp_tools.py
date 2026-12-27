@@ -593,7 +593,13 @@ class Tools:
             out["ms"] = state.get("ms")
             out["created"] = state.get("created")
             out["updated"] = state.get("updated")
-            out["stages"] = _json_safe(state.get("stages", {}))
+            # without each stage's settings (#705), which config_check gives
+            out["stages"] = _json_safe(
+                {
+                    name: {k: v for k, v in entry.items() if k != "config"}
+                    for name, entry in state.get("stages", {}).items()
+                }
+            )
         # The MS is the argument or the one state.json names; either way it
         # passes the same root check as any other path argument.
         named = ms or out.get("ms")

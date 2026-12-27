@@ -87,14 +87,19 @@ snel run config.yaml my.ms
 
 A rerun skips every finished stage whose configuration hash is unchanged,
 reruns a failed or interrupted one, and refuses a stage whose configuration
-changed until you `--force` it. `snel apply` on its own also refuses when
-calibrate's settings or input files changed after it made the tables: run
-`snel calibrate --force` first. It refuses in the same way a stage whose input
+changed until you `--force` it. It refuses in the same way a stage whose input
 files changed since it ran: the strategy, the sky model and the FITS masks are
 recorded by SHA-256 in `state.json` (by size and modification time above
 1 GiB), so editing a file in place is not ignored. A stage finished before
 v0.7.0 has no record; it takes the files as they are when the run resumes
 (the flag stage compares its recorded strategy digest first).
+
+A stage run without the earlier ones, such as `snel image` on its own, starts
+from what they left in the MS. If you edited a setting or an input file that an
+earlier stage reads after it ran, snelkat warns and names the setting and the
+stage to run again. `snel apply` refuses instead when the edit is one of
+calibrate's, because it would apply the old solutions: run
+`snel calibrate --force` first.
 
 Each stage also records the code that made it (snelkat version, `git
 describe` of a checkout, the extension's SHA-256). Resuming with other code
