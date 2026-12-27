@@ -1,7 +1,10 @@
 # SPDX-License-Identifier: MIT
 """Synthetic checks only, without the imager."""
 
+import hashlib
 import json
+import sys
+from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
@@ -73,11 +76,13 @@ def test_verdict():
             "pair": "l/t1-c1/fast",
             "off_over": over,
             "failed": list(failed),
+            "failed_old_rule": ["flux"],
             "wall_s": wall,
         }
 
     answer = snapshots.verdict([pair(1), pair(2), pair(1), pair(0)])
     assert (answer["B"], answer["C"]) == ("pass", "pass")
+    assert answer["failed_old_rule"] == {"l/t1-c1/fast": ["flux"]}
     assert snapshots.verdict([pair(1), pair(1)])["B"] == "not tested"
     answer = snapshots.verdict([pair(1, ["flux"]), pair(1), pair(1, wall=(10, 14))])
     assert (answer["B"], answer["C"]) == ("fail", "fail")
@@ -127,7 +132,8 @@ def imager(tmp_path, monkeypatch):
     write(old, sky * 1.1)
     first = {**row(1), "band": "uhf", "cut": "t3-c1", "arm": "default", "rc": 0}
     first["worst_lost_share"] = 0.4
-    (tmp_path / "runs.jsonl").write_text(json.dumps(first) + "\n")
+    rows = [first, {**first, "arm": "reference"}, {**first, "arm": "selfcal"}]
+    (tmp_path / "runs.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
     return SimpleNamespace(root=tmp_path, commands=commands)
 
 
@@ -157,7 +163,8 @@ def test_the_whole_run(imager):
         for cut in plan.CUTS:
             off, on = (commands["l", cut, a] for a in (arm, arm + "-on"))
             at = off.index("-name") + 1
-            assert on[at] == off[at].replace(f"/{arm}/", f"/{arm}-on/")
+            assert Path(off[at]) == imager.root / "b5/l" / cut / arm / "image"
+            assert Path(on[at]) == imager.root / "b5/l" / cut / (arm + "-on") / "image"
             rest = [c for c in on if c != "-repeat-lost-cycles"]
             assert rest[:at] + rest[at + 1 :] == off[:at] + off[at + 1 :]
             assert " ".join(flags) in " ".join(off)
@@ -168,6 +175,8 @@ def test_the_whole_run(imager):
     # The fast arm of t3-c1 is cured in both bands; nothing else had a lost cycle.
     assert answer["off_images_over_limit"] == 2 and answer["B"] == "not tested"
     assert not answer["failed"] and answer["C"] == "pass"
+    assert answer["rule"] == "post hoc" and not answer["failed_old_rule"]
+    # The first run's reference is left out; an image without a new one is listed.
     (old,) = answer["first_run"]
     assert old["errors"] == pytest.approx([0.1] * 5) and not old["flux_ok"]
     with pytest.raises(FileExistsError):
@@ -179,4 +188,44 @@ def test_no_pair_is_run_with_too_few_cuts(imager, monkeypatch):
     snapshots.run(imager.root)
     answer = plan.read(imager.root / "b5/b5.json")
     assert answer["B"] == "not tested" and len(answer["dropped"]) == 24
+    (old,) = answer["first_run"]
+    assert old["no_reference"] == ["dropped"] and old["over"] == 1
     assert not [arm for _, _, arm in imager.commands if arm in snapshots.OFF]
+
+
+def test_identity_is_of_the_bytes():
+    a = np.zeros((1, 1, 2, 2), ">f4")
+    b = a.copy()
+    assert snapshots.same_bytes(a, b)
+    b[0, 0, 0, 0] = -0.0
+    assert np.array_equal(a, b) and not snapshots.same_bytes(a, b)
+    assert not snapshots.same_bytes(a, a[0])
+    assert not snapshots.same_bytes(a, a.astype(">f8"))
+
+
+def test_only_the_pinned_wheel_runs(tmp_path, monkeypatch):
+    package = tmp_path / "venv-RL/lib/python3.12/site-packages/snel"
+    package.mkdir(parents=True)
+    (package / "_core.abi3.so").write_bytes(b"wheel")
+
+    def receipts(commit=snapshots.BUILD, so=b"wheel"):
+        receipt = {"commit": commit, "so_sha256": hashlib.sha256(so).hexdigest()}
+        (tmp_path / "venv-RL/BUILD").write_text(json.dumps(receipt))
+        (tmp_path / "commits.json").write_text(json.dumps({"build": commit}))
+
+    receipts()
+    with pytest.raises(ValueError, match="run this"):
+        snapshots.check_build(tmp_path)
+    monkeypatch.setattr(sys, "prefix", str(tmp_path / "venv-RL"))
+    snapshots.check_build(tmp_path)
+    receipts(commit="0" * 40)  # both receipts agree, and are wrong
+    with pytest.raises(ValueError, match="not a build of"):
+        snapshots.check_build(tmp_path)
+    receipts(so=b"another")
+    with pytest.raises(ValueError, match="not the one of BUILD"):
+        snapshots.check_build(tmp_path)
+
+
+def test_quota_without_a_unit_is_kib():
+    used = plan.quota_used("Filesystem blocks quota\n/dev/root 9728688128 0 0")
+    assert used == 9278

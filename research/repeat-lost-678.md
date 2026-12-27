@@ -666,7 +666,8 @@ was over the limit, and a deeper or a shallower one would not have helped.
 
 No image with the option on exists for real data, from the first run or any other.
 This was written after seeing which references failed, the reports of the `off`
-images and simulated pairs, but no flux of a real image.
+images and simulated pairs, but no flux of a real image. So the rule below is **post
+hoc**, and `b5.json` and `b5.txt` carry that label.
 
 **Data.** The 24 cuts of the first run, which are still on nash. No selfcal is
 needed for B and C. Build: `3ad97fdc`, the same wheel. The harness is
@@ -682,10 +683,14 @@ the floor too high, which ends an image sooner.
 *Why it cannot favour the option:* it comes from the data alone, and `off` and `on` get
 the same number. It changes no cycle that ends above it. The first run's reports show
 that all nine default and all nine fast UHF images have a cycle over the limit well
-above it, so the failures that the option is for are still there. What B no longer
-asks is whether the option copes with cleaning noise. That is a fault of
-`-auto-threshold` on short snapshots, with the option or without it, and it has to be
-solved there.
+above it. That was read from cycles of runs *without* the floor. How many images are
+over the limit *with* it is not verified; the run counts them, and B is "not tested"
+below three.
+
+*What it hides:* a cycle that would have failed below the floor. B no longer asks
+whether the option copes with cleaning noise, and a pass says nothing about runs with
+`-auto-threshold` alone that go below 3 times the noise. That such runs clean noise on
+short snapshots is a fault with the option and without it, and has to be solved there.
 
 **The reference.** `-mgain 0.3`, then 0.15, and now 0.075 for a cut that is still over
 the limit. The first of them with no cycle over it is used; a cut without one is
@@ -697,24 +702,36 @@ simulation it fails for pairs in which `on` is byte-identical to `off`: the mask
 less deep than the reference, and are up to 5 % from it for the three brightest sources.
 No repeat could change that, so B could not have passed. Now, as in A:
 
-- *`off` has no cycle over its limit:* every FITS array of `on` must be byte-identical
-  to `off`. This is stricter for the option.
+- *`off` has no cycle over its limit:* every FITS array of `on` must have the shape,
+  type and bytes of `off`. This is stricter for the option.
 - *`off` has one:* the flux rule and "nowhere worse" as frozen, with the same limits.
 
 This does make a pass possible that was not possible before. It removes only failures
-that `off` has in the same bytes. No `on` may end as `Diverged`, at least three
+that `off` has in the same bytes, but it also says less: a pass no longer means that
+every `on` image is within 3 % of its reference. So each pair is also judged by the
+rule as it was, and `failed_old_rule` lists those failures beside the new ones. They
+decide nothing. No `on` may end as `Diverged`, at least three
 `off` images must be over the limit, and one failed pair fails B, as before.
 
 **Measured how.** The five brightest islands are those of the reference (above 10 times
 its `residual_mad_sigma`, 8-connected). A peak is the highest pixel of an image inside
 the reference's island.
 
+**The reference is itself a little low.** CLEAN without a mask down to 3 times the noise
+takes flux from every source, whatever its brightness (the known CLEAN bias). Against a
+masked image of the same data, two simulated L snapshots with this reference lost 0.9 to
+2.2 times the noise per source. Masked arms do not lose it, so they read 2 to 8 % above
+the reference in simulation. The limit of 3 times the reference's residual, about 2 times
+the noise, only just allows for that. A masked pair can therefore fail by the reference
+alone. That works against the option, and the rule stays as it is.
+
 **C** is taken from the same pairs: `off` and `on` one after the other in one lane, in
 the balanced order of amendment 4. The `off` arms are not run twice.
 
 **What the warning means to users.** The script also reads the 36 `off` images of the
 first run, made as users make them, against the new references: the five errors of each,
-with its cycles over the limit. This is reported and gates nothing.
+with its cycles over the limit. An image whose cut has no good reference now is listed
+with the reason. This is post hoc too; it is reported and gates nothing.
 
 **Order and cost.**
 
