@@ -1,8 +1,8 @@
 <!-- SPDX-License-Identifier: MIT -->
 # A bandpass smoother that follows the noise (issue #91, second attempt)
 
-Status: **proposed 2026-12-27**, frozen before the held-out measurement. Results
-go under "Measured result"; nothing above it changes except by a dated,
+Status: **measured 2026-12-27, outcome 2** (one gate of 18 missed by 0.6 %; not
+added). Frozen before the held-out measurement (see the git history). Results go under "Measured result"; nothing above it changes except by a dated,
 labelled amendment.
 
 ## 1. Question
@@ -64,3 +64,33 @@ The truth here is `simtruth`'s model of a bandpass: 256 channels of 3.34 MHz,
 1-4 % ripple. It holds no narrow real features (resonances, the 962 MHz step on
 UHF run D). Whether B noise reaches a target image at all is a full-chain,
 real-data read. Both come before any default.
+
+## Measured result
+
+2026-12-27, cloud container; `results/bandpass-smooth-91b/meas-*.json`. 64
+antennas x 256 channels x 2 hands per seed.
+
+| Seed | sigma | median, per channel / `gcv` | p95, per channel / `gcv` | gap p95, `fillgaps` / `gcv` | S1 S2 S3 |
+| --- | --- | --- | --- | --- | --- |
+| 20262911 | 0.01 | 0.0090 / 0.0074 | 0.0190 / 0.0169 | 0.0985 / **0.0991** | pass pass **fail** |
+| | 0.05 | 0.0417 / 0.0236 | 0.0873 / 0.0535 | 0.1207 / 0.1141 | pass pass pass |
+| | 0.2 | 0.1647 / 0.0531 | 0.3462 / 0.1411 | 0.3210 / 0.1453 | pass pass pass |
+| 20263911 | 0.01 | 0.0092 / 0.0076 | 0.0192 / 0.0169 | 0.1037 / 0.0946 | pass pass pass |
+| | 0.05 | 0.0419 / 0.0241 | 0.0863 / 0.0534 | 0.1249 / 0.1097 | pass pass pass |
+| | 0.2 | 0.1650 / 0.0538 | 0.3457 / 0.1487 | 0.3236 / 0.1350 | pass pass pass |
+
+**Reading (frozen rule): outcome 2.** `gcv` misses S3 on one seed at sigma 0.01,
+0.0991 against 0.0985. No option is added. `gcv_common` passes everything on
+both seeds, but section 2 made it ineligible in advance, and that stands.
+
+**What it says (observation, no claim).**
+
+- The first attempt's trade-off is gone. The noise in B falls to 0.57 of the
+  per-channel value at SNR 20 and to 0.33 at SNR 5, and SNR 100 is not harmed.
+- The miss is in the gaps, not the smoothing. At SNR 100 the gap error is ten
+  times the noise, so it is the error of drawing a line over a 12-channel gap in
+  a rippled bandpass. Both arms draw such a line (`fillgaps` in amplitude and
+  phase, this one in the complex value), so which is better there is close to
+  chance. A smoother that leaves gaps to `fillgaps` would not be judged on S3.
+- Nobody has yet shown that B noise at these levels reaches a target image. That
+  is the question to answer before a third attempt.

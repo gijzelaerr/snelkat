@@ -59,6 +59,13 @@ the release notes are the section of this file for that version.
 
 ### Fixed
 
+- `snel qa` reported fluxes too low, most of all for faint sources (#394, in 0.7.0). Its own source finder summed only the
+  pixels above 3 sigma, which for a source at 5 sigma is 40 % of the flux. **This changes results:** each flux is now
+  corrected for the part of a Gaussian below that edge. On four simulated images the median flux ratio is within 0.003 of
+  PyBDSF 1.14.1's, and within 0.03 for sources below 10 sigma. Before, on three others, those read 0.3 to 0.5 too low. Positions, and results from a
+  PyBDSF list (`--sources`), are unchanged. Not yet compared on real images (`research/qa-oracle-394.md`).
+- `snel qa` reads a VizieR export that holds several tables, such as a query for all of RACS-low. It used to stop on the
+  second table's header. It takes the sources and leaves out their Gaussian components (#394).
 - GeMClean warns when a major cycle loses more than 10 % of the misfit decrease its minor loop predicted (#678). With
   w-gridding the minor loop uses the phase-centre PSF for every source, so a deep cycle on strong sidelobes can fit that
   error and end with wrong fluxes, exit status 0 and stop `Threshold`. One 8 s MeerKAT snapshot of a single 1 MHz

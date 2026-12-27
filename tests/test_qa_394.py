@@ -186,3 +186,37 @@ def test_the_mcp_tool_reads_and_writes_nothing(tmp_path):
         tools.qa(image, {"first": str(DATA / "nvss.tsv")})
     with pytest.raises(mcp_tools.ToolError, match="outside"):
         mcp_tools.Tools(roots=[DATA]).qa(image)
+
+
+def test_a_vizier_file_with_several_tables(tmp_path):
+    """A query for a whole VizieR catalogue holds sources, then components."""
+    head = "RAJ2000\tDEJ2000\tFtot\ndeg\tdeg\tmJy\n---\t---\t---\n"
+    parts = "GID\tRAJ2000\tDEJ2000\tFtot\n\tdeg\tdeg\tmJy\n---\t---\t---\t---\n"
+    path = tmp_path / "racs.tsv"
+    path.write_text(
+        "#RESOURCE=x\n#Table\tcut:\n" + head + "150.0\t-30.0\t10.0\n\n"
+        "#Table\tregion:\n" + head + "151.0\t-31.0\t20.0\n\n"
+        "#Table\tcomponents:\n" + parts + "1\t150.0\t-30.0\t6.0\n",
+        encoding="utf-8",
+    )
+    cat = qa.read_catalogue(path, "racs")
+    assert np.allclose(cat.ra, [150.0, 151.0])
+    assert np.allclose(cat.flux, [0.010, 0.020])
+
+
+@pytest.mark.parametrize("width", [2.0, 3.0])
+@pytest.mark.parametrize("snr", [6.0, 10.0, 100.0])
+def test_the_flux_counts_the_wings_below_the_island(tmp_path, snr, width):
+    """A Gaussian of any width cut at 3 sigma: the bare island sum read
+    1 - 3 / snr of the flux (50 % at 6 sigma)."""
+    from astropy.io import fits
+
+    path = make_image(tmp_path / "a-image.fits", noise=0.0)
+    with fits.open(path, mode="update") as hdus:
+        yy, xx = np.indices(hdus[0].data.shape[-2:])
+        sigma = width * BEAM_ARCSEC / PIX_ARCSEC / (2 * np.sqrt(2 * np.log(2)))
+        r2 = (xx - 128) ** 2 + (yy - 128) ** 2
+        hdus[0].data[0, 0] = snr * np.exp(-r2 / (2 * sigma**2))
+    src = qa.find_sources(qa.read_image(path), 1.0)
+    assert len(src) == 1
+    assert src.flux[0] == pytest.approx(snr * width**2, rel=0.12)

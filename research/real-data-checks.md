@@ -1,0 +1,81 @@
+<!-- SPDX-License-Identifier: MIT -->
+# Real-data checks for #181, #395, #394 and #540
+
+Status: **frozen 2026-12-27, not run.** The code of #181, #395 and #394 is on
+`main`; each issue waits for one read on real data. The scripts below ran on
+synthetic data in a cloud container. None needs an archive token. `R` is the
+run root, `S` this checkout's `research/results`. All inputs are read only.
+Results go under "Measured result"; nothing above it changes except by a dated,
+labelled amendment.
+
+Environment: this branch's build with the `[meerkat]` extra and
+python-casacore. Part C also needs its own environment with `bdsf==1.14.1` and
+`aimfast==1.5.3`. Shared slots, nothing here is a timing.
+
+## A. #181: `input_flags: missing` on real calibrators
+
+    python $S/cal-avg-flag/extract.py $R cal-native
+    python $S/cal-avg-flag/extract.py $R e2n-native
+    python $S/input-flags-181/real181.py run $R/cal-native.ms UHF.yaml N $R/d-N.json      # N = 1 2 3 5 10
+    python $S/input-flags-181/real181.py run $R/e2n-native.ms L.yaml N $R/e-N.json        # N = 1 2 3 4 14
+    python $S/input-flags-181/real181.py score $R/d-*.json $R/e-*.json
+
+UHF.yaml is run D's `D/cfg/firstpass_UHF.yaml`, L.yaml is
+`$S/e2-acceptance-scripts/mk_rfi_flagging_calibrator_fields_firstpass.yaml`.
+The two extracts may still be in `20261205-cal-avg-flag`. Same strategy in both
+arms, only `input_flags` differs.
+
+| Gate | Limit |
+| --- | --- |
+| F1 kept | flagged fraction falls by at least 5 points in the median over scans (the issue's lower expectation), and rises by at most 1 on any |
+| F2 recall | injected RFI recall minus chance falls by at most 0.05 pooled and 0.10 for any of the four kinds (cal-avg-flag's margins) |
+| F3 antennas | no scan has more antennas failing the survival proxy |
+| F4 amplitude | the median calibrator amplitude, channel by channel, moves by at most 1 % |
+
+All pass: the option stays off by default and goes to the owner and the batch
+list as a candidate default. F1 fails: null, #181 closes and the option stays as
+it is. F2, F3 or F4 fails: the same, and the howto says what it costs.
+
+## B. #395: SDP's own solutions on a real block
+
+    python $S/sdp-cal-real-395/real395.py RDB D.ms $R/sdp --scans 1,2,3,5,10 --own own.json
+
+RDB is `~/rang-data/uhf-s/mvf/1752418159/1752418159_sdp_l0.full.rdb`, D.ms run D's MS.
+The `.rdb` holds the solutions; the script sets DATA to 1, so what `applycal`
+writes is the correction itself. This removes the need for visibilities, which
+on 19 December was thought to need a fresh archive token. own.json names run D's
+K, G and B tables (`uhf-gate-20261126/D/R/rang-run/calibrate`) and reference
+antenna.
+
+- **P1 (gate):** 99.9 % of compared cells within 1e-5 of katdal's own correction,
+  the largest within 1e-4. The issue's 1e-6 is met in the median only: tables are
+  complex64 and time interpolation is float32 (synthetic: median 2e-7, largest
+  2e-6 to 5e-6). A miss is explained before anything else.
+- **P2 (report):** snelkat's own calibration against SDP's, per antenna and hand:
+  delay, phase scatter, amplitude ratio. No limit: the two use different models,
+  solution intervals and flags, so a difference is information, not a fault.
+
+P1 passes and P2 is recorded: #395 closes, and `docs/limits.md` drops its line.
+
+## C. #394: `snel qa` on real images
+
+    python $S/qa-394/bdsf394.py IMAGE                      # PyBDSF's environment
+    python $S/qa-394/score394.py CATALOGUE IMAGE --survey racs
+
+Restored images of ESO 137-006 and E2-N, not corrected for the beam or both
+corrected, whichever exist (the comparison is between two finders on one image).
+ESO's catalogue is `$S/dd4-eso137/catalogue/racs-low.tsv`; E2-N's needs the same
+VizieR query at its field centre. Limits: [qa-oracle-394.md](qa-oracle-394.md)
+section 3; for real images Q2 is read as 0.02 from the JSON, where the script
+prints its verdict for 0.01.
+
+## D. #540: weights against SIGMA_SPECTRUM
+
+    python $S/weights-sigma-540/measure540.py find ROOT [ROOT ...]
+    python $S/weights-sigma-540/measure540.py measure MS [MS ...]
+
+`find` lists MSs with both columns. Run D's MS and E2-N's had no SIGMA_SPECTRUM
+when `calwt-l0-48.md` read them; the four UHF splits in `/home/oms/rang-527b`
+came with katdal's weights and are the first candidates. For L band use whatever
+`find` shows, or the first L-band block fetched for #608. Rule:
+[weights-sigma-540.md](weights-sigma-540.md) section 4.

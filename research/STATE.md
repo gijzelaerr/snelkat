@@ -21,6 +21,8 @@ Update this block when a merge changes it. The log below is the record.
 
 ## Log (newest first)
 
+usability-080, 2026-12-27 (#540 #395 #394 #181 #91; cloud): **`snel qa` fluxes corrected for the wings below 3 sigma, matching PyBDSF on four held-out simulated images** ([qa-oracle-394.md](qa-oracle-394.md)). A noise-following bandpass smoother halves B's noise but misses one gate, not added ([bandpass-smooth-91b.md](bandpass-smooth-91b.md)). The remaining reads of #181, #394, #395 and #540 are scripted and frozen for a host ([real-data-checks.md](real-data-checks.md)).
+
 2026-12-25 [Tiled column reads on several threads, #637](results/reader-637/README.md) (implemented, tested; timed on a small synthetic cut in a cloud container only). Reads of 8 MiB or more: 2.6x faster on 4 threads (the most used) for 630 MiB from the page cache, about 30 % more CPU, the same arrays and peak memory. PR 661 keeps the threaded writes of PR 650 from hanging in a forked child. Expected on R0s: about 3 % of the selfcal wall (estimate; nash still to time). Other kernels hang in forked children too, also in 0.7.0: #660.
 
 2026-12-25 [Tiled column writes, #637](results/writer-637/README.md) (implemented, tested; timed on a small synthetic cut in a cloud container only). A put of 1 MiB or more no longer reads the tiles it overwrites: about a third of the time, byte-identical files, all output hashes kept. Expected on R0s: about 2 % of the selfcal wall (estimate; nash still to time). A prototype that reads tiled columns on several threads was 3 to 3.5 times faster on 4 threads with the same arrays; it waits for #645, which changes the same file. #637 stays open.

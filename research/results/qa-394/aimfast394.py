@@ -22,7 +22,8 @@ from astropy.table import Table
 
 def main(reference, image, radius=10.0):
     srl = Table.read(image + ".srl.fits")
-    rows = list(csv.DictReader(open(reference, encoding="utf-8")))
+    with open(reference, encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
     # the reference in PyBDSF's own columns, so that aimfast reads it as it
     # reads the image's list: point sources, no errors
     ref = Table()

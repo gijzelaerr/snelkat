@@ -162,8 +162,9 @@ The FITS files carry WSClean's names, axes and beam cards (`BMAJ`, `BMIN`,
   ```
 
   - **Sources.** snelkat finds them itself: islands above 3 rms that peak above 5 rms, PyBDSF's defaults. The
-    position is the flux-weighted centroid, and the flux is the island's sum over the beam area. Alternatively,
-    `--sources` reads a PyBDSF source list.
+    position is the flux-weighted centroid. The flux is the island's sum over the beam area, corrected for the
+    part of a Gaussian that lies below 3 rms; for extended or blended sources that is only approximate.
+    Alternatively, `--sources` reads a PyBDSF source list.
   - **Catalogue files.** Give each survey's catalogue as a file: a VizieR export (TSV, CSV, FITS or VOTable;
     NVSS VIII/65, SUMSS VIII/81B) or a CASDA one (RACS). snelkat does not fetch them.
   - **Matching.** Each catalogue source in the image is matched to its nearest image source within `--radius`
@@ -172,7 +173,8 @@ The FITS files carry WSClean's names, axes and beam cards (`BMAJ`, `BMIN`,
     catalogue) and the flux ratios, with the catalogue's flux scaled to the image frequency by `--alpha` (−0.7).
     It also holds the rms and the dynamic range. A receipt, `<image>.qa.snel-receipt.json`, keeps the same
     numbers without the per-match list. The MCP server's `qa` tool returns the record without writing a file.
-  - **Not compared yet.** The comparison with aimfast and PyBDSF on real fields is still to come.
+  - **Compared with PyBDSF and aimfast** on simulated images: offsets within 0.01″ and the median flux ratio
+    within 0.003 ({gh}`research/qa-oracle-394.md`). The same comparison on real fields is still to come.
 - **Against WSClean.** Image the same MS and column with WSClean 3.7 and the
   same options (`gemclean` takes WSClean's spelling). Dirty images and PSFs
   agree within 4e-7 of the peak on the gating sets

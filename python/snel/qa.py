@@ -96,26 +96,42 @@ class Catalogue:
 
 def _vizier_tsv(path):
     """A VizieR `asu-tsv` file: `#` comments, the column names, a units
-    line, a dashes line, then rows; returns (names, units, rows)."""
-    lines = [
-        ln.rstrip("\r\n")
-        for ln in Path(path).read_text(encoding="utf-8").splitlines()
-        if ln.strip() and not ln.startswith("#")
-    ]
-    names = [c.strip() for c in lines[0].split("\t")]
-    rest = lines[1:]
-    units = [""] * len(names)
+    line, a dashes line, then rows; returns (names, units, rows).
+
+    A query for a whole catalogue (`-source=J/other/PASA/38.58`) writes its
+    tables one after the other, each from a `#Table` line: RACS's sources
+    first, then their Gaussian components. The rows are those of the first
+    table and of any other with the same columns (RACS-low's two sky regions);
+    the components would count each source twice."""
+    text = Path(path).read_text(encoding="utf-8").splitlines()
+    blocks = [[]]
+    for ln in text:
+        if ln.startswith("#Table"):
+            blocks.append([])
+        elif ln.strip() and not ln.startswith("#"):
+            blocks[-1].append(ln.rstrip("\r\n"))
+    blocks = [b for b in blocks if b]
+    if not blocks:
+        raise ValueError(f"{path}: no table in the file")
+
+    def cells(line):
+        return [c.strip() for c in line.split("\t")]
 
     def dashes(line):
         return set(line.replace("\t", "").strip()) <= set("-")
 
-    if len(rest) > 1 and not dashes(rest[0]) and dashes(rest[1]):
-        units = [c.strip() for c in rest[0].split("\t")]
-        rest = rest[1:]
-    if rest and dashes(rest[0]):
-        rest = rest[1:]
-    rows = [[c.strip() for c in ln.split("\t")] for ln in rest]
-    return names, units, rows
+    names, units, rows = cells(blocks[0][0]), None, []
+    for block in blocks:
+        if cells(block[0]) != names:
+            continue
+        rest = block[1:]
+        if len(rest) > 1 and not dashes(rest[0]) and dashes(rest[1]):
+            units = units or cells(rest[0])
+            rest = rest[1:]
+        if rest and dashes(rest[0]):
+            rest = rest[1:]
+        rows += [cells(ln) for ln in rest]
+    return names, units or [""] * len(names), rows
 
 
 def _srl(path):
