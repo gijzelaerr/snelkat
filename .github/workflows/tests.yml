@@ -103,6 +103,12 @@ jobs:
           # The extension crate too, as snel.check's ext-clippy: its lints at
           # RUST_VERSION reached the batch check before CI (k-delay-error-101).
           PYO3_PYTHON=python3 cargo clippy --locked --all-targets -q --manifest-path core/py/Cargo.toml -- -D warnings
+      - name: debug fused test (#637, not for merge)
+        run: |
+          grep -m1 'model name' /proc/cpuinfo; nproc
+          grep -m1 -o -w -E 'avx512f|avx2|fma' /proc/cpuinfo | sort -u | tr '\n' ' '; echo
+          grep -m1 flags /proc/cpuinfo | grep -o -w 'avx512[a-z_]*' | tr '\n' ' '; echo
+          f=0; for i in $(seq 10); do cargo test --locked --release -q --manifest-path core/Cargo.toml --lib fused::tests::parallel_pass_is_bit_identical_to_the_serial_pass > t.log 2>&1 || { f=$((f+1)); grep -E 'panicked|threads' t.log | head -2; }; done; echo "fused failures $f of 10"
       - name: cargo test
         run: |
           cargo test --locked --release -q
