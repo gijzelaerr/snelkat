@@ -1774,9 +1774,12 @@ impl Args {
 /// One warning line when a run's major cycles lost more than
 /// their limit of the misfit decrease they predicted (#678), or `None`.
 /// `groups` holds the label and the cycles of every group that did, out of
-/// `total` cleaned separately; the worst one is named.
+/// `total` cleaned separately; the worst one is named. Without a mask
+/// (`masked` false) shallower cycles leave the CLEAN bias of short data with
+/// few channels as it is, so the advice adds one (#724).
 fn lost_share_warning(
     mgain: bool,
+    masked: bool,
     groups: &[(String, gemclean::LostShare)],
     total: usize,
 ) -> Option<String> {
@@ -1803,9 +1806,15 @@ fn lost_share_warning(
     } else {
         "Shallower cycles help: use -mgain in place of the cycle rule given"
     };
+    let mask = if masked {
+        ""
+    } else {
+        ". For short narrow-band data also use a mask, such as -auto-mask 5: without one all \
+         sources there come out too faint"
+    };
     Some(format!(
         "warning: gemclean {what} in report cycle {}{place}: source fluxes can be wrong. \
-         {advice} (#678)",
+         {advice}{mask} (#678)",
         l.cycle,
     ))
 }
@@ -1849,7 +1858,12 @@ impl LostCycles {
     }
 
     fn warn(&self, args: &Args) {
-        if let Some(mut w) = lost_share_warning(args.mgain_helps(), &self.lost, self.total) {
+        if let Some(mut w) = lost_share_warning(
+            args.mgain_helps(),
+            args.masking.is_active(),
+            &self.lost,
+            self.total,
+        ) {
             if args.repeat_lost && !args.repeats() {
                 w += &format!(
                     ". -repeat-lost-cycles needs -nmiter {} or more",
