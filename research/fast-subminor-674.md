@@ -115,3 +115,20 @@ Next, as frozen: if it counts, repeat the L-band row (fast-subminor-r3) with the
   - thread placement (cores busy per stage);
   - fewer busy cores after the shorter CLEAN.
   If neither explains them, "not known" is written.
+
+## Amendment 1 result (run 2026-12-26 on nash, recorded 2026-12-27)
+
+The check pair on `9a7c0288` ran in `nash:~/rang-data/outputs/20261226-r3m/uhf` (R-1 11:30-11:53, RF-1
+11:53-12:11 local time, both rc 0, each exclusive). Receipts: [check.json](results/fast-subminor-674/receipts/check-9a7c0288/check.json),
+[build.json](results/fast-subminor-674/receipts/check-9a7c0288/build.json).
+
+| RF/R ratio | New pair | Range | Inside |
+| --- | ---: | --- | --- |
+| wall | 0.7976 | 0.7865 to 0.8054 | yes |
+| CPU | 0.6839 | 0.6824 to 0.6854 | yes |
+| deconvolution CPU | 0.2057 | 0.1994 to 0.2093 | yes |
+
+Both runs ended every image on a genuine `Threshold`. **By the rule, the 0.798 row stands for main.**
+Reported, not gated: all 60 FITS of R-1 and of RF-1 are byte-identical to those at `c5f9e261`. The
+neighbour load was 0.28 to 0.65 for both runs. check.json holds no per-stage attribution, so the cause of
+the slower RF stages is not settled by this check.
