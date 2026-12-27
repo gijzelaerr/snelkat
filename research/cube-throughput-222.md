@@ -61,16 +61,18 @@ Both jobs: 1800 x 1800 pixels of 2 arcsec, Briggs 0, Stokes I, every channel alo
 
 ## 4. Equal products
 
+- Every channel's plane must be there from both tools, and finite. Otherwise the job is undecided.
 - **D:** every channel's dirty image and PSF differ by at most 3e-7 of their peak (gate L-1's L8 rule).
-- **C:** in every channel the rms of snelkat's residual is within 2 % of WSClean's, and the same channels are empty.
+- **C:** in every channel the rms of snelkat's residual (root mean square, so an offset counts) is within 2 % of WSClean's, and
+  the same channels are empty. If all are empty in both, there is nothing to compare and the job is undecided.
   The rms of the difference of the restored images, over the residual rms, is reported and not gated.
-- If a job fails its rule, its times are reported but not called like for like.
+- If a job fails its rule, its times are reported, and its verdict is undecided.
 
 The first pair of each job and `-j` is scored.
 
 ## 5. Runs and reading
 
-- After the search: `-j 16`, three pairs of D and three of C; then `-j 1`, three pairs of C and one of D. The two tools
+- After the search: `-j 16`, three pairs of D and three of C; then `-j 1`, three pairs of C and three of D. The two tools
   alternate, and the order turns round each pair.
 - g7-nash's method: one exclusive hold, 16 cores of node 1 (or one) with that node's memory, input and program
   read in full before each run, nice 19. A run counts when it ends with rc 0, makes 94 planes and has at most
@@ -78,7 +80,10 @@ The first pair of each job and `-j` is scored.
 - Measures: channels per core-hour = planes x 3600 / (wall x j); wall; CPU of all processes; peak memory, summed
   over the processes, with WSClean's files in `/dev/shm` added.
 - Per job and `-j`: the median and range of the ratios per pair. "Faster" only when the two ranges of wall time do
-  not overlap over three pairs, otherwise "level". One pair decides nothing.
+  not overlap over three pairs, otherwise "level".
+- **"Undecided"**, never "faster" or "level": a job at one `-j` with fewer than three valid pairs, with products that are
+  missing, not finite or not equal, or with a measure that is missing or not finite; and every job if the input's hashes changed
+  or were not recorded. Such a job stays in the table. One undecided job leaves S2 undecided.
 - **What follows.** S2 may be claimed as a gain only if snelkat is faster in both jobs at both `-j` with
   equal products. If not, the result is recorded as a limit, and section 7's lead is the next step.
 
@@ -88,8 +93,8 @@ The first pair of each job and `-j` is scored.
 - Memory: up to about 60 GB for the 94-channel setting (from 8 GB for 16 channels); the others under 10 GB.
 - Disk: 60 GB at the peak (estimate: the input 7 GB and its cut 13 GB, later the search's kept planes, about 40 GB). The runner checks
   the quota first and deletes its own planes as it goes; the receipts are a few MB.
-- Time: an estimate from the gate's 250-630 s at `-j 8`: search 1.5 h, `-j 16` pairs 1 h, `-j 1` pairs 3 to 6 h.
-  **About 6 to 9 h exclusive**, plus about 25 min shared for `setup` and `smoke`.
+- Time: an estimate from the gate's 250-630 s at `-j 8`: search 1.5 h, `-j 16` pairs 1 h, `-j 1` pairs 4 to 8 h.
+  **About 7 to 11 h exclusive**, plus about 25 min shared for `setup` and `smoke`.
 
 ```
 export ROOT222=~/rang-data/outputs/<date>-cube-222     # venv/ with the wheel goes in here
@@ -97,6 +102,9 @@ heavy_lock.py run --slots 4 --mem 16 -- $ROOT222/venv/bin/python cube222.py setu
 heavy_lock.py run --slots 16 --mem 64 -- $ROOT222/venv/bin/python cube222.py smoke   # must end SMOKE OK
 heavy_lock.py run -- nice -n 19 ionice -c3 $ROOT222/venv/bin/python cube222.py all
 ```
+
+At `-j 1` neither tool may start more threads, so WSClean's `-parallel-gridding` and `-parallel-reordering` are taken out
+there if the search chose them.
 
 `table.md`, `choice.json`, `score.json`, `input.json` and every `result.json` and `cmd.txt` are the receipts.
 

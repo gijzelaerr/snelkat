@@ -12,6 +12,7 @@ nash's as defaults. Standard library only, except `score` (NumPy, astropy: run i
 
 import hashlib
 import json
+import math
 import os
 import resource
 import shutil
@@ -78,6 +79,7 @@ SETTINGS = {
         "T2": ["-parallel-gridding", "4"],
     },
 }
+PAIRS = 3  # of every job at every -j; the verdict needs them all
 SMALL = 0.02  # a setting replaces the default only if it is this much faster
 
 
@@ -122,10 +124,11 @@ def command(tool, job, setting, j, d, channels):
     if "@shm" in extra:
         extra.remove("@shm")
         shm = Path(f"/dev/shm/cube222-{d.name}")
-    if j == 1:
-        if "-parallel-reordering" in extra:
-            i = extra.index("-parallel-reordering")
-            del extra[i : i + 2]
+    if j == 1:  # one thread: no setting may start more
+        for option in ("-parallel-reordering", "-parallel-gridding"):
+            if option in extra:
+                i = extra.index(option)
+                del extra[i : i + 2]
         extra += ["-parallel-reordering", "1"]
     tmp = shm or d / "tmp"
     head = [WSCLEAN] if WSCLEAN else [
@@ -326,29 +329,58 @@ def planes_of(r, kind):
             yield h[0].data.squeeze().astype(float), h[0].header.copy()
 
 
+class Undecided(Exception):
+    """The products cannot be compared: something is missing or not finite."""
+
+
+def pairs_of(a, b, kind):
+    """The same channel's plane of two runs, every channel; refuses a missing or non-finite one."""
+    import numpy as np
+
+    counts = [
+        len(list(Path(r["dir"]).glob(f"[sw]-[0-9]*-{kind}.fits"))) for r in (a, b)
+    ]
+    if counts != [CHANNELS, CHANNELS]:
+        raise Undecided(f"{counts} {kind} planes, expected {CHANNELS} of each")
+    for k, ((x, _), (y, _)) in enumerate(zip(planes_of(a, kind), planes_of(b, kind), strict=True)):  # fmt: skip
+        if x.shape != y.shape:
+            raise Undecided(f"{kind} of channel {k}: shapes {x.shape} and {y.shape}")
+        if not (np.isfinite(x).all() and np.isfinite(y).all()):
+            raise Undecided(f"{kind} of channel {k} is not finite")
+        yield x, y
+
+
 def largest_gap(a, b, kind):
     """The largest difference over the largest value, per channel."""
     import numpy as np
 
     gaps = []
-    for (x, _), (y, _) in zip(planes_of(a, kind), planes_of(b, kind), strict=True):
-        top = np.abs(y).max()
-        gaps.append(float(np.abs(x - y).max() / top) if top else float(np.abs(x).max()))
+    for x, y in pairs_of(a, b, kind):
+        top, gap = np.abs(y).max(), np.abs(x - y).max()
+        gaps.append(float(gap / top) if top else math.inf if gap else 0.0)
     return gaps
 
 
-def rms_of(r):
-    return [float(x.std()) for x, _ in planes_of(r, "residual")]
+def rms(x):
+    """The root of the mean square: an offset counts, unlike in the standard deviation."""
+    import numpy as np
+
+    return float(np.sqrt(np.mean(np.square(x))))
 
 
 def same(a, b, job):
-    """Section 4: are the products of two runs equal in the sense of the plan?"""
-    if job == "D":
-        gaps = {k: max(largest_gap(a, b, k)) for k in ("dirty", "psf")}
-        return max(gaps.values()) <= 3e-7, gaps
-    x, y = rms_of(a), rms_of(b)
-    ratios = [p / q for p, q in zip(x, y, strict=True) if q > 0]
-    empty = sum(1 for p, q in zip(x, y, strict=True) if (p == 0) != (q == 0))
+    """Section 4: are the products of two runs equal in the sense of the plan? None is undecided."""
+    try:
+        if job == "D":
+            gaps = {k: max(largest_gap(a, b, k)) for k in ("dirty", "psf")}
+            return max(gaps.values()) <= 3e-7, gaps
+        both = [(rms(x), rms(y)) for x, y in pairs_of(a, b, "residual")]
+        ratios = [p / q for p, q in both if p and q]
+        if not ratios:
+            raise Undecided("no channel has a residual in both")
+    except Undecided as e:
+        return None, {"why": str(e)}
+    empty = sum((p == 0) != (q == 0) for p, q in both)
     rec = {"rms_ratio_min": min(ratios), "rms_ratio_max": max(ratios),
            "rms_ratio_median": statistics.median(ratios), "empty_in_one_only": empty}  # fmt: skip
     return 0.98 <= min(ratios) and max(ratios) <= 1.02 and not empty, rec
@@ -387,9 +419,8 @@ def rounds():
     won = {
         k: v["setting"] for k, v in json.loads((R / "choice.json").read_text()).items()
     }
-    plan = [(JMAX, "D", 3), (JMAX, "C", 3), (1, "C", 3), (1, "D", 1)]
-    for j, job, reps in plan:
-        for rep in range(1, reps + 1):
+    for j, job in ((JMAX, "D"), (JMAX, "C"), (1, "C"), (1, "D")):
+        for rep in range(1, PAIRS + 1):
             for tool in ("snelkat", "wsclean") if rep % 2 else ("wsclean", "snelkat"):
                 r = run("rounds", tool, job, won[f"{tool}-{job}"], j, rep)
                 keep = ()
@@ -402,66 +433,102 @@ def results():
     return [json.loads(p.read_text()) for p in sorted(R.glob("rounds/*/result.json"))]
 
 
-def score():
-    import numpy as np
+def image_difference(a, b):
+    """The rms of the restored images' difference over the residual rms, per channel: not gated."""
+    diffs = []
+    images, residuals = pairs_of(a, b, "image"), pairs_of(a, b, "residual")
+    for (x, y), (_, residual) in zip(images, residuals, strict=True):
+        if sigma := rms(residual):
+            diffs.append(rms(x - y) / sigma)
+    return diffs
 
+
+def score():
     rec = {}
     for j in (JMAX, 1):
         for job in JOBS:
             pair = {r["tool"]: r for r in results()
                     if r["job"] == job and r["j"] == j and r["rep"] == 1 and r["valid"]}  # fmt: skip
             if len(pair) < 2:
-                rec[f"{job}-j{j}"] = {"same": False, "why": "no valid pair"}
+                rec[f"{job}-j{j}"] = {"same": None, "why": "no valid first pair"}
                 continue
             ok, r = same(pair["snelkat"], pair["wsclean"], job)
-            if job == "C":  # reported, not gated
-                diffs = []
-                images = zip(planes_of(pair["snelkat"], "image"),
-                             planes_of(pair["wsclean"], "image"),
-                             rms_of(pair["wsclean"]), strict=True)  # fmt: skip
-                for (x, _), (y, _), sigma in images:
-                    if sigma:
-                        diffs.append(float(np.sqrt(np.mean((x - y) ** 2)) / sigma))
-                r["image_difference_over_rms_median"] = statistics.median(diffs)
-                r["image_difference_over_rms_max"] = max(diffs)
+            if job == "C" and ok is not None:
+                try:
+                    diffs = image_difference(pair["snelkat"], pair["wsclean"])
+                    r["image_difference_over_rms_median"] = statistics.median(diffs)
+                    r["image_difference_over_rms_max"] = max(diffs)
+                except Undecided as e:
+                    ok, r["why"] = None, str(e)
             rec[f"{job}-j{j}"] = {"same": ok, **r}
-    before = json.loads((R / "input.json").read_text())
-    rec["input_unchanged"] = hashes(MS) == before
+    before = R / "input.json"
+    rec["input_unchanged"] = (
+        hashes(MS) == json.loads(before.read_text())
+        if before.exists() and MS.exists()
+        else None
+    )
     (R / "score.json").write_text(json.dumps(rec, indent=1) + "\n")
     log("score", json.dumps(rec))
 
 
+MEASURES = ("channels_per_core_hour", "wall_s", "cpu_s", "memory_gb")
+
+
+def verdict(scored, job, j, runs):
+    """Section 5's reading of one job at one -j. Whatever is missing, changed or not finite leaves
+    it undecided."""
+    if scored.get("input_unchanged") is not True:
+        return "undecided: the input changed or was not checked"
+    products = scored.get(f"{job}-j{j}", {})
+    if products.get("same") is not True:
+        why = products.get("why", "not equal" if products.get("same") is False else "not scored")  # fmt: skip
+        return f"undecided: products: {why}"
+    want = set(range(1, PAIRS + 1))
+    missing = sorted(want - (set(runs["snelkat"]) & set(runs["wsclean"])))
+    if missing:
+        return f"undecided: no valid pair {', '.join(map(str, missing))}"
+    values = [runs[t][k].get(m) for t in SETTINGS for k in want for m in MEASURES]
+    if not all(isinstance(v, int | float) and math.isfinite(v) and v > 0 for v in values):  # fmt: skip
+        return "undecided: a measure is missing or not finite"
+    a, b = ([runs[t][k]["wall_s"] for k in want] for t in ("snelkat", "wsclean"))
+    if max(a) < min(b):
+        return "snelkat faster"
+    return "WSClean faster" if max(b) < min(a) else "level"
+
+
 def table():
-    scored = json.loads((R / "score.json").read_text())
+    path = R / "score.json"
+    scored = json.loads(path.read_text()) if path.exists() else {}
     lines = [
-        "| job | -j | products equal | measure | snelkat | WSClean | snelkat/WSClean, per pair | wall |",
-        "| --- | --- | --- | --- | --- | --- | --- | --- |",
+        "| job | -j | wall | measure | snelkat | WSClean | snelkat/WSClean, per pair |",
+        "| --- | --- | --- | --- | --- | --- | --- |",
     ]
+    found = []
     for j in (JMAX, 1):
         for job in JOBS:
             runs = {t: {r["rep"]: r for r in results() if r["valid"] and
                         (r["tool"], r["job"], r["j"]) == (t, job, j)} for t in SETTINGS}  # fmt: skip
+            found.append(verdict(scored, job, j, runs))
             reps = sorted(set(runs["snelkat"]) & set(runs["wsclean"]))
             if not reps:
+                lines.append(f"| {job} | {j} | {found[-1]} | - | - | - | - |")
                 continue
-            s, w = ([runs[t][k] for k in reps] for t in ("snelkat", "wsclean"))
-            a, b = [r["wall_s"] for r in s], [r["wall_s"] for r in w]
-            verdict = "level"
-            if len(reps) < 3:
-                verdict = f"not decided ({len(reps)} pair)"
-            elif max(a) < min(b):
-                verdict = "snelkat faster"
-            elif max(b) < min(a):
-                verdict = "WSClean faster"
-            for key in ("channels_per_core_hour", "wall_s", "cpu_s", "memory_gb"):
-                x, y = [r[key] for r in s], [r[key] for r in w]
-                q = [p / o for p, o in zip(x, y, strict=True)]
+            for key in MEASURES:
+                x, y = ([runs[t][k].get(key) for k in reps] for t in ("snelkat", "wsclean"))  # fmt: skip
+                x, y = ([math.nan if v is None else v for v in z] for z in (x, y))
+                q = [p / o if o else math.nan for p, o in zip(x, y, strict=True)]
                 lines.append(
-                    f"| {job} | {j} | {scored[f'{job}-j{j}']['same']} | {key} | "
-                    f"{statistics.median(x):.2f} | {statistics.median(y):.2f} | "
-                    f"{statistics.median(q):.3f} [{min(q):.3f}-{max(q):.3f}] | {verdict} |"
+                    f"| {job} | {j} | {found[-1]} | {key} | {statistics.median(x):.2f} | "
+                    f"{statistics.median(y):.2f} | "
+                    f"{statistics.median(q):.3f} [{min(q):.3f}-{max(q):.3f}] |"
                 )
-    text = "\n".join(lines) + "\n"
+    if all(v == "snelkat faster" for v in found):
+        s2 = "a gain: snelkat is faster in both jobs at both -j, with equal products"
+    elif any(v.startswith("undecided") for v in found):
+        s2 = "undecided"
+    else:
+        s2 = "not a gain"
+    text = "\n".join([*lines, "", f"S2: {s2}"]) + "\n"
     (R / "table.md").write_text(text)
     print(text)
 
