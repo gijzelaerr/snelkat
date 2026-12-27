@@ -1932,19 +1932,21 @@ def _settings_changed(entry, settings, recorded="other_settings"):
     ]
 
 
-def _earlier_settings(run, stage, settings):
+def _earlier_settings(run, stage, config):
     """The settings of other sections with which a stage from before issue
     #707, which recorded none, may have been made: those of
     `config.resolved.json`, the configuration of the run directory's last run.
     A later run may have written that file, and its time proves nothing, so a
-    difference is a warning and no refusal. `settings`, those of this run,
-    when it cannot be read."""
+    difference is a warning and no refusal. All candidates are kept: that run
+    may have left the stage out, with a configuration that does not read them.
+    `_settings_changed` compares those that the stage reads. The values of
+    `config`, that of this run, when the file cannot be read."""
     path = run.path / "config.resolved.json"
     try:
-        config = json.loads(path.read_text(encoding="utf-8"))
-        return core_config.other_settings(config, stage)
-    except (OSError, ValueError, KeyError, TypeError, AttributeError):
-        return settings
+        earlier = json.loads(path.read_text(encoding="utf-8"))
+        return core_config.candidate_settings(earlier, stage, config)
+    except (OSError, ValueError, TypeError, AttributeError):
+        return core_config.candidate_settings(config, stage, config)
 
 
 def _inputs_changed(entry, inputs, config_path):
@@ -5991,7 +5993,7 @@ def execute(
             # configuration over the one these come from (issue #707).
             known = {"other_settings", "earlier_settings"} & set(entry)
             if entry.get("status") == "done" and stage in settings and not known:
-                earlier = _earlier_settings(run, stage, settings[stage])
+                earlier = _earlier_settings(run, stage, config)
                 if earlier:
                     entry["earlier_settings"] = earlier
         conflicts = []

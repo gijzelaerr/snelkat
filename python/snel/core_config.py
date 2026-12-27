@@ -3801,6 +3801,41 @@ def stage_hash_matches(config, stage, digest, made_by):
     return False
 
 
+# Every setting that `other_settings` can name, by stage (issue #707).
+OTHER_SETTINGS = {
+    "calibrate": (
+        "flag.static_masks",
+        "apply.targets",
+        "apply.parang",
+        "apply.parang_flags",
+    ),
+    "selfcal": (
+        "apply.column",
+        "calibrate.refant",
+        "calibrate.refant_maxdist",
+        "calibrate.refant_minbase",
+    ),
+}
+
+
+def _setting(config, key):
+    section, name = key.split(".")
+    return config[section][name]
+
+
+def candidate_settings(config, stage, unread):
+    """{dotted key: value} of OTHER_SETTINGS[stage], whether or not `stage`
+    reads them with `config`, which may be that of a run that left the stage
+    out (issue #707). A key that `config` lacks is taken from `unread`."""
+    out = {}
+    for key in OTHER_SETTINGS.get(stage, ()):
+        try:
+            out[key] = _setting(config, key)
+        except KeyError:
+            out[key] = _setting(unread, key)
+    return out
+
+
 def other_settings(config, stage):
     """{dotted key: value} of the settings outside STAGE_SECTIONS[stage] that
     change the result of `stage` with the resolved `config` (issue #707); {}
@@ -3832,7 +3867,7 @@ def other_settings(config, stage):
             refant = cal["refant"]
         if not refant or is_chosen(refant):
             keys += ["calibrate.refant_maxdist", "calibrate.refant_minbase"]
-    return {key: config[key.split(".")[0]][key.split(".")[1]] for key in keys}
+    return {key: _setting(config, key) for key in keys}
 
 
 _ABSENT = object()

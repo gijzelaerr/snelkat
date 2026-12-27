@@ -518,7 +518,7 @@ def test_a_stage_of_070_is_kept_and_an_edit_is_a_warning(
     old = core_config.other_settings(config, stage)
     ran, lines = harness([stage])
     assert ran == [] and not any("may have been" in line for line in lines)
-    assert _entry(harness, stage)["earlier_settings"] == old
+    assert _entry(harness, stage)["earlier_settings"].items() >= old.items()
     assert "other_settings" not in _entry(harness, stage)
     before = config[key.split(".")[0]][key.split(".")[1]]
     _edit(config, key, value)
@@ -567,6 +567,53 @@ def test_settings_that_a_run_does_not_need_are_kept_too(harness):  # noqa: F811
     config["calibrate"]["primary"]["terms"] = [dict(A_TERM)]
     ran, lines = harness(["calibrate"])
     assert ran == [] and _may_be_old(lines, "calibrate", "flag.static_masks")
+
+
+def _unread(config, stage):
+    """`config` changed so that `stage` reads none of OTHER[stage] but
+    `apply.column`; a function that changes it back."""
+    before = copy.deepcopy((config["calibrate"], config["flag"], config["selfcal"]))
+    if stage == "calibrate":
+        config["calibrate"]["primary"]["terms"] = []
+        config["flag"]["residual"]["mode"] = "off"
+    else:
+        config["selfcal"]["refant"] = ["m000"]
+
+    def restore():
+        config["calibrate"]["primary"] = before[0]["primary"]
+        config["flag"]["residual"] = before[1]["residual"]
+        config["selfcal"]["refant"] = before[2]["refant"]
+
+    return restore
+
+
+@pytest.mark.parametrize("stage, key, value", EDITS)
+def test_a_run_whose_configuration_does_not_read_a_setting_keeps_it(
+    harness, stage, key, value  # noqa: F811
+):  # fmt: skip
+    """0.7.0's last run left the stage out and its configuration does not read
+    the setting, whose value is kept all the same (Codex on #707: an image run
+    without the A term, or with selfcal.refant)."""
+    config = _configure(harness, stage)
+    other = "image" if stage == "calibrate" else "line"
+    harness([stage])
+    restore = _unread(config, stage)
+    harness([other])
+    _as_070(harness, stage)
+    assert harness([other])[0] == []  # the first run after the upgrade
+    restore()
+    before = config[key.split(".")[0]][key.split(".")[1]]
+    _edit(config, key, value)
+    for _ in range(2):
+        ran, lines = harness([stage])
+        assert ran == [] and _may_be_old(lines, stage, key)
+    _edit(config, key, before)
+    ran, lines = harness([stage])
+    assert ran == [] and not any("may have been" in line for line in lines)
+
+
+def test_every_candidate_setting_is_listed():
+    assert {k: set(v) for k, v in core_config.OTHER_SETTINGS.items()} == OTHER
 
 
 @pytest.mark.parametrize("seconds", [-1000, 0, 1000])
