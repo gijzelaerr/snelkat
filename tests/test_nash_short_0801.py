@@ -10,6 +10,7 @@ from pathlib import Path, PurePosixPath
 
 import numpy as np
 import pytest
+from test_heavy_lock_msys import git_bash
 
 HERE = Path(__file__).resolve().parents[1] / "research/results/nash-short-0801"
 ROOT = "/home/gijs/rang-data/outputs/20261228-short"
@@ -33,12 +34,17 @@ guard = load(HERE / "nightly/guard.py")
 line = load(HERE / "line_cut.py")
 
 
+def bash():
+    """On Windows Git Bash: from PowerShell a bare `bash` is WSL's launcher,
+    whose shell expands the `$5` of a script given with -c once more."""
+    if sys.platform == "win32":
+        return git_bash()
+    return shutil.which("bash") or pytest.skip("bash unavailable")
+
+
 def preview(root):
-    shell = shutil.which("bash")
-    if not shell:
-        pytest.skip("bash unavailable")
     return subprocess.run(
-        [shell, "chain.sh", "--dry-run", root],
+        [bash(), "chain.sh", "--dry-run", root],
         cwd=HERE,
         env=dict(os.environ, PYTHON=sys.executable),
         capture_output=True,
@@ -105,9 +111,6 @@ def test_wrong_root_even_in_preview(root):
 
 
 def test_failure_is_logged_and_later_jobs_run():
-    shell = shutil.which("bash")
-    if not shell:
-        pytest.skip("bash unavailable")
     # Exercise step() in preview. The stand-in interpreter fails only #221.
     command = """
     preview_step() { if [[ $5 == 221 ]]; then return 7; fi; }
@@ -115,7 +118,7 @@ def test_failure_is_logged_and_later_jobs_run():
     source chain.sh --dry-run "$1"
     """
     result = subprocess.run(
-        [shell, "-c", command, "chain.sh", ROOT],
+        [bash(), "-c", command, "chain.sh", ROOT],
         cwd=HERE,
         capture_output=True,
         text=True,
