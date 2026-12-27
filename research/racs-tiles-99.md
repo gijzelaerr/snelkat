@@ -5,6 +5,8 @@
 > - The rule cannot be met. A facet-flux claim needs **ext** and **faint** to agree in both facets, but all three extended apertures are in d1 and
 >   all three faint ones in d2.
 > - DD16's residual and WSClean's image of the same data are gone from glacier, so the comparison with WSClean needs a new image.
+> - A low-band tile-to-catalogue ratio alone cannot show that MeerKAT misses emission: require an independent MeerKAT deficit, and handle mid-band non-detections explicitly. (Codex's first review, outputs/review/plans80-codex-review.md on glacier.)
+> - `results/racs-66/cells.json` keeps all eight R1 E1 fluxes and the recoverable WSClean fluxes; reuse them if the reference grid shifts. The independent astrometry gate still needs an image. (Codex's first review, outputs/review/plans80-codex-review.md on glacier.)
 >
 > The plan below is unchanged. It needs an open amendment on these points and a second review before anything runs. It also needs DD16's M12 model, which must be rebuilt first and pass its check ([dd16-rebuild.md](dd16-rebuild.md)).
 

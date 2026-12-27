@@ -4,6 +4,8 @@
 >
 > - Tracks in the negated images do not bound the positive artefacts. TS-P3 had 1,914 positive against 8 negative peaks at 7σ.
 > - #229 gives no ranking of arms that holds across scans, so "the best arm of #229" is not defined.
+> - Gate the uninjected positive peaks too. (Codex's first review, outputs/review/plans80-codex-review.md on glacier.)
+> - Freeze the per-width noise with its temporal covariance, the matching tolerances and the aggregation over five seeds, and calibrate the 36/40 recovery bar against the injected S/N distribution. (Codex's first review, outputs/review/plans80-codex-review.md on glacier.)
 >
 > The plan below is unchanged. It needs an open amendment on these points and a second review before anything runs.
 

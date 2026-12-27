@@ -5,6 +5,8 @@
 > - Section 1's argument does not hold. A partly smoothed solution can be better than both ends, so splitting the band does not decide whether a
 >   Gaussian kernel helps.
 > - The held-out baselines were used to build M12, so choosing the split on their score leaks. The model loops would have to run again without them.
+> - P also changes the order of the solves. (Codex's first review, outputs/review/plans80-codex-review.md on glacier.)
+> - Score gain-product errors against truth, and freeze the noise subtraction, a nonpositive remainder, multiple comparisons and inconclusive cases. (Codex's first review, outputs/review/plans80-codex-review.md on glacier.)
 >
 > The plan below is unchanged. It needs an open amendment on these points and a second review before anything runs. It also needs DD16's M12 model, which must be rebuilt first and pass its check ([dd16-rebuild.md](dd16-rebuild.md)).
 

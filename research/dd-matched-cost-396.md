@@ -3,6 +3,8 @@
 > **On hold, do not run (2026-12-27).** Moved to v0.9.0 by Gijs. Codex reviewed this plan and asked for fixes that have not been made. Still open:
 >
 > - Arm S gets two chances: the better of its two updates is picked after scoring. One update must be fixed beforehand.
+> - Restore DD16's mixed-quality outcome, state the 3 % flux recovery against truth, and require convergence and matched flags, weighting and resolution. (Codex's first review, outputs/review/plans80-codex-review.md on glacier.)
+> - K's check is direction-independent only, so it cannot validate DD prediction; with K unavailable that comparison is undecided. (Codex's first review, outputs/review/plans80-codex-review.md on glacier.)
 >
 > The plan below is unchanged. It needs an open amendment on these points and a second review before anything runs. It also needs DD16's M12 model, which must be rebuilt first and pass its check ([dd16-rebuild.md](dd16-rebuild.md)).
 
