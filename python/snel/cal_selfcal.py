@@ -377,10 +377,10 @@ def solve(
         raise ValueError(f"self-calibration term type must be one of {TYPES}")
     solver_step = term.get("solver_step")
     if solver_step not in (None, "quartical", "least_squares") or (
-        solver_step is not None and kind != "Sp"
+        solver_step is not None and kind not in ("Sp", "Sd")
     ):
         raise ValueError(
-            "solver_step (quartical or least_squares) applies to Sp terms only"
+            "solver_step (quartical or least_squares) applies to Sp and Sd terms only"
         )
     start = term.get("start")
     if start not in (None, "zero", "offset", "phase") or (
@@ -486,6 +486,8 @@ def solve(
                 chunk_plan=plan, **extra,
                 # Issue #535 (research/sd-start-535.md section 3).
                 **({"offset_at_zero": True} if start == "offset" else {}),
+                # Issue #534 (research/sd-step-534.md section 3).
+                **({"solver_step": solver_step} if solver_step else {}),
             )  # fmt: skip
         gains = sol.gains
         flags = sol.gain_flags[..., None] | sol.flags  # (t, chan, ant, 2)

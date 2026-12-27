@@ -130,6 +130,11 @@ the release notes are the section of this file for that version.
 
 ### Options (unmeasured at full size)
 
+- Self-calibration Sd terms take `solver_step: least_squares` (issue #534), as Sp terms already do; off by default. The
+  default step shrinks with the noise per visibility, so on noisy data the Sd solve stops unconverged at 50 iterations. In
+  simulations started from `start: phase` the new step converges in 25 to 42 iterations, with a phase error 0.56 to 0.87
+  times the default's. Use it with `start: phase`: from the zero start, large starting phases still end on a wrong delay
+  (#535). Not measured on real data.
 - `snel line imcontsub` warns when the continuum fitted under a mask is noisier than a single channel (issue #670). There the
   spline extrapolates, and the line flux can be far off. No pixel changes. `--blank-noise N` (`line.imcontsub.blank_noise`),
   off by default, makes such spectra NaN above `N` times the channel noise. Tested on synthetic spectra only.

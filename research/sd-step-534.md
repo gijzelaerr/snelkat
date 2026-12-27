@@ -142,3 +142,40 @@ This is a second test of the same option. The first (section 5) failed, and its 
   or a default needs a batch run and the owner. The Sp twin of this step (#533) passed its cut and
   was then null on real data (weekly batch run 1, 2026-12-22), so a null there is a real possibility.
 - **Reading a fail or no difference:** the option is not merged and #534 closes with its cause.
+
+## 7. Amendment 1 result (2026-12-27, cloud): pass
+
+Run as section 6 says, on the cloud container (x86-64, 4 cores), extension built from the commit
+that adds this section. Outputs: `research/results/sd-step-534/sd-554.json` to `sd-556.json` and
+`score-amendment1.json`. Phase p95 (deg), delay p95 (ns), iterations and converged fraction,
+D / L, lowest to highest over the three seeds:
+
+| spread | s1 | phase p95 | delay p95 | iterations | converged |
+| --- | --- | --- | --- | --- | --- |
+| ±30 | 2 | 35.3-36.4 / 20.3-20.5 | 0.307-0.317 / 0.156-0.161 | 50 / 37-41 | 0 / 0.990-0.996 |
+| ±90 | 2 | 33.9-36.4 / 19.8-20.6 | 0.307-0.316 / 0.155-0.164 | 50 / 36-42 | 0 / 0.994-0.996 |
+| ±180 | 2 | 33.5-35.2 / 19.8-20.9 | 0.298-0.312 / 0.150-0.163 | 50 / 39-41 | 0 / 0.991-0.994 |
+| ±30 | 10 | 5.1-5.5 / 4.4-4.7 | 0.036-0.038 / 0.029-0.031 | 50 / 26-26 | 0 / 0.997-1.000 |
+| ±90 | 10 | 5.4-5.4 / 4.5-4.6 | 0.038-0.038 / 0.030-0.031 | 50 / 26-26 | 0 / 0.993-0.999 |
+| ±180 | 10 | 5.3-5.4 / 4.4-4.7 | 0.037-0.038 / 0.029-0.033 | 50 / 25-27 | 0 / 0.994-1.000 |
+
+- **Every bound passes.** Worst L/D: phase 0.870, delay 0.858 (bound 1.05). Best: 0.564 and 0.490.
+- **The stall is gone.** D stops at 50 iterations with nothing converged in all 18 noisy cases. L
+  meets the 0.99 stop fraction in 25 to 42.
+- **Noiseless:** D and L agree to 1.8e-5°, and both match the truth to 1.7e-5° (bound 1e-3°).
+- **Flags:** L flags nothing. D flags up to 0.8 % of its solutions at s1 2.
+
+**Cause, confirmed.** Section 2's two shrinking factors are what stops the default step: the option
+changes only those, keeps the halving, and converges. A unit test checks that L ends where the
+gradient of the least-squares cost is zero, and that D does not.
+
+**What this does not show.** Nothing here is real data. The option is off by default and
+byte-identical when off. No batch-list row is added: the one weekly entry (ESO 137-006) solves
+Sp, Sp, Sa and has no Sd term, so it cannot read this option. The Sp twin (#533) was null there. A
+default needs a real target with a delay schedule, and the owner. The pairing measured here is
+`start: phase` with `solver_step: least_squares`; from the zero start, section 5's failure at ±180°
+still holds.
+
+**Merge order.** `codex/637-model-expand` changes the same three files (`delay_offset.rs`,
+`cal_delay.py`, `cal_selfcal.py`) in other functions. If that lands first, this rebases onto it, and
+a rebase that changes more than context lines in the step reruns part of this cut.
