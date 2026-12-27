@@ -6,7 +6,8 @@ already trust.
 ## What was run
 
 - `<run>/state.json`: per stage, its status, wall time, the SHA-256 of the
-  configuration sections it depends on, and the flag version saved before it
+  configuration sections it depends on, those settings themselves (`config`),
+  its calibrator fields (`calibrators`), and the flag version saved before it
   wrote.
 - `<run>/<stage>/summary.json`: what the stage did, with the hashes of the
   flags, solutions and images written and the tables and settings behind
@@ -162,8 +163,15 @@ The FITS files carry WSClean's names, axes and beam cards (`BMAJ`, `BMIN`,
   ```
 
   - **Sources.** snelkat finds them itself: islands above 3 rms that peak above 5 rms, PyBDSF's defaults. The
-    position is the flux-weighted centroid, and the flux is the island's sum over the beam area. Alternatively,
-    `--sources` reads a PyBDSF source list.
+    position is the flux-weighted centroid. The flux is the island's sum over the beam area, corrected for the
+    part of a Gaussian that lies below 3 rms; for extended or blended sources that is only approximate.
+    A source gets no flux (`null`) when the image's edge or a masked pixel beside it cuts its island, when the beam is under 2 pixels
+    wide, or when it peaks so close to the island threshold that the corrected flux is estimated to be off by more
+    than a third. That third is an estimate: a flux that is given can be further off, above all for blends and for
+    single faint sources. Sources without a flux still count for the offsets, and the command prints how many there
+    are. At the default thresholds few are lost when the beam spans 4 pixels or more; at 3 pixels a flux needs a peak
+    above 6.3 rms. A lower `--thresh-isl` measures more of them.
+    Alternatively, `--sources` reads a PyBDSF source list.
   - **Catalogue files.** Give each survey's catalogue as a file: a VizieR export (TSV, CSV, FITS or VOTable;
     NVSS VIII/65, SUMSS VIII/81B) or a CASDA one (RACS). snelkat does not fetch them.
   - **Matching.** Each catalogue source in the image is matched to its nearest image source within `--radius`
@@ -172,7 +180,8 @@ The FITS files carry WSClean's names, axes and beam cards (`BMAJ`, `BMIN`,
     catalogue) and the flux ratios, with the catalogue's flux scaled to the image frequency by `--alpha` (−0.7).
     It also holds the rms and the dynamic range. A receipt, `<image>.qa.snel-receipt.json`, keeps the same
     numbers without the per-match list. The MCP server's `qa` tool returns the record without writing a file.
-  - **Not compared yet.** The comparison with aimfast and PyBDSF on real fields is still to come.
+  - **Compared with PyBDSF and aimfast** on simulated images: offsets within 0.01″ and the median flux ratio
+    within 0.003 ({gh}`research/qa-oracle-394.md`). The same comparison on real fields is still to come.
 - **Against WSClean.** Image the same MS and column with WSClean 3.7 and the
   same options (`gemclean` takes WSClean's spelling). Dirty images and PSFs
   agree within 4e-7 of the peak on the gating sets

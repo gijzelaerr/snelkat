@@ -132,6 +132,7 @@ fn check(problem: &Problem, freq: &[f64], settings: &Settings) -> Result<(), Err
     }
     match problem.model {
         Model::Stored(m) if m.len() != 8 * cells => return Err(Error::Shape("model length")),
+        Model::StokesI(m) if m.len() != cells => return Err(Error::Shape("Stokes I model length")),
         Model::Scalar(s) if s.len() != problem.nchan => {
             return Err(Error::Shape("scalar model length"));
         }
@@ -179,10 +180,7 @@ fn check(problem: &Problem, freq: &[f64], settings: &Settings) -> Result<(), Err
 
 #[inline(always)]
 fn model_at(problem: &Problem, cell: usize, chan: usize) -> Jones {
-    match problem.model {
-        Model::Stored(m) => jones::from_f32(&m[8 * cell..8 * cell + 8]),
-        Model::Scalar(s) => jones::scalar(s[chan]),
-    }
+    problem.model.at(cell, chan)
 }
 
 /// What the solver keeps per antenna of an interval.
@@ -237,6 +235,8 @@ struct Interval {
     ant_rows: Vec<Vec<RowRef>>,
     /// [`inputs_bounded`] of the problem (#414).
     inputs_bounded: bool,
+    /// [`Settings::least_squares`] (#534).
+    ls: bool,
 }
 
 /// Whether every data, weight and model value is finite (a scalar model
@@ -251,10 +251,7 @@ struct Interval {
 fn inputs_bounded(problem: &Problem) -> bool {
     crate::solve::all_finite(problem.data)
         && crate::solve::all_finite(problem.weights)
-        && match problem.model {
-            Model::Stored(m) => crate::solve::all_finite(m),
-            Model::Scalar(s) => s.iter().all(|x| x.abs() <= f64::from(f32::MAX)),
-        }
+        && problem.model.bounded()
 }
 
 /// A gain the parallel-hand kernels take (#414): both hands finite with
@@ -350,6 +347,7 @@ fn intervals(problem: &Problem, flags_cell: &[bool]) -> Vec<Interval> {
                 cells,
                 ant_rows,
                 inputs_bounded: bounded,
+                ls: false,
             }
         })
         .collect()
@@ -382,15 +380,16 @@ fn elem(
     jhr: &mut [f64; 4],
     jhj: &mut [f64; 16],
 ) {
-    elem_add(&elem_terms(rop, w, gain, res), coeff, jhr, jhj);
+    elem_add(&elem_terms(rop, w, gain, res, false), coeff, jhr, jhj);
 }
 
 /// `elem`'s per-cell arithmetic, without the sums.
 #[inline(always)]
-fn elem_terms(rop: &Jones, w: &[f64; 4], gain: &[C64; 2], res: &Jones) -> Terms {
+fn elem_terms(rop: &Jones, w: &[f64; 4], gain: &[C64; 2], res: &Jones, ls: bool) -> Terms {
     let res = [res[0], C64::ZERO, C64::ZERO, res[3]];
     let lr = jones::mul(&IDENTITY, rop);
-    let normf: Jones = std::array::from_fn(|k| absdivsq(lr[k]));
+    // #534: the least-squares step has no `1/|rop|^2`.
+    let normf: Jones = std::array::from_fn(|k| if ls { ONE } else { absdivsq(lr[k]) });
     let res: Jones = std::array::from_fn(|k| res[k] * normf[k]);
     let res = jones::mul(&IDENTITY, &jones::mul(&res, rop));
     let (r_0, r_3) = (res[0], res[3]);
@@ -412,9 +411,14 @@ fn elem_terms(rop: &Jones, w: &[f64; 4], gain: &[C64; 2], res: &Jones) -> Terms 
 /// `elem_terms`'s, in its order (no contraction), so under
 /// [`inputs_bounded`] and [`gain_bounded`] the terms have its values.
 #[inline(always)]
-fn elem_terms_par(rop: [C64; 2], w: [f64; 2], gain: &[C64; 2], res: [C64; 2]) -> Terms {
-    // normf = 1/|I rop|^2 per hand; res = I ((res normf) rop).
-    let (normf_0, normf_3) = (absdivsq(rop[0]), absdivsq(rop[1]));
+fn elem_terms_par(rop: [C64; 2], w: [f64; 2], gain: &[C64; 2], res: [C64; 2], ls: bool) -> Terms {
+    // normf = 1/|I rop|^2 per hand (one for the #534 least-squares step);
+    // res = I ((res normf) rop).
+    let (normf_0, normf_3) = if ls {
+        (ONE, ONE)
+    } else {
+        (absdivsq(rop[0]), absdivsq(rop[1]))
+    };
     let r_0 = (res[0] * normf_0) * rop[0];
     let r_3 = (res[1] * normf_3) * rop[1];
     let (gc_0, gc_3) = (gain[0].conj(), gain[1].conj());
@@ -552,7 +556,13 @@ fn flag_ladder(state: &mut GainState, loop_idx: usize, stop2: f64) -> (bool, boo
 /// serial loop's arithmetic (`research/selfcal-fastest.md`: computed once
 /// per cell, for both sides).
 #[inline(always)]
-fn cell_terms(problem: &Problem, local: &[usize], gains: &[GainState], c: &CellRef) -> [Terms; 2] {
+fn cell_terms(
+    problem: &Problem,
+    local: &[usize],
+    gains: &[GainState],
+    c: &CellRef,
+    ls: bool,
+) -> [Terms; 2] {
     let na = problem.nant;
     let (p, q, cell) = (c.p as usize, c.q as usize, c.cell);
     let chan = cell % problem.nchan;
@@ -568,6 +578,10 @@ fn cell_terms(problem: &Problem, local: &[usize], gains: &[GainState], c: &CellR
         &jones::adjoint(&rop_pq),
     );
     let r: Jones = std::array::from_fn(|k| {
+        if ls {
+            // #534: the least-squares residual.
+            return data[k] - v_pq[k];
+        }
         let n = if data[k].re == 0. && data[k].im == 0. {
             C64::ZERO
         } else {
@@ -579,8 +593,8 @@ fn cell_terms(problem: &Problem, local: &[usize], gains: &[GainState], c: &CellR
     let rop_qp = jones::mul(&dp, &m);
     let wr_qp = jones::adjoint(&wr_pq);
     [
-        elem_terms(&rop_pq, &w, &gp, &wr_pq),
-        elem_terms(&rop_qp, &w, &gq, &wr_qp),
+        elem_terms(&rop_pq, &w, &gp, &wr_pq, ls),
+        elem_terms(&rop_qp, &w, &gq, &wr_qp, ls),
     ]
 }
 
@@ -597,6 +611,7 @@ fn cell_terms_par(
     local: &[usize],
     gains: &[GainState],
     c: &CellRef,
+    ls: bool,
 ) -> [Terms; 2] {
     let na = problem.nant;
     let (p, q, cell) = (c.p as usize, c.q as usize, c.cell);
@@ -609,20 +624,15 @@ fn cell_terms_par(
         C64::new(f64::from(d[0]), f64::from(d[1])),
         C64::new(f64::from(d[6]), f64::from(d[7])),
     ];
-    let m = match problem.model {
-        Model::Stored(m) => {
-            let m = &m[8 * cell..8 * cell + 8];
-            [
-                C64::new(f64::from(m[0]), f64::from(m[1])),
-                C64::new(f64::from(m[6]), f64::from(m[7])),
-            ]
-        }
-        Model::Scalar(s) => [C64::new(s[chan], 0.), C64::new(s[chan], 0.)],
-    };
+    let m = problem.model.parallel(cell, chan);
     let (gp, gq) = (gains[li * na + p].gain, gains[li * na + q].gain);
     let rop_pq = [gq[0] * m[0].conj(), gq[1] * m[1].conj()];
     let v_pq = [gp[0] * rop_pq[0].conj(), gp[1] * rop_pq[1].conj()];
     let r: [C64; 2] = std::array::from_fn(|k| {
+        if ls {
+            // #534: the least-squares residual.
+            return data[k] - v_pq[k];
+        }
         let n = if data[k].re == 0. && data[k].im == 0. {
             C64::ZERO
         } else {
@@ -634,9 +644,18 @@ fn cell_terms_par(
     let rop_qp = [gp[0] * m[0], gp[1] * m[1]];
     let wr_qp = [wr_pq[0].conj(), wr_pq[1].conj()];
     [
-        elem_terms_par(rop_pq, w, &gp, wr_pq),
-        elem_terms_par(rop_qp, w, &gq, wr_qp),
+        elem_terms_par(rop_pq, w, &gp, wr_pq, ls),
+        elem_terms_par(rop_qp, w, &gq, wr_qp, ls),
     ]
+}
+
+/// Which per-cell kernel an accumulation runs.
+#[derive(Clone, Copy)]
+struct Kernel {
+    /// The parallel-hand kernels ([`cell_terms_par`], #414).
+    par: bool,
+    /// The least-squares step ([`Settings::least_squares`], #534).
+    ls: bool,
 }
 
 /// Cells per block of the two-phase accumulation (the block's terms, 64
@@ -650,17 +669,17 @@ fn compute_cell_terms_chunk_body(
     problem: &Problem,
     local: &[usize],
     gains: &[GainState],
-    par: bool,
+    kernel: Kernel,
     cells: &[CellRef],
     out: &mut [[Terms; 2]],
 ) {
-    if par {
+    if kernel.par {
         for (t, c) in out.iter_mut().zip(cells) {
-            *t = cell_terms_par(problem, local, gains, c);
+            *t = cell_terms_par(problem, local, gains, c, kernel.ls);
         }
     } else {
         for (t, c) in out.iter_mut().zip(cells) {
-            *t = cell_terms(problem, local, gains, c);
+            *t = cell_terms(problem, local, gains, c, kernel.ls);
         }
     }
 }
@@ -669,11 +688,11 @@ fn compute_cell_terms_chunk_scalar(
     problem: &Problem,
     local: &[usize],
     gains: &[GainState],
-    par: bool,
+    kernel: Kernel,
     cells: &[CellRef],
     out: &mut [[Terms; 2]],
 ) {
-    compute_cell_terms_chunk_body(problem, local, gains, par, cells, out);
+    compute_cell_terms_chunk_body(problem, local, gains, kernel, cells, out);
 }
 
 #[cfg(target_arch = "x86_64")]
@@ -682,11 +701,11 @@ unsafe fn compute_cell_terms_chunk_avx2(
     problem: &Problem,
     local: &[usize],
     gains: &[GainState],
-    par: bool,
+    kernel: Kernel,
     cells: &[CellRef],
     out: &mut [[Terms; 2]],
 ) {
-    compute_cell_terms_chunk_body(problem, local, gains, par, cells, out);
+    compute_cell_terms_chunk_body(problem, local, gains, kernel, cells, out);
 }
 
 #[inline(always)]
@@ -763,17 +782,17 @@ fn accumulate_serial_cells_body(
     local: &[usize],
     gains: &[GainState],
     cells: &[CellRef],
-    par: bool,
+    kernel: Kernel,
     params: &mut [ParamState],
 ) {
     let nchan = problem.nchan;
     for c in cells {
         let (p, q) = (c.p as usize, c.q as usize);
         let k = coeff[c.cell % nchan];
-        let [tp, tq] = if par {
-            cell_terms_par(problem, local, gains, c)
+        let [tp, tq] = if kernel.par {
+            cell_terms_par(problem, local, gains, c, kernel.ls)
         } else {
-            cell_terms(problem, local, gains, c)
+            cell_terms(problem, local, gains, c, kernel.ls)
         };
         let sp = &mut params[p];
         elem_add(&tp, k, &mut sp.jhr, &mut sp.jhj);
@@ -788,10 +807,10 @@ fn accumulate_serial_cells_scalar(
     local: &[usize],
     gains: &[GainState],
     cells: &[CellRef],
-    par: bool,
+    kernel: Kernel,
     params: &mut [ParamState],
 ) {
-    accumulate_serial_cells_body(problem, coeff, local, gains, cells, par, params);
+    accumulate_serial_cells_body(problem, coeff, local, gains, cells, kernel, params);
 }
 
 #[cfg(target_arch = "x86_64")]
@@ -802,10 +821,10 @@ unsafe fn accumulate_serial_cells_avx2(
     local: &[usize],
     gains: &[GainState],
     cells: &[CellRef],
-    par: bool,
+    kernel: Kernel,
     params: &mut [ParamState],
 ) {
-    accumulate_serial_cells_body(problem, coeff, local, gains, cells, par, params);
+    accumulate_serial_cells_body(problem, coeff, local, gains, cells, kernel, params);
 }
 
 impl Interval {
@@ -819,6 +838,13 @@ impl Interval {
     /// Whether this accumulation may take the parallel-hand kernels (#414).
     fn parallel_hands(&self) -> bool {
         self.inputs_bounded && self.gains.iter().all(|g| gain_bounded(&g.gain))
+    }
+
+    fn kernel(&self) -> Kernel {
+        Kernel {
+            par: self.parallel_hands(),
+            ls: self.ls,
+        }
     }
 
     fn accumulate(&mut self, problem: &Problem, coeff: &[f64], local: &[usize]) {
@@ -840,7 +866,7 @@ impl Interval {
         chunk: usize,
     ) {
         let (block_len, chunk) = (block.max(1), chunk.max(1));
-        let par = self.parallel_hands();
+        let kernel = self.kernel();
         let Interval {
             params,
             gains,
@@ -870,10 +896,12 @@ impl Interval {
                     #[cfg(target_arch = "x86_64")]
                     if use_avx2 {
                         // SAFETY: `has_avx2` checked `is_x86_feature_detected!("avx2")`.
-                        unsafe { compute_cell_terms_chunk_avx2(problem, local, gains, par, c, t) };
+                        unsafe {
+                            compute_cell_terms_chunk_avx2(problem, local, gains, kernel, c, t)
+                        };
                         return;
                     }
-                    compute_cell_terms_chunk_scalar(problem, local, gains, par, c, t);
+                    compute_cell_terms_chunk_scalar(problem, local, gains, kernel, c, t);
                 });
             let terms = &*terms;
             params
@@ -905,7 +933,7 @@ impl Interval {
             s.jhj = [0.; 16];
             s.jhr = [0.; 4];
         }
-        let par = self.parallel_hands();
+        let kernel = self.kernel();
         #[cfg(target_arch = "x86_64")]
         if has_avx2() {
             // SAFETY: `has_avx2` checked `is_x86_feature_detected!("avx2")`.
@@ -916,7 +944,7 @@ impl Interval {
                     local,
                     &self.gains,
                     &self.cells,
-                    par,
+                    kernel,
                     &mut self.params,
                 )
             };
@@ -928,7 +956,7 @@ impl Interval {
             local,
             &self.gains,
             &self.cells,
-            par,
+            kernel,
             &mut self.params,
         );
     }
@@ -1276,6 +1304,9 @@ pub fn solve_from_snapshot(
     }
     let flags_cell = crate::solve::data_flags(problem);
     let mut ivs = intervals(problem, &flags_cell);
+    for iv in &mut ivs {
+        iv.ls = settings.least_squares;
+    }
     let mid = mid_frequency(freq);
     let coeff: Vec<f64> = freq
         .iter()
@@ -1301,6 +1332,9 @@ fn solve_traced(
     let nchan = problem.nchan;
     let flags_cell = crate::solve::data_flags(problem);
     let mut ivs = intervals(problem, &flags_cell);
+    for iv in &mut ivs {
+        iv.ls = settings.least_squares;
+    }
     let mid = mid_frequency(freq);
     let mut local = vec![0usize; nchan];
     for iv in &ivs {
@@ -2347,6 +2381,45 @@ mod tests {
     }
 
     #[test]
+    fn compact_stokes_i_matches_four_hands_through_delay_errors() {
+        use rustfft::num_complex::Complex32;
+
+        let mut s = sim(5, 3, 64, 0.3, 15e-9);
+        let mut vis = Vec::new();
+        for m in s.model.as_chunks_mut::<8>().0 {
+            let (re, im) = (m[0], m[3]);
+            vis.push(Complex32::new(re, im));
+            m.copy_from_slice(&[re, im, 0., 0., 0., 0., re, im]);
+        }
+        let mut compact = problem(&s);
+        for (estimate, least_squares) in [
+            (None, false),
+            (Some(0), false),
+            (None, true),
+            (Some(0), true),
+        ] {
+            let settings = Settings {
+                estimate_antenna: estimate,
+                offset_start_at_zero: estimate.is_none(),
+                least_squares, // #534 with #637
+                ..Settings::new()
+            };
+            let run = |p: &Problem| {
+                let sol = solve_with(p, &s.freq, &settings, true).unwrap();
+                let err = delay_errors(p, &s.freq, &sol.delays, &sol.offsets, &sol.flags).unwrap();
+                assert!(err.iter().any(|e| e[0] > 0.));
+                let mut bits = solution_bits(&sol);
+                bits.extend(err.into_iter().flatten().map(f64::to_bits));
+                bits
+            };
+            compact.model = Model::StokesI(&vis);
+            assert_eq!(run(&compact), run(&problem(&s)));
+        }
+        compact.model = Model::StokesI(&vis[1..]);
+        assert!(solve(&compact, &s.freq, &Settings::new()).is_err());
+    }
+
+    #[test]
     fn parallel_accumulate_is_main_bit_for_bit() {
         // Every antenna's jhj and jhr from the per-antenna tasks against
         // main's serial loop, with non-trivial gains, at 1, 2, 4 and 8 threads.
@@ -3032,9 +3105,13 @@ mod tests {
                 ];
             }
 
-            for par in [false, true] {
+            for kernel in [(false, false), (true, false), (false, true), (true, true)]
+                .map(|(par, ls)| Kernel { par, ls })
+            {
                 let mut t_sc = vec![[[0.0; 4]; 2]; iv.cells.len()];
-                compute_cell_terms_chunk_scalar(&p, &local, &iv.gains, par, &iv.cells, &mut t_sc);
+                compute_cell_terms_chunk_scalar(
+                    &p, &local, &iv.gains, kernel, &iv.cells, &mut t_sc,
+                );
 
                 let mut ps_serial_sc = iv.params.clone();
                 for st in &mut ps_serial_sc {
@@ -3047,7 +3124,7 @@ mod tests {
                     &local,
                     &iv.gains,
                     &iv.cells,
-                    par,
+                    kernel,
                     &mut ps_serial_sc,
                 );
 
@@ -3056,7 +3133,7 @@ mod tests {
                     let mut t_av = vec![[[0.0; 4]; 2]; iv.cells.len()];
                     unsafe {
                         compute_cell_terms_chunk_avx2(
-                            &p, &local, &iv.gains, par, &iv.cells, &mut t_av,
+                            &p, &local, &iv.gains, kernel, &iv.cells, &mut t_av,
                         )
                     };
                     assert_eq!(term_bits(&t_sc), term_bits(&t_av));
@@ -3073,7 +3150,7 @@ mod tests {
                             &local,
                             &iv.gains,
                             &iv.cells,
-                            par,
+                            kernel,
                             &mut ps_serial_av,
                         )
                     };

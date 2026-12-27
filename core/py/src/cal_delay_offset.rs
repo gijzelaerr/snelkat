@@ -8,11 +8,13 @@
 //! Copyright (C) 2026 Gijs Molenaar. Licensed under the MIT License;
 //! see `LICENSES/MIT.txt`.
 //!
-//! Complex inputs are complex64 arrays viewed as float32 pairs; every array
+//! Complex inputs are complex64 arrays viewed as float32 pairs except
+//! compact Stokes I, a complex64 matrix (rows, channels). Every array
 //! must be C-contiguous with the stated length (a ValueError names it). A
 //! solver error raises ValueError.
 
 use crate::{Ro, Rw, c_slice, c_slice_mut, detach};
+use numpy::PyUntypedArrayMethods;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use snelkat_core::cal::bandpass::{self, Complex32};
@@ -29,6 +31,34 @@ fn exact<'a, T: numpy::Element>(a: &'a Ro<'_, T>, name: &str, len: usize) -> PyR
         )));
     }
     Ok(s)
+}
+
+/// The legacy model is passed as float pairs. Only an explicit complex64
+/// matrix can select compact Stokes I, never a short four-hand buffer.
+#[derive(FromPyObject)]
+pub(crate) enum ModelArg<'py> {
+    Stored(Ro<'py, f32>),
+    StokesI(Ro<'py, numpy::Complex32>),
+}
+
+impl ModelArg<'_> {
+    pub(crate) fn view(&self, nrow: usize, nchan: usize) -> PyResult<Model<'_>> {
+        match self {
+            Self::Stored(a) => {
+                let len = nrow
+                    .checked_mul(nchan)
+                    .and_then(|n| n.checked_mul(8))
+                    .ok_or_else(|| PyValueError::new_err("model length overflows"))?;
+                Ok(Model::Stored(exact(a, "model", len)?))
+            }
+            Self::StokesI(a) => {
+                if a.shape() != [nrow, nchan] {
+                    return Err(PyValueError::new_err("Stokes I must be (nrow, nchan)"));
+                }
+                Ok(Model::StokesI(c_slice(a, "Stokes I")?))
+            }
+        }
+    }
 }
 
 fn exact_mut<'a, T: numpy::Element>(
@@ -63,7 +93,7 @@ pub fn cal_delay_offset_solve(
     nant: usize,
     data: Ro<'_, f32>,
     weights: Ro<'_, f32>,
-    model: Ro<'_, f32>,
+    model: ModelArg<'_>,
     flag: Ro<'_, u8>,
     flag_row: Ro<'_, u8>,
     antenna1: Ro<'_, u32>,
@@ -78,6 +108,7 @@ pub fn cal_delay_offset_solve(
     estimate_antenna: i64,
     start_offsets: bool,
     offset_at_zero: bool,
+    least_squares: bool,
     mut delays: Rw<'_, f64>,
     mut offsets: Rw<'_, f64>,
     mut flags: Rw<'_, i8>,
@@ -104,7 +135,7 @@ pub fn cal_delay_offset_solve(
         nant,
         data: exact(&data, "data", 8 * cells)?,
         weights: exact(&weights, "weights", 4 * cells)?,
-        model: Model::Stored(exact(&model, "model", 8 * cells)?),
+        model: model.view(nrow, nchan)?,
         flag: exact(&flag, "flag", 4 * cells)?,
         flag_row: exact(&flag_row, "flag_row", nrow)?,
         antenna1: exact(&antenna1, "antenna1", nrow)?,
@@ -133,6 +164,7 @@ pub fn cal_delay_offset_solve(
         reference_antenna: usize::try_from(refant).ok(),
         estimate_antenna: usize::try_from(estimate_antenna).ok(),
         offset_start_at_zero: offset_at_zero,
+        least_squares,
     };
     let result = detach(py, || {
         let s = delay_offset::solve_with(&p, freq, &settings, start_offsets)?;
@@ -250,7 +282,7 @@ pub fn cal_delay_offset_trace(
     nant: usize,
     data: Ro<'_, f32>,
     weights: Ro<'_, f32>,
-    model: Ro<'_, f32>,
+    model: ModelArg<'_>,
     flag: Ro<'_, u8>,
     flag_row: Ro<'_, u8>,
     antenna1: Ro<'_, u32>,
@@ -265,6 +297,7 @@ pub fn cal_delay_offset_trace(
     estimate_antenna: i64,
     start_offsets: bool,
     offset_at_zero: bool,
+    least_squares: bool,
     mut counts: Rw<'_, u64>,
 ) -> PyResult<(usize, Option<(usize, String)>)> {
     let cells = nrow
@@ -278,7 +311,7 @@ pub fn cal_delay_offset_trace(
         nant,
         data: exact(&data, "data", 8 * cells)?,
         weights: exact(&weights, "weights", 4 * cells)?,
-        model: Model::Stored(exact(&model, "model", 8 * cells)?),
+        model: model.view(nrow, nchan)?,
         flag: exact(&flag, "flag", 4 * cells)?,
         flag_row: exact(&flag_row, "flag_row", nrow)?,
         antenna1: exact(&antenna1, "antenna1", nrow)?,
@@ -295,6 +328,7 @@ pub fn cal_delay_offset_trace(
         reference_antenna: usize::try_from(refant).ok(),
         estimate_antenna: usize::try_from(estimate_antenna).ok(),
         offset_start_at_zero: offset_at_zero,
+        least_squares,
     };
     let (result, trace) = detach(py, || {
         delay_offset::solve_counted(&p, freq, &settings, start_offsets)
@@ -314,7 +348,7 @@ fn kept_problem<'a>(
     nant: usize,
     data: &'a Ro<'_, f32>,
     weights: &'a Ro<'_, f32>,
-    model: &'a Ro<'_, f32>,
+    model: &'a ModelArg<'_>,
     flag: &'a Ro<'_, u8>,
     flag_row: &'a Ro<'_, u8>,
     antenna1: &'a Ro<'_, u32>,
@@ -341,7 +375,7 @@ fn kept_problem<'a>(
         nant,
         data: exact(data, "data", 8 * cells)?,
         weights: exact(weights, "weights", 4 * cells)?,
-        model: Model::Stored(exact(model, "model", 8 * cells)?),
+        model: model.view(nrow, nchan)?,
         flag: exact(flag, "flag", 4 * cells)?,
         flag_row: exact(flag_row, "flag_row", nrow)?,
         antenna1: exact(antenna1, "antenna1", nrow)?,
@@ -368,7 +402,7 @@ pub fn cal_delay_offset_trace_kept(
     nant: usize,
     data: Ro<'_, f32>,
     weights: Ro<'_, f32>,
-    model: Ro<'_, f32>,
+    model: ModelArg<'_>,
     flag: Ro<'_, u8>,
     flag_row: Ro<'_, u8>,
     antenna1: Ro<'_, u32>,
@@ -383,6 +417,7 @@ pub fn cal_delay_offset_trace_kept(
     estimate_antenna: i64,
     start_offsets: bool,
     offset_at_zero: bool,
+    least_squares: bool,
     mut counts: Rw<'_, u64>,
     mut s_params: Rw<'_, f64>,
     mut s_param_flags: Rw<'_, i8>,
@@ -402,6 +437,7 @@ pub fn cal_delay_offset_trace_kept(
         reference_antenna: usize::try_from(refant).ok(),
         estimate_antenna: usize::try_from(estimate_antenna).ok(),
         offset_start_at_zero: offset_at_zero,
+        least_squares,
     };
     let mut snapshots = delay_offset::Snapshots {
         params: c_slice_mut(&mut s_params, "s_params")?,
@@ -437,7 +473,7 @@ pub fn cal_delay_offset_solve_kept(
     nant: usize,
     data: Ro<'_, f32>,
     weights: Ro<'_, f32>,
-    model: Ro<'_, f32>,
+    model: ModelArg<'_>,
     flag: Ro<'_, u8>,
     flag_row: Ro<'_, u8>,
     antenna1: Ro<'_, u32>,
@@ -452,6 +488,7 @@ pub fn cal_delay_offset_solve_kept(
     estimate_antenna: i64,
     start_offsets: bool,
     offset_at_zero: bool,
+    least_squares: bool,
     mut delays: Rw<'_, f64>,
     mut offsets: Rw<'_, f64>,
     mut flags: Rw<'_, i8>,
@@ -504,6 +541,7 @@ pub fn cal_delay_offset_solve_kept(
         reference_antenna: usize::try_from(refant).ok(),
         estimate_antenna: usize::try_from(estimate_antenna).ok(),
         offset_start_at_zero: offset_at_zero,
+        least_squares,
     };
     let snapshots = delay_offset::Snapshots {
         params: c_slice_mut(&mut s_params, "s_params")?,

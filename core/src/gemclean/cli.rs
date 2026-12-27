@@ -19,6 +19,7 @@
 //! `-residual` and `-image` FITS files in WSClean's orientation, plus
 //! `-report.json`.
 
+use std::borrow::Cow;
 use std::io::Write as _;
 
 use crate::clean_certified::{Complex, Measurement, misfit_floor};
@@ -282,7 +283,8 @@ Selection and masks (research/g4-masks.md; WSClean's options):
   -taper-edge-tukey <l>     Tukey transition inside the edge
   -minuv-l / -maxuv-l <l>   uv distance range in wavelengths (on the weight grid's cells)
   -minuvw-m / -maxuvw-m <m> baseline |uvw| range in metres (rows)
-  -fits-mask <file>         clean only where the FITS image (same size, one plane) is nonzero
+  -fits-mask <file>         clean only where the FITS image (same size) is nonzero: one plane, or
+                            with -channels-out and no -join-channels one per output channel
                             (with -multiscale: the component centres, at every scale; their
                             scale shapes reach outside the mask, as in WSClean)
   -fits-mask-after-auto     with -fits-mask and -auto-mask: clean unmasked to the auto-mask
@@ -521,6 +523,9 @@ struct Args {
     fits_after_auto: bool,
     auto_mask: Option<AutoMaskArgs>,
     masking: Masking,
+    /// `-fits-mask` with one plane per output channel (issue #210): the
+    /// planes, of which `masking.fits` holds the first. Empty with one plane.
+    fits_planes: Vec<Vec<bool>>,
     /// The header cards from the MS and the command line
     /// ([`observation_cards`]), known once the data column is.
     obs_cards: Vec<Card>,
@@ -696,6 +701,7 @@ fn parse_args(raw: &[String]) -> Result<Args, String> {
         fits_after_auto: false,
         auto_mask: None,
         masking: Masking::default(),
+        fits_planes: Vec::new(),
         obs_cards: Vec::new(),
     };
     let (mut am_sigma, mut am_abs, mut am_nmiter) = (None::<f64>, None::<f64>, None);
@@ -1885,6 +1891,21 @@ fn warn_lost_share<'a>(
     found.warn(args);
 }
 
+/// The masks of output channel `k` cleaned alone: the run's, with the
+/// channel's own plane where `-fits-mask` gave one per channel (issue #210).
+fn channel_masking(args: &Args, k: usize) -> Option<Cow<'_, Masking>> {
+    match args.fits_planes.get(k) {
+        None => args
+            .masking
+            .is_active()
+            .then_some(Cow::Borrowed(&args.masking)),
+        Some(plane) => Some(Cow::Owned(Masking {
+            fits: Some(plane.clone()),
+            ..args.masking.clone()
+        })),
+    }
+}
+
 /// The masks of a run (task G4): one log line per auto-masked major cycle
 /// and `<name>-mask.json` (nothing without a mask).
 fn report_masking(
@@ -1897,20 +1918,28 @@ fn report_masking(
     }
     // Picks outside the FITS mask (meaningful without the automatic mask,
     // whose phase 2 the FITS mask does not bind in multiscale).
-    let fits_outside = args.masking.fits.as_ref().map(|m| {
+    // One plane for every outcome, or outcome k's own (issue #210).
+    let planes: Vec<&Vec<bool>> = if args.fits_planes.is_empty() {
+        args.masking.fits.iter().collect()
+    } else {
+        args.fits_planes.iter().collect()
+    };
+    let fits_outside = (!planes.is_empty()).then(|| {
         outcomes
             .iter()
-            .flat_map(|o| o.steps.iter())
-            .filter(|s| !m[s.pixel])
-            .count()
+            .enumerate()
+            .map(|(k, o)| {
+                let m = planes[if planes.len() > 1 { k } else { 0 }];
+                o.steps.iter().filter(|s| !m[s.pixel]).count()
+            })
+            .sum::<usize>()
     });
-    let pixels = args
-        .masking
-        .fits
-        .as_ref()
-        .map(|m| m.iter().filter(|&&v| v).count());
-    if let Some(p) = pixels {
-        println!("fits mask: {p} pixels");
+    let pixels =
+        (!planes.is_empty()).then(|| planes.iter().flat_map(|m| m.iter()).filter(|&&v| v).count());
+    match (pixels, planes.len()) {
+        (Some(p), 1) => println!("fits mask: {p} pixels"),
+        (Some(p), k) => println!("fits mask: {p} pixels in {k} planes"),
+        _ => {}
     }
     let mut runs = Vec::new();
     for (a, o) in autos.iter().zip(outcomes) {
@@ -2075,7 +2104,22 @@ fn run(raw: &[String]) -> Result<(), String> {
         memory::trace_blocks();
     }
     if let Some(p) = &args.fits_mask {
-        args.masking.fits = Some(mask::read_fits_mask(p, args.size)?);
+        let planes = mask::read_fits_mask(p, args.size, args.channels_out)?;
+        if planes.len() > 1 {
+            // radler reads one plane per group of joined channels, the first
+            // channel's; the others would be dropped without a word.
+            if args.join_channels || args.replay {
+                return Err(format!(
+                    "{}: a mask with one plane per output channel does not go with \
+                     -join-channels or -replay",
+                    p.display()
+                ));
+            }
+        }
+        args.masking.fits = planes.first().cloned();
+        if planes.len() > 1 {
+            args.fits_planes = planes;
+        }
     }
     resolve_clean_defaults(&mut args);
     args.masking.fits_after_auto = args.fits_after_auto;
@@ -2157,18 +2201,31 @@ fn run_parsed(mut args: Args, raw: &[String], wall: Instant) -> Result<(), Strin
     // written: the model column needs an MS.
     // Issue #135: several Measurement Sets are read as one source for the
     // length of the run; the model column is written to each.
-    let _concat = if args.ms_list.len() > 1 {
+    if args.predict || args.update_model {
+        for (i, ms) in args.ms_list.iter().enumerate() {
+            for other in &args.ms_list[..i] {
+                if same_file::is_same_file(ms.join("table.lock"), other.join("table.lock"))
+                    .map_err(|e| format!("{}: {e}", ms.display()))?
+                {
+                    return Err(format!(
+                        "duplicate model write target: {} and {}",
+                        other.display(),
+                        ms.display()
+                    ));
+                }
+            }
+        }
+    }
+    let concat = if args.ms_list.len() > 1 {
         if args.apply_gains.is_some() {
             return Err(
                 "-apply-diagonal-gains takes one Measurement Set: its row gains are per MS row"
                     .into(),
             );
         }
-        let source = input::ConcatSource::open(&args.ms_list)?;
-        Some(input::register_source(
-            &args.ms,
-            std::sync::Arc::new(source),
-        ))
+        let source = Arc::new(input::ConcatSource::open(&args.ms_list)?);
+        let guard = input::register_source(&args.ms, source.clone());
+        Some((source, guard))
     } else {
         None
     };
@@ -2200,8 +2257,30 @@ fn run_parsed(mut args: Args, raw: &[String], wall: Instant) -> Result<(), Strin
     let n = args.size;
     let column = match &args.data_column {
         Some(c) => c.clone(),
+        None if retry_imaged_data(&args, raw)? => "DATA".into(),
         None => {
-            if input::has_column(&args.ms, "CORRECTED_DATA")? {
+            let corrected = input::has_column(&args.ms, "CORRECTED_DATA").map_err(|e| {
+                // No matching init mark survived. Repeating this joint
+                // command would hit the same refusal on the updated member.
+                if let Some((source, _)) = &concat
+                    && args.update_model
+                    && args.model_column == "CORRECTED_DATA"
+                    && let Some((ms, a)) = source.first_pending(&args.model_column)
+                    && a.operation.starts_with("model update ")
+                    && a.model_command() == Some(model_command(raw).as_str())
+                {
+                    return a.interrupted_with_hint(
+                        ms,
+                        &args.model_column,
+                        "model write",
+                        "restore clean inputs and give -data-column explicitly. CORRECTED_DATA was \
+                         partly overwritten, so GeMClean cannot reproduce the original implicit \
+                         input choice from the remaining mark",
+                    ).0;
+                }
+                e
+            })?;
+            if corrected {
                 "CORRECTED_DATA".into()
             } else {
                 "DATA".into()
@@ -2512,7 +2591,7 @@ fn run_parsed(mut args: Args, raw: &[String], wall: Instant) -> Result<(), Strin
     let t_restore = t_restore.elapsed().as_secs_f64();
     let t_write = t.elapsed().as_secs_f64() - t_restore;
     memory::mark("write");
-    let model_json = update_model(&args)?;
+    let model_json = update_model(&args, raw)?;
     if args.update_model {
         memory::mark("model");
     }
@@ -2833,7 +2912,11 @@ fn check_memory_multiscale(
         } else {
             0
         },
-        fits_mask: args.masking.fits.is_some(),
+        fits_masks: match args.fits_planes.len() {
+            0 => usize::from(args.masking.fits.is_some()),
+            // The planes, the first one's copy and the channel's own.
+            planes => planes + 2,
+        },
         repeat: args.repeats(),
         shapes: sides.iter().map(|s| s * s * 8).sum(),
         reach: widest / 2,
@@ -3521,6 +3604,17 @@ fn deconvolve_channels<T: Real + Send + Sync>(
             .map(|b| b.max(args.tapers.gaussian_beam))
             .reduce(f64::min)
     });
+    // WSClean's smallest beam is over one group deconvolved together, so a
+    // channel cleaned alone takes its own (`runIndependentGroup`). Done here
+    // for a mask cube (issue #210), whose channels must equal their one-channel
+    // runs; without one the scales still follow the run's smallest beam.
+    let channel_theoretic = |k: usize| {
+        if args.fits_planes.is_empty() {
+            theoretic
+        } else {
+            theoretic.and(theoretic_raw[k].map(|b| b.max(args.tapers.gaussian_beam)))
+        }
+    };
     memory::trace("theoretic beams done");
     let mut planned = None;
     let mut memory_estimate = "null".to_string();
@@ -3662,22 +3756,27 @@ fn deconvolve_channels<T: Real + Send + Sync>(
                 masking,
             )?);
         } else {
-            for ((m, b), p) in measurements.iter().zip(&beams).zip(&psfs) {
+            for (k, ((m, b), p)) in measurements.iter().zip(&beams).zip(&psfs).enumerate() {
+                let masking = channel_masking(args, k);
+                let settings = Settings {
+                    max_components: channel_niter(args, k),
+                    ..settings
+                };
                 runs.push(multiscale::run_multiscale_masked(
                     &[(m, b, &p[..])],
                     &[1.0],
                     None,
                     &settings,
                     ms,
-                    beam_pixels,
-                    masking,
+                    channel_theoretic(k).map_or(0.0, |b| b / args.scale),
+                    masking.as_deref(),
                 )?);
                 memory::mark(&format!("channel {}: clean", runs.len() - 1));
             }
         }
         memory::mark("clean: end");
         for (group, r) in runs.iter().enumerate() {
-            print_multiscale(r, theoretic, group);
+            print_multiscale(r, channel_theoretic(group), group);
         }
         if args.save_masks {
             save_masks(args, scale_masks(&runs[0]))?;
@@ -3695,7 +3794,8 @@ fn deconvolve_channels<T: Real + Send + Sync>(
         )?;
         let json = arr(&runs
             .iter()
-            .map(|r| r.to_json(ms, theoretic))
+            .enumerate()
+            .map(|(group, r)| r.to_json(ms, channel_theoretic(group)))
             .collect::<Vec<_>>());
         let (mut dirty, mut model, mut residual) = (Vec::new(), Vec::new(), Vec::new());
         let (mut joined, mut separate) = (None, Vec::new());
@@ -3763,9 +3863,15 @@ fn deconvolve_channels<T: Real + Send + Sync>(
     } else {
         let mut separate = Vec::with_capacity(measurements.len());
         let mut autos = Vec::new();
-        for (m, b) in measurements.iter().zip(&beams) {
+        for (k, (m, b)) in measurements.iter().zip(&beams).enumerate() {
+            let masking = channel_masking(args, k);
+            let settings = Settings {
+                max_components: channel_niter(args, k),
+                ..settings
+            };
             if masking.is_some() {
-                let (o, auto) = gemclean::run_masked(m, b, &settings, None, None, masking)?;
+                let (o, auto) =
+                    gemclean::run_masked(m, b, &settings, None, None, masking.as_deref())?;
                 separate.push(o);
                 autos.push(auto);
             } else {
@@ -4289,7 +4395,7 @@ fn run_channels(
                 .map(|(k, o)| (format!("channel {k}"), o)),
         );
     }
-    let model_json = update_model(args)?;
+    let model_json = update_model(args, raw)?;
     // -memory-report on this path too (research/gemclean-mem-32.md, arm 0).
     let memory_json = memory_section(args);
     let argv: Vec<String> = raw.iter().map(|s| text(s)).collect();
@@ -4428,13 +4534,29 @@ struct PolImages {
 /// components without running minor or major cycles (unless
 /// `-fits-mask-after-auto` runs phase 1 unmasked).
 fn effective_niter(args: &Args) -> usize {
-    if !args.fits_after_auto
-        && args
-            .masking
-            .fits
-            .as_ref()
-            .is_some_and(|m| !m.iter().any(|&v| v))
-    {
+    if args.fits_planes.is_empty() {
+        masked_niter(args, args.masking.fits.as_deref())
+    } else {
+        // The run's budget; each channel's own is `channel_niter`.
+        let planes = args.fits_planes.iter();
+        planes
+            .map(|m| masked_niter(args, Some(m)))
+            .max()
+            .unwrap_or(0)
+    }
+}
+
+/// `effective_niter` of output channel `k` cleaned alone: one empty plane of
+/// a mask cube stops its own channel only (issue #210).
+fn channel_niter(args: &Args, k: usize) -> usize {
+    match args.fits_planes.get(k) {
+        Some(plane) => masked_niter(args, Some(plane)),
+        None => effective_niter(args),
+    }
+}
+
+fn masked_niter(args: &Args, mask: Option<&[bool]>) -> usize {
+    if !args.fits_after_auto && mask.is_some_and(|m| !m.iter().any(|&v| v)) {
         0
     } else {
         args.niter
@@ -5926,45 +6048,48 @@ fn start_json(args: &Args, prefix: &str, weights: Option<&[f64]>) -> String {
     ])
 }
 
-/// Predict `-name`'s model images into the model column (research/g6-predict.md).
-fn write_model(args: &Args) -> Result<String, String> {
-    if args.ms_list.len() <= 1 {
-        let (w, seconds) = write_model_to(args, &args.ms, &mut None, None)?;
-        return Ok(written_json(&w, seconds));
+// Creating CORRECTED_DATA changes the implicit input. Only an init mark
+// for this command tells us it imaged DATA, even between joint clears.
+fn retry_imaged_data(args: &Args, raw: &[String]) -> Result<bool, String> {
+    if !args.update_model || args.model_column != "CORRECTED_DATA" {
+        return Ok(false);
     }
-    // Issue #135: the model column of each MS, from the same model images.
-    // All are checked before the first is written (issue #669). The images
-    // are read once, and each write takes the rows its check found.
-    let mut models = None;
-    let mut checked = Vec::new();
+    let command = model_command(raw);
     for ms in &args.ms_list {
-        let (sel, pred) = model_predictor(args, ms, &mut models)?;
-        checked.push(
-            predict::check_model_column(ms, &sel, &args.model_column, &pred)
-                .map_err(|e| format!("{}: {e}", ms.display()))?,
-        );
-        models = Some(pred.models);
+        let table = crate::ms::Table::open(ms).map_err(|e| e.0)?;
+        if let Some(a) = table.pending().and_then(|p| p.attempt(&args.model_column))
+            && a.operation.starts_with("model init ")
+            && a.model_command() == Some(command.as_str())
+        {
+            return Ok(true);
+        }
     }
-    let mut out = Vec::new();
-    for (ms, checked) in args.ms_list.iter().zip(checked) {
-        let (w, seconds) = write_model_to(args, ms, &mut models, Some(checked))?;
-        let one = written_json(&w, seconds);
-        out.push(format!(
-            "{{\"ms\": {}, {}",
-            text(&ms.display().to_string()),
-            &one[1..]
-        ));
-    }
-    Ok(arr(&out))
+    Ok(false)
 }
 
-/// The selection of the rows of `ms` the model is predicted for, and its
-/// predictor, with the model images taken from `models` or read.
-fn model_predictor(
-    args: &Args,
-    ms: &Path,
-    models: &mut Option<Vec<predict::ModelImage>>,
-) -> Result<(Selection, predict::Predictor), String> {
+fn model_command(raw: &[String]) -> String {
+    std::iter::once("gemclean".to_owned())
+        .chain(raw.iter().map(|arg| {
+            if !arg.is_empty()
+                && arg.chars().all(|c| {
+                    c.is_alphanumeric() || "-_./:=+".contains(c) || (cfg!(windows) && c == '\\')
+                })
+            {
+                arg.clone()
+            } else if cfg!(windows) {
+                format!("'{}'", arg.replace('\'', "''"))
+            } else {
+                format!("'{}'", arg.replace('\'', "'\\''"))
+            }
+        }))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// Predict `-name`'s model images into the model column (research/g6-predict.md).
+fn write_model(args: &Args, raw: &[String]) -> Result<String, String> {
+    let start = Instant::now();
+    let command = model_command(raw);
     let sel = Selection {
         field: args.field,
         scans: args.scans.clone(),
@@ -5972,14 +6097,14 @@ fn model_predictor(
         max_uvw_m: args.max_uvw_m,
         ..Selection::default()
     };
-    let band = input::band(ms, &sel)?;
-    let models = match models.take() {
-        Some(models) => models,
-        None => predict::read_models(&args.name, args.channels_out)?,
-    };
-    let pred = predict::Predictor::for_channels(
-        models,
-        &band.freq,
+    let bands = args
+        .ms_list
+        .iter()
+        .map(|ms| input::band(ms, &sel))
+        .collect::<Result<Vec<_>, _>>()?;
+    let mut pred = predict::Predictor::from_files(
+        &args.name,
+        &bands[0].freq,
         args.channels_out,
         args.channel_range,
         args.average_channels,
@@ -6004,37 +6129,46 @@ fn model_predictor(
             args.scale.to_degrees() * 3600.0
         ));
     }
-    Ok((sel, pred))
-}
-
-fn write_model_to(
-    args: &Args,
-    ms: &Path,
-    models: &mut Option<Vec<predict::ModelImage>>,
-    checked: Option<predict::Checked>,
-) -> Result<(predict::Written, f64), String> {
-    let t = Instant::now();
-    let (sel, pred) = model_predictor(args, ms, models)?;
-    let column = &args.model_column;
-    let w = match checked {
-        Some(checked) => predict::write_checked_column(ms, column, &pred, checked)?,
-        None => predict::write_model_column(ms, &sel, column, &pred)?,
-    };
-    let seconds = t.elapsed().as_secs_f64();
-    println!(
-        "{}: {} of {} rows predicted into {} ({}{} channels from {} model image(s), {} blocks, {:.2} s)",
-        ms.display(),
-        w.rows_selected,
-        w.rows_total,
-        w.column,
-        if w.added { "column added; " } else { "" },
-        w.channels_predicted,
-        pred.models.len(),
-        w.blocks,
-        seconds
-    );
-    *models = Some(pred.models);
-    Ok((w, seconds))
+    let results = predict::write_joint(
+        &args.ms_list,
+        &sel,
+        &args.model_column,
+        &mut pred,
+        bands,
+        args.channel_range,
+        args.average_channels,
+        &command,
+    )?;
+    let mut out = Vec::new();
+    for (ms, (w, seconds)) in args.ms_list.iter().zip(results) {
+        let seconds = if args.ms_list.len() == 1 {
+            start.elapsed().as_secs_f64()
+        } else {
+            seconds
+        };
+        println!(
+            "{}: {} of {} rows predicted into {} ({}{} channels from {} model image(s), {} blocks, {:.2} s)",
+            ms.display(),
+            w.rows_selected,
+            w.rows_total,
+            w.column,
+            if w.added { "column added; " } else { "" },
+            w.channels_predicted,
+            pred.models.len(),
+            w.blocks,
+            seconds
+        );
+        let one = written_json(&w, seconds);
+        if args.ms_list.len() == 1 {
+            return Ok(one);
+        }
+        out.push(format!(
+            "{{\"ms\": {}, {}",
+            text(&ms.display().to_string()),
+            &one[1..]
+        ));
+    }
+    Ok(arr(&out))
 }
 
 fn written_json(w: &predict::Written, seconds: f64) -> String {
@@ -6045,6 +6179,10 @@ fn written_json(w: &predict::Written, seconds: f64) -> String {
         ("rows_total", w.rows_total.to_string()),
         ("channels_predicted", w.channels_predicted.to_string()),
         ("blocks", w.blocks.to_string()),
+        ("begin_seconds", num(w.begin_seconds)),
+        ("mark_seconds", num(w.mark_seconds)),
+        ("sync_seconds", num(w.sync_seconds)),
+        ("finish_seconds", num(w.finish_seconds)),
         ("seconds", num(seconds)),
     ])
 }
@@ -6073,16 +6211,16 @@ fn model_column_error(model: &str, data: Option<&str>) -> Option<String> {
 }
 
 /// After imaging: the model column, unless -no-update-model-required.
-fn update_model(args: &Args) -> Result<String, String> {
+fn update_model(args: &Args, raw: &[String]) -> Result<String, String> {
     if !args.update_model {
         return Ok("null".into());
     }
-    write_model(args)
+    write_model(args, raw)
 }
 
 /// `-predict`: the model column from existing model images, no imaging.
 fn predict_only(args: &Args, raw: &[String], wall: Instant) -> Result<(), String> {
-    let written = write_model(args)?;
+    let written = write_model(args, raw)?;
     let argv: Vec<String> = raw.iter().map(|s| text(s)).collect();
     let report = obj(&[
         ("tool", text("gemclean")),

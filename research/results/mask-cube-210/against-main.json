@@ -1,0 +1,524 @@
+{
+ "identical": [
+  "cube.fits",
+  "g-one-dirty.fits",
+  "g-one-image.fits",
+  "g-one-mask-auto-dirty.fits",
+  "g-one-mask-auto-image.fits",
+  "g-one-mask-auto-model.fits",
+  "g-one-mask-auto-psf.fits",
+  "g-one-mask-auto-residual.fits",
+  "g-one-mask-dirty.fits",
+  "g-one-mask-image.fits",
+  "g-one-mask-model.fits",
+  "g-one-mask-multiscale-dirty.fits",
+  "g-one-mask-multiscale-image.fits",
+  "g-one-mask-multiscale-model.fits",
+  "g-one-mask-multiscale-psf.fits",
+  "g-one-mask-multiscale-residual.fits",
+  "g-one-mask-psf.fits",
+  "g-one-mask-residual.fits",
+  "g-one-model.fits",
+  "g-one-psf.fits",
+  "g-one-residual.fits",
+  "g-three-0000-dirty.fits",
+  "g-three-0000-image.fits",
+  "g-three-0000-model.fits",
+  "g-three-0000-psf.fits",
+  "g-three-0000-residual.fits",
+  "g-three-0001-dirty.fits",
+  "g-three-0001-image.fits",
+  "g-three-0001-model.fits",
+  "g-three-0001-psf.fits",
+  "g-three-0001-residual.fits",
+  "g-three-0002-dirty.fits",
+  "g-three-0002-image.fits",
+  "g-three-0002-model.fits",
+  "g-three-0002-psf.fits",
+  "g-three-0002-residual.fits",
+  "g-three-MFS-dirty.fits",
+  "g-three-MFS-image.fits",
+  "g-three-MFS-model.fits",
+  "g-three-MFS-psf.fits",
+  "g-three-MFS-residual.fits",
+  "g-three-mask-0000-dirty.fits",
+  "g-three-mask-0000-image.fits",
+  "g-three-mask-0000-model.fits",
+  "g-three-mask-0000-psf.fits",
+  "g-three-mask-0000-residual.fits",
+  "g-three-mask-0001-dirty.fits",
+  "g-three-mask-0001-image.fits",
+  "g-three-mask-0001-model.fits",
+  "g-three-mask-0001-psf.fits",
+  "g-three-mask-0001-residual.fits",
+  "g-three-mask-0002-dirty.fits",
+  "g-three-mask-0002-image.fits",
+  "g-three-mask-0002-model.fits",
+  "g-three-mask-0002-psf.fits",
+  "g-three-mask-0002-residual.fits",
+  "g-three-mask-MFS-dirty.fits",
+  "g-three-mask-MFS-image.fits",
+  "g-three-mask-MFS-model.fits",
+  "g-three-mask-MFS-psf.fits",
+  "g-three-mask-MFS-residual.fits",
+  "g-three-mask-auto-0000-dirty.fits",
+  "g-three-mask-auto-0000-image.fits",
+  "g-three-mask-auto-0000-model.fits",
+  "g-three-mask-auto-0000-psf.fits",
+  "g-three-mask-auto-0000-residual.fits",
+  "g-three-mask-auto-0001-dirty.fits",
+  "g-three-mask-auto-0001-image.fits",
+  "g-three-mask-auto-0001-model.fits",
+  "g-three-mask-auto-0001-psf.fits",
+  "g-three-mask-auto-0001-residual.fits",
+  "g-three-mask-auto-0002-dirty.fits",
+  "g-three-mask-auto-0002-image.fits",
+  "g-three-mask-auto-0002-model.fits",
+  "g-three-mask-auto-0002-psf.fits",
+  "g-three-mask-auto-0002-residual.fits",
+  "g-three-mask-auto-MFS-dirty.fits",
+  "g-three-mask-auto-MFS-image.fits",
+  "g-three-mask-auto-MFS-model.fits",
+  "g-three-mask-auto-MFS-psf.fits",
+  "g-three-mask-auto-MFS-residual.fits",
+  "g-three-mask-joined-0000-dirty.fits",
+  "g-three-mask-joined-0000-image.fits",
+  "g-three-mask-joined-0000-model.fits",
+  "g-three-mask-joined-0000-psf.fits",
+  "g-three-mask-joined-0000-residual.fits",
+  "g-three-mask-joined-0001-dirty.fits",
+  "g-three-mask-joined-0001-image.fits",
+  "g-three-mask-joined-0001-model.fits",
+  "g-three-mask-joined-0001-psf.fits",
+  "g-three-mask-joined-0001-residual.fits",
+  "g-three-mask-joined-0002-dirty.fits",
+  "g-three-mask-joined-0002-image.fits",
+  "g-three-mask-joined-0002-model.fits",
+  "g-three-mask-joined-0002-psf.fits",
+  "g-three-mask-joined-0002-residual.fits",
+  "g-three-mask-joined-MFS-dirty.fits",
+  "g-three-mask-joined-MFS-image.fits",
+  "g-three-mask-joined-MFS-model.fits",
+  "g-three-mask-joined-MFS-psf.fits",
+  "g-three-mask-joined-MFS-residual.fits",
+  "g-three-mask-joined-multiscale-0000-dirty.fits",
+  "g-three-mask-joined-multiscale-0000-image.fits",
+  "g-three-mask-joined-multiscale-0000-model.fits",
+  "g-three-mask-joined-multiscale-0000-psf.fits",
+  "g-three-mask-joined-multiscale-0000-residual.fits",
+  "g-three-mask-joined-multiscale-0001-dirty.fits",
+  "g-three-mask-joined-multiscale-0001-image.fits",
+  "g-three-mask-joined-multiscale-0001-model.fits",
+  "g-three-mask-joined-multiscale-0001-psf.fits",
+  "g-three-mask-joined-multiscale-0001-residual.fits",
+  "g-three-mask-joined-multiscale-0002-dirty.fits",
+  "g-three-mask-joined-multiscale-0002-image.fits",
+  "g-three-mask-joined-multiscale-0002-model.fits",
+  "g-three-mask-joined-multiscale-0002-psf.fits",
+  "g-three-mask-joined-multiscale-0002-residual.fits",
+  "g-three-mask-joined-multiscale-MFS-dirty.fits",
+  "g-three-mask-joined-multiscale-MFS-image.fits",
+  "g-three-mask-joined-multiscale-MFS-model.fits",
+  "g-three-mask-joined-multiscale-MFS-psf.fits",
+  "g-three-mask-joined-multiscale-MFS-residual.fits",
+  "g-three-mask-mf-0000-dirty.fits",
+  "g-three-mask-mf-0000-image.fits",
+  "g-three-mask-mf-0000-model.fits",
+  "g-three-mask-mf-0000-psf.fits",
+  "g-three-mask-mf-0000-residual.fits",
+  "g-three-mask-mf-0001-dirty.fits",
+  "g-three-mask-mf-0001-image.fits",
+  "g-three-mask-mf-0001-model.fits",
+  "g-three-mask-mf-0001-psf.fits",
+  "g-three-mask-mf-0001-residual.fits",
+  "g-three-mask-mf-0002-dirty.fits",
+  "g-three-mask-mf-0002-image.fits",
+  "g-three-mask-mf-0002-model.fits",
+  "g-three-mask-mf-0002-psf.fits",
+  "g-three-mask-mf-0002-residual.fits",
+  "g-three-mask-mf-MFS-dirty.fits",
+  "g-three-mask-mf-MFS-image.fits",
+  "g-three-mask-mf-MFS-model.fits",
+  "g-three-mask-mf-MFS-psf.fits",
+  "g-three-mask-mf-MFS-residual.fits",
+  "g-three-mask-multiscale-0000-dirty.fits",
+  "g-three-mask-multiscale-0000-image.fits",
+  "g-three-mask-multiscale-0000-model.fits",
+  "g-three-mask-multiscale-0000-psf.fits",
+  "g-three-mask-multiscale-0000-residual.fits",
+  "g-three-mask-multiscale-0001-dirty.fits",
+  "g-three-mask-multiscale-0001-image.fits",
+  "g-three-mask-multiscale-0001-model.fits",
+  "g-three-mask-multiscale-0001-psf.fits",
+  "g-three-mask-multiscale-0001-residual.fits",
+  "g-three-mask-multiscale-0002-dirty.fits",
+  "g-three-mask-multiscale-0002-image.fits",
+  "g-three-mask-multiscale-0002-model.fits",
+  "g-three-mask-multiscale-0002-psf.fits",
+  "g-three-mask-multiscale-0002-residual.fits",
+  "g-three-mask-multiscale-MFS-dirty.fits",
+  "g-three-mask-multiscale-MFS-image.fits",
+  "g-three-mask-multiscale-MFS-model.fits",
+  "g-three-mask-multiscale-MFS-psf.fits",
+  "g-three-mask-multiscale-MFS-residual.fits",
+  "g-three-multiscale-0000-dirty.fits",
+  "g-three-multiscale-0000-image.fits",
+  "g-three-multiscale-0000-model.fits",
+  "g-three-multiscale-0000-psf.fits",
+  "g-three-multiscale-0000-residual.fits",
+  "g-three-multiscale-0001-dirty.fits",
+  "g-three-multiscale-0001-image.fits",
+  "g-three-multiscale-0001-model.fits",
+  "g-three-multiscale-0001-psf.fits",
+  "g-three-multiscale-0001-residual.fits",
+  "g-three-multiscale-0002-dirty.fits",
+  "g-three-multiscale-0002-image.fits",
+  "g-three-multiscale-0002-model.fits",
+  "g-three-multiscale-0002-psf.fits",
+  "g-three-multiscale-0002-residual.fits",
+  "g-three-multiscale-MFS-dirty.fits",
+  "g-three-multiscale-MFS-image.fits",
+  "g-three-multiscale-MFS-model.fits",
+  "g-three-multiscale-MFS-psf.fits",
+  "g-three-multiscale-MFS-residual.fits",
+  "g-wide-dirty.fits",
+  "g-wide-image.fits",
+  "g-wide-mask-dirty.fits",
+  "g-wide-mask-image.fits",
+  "g-wide-mask-model.fits",
+  "g-wide-mask-psf.fits",
+  "g-wide-mask-residual.fits",
+  "g-wide-model.fits",
+  "g-wide-psf.fits",
+  "g-wide-residual.fits",
+  "l-cube-0000-dirty.fits",
+  "l-cube-0000-image.fits",
+  "l-cube-0000-model.fits",
+  "l-cube-0000-psf.fits",
+  "l-cube-0000-residual.fits",
+  "l-cube-0001-dirty.fits",
+  "l-cube-0001-image.fits",
+  "l-cube-0001-model.fits",
+  "l-cube-0001-psf.fits",
+  "l-cube-0001-residual.fits",
+  "l-cube-0002-dirty.fits",
+  "l-cube-0002-image.fits",
+  "l-cube-0002-model.fits",
+  "l-cube-0002-psf.fits",
+  "l-cube-0002-residual.fits",
+  "l-cube-dirty-cube.fits",
+  "l-cube-image-cube.fits",
+  "l-cube-mask-mf-0000-dirty.fits",
+  "l-cube-mask-mf-0000-image.fits",
+  "l-cube-mask-mf-0000-model.fits",
+  "l-cube-mask-mf-0000-psf.fits",
+  "l-cube-mask-mf-0000-residual.fits",
+  "l-cube-mask-mf-0001-dirty.fits",
+  "l-cube-mask-mf-0001-image.fits",
+  "l-cube-mask-mf-0001-model.fits",
+  "l-cube-mask-mf-0001-psf.fits",
+  "l-cube-mask-mf-0001-residual.fits",
+  "l-cube-mask-mf-0002-dirty.fits",
+  "l-cube-mask-mf-0002-image.fits",
+  "l-cube-mask-mf-0002-model.fits",
+  "l-cube-mask-mf-0002-psf.fits",
+  "l-cube-mask-mf-0002-residual.fits",
+  "l-cube-mask-mf-dirty-cube.fits",
+  "l-cube-mask-mf-image-cube.fits",
+  "l-cube-mask-mf-model-cube.fits",
+  "l-cube-mask-mf-psf-cube.fits",
+  "l-cube-mask-mf-residual-cube.fits",
+  "l-cube-model-cube.fits",
+  "l-cube-psf-cube.fits",
+  "l-cube-residual-cube.fits",
+  "plane.fits",
+  "run-linear/line/linear.ms.mst/ANTENNA/table.dat",
+  "run-linear/line/linear.ms.mst/ANTENNA/table.f0",
+  "run-linear/line/linear.ms.mst/ANTENNA/table.info",
+  "run-linear/line/linear.ms.mst/ANTENNA/table.lock",
+  "run-linear/line/linear.ms.mst/DATA_DESCRIPTION/table.dat",
+  "run-linear/line/linear.ms.mst/DATA_DESCRIPTION/table.f0",
+  "run-linear/line/linear.ms.mst/DATA_DESCRIPTION/table.info",
+  "run-linear/line/linear.ms.mst/DATA_DESCRIPTION/table.lock",
+  "run-linear/line/linear.ms.mst/FEED/table.dat",
+  "run-linear/line/linear.ms.mst/FEED/table.f0",
+  "run-linear/line/linear.ms.mst/FEED/table.f0i",
+  "run-linear/line/linear.ms.mst/FEED/table.info",
+  "run-linear/line/linear.ms.mst/FEED/table.lock",
+  "run-linear/line/linear.ms.mst/FIELD/table.dat",
+  "run-linear/line/linear.ms.mst/FIELD/table.f0",
+  "run-linear/line/linear.ms.mst/FIELD/table.f0i",
+  "run-linear/line/linear.ms.mst/FIELD/table.info",
+  "run-linear/line/linear.ms.mst/FIELD/table.lock",
+  "run-linear/line/linear.ms.mst/FLAG_CMD/table.dat",
+  "run-linear/line/linear.ms.mst/FLAG_CMD/table.f0",
+  "run-linear/line/linear.ms.mst/FLAG_CMD/table.info",
+  "run-linear/line/linear.ms.mst/FLAG_CMD/table.lock",
+  "run-linear/line/linear.ms.mst/HISTORY/table.dat",
+  "run-linear/line/linear.ms.mst/HISTORY/table.f0",
+  "run-linear/line/linear.ms.mst/HISTORY/table.info",
+  "run-linear/line/linear.ms.mst/HISTORY/table.lock",
+  "run-linear/line/linear.ms.mst/OBSERVATION/table.dat",
+  "run-linear/line/linear.ms.mst/OBSERVATION/table.f0",
+  "run-linear/line/linear.ms.mst/OBSERVATION/table.info",
+  "run-linear/line/linear.ms.mst/OBSERVATION/table.lock",
+  "run-linear/line/linear.ms.mst/POINTING/table.dat",
+  "run-linear/line/linear.ms.mst/POINTING/table.f0",
+  "run-linear/line/linear.ms.mst/POINTING/table.f0i",
+  "run-linear/line/linear.ms.mst/POINTING/table.f1",
+  "run-linear/line/linear.ms.mst/POINTING/table.info",
+  "run-linear/line/linear.ms.mst/POINTING/table.lock",
+  "run-linear/line/linear.ms.mst/POLARIZATION/table.dat",
+  "run-linear/line/linear.ms.mst/POLARIZATION/table.f0",
+  "run-linear/line/linear.ms.mst/POLARIZATION/table.f0i",
+  "run-linear/line/linear.ms.mst/POLARIZATION/table.info",
+  "run-linear/line/linear.ms.mst/POLARIZATION/table.lock",
+  "run-linear/line/linear.ms.mst/PROCESSOR/table.dat",
+  "run-linear/line/linear.ms.mst/PROCESSOR/table.f0",
+  "run-linear/line/linear.ms.mst/PROCESSOR/table.info",
+  "run-linear/line/linear.ms.mst/PROCESSOR/table.lock",
+  "run-linear/line/linear.ms.mst/SPECTRAL_WINDOW/table.dat",
+  "run-linear/line/linear.ms.mst/SPECTRAL_WINDOW/table.f0",
+  "run-linear/line/linear.ms.mst/SPECTRAL_WINDOW/table.f0i",
+  "run-linear/line/linear.ms.mst/SPECTRAL_WINDOW/table.info",
+  "run-linear/line/linear.ms.mst/SPECTRAL_WINDOW/table.lock",
+  "run-linear/line/linear.ms.mst/STATE/table.dat",
+  "run-linear/line/linear.ms.mst/STATE/table.f0",
+  "run-linear/line/linear.ms.mst/STATE/table.info",
+  "run-linear/line/linear.ms.mst/STATE/table.lock",
+  "run-linear/line/linear.ms.mst/table.dat",
+  "run-linear/line/linear.ms.mst/table.f0",
+  "run-linear/line/linear.ms.mst/table.f0_TSM0",
+  "run-linear/line/linear.ms.mst/table.f1",
+  "run-linear/line/linear.ms.mst/table.f1_TSM0",
+  "run-linear/line/linear.ms.mst/table.f2",
+  "run-linear/line/linear.ms.mst/table.f2_TSM0",
+  "run-linear/line/linear.ms.mst/table.f3",
+  "run-linear/line/linear.ms.mst/table.f3i",
+  "run-linear/line/linear.ms.mst/table.info",
+  "run-linear/line/linear.ms.mst/table.lock",
+  "run-nearest/line/nearest.ms.mst/ANTENNA/table.dat",
+  "run-nearest/line/nearest.ms.mst/ANTENNA/table.f0",
+  "run-nearest/line/nearest.ms.mst/ANTENNA/table.info",
+  "run-nearest/line/nearest.ms.mst/ANTENNA/table.lock",
+  "run-nearest/line/nearest.ms.mst/DATA_DESCRIPTION/table.dat",
+  "run-nearest/line/nearest.ms.mst/DATA_DESCRIPTION/table.f0",
+  "run-nearest/line/nearest.ms.mst/DATA_DESCRIPTION/table.info",
+  "run-nearest/line/nearest.ms.mst/DATA_DESCRIPTION/table.lock",
+  "run-nearest/line/nearest.ms.mst/FEED/table.dat",
+  "run-nearest/line/nearest.ms.mst/FEED/table.f0",
+  "run-nearest/line/nearest.ms.mst/FEED/table.f0i",
+  "run-nearest/line/nearest.ms.mst/FEED/table.info",
+  "run-nearest/line/nearest.ms.mst/FEED/table.lock",
+  "run-nearest/line/nearest.ms.mst/FIELD/table.dat",
+  "run-nearest/line/nearest.ms.mst/FIELD/table.f0",
+  "run-nearest/line/nearest.ms.mst/FIELD/table.f0i",
+  "run-nearest/line/nearest.ms.mst/FIELD/table.info",
+  "run-nearest/line/nearest.ms.mst/FIELD/table.lock",
+  "run-nearest/line/nearest.ms.mst/FLAG_CMD/table.dat",
+  "run-nearest/line/nearest.ms.mst/FLAG_CMD/table.f0",
+  "run-nearest/line/nearest.ms.mst/FLAG_CMD/table.info",
+  "run-nearest/line/nearest.ms.mst/FLAG_CMD/table.lock",
+  "run-nearest/line/nearest.ms.mst/HISTORY/table.dat",
+  "run-nearest/line/nearest.ms.mst/HISTORY/table.f0",
+  "run-nearest/line/nearest.ms.mst/HISTORY/table.info",
+  "run-nearest/line/nearest.ms.mst/HISTORY/table.lock",
+  "run-nearest/line/nearest.ms.mst/OBSERVATION/table.dat",
+  "run-nearest/line/nearest.ms.mst/OBSERVATION/table.f0",
+  "run-nearest/line/nearest.ms.mst/OBSERVATION/table.info",
+  "run-nearest/line/nearest.ms.mst/OBSERVATION/table.lock",
+  "run-nearest/line/nearest.ms.mst/POINTING/table.dat",
+  "run-nearest/line/nearest.ms.mst/POINTING/table.f0",
+  "run-nearest/line/nearest.ms.mst/POINTING/table.f0i",
+  "run-nearest/line/nearest.ms.mst/POINTING/table.f1",
+  "run-nearest/line/nearest.ms.mst/POINTING/table.info",
+  "run-nearest/line/nearest.ms.mst/POINTING/table.lock",
+  "run-nearest/line/nearest.ms.mst/POLARIZATION/table.dat",
+  "run-nearest/line/nearest.ms.mst/POLARIZATION/table.f0",
+  "run-nearest/line/nearest.ms.mst/POLARIZATION/table.f0i",
+  "run-nearest/line/nearest.ms.mst/POLARIZATION/table.info",
+  "run-nearest/line/nearest.ms.mst/POLARIZATION/table.lock",
+  "run-nearest/line/nearest.ms.mst/PROCESSOR/table.dat",
+  "run-nearest/line/nearest.ms.mst/PROCESSOR/table.f0",
+  "run-nearest/line/nearest.ms.mst/PROCESSOR/table.info",
+  "run-nearest/line/nearest.ms.mst/PROCESSOR/table.lock",
+  "run-nearest/line/nearest.ms.mst/SPECTRAL_WINDOW/table.dat",
+  "run-nearest/line/nearest.ms.mst/SPECTRAL_WINDOW/table.f0",
+  "run-nearest/line/nearest.ms.mst/SPECTRAL_WINDOW/table.f0i",
+  "run-nearest/line/nearest.ms.mst/SPECTRAL_WINDOW/table.info",
+  "run-nearest/line/nearest.ms.mst/SPECTRAL_WINDOW/table.lock",
+  "run-nearest/line/nearest.ms.mst/STATE/table.dat",
+  "run-nearest/line/nearest.ms.mst/STATE/table.f0",
+  "run-nearest/line/nearest.ms.mst/STATE/table.info",
+  "run-nearest/line/nearest.ms.mst/STATE/table.lock",
+  "run-nearest/line/nearest.ms.mst/table.dat",
+  "run-nearest/line/nearest.ms.mst/table.f0",
+  "run-nearest/line/nearest.ms.mst/table.f0_TSM0",
+  "run-nearest/line/nearest.ms.mst/table.f1",
+  "run-nearest/line/nearest.ms.mst/table.f1_TSM0",
+  "run-nearest/line/nearest.ms.mst/table.f2",
+  "run-nearest/line/nearest.ms.mst/table.f2_TSM0",
+  "run-nearest/line/nearest.ms.mst/table.f3",
+  "run-nearest/line/nearest.ms.mst/table.f3i",
+  "run-nearest/line/nearest.ms.mst/table.info",
+  "run-nearest/line/nearest.ms.mst/table.lock"
+ ],
+ "missing": [],
+ "different": {
+  "l-cube-mask-0000-dirty.fits": {
+   "pixels_identical": true,
+   "cards": {
+    "CDELT3": [
+     0.0,
+     208984.375
+    ]
+   }
+  },
+  "l-cube-mask-0000-image.fits": {
+   "pixels_identical": true,
+   "cards": {
+    "CDELT3": [
+     0.0,
+     208984.375
+    ]
+   }
+  },
+  "l-cube-mask-0000-model.fits": {
+   "pixels_identical": true,
+   "cards": {
+    "CDELT3": [
+     0.0,
+     208984.375
+    ]
+   }
+  },
+  "l-cube-mask-0000-psf.fits": {
+   "pixels_identical": true,
+   "cards": {
+    "CDELT3": [
+     0.0,
+     208984.375
+    ]
+   }
+  },
+  "l-cube-mask-0000-residual.fits": {
+   "pixels_identical": true,
+   "cards": {
+    "CDELT3": [
+     0.0,
+     208984.375
+    ]
+   }
+  },
+  "l-cube-mask-0001-dirty.fits": {
+   "pixels_identical": true,
+   "cards": {
+    "CDELT3": [
+     0.0,
+     208984.375
+    ]
+   }
+  },
+  "l-cube-mask-0001-image.fits": {
+   "pixels_identical": true,
+   "cards": {
+    "CDELT3": [
+     0.0,
+     208984.375
+    ]
+   }
+  },
+  "l-cube-mask-0001-model.fits": {
+   "pixels_identical": true,
+   "cards": {
+    "CDELT3": [
+     0.0,
+     208984.375
+    ]
+   }
+  },
+  "l-cube-mask-0001-psf.fits": {
+   "pixels_identical": true,
+   "cards": {
+    "CDELT3": [
+     0.0,
+     208984.375
+    ]
+   }
+  },
+  "l-cube-mask-0001-residual.fits": {
+   "pixels_identical": true,
+   "cards": {
+    "CDELT3": [
+     0.0,
+     208984.375
+    ]
+   }
+  },
+  "l-cube-mask-0002-dirty.fits": {
+   "pixels_identical": true,
+   "cards": {
+    "CDELT3": [
+     0.0,
+     208984.375
+    ]
+   }
+  },
+  "l-cube-mask-0002-image.fits": {
+   "pixels_identical": true,
+   "cards": {
+    "CDELT3": [
+     0.0,
+     208984.375
+    ]
+   }
+  },
+  "l-cube-mask-0002-model.fits": {
+   "pixels_identical": true,
+   "cards": {
+    "CDELT3": [
+     0.0,
+     208984.375
+    ]
+   }
+  },
+  "l-cube-mask-0002-psf.fits": {
+   "pixels_identical": true,
+   "cards": {
+    "CDELT3": [
+     0.0,
+     208984.375
+    ]
+   }
+  },
+  "l-cube-mask-0002-residual.fits": {
+   "pixels_identical": true,
+   "cards": {
+    "CDELT3": [
+     0.0,
+     208984.375
+    ]
+   }
+  },
+  "l-cube-mask-dirty-cube.fits": {
+   "pixels_identical": true,
+   "cards": {}
+  },
+  "l-cube-mask-image-cube.fits": {
+   "pixels_identical": true,
+   "cards": {}
+  },
+  "l-cube-mask-model-cube.fits": {
+   "pixels_identical": true,
+   "cards": {}
+  },
+  "l-cube-mask-psf-cube.fits": {
+   "pixels_identical": true,
+   "cards": {}
+  },
+  "l-cube-mask-residual-cube.fits": {
+   "pixels_identical": true,
+   "cards": {}
+  }
+ }
+}

@@ -93,6 +93,11 @@ pub struct Settings {
     /// `reference_antenna`'s baselines, the delays from zero
     /// (`research/sd-start-535.md`). `false` is the zero start.
     pub offset_start_at_zero: bool,
+    /// `delay_and_offset` only (#534): the least-squares step, residual
+    /// `d - v` and no `1/|rop|^2` normalisation, in place of QuartiCal's
+    /// `|v|/|d|`-rescaled residual (`research/sd-step-534.md`). QuartiCal's
+    /// halving of every update is kept. `false` is QuartiCal's step.
+    pub least_squares: bool,
 }
 
 impl Settings {
@@ -105,6 +110,7 @@ impl Settings {
             reference_antenna: Some(0),
             estimate_antenna: Some(0),
             offset_start_at_zero: false,
+            least_squares: false,
         }
     }
 }
@@ -156,6 +162,7 @@ fn check(problem: &Problem, freq: &[f64], settings: &Settings) -> Result<(), Err
     }
     match problem.model {
         Model::Stored(m) if m.len() != 8 * cells => return Err(Error::Shape("model length")),
+        Model::StokesI(m) if m.len() != cells => return Err(Error::Shape("Stokes I model length")),
         Model::Scalar(s) if s.len() != problem.nchan => {
             return Err(Error::Shape("scalar model length"));
         }
@@ -202,10 +209,7 @@ fn check(problem: &Problem, freq: &[f64], settings: &Settings) -> Result<(), Err
 }
 
 fn model_at(problem: &Problem, cell: usize, chan: usize) -> Jones {
-    match problem.model {
-        Model::Stored(m) => jones::from_f32(&m[8 * cell..8 * cell + 8]),
-        Model::Scalar(s) => jones::scalar(s[chan]),
-    }
+    problem.model.at(cell, chan)
 }
 
 /// `(MIN_FREQ + MAX_FREQ) / 2` of the window.

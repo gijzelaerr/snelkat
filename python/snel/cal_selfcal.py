@@ -377,10 +377,10 @@ def solve(
         raise ValueError(f"self-calibration term type must be one of {TYPES}")
     solver_step = term.get("solver_step")
     if solver_step not in (None, "quartical", "least_squares") or (
-        solver_step is not None and kind != "Sp"
+        solver_step is not None and kind not in ("Sp", "Sd")
     ):
         raise ValueError(
-            "solver_step (quartical or least_squares) applies to Sp terms only"
+            "solver_step (quartical or least_squares) applies to Sp and Sd terms only"
         )
     start = term.get("start")
     if start not in (None, "zero", "offset", "phase") or (
@@ -413,8 +413,16 @@ def solve(
     freq = _window(ms)
     uvrange = f">{float(minuvw_m):g}" if minuvw_m > 0 else ""
     weight_column = core_writeback.solve_column(ms, weight_column)  # issue #592
+    # Only Sd without a phase pre-solve visits whole, undivided chunks
+    # throughout. Keep the original predictor for replay budgeting.
+    field_model = model
+    if kind == "Sd" and start != "phase" and model is not None:
+        from .core_model import ModelRows
+
+        if type(model) is ModelRows:
+            field_model = model._sd_rows
     fld = cal_gain._Field(
-        ms, rows, data_column=input_column, model=model, model_column=model_column,
+        ms, rows, data_column=input_column, model=field_model, model_column=model_column,
         weight_column=weight_column, sigma_column="SIGMA", tables=[], interp=[],
         nant=nant, field_id=field_id, solved="G", freq=freq, uvrange=uvrange,
     )  # fmt: skip
@@ -486,6 +494,8 @@ def solve(
                 chunk_plan=plan, **extra,
                 # Issue #535 (research/sd-start-535.md section 3).
                 **({"offset_at_zero": True} if start == "offset" else {}),
+                # Issue #534 (research/sd-step-534.md section 3).
+                **({"solver_step": solver_step} if solver_step else {}),
             )  # fmt: skip
         gains = sol.gains
         flags = sol.gain_flags[..., None] | sol.flags  # (t, chan, ant, 2)
@@ -612,9 +622,12 @@ class _Fold:
         flags, _ = _clip(gains, np.broadcast_to(flags, gains.shape), self.gain_clip)
         local = self.tb[chunk.pos]
         shape = np.shape(arr["data"])
+        model = arr["model"]
+        if not isinstance(model, cal_gain._StokesI):
+            model = np.broadcast_to(model, shape)
         full = {
             "data": np.asarray(arr["data"]),
-            "model": np.broadcast_to(arr["model"], shape),
+            "model": model,
             "weights": np.broadcast_to(arr["weights"], shape),
             "flag": np.asarray(arr["flag"]),
         }

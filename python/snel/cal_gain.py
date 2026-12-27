@@ -27,8 +27,8 @@ Layers, each usable alone:
   model, as `VisEquation::collapse2`), solve, and return a
   `formats.caltable.CalTable` that `caltable.write` writes as CASA does.
 
-Not here: K and B (C2b, C2c), `fluxscale` (C2d), `solnorm`, `smodel`,
-`preavg`, `append`, several windows or fields in one call, and frequency
+`calmode='a'` with `solnorm` is `snel.cal_amplitude` (issue #97). Not here: K
+and B (C2b, C2c), `fluxscale` (C2d), `preavg`, `append`, several windows or fields in one call, and frequency
 parts of `solint` (CASA ignores them for G; C1 section 1.4).
 """
 
@@ -54,6 +54,20 @@ DIRECTION_UPDATES = {
 # VisCal::Type order (C1 section 1.1): lower types correct the data while G
 # is solved, equal or higher types corrupt the model.
 TYPE_ORDER = ("B", "K", "Kcross", "G", "J", "Df", "Xf", "C", "P", "E", "T", "F")
+# The table kinds that take another's place in that order (issue #97).
+_ORDER_AS = {"Xfparang": "Xf", "DfLLS": "Df"}
+
+
+def type_rank(kind):
+    """The place of a table kind or solved type in `TYPE_ORDER`: a table
+    ranked below the solved type corrects the data, any other corrupts the
+    model."""
+    return TYPE_ORDER.index(_ORDER_AS.get(kind, kind))
+
+
+class FluxScaleMismatch(RuntimeError):
+    """The corrected data are not on the model's flux scale (issue #97):
+    `snel run` reports it as the stage's failure, not a traceback."""
 
 
 class NoSolutions(RuntimeError):
@@ -454,6 +468,28 @@ def solve_dd(
     )
 
 
+@dataclass(frozen=True)
+class _StokesI:
+    """One complex64 per (row, channel) for Sd. Both parallel hands
+    are identical and the two cross hands are positive complex zeros.
+    Tag this explicitly so ordinary broadcast models keep their meaning.
+    """
+
+    values: np.ndarray
+
+    def __getitem__(self, rows):
+        return _StokesI(self.values[rows])
+
+    def expanded(self, bad=None):
+        out = np.zeros((*self.values.shape, 4), np.complex64)
+        for hand in PARALLEL_HANDS:
+            if bad is None:
+                out[..., hand] = self.values
+            else:
+                np.copyto(out[..., hand], self.values, where=~bad[..., hand])
+        return out
+
+
 def _all_finite(data, model, weights):
     """Every value of the three arrays finite, by the core's parallel scan
     (`all_finite_f32`); None where the arrays are not C-contiguous
@@ -489,9 +525,18 @@ def finite_cells_counted(data, model, weights, flag, rows_off=None):
     flagged before, outside the rows `rows_off` (bool per row: FLAG_ROW and
     autocorrelations, which the kernels skip; None: none). 0 when every
     value is finite, with the arrays returned unchanged."""
-    if _all_finite(data, model, weights):
+    compact = isinstance(model, _StokesI)
+    if _all_finite(data, model.values if compact else model, weights):
         return data, model, weights, flag, 0
-    bad = ~(np.isfinite(data) & np.isfinite(model) & np.isfinite(weights))
+    if compact:
+        # A bad prediction affects both parallel hands, a bad datum or
+        # weight only its own. Expand just the cleaned model for the solve.
+        bad = ~(np.isfinite(data) & np.isfinite(weights))
+        invalid = ~np.isfinite(model.values)
+        for hand in PARALLEL_HANDS:
+            bad[..., hand] |= invalid
+    else:
+        bad = ~(np.isfinite(data) & np.isfinite(model) & np.isfinite(weights))
     if not bad.any():
         return data, model, weights, flag, 0
     new = bad & (np.broadcast_to(flag, bad.shape) == 0)
@@ -499,7 +544,9 @@ def finite_cells_counted(data, model, weights, flag, rows_off=None):
         new &= ~np.asarray(rows_off, bool).reshape((-1,) + (1,) * (bad.ndim - 1))
     return (
         np.where(bad, np.complex64(0), data).astype(np.complex64),
-        np.where(bad, np.complex64(0), model).astype(np.complex64),
+        model.expanded(bad)
+        if compact
+        else np.where(bad, np.complex64(0), model).astype(np.complex64),
         np.where(bad, np.float32(0), weights).astype(np.float32),
         np.ascontiguousarray(flag | bad.astype(np.uint8), np.uint8),
         int(np.count_nonzero(new)),
@@ -1016,11 +1063,7 @@ def _pack_pre_apply(tables, interp, nant, field_id=0, solved="G"):
     `None` when that side has no table."""
     if not tables:
         return None, None
-    lower = [
-        i
-        for i, t in enumerate(tables)
-        if TYPE_ORDER.index(t.kind) < TYPE_ORDER.index(solved)
-    ]
+    lower = [i for i, t in enumerate(tables) if type_rank(t.kind) < type_rank(solved)]
     upper = [i for i in range(len(tables)) if i not in lower]
     interp = cal_apply._interps(tables, interp)
     nant = int(nant)
@@ -1158,11 +1201,7 @@ def _pre_apply(
     for `snel.cal_delay`): lower types correct the data, the others corrupt
     the model. `channels` (a slice of `freq`, the whole band): the arrays
     hold only those channels (`snel.cal_apply.apply`)."""
-    lower = [
-        i
-        for i, t in enumerate(tables)
-        if TYPE_ORDER.index(t.kind) < TYPE_ORDER.index(solved)
-    ]
+    lower = [i for i, t in enumerate(tables) if type_rank(t.kind) < type_rank(solved)]
     upper = [i for i in range(len(tables)) if i not in lower]
     interp = cal_apply._interps(tables, interp)
     if lower:
@@ -1206,11 +1245,7 @@ def calwt_factor(tables, interp, solved, time, a1, a2, nant, field_id=0):
     calwt-terms, research/calwt-terms.md section 2): float64 `(row, 4)`
     from the pre-applied tables that correct the data (a lower VisCal type,
     as `_pre_apply`), by `snel.cal_apply.calwt_scale`."""
-    lower = [
-        i
-        for i, t in enumerate(tables)
-        if TYPE_ORDER.index(t.kind) < TYPE_ORDER.index(solved)
-    ]
+    lower = [i for i, t in enumerate(tables) if type_rank(t.kind) < type_rank(solved)]
     if not lower:
         return np.ones((len(time), 4))
     interp = cal_apply._interps(tables, interp)
@@ -1838,6 +1873,7 @@ def gaincal(
     casa_phase_weights=False,
     solve_calwt=False,
     solver_flags=None,
+    solnorm=False,
 ):
     """`gaincal(gaintype='G')` on one field of one spectral window: returns
     `(CalTable, GainSolution, info)`. `refant` is an antenna index or name
@@ -1878,7 +1914,14 @@ def gaincal(
     Issue #58: `solver_flags` (`{"cfg": calibrate.solver_flags, "write":
     snel.solver_flags.or_writer(...)}`) runs flag passes on the residual and
     re-solves (`snel.solver_flags.rounds`); `info["solver_flags"]` is the
-    record."""
+    record. Issue #97: calmode `a`, optionally with `solnorm`, is CASA's
+    amplitude-only solve (`snel.cal_amplitude`), which averages the
+    model-divided data over the channels and the whole interval whatever
+    `average_time` and `average_freq` say."""
+    if solnorm and calmode != "a":
+        raise ValueError("solnorm needs calmode a")
+    if calmode == "a" and solver_flags is not None:
+        raise ValueError("solver_flags: not with calmode a")
     if casa_phase_weights and not average_freq:
         raise ValueError("casa_phase_weights needs average_freq (CASA averages first)")
     ms = Path(ms)
@@ -1930,11 +1973,23 @@ def gaincal(
         uvrange=uvrange, solve_calwt=solve_calwt,
     )  # fmt: skip
     divide = bool(casa_phase_weights) and calmode == "p"
-    fld.model_divided = divide
+    fld.model_divided = divide or calmode == "a"
     m = fld.meta
     tb, keys = solint_bins(m["TIME"], m["SCAN_NUMBER"], m["FIELD_ID"], solint, combine)
 
     def solve_once():
+        if calmode == "a":
+            from . import cal_amplitude
+
+            return cal_amplitude.solve_field(
+                fld, tb, nchan=len(freq), budget=budget, solnorm=bool(solnorm),
+                what=f"gaincal field {field_id}", names=names, nant=nant,
+                refants=_check("ap", refantmode, refants, nant),
+                refantmode=refantmode, minsnr=minsnr, minblperant=minblperant,
+                positions=positions, casa_rules=casa_rules,
+                max_iterations=max_iterations, stop_criterion=stop_criterion,
+                stop_fraction=stop_fraction,
+            )  # fmt: skip
         return _solve_gain_field(
             fld, tb, nchan=len(freq), per_channel=False, budget=budget,
             what=f"gaincal field {field_id}", nant=nant, calmode=calmode, refant=refants,

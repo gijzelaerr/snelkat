@@ -1,0 +1,114 @@
+{
+ "limits": {
+  "offset_arcsec": 0.05,
+  "flux_ratio": 0.01,
+  "faint_flux_ratio": 0.05
+ },
+ "images": [
+  {
+   "image": "h11.fits",
+   "snel": {
+    "sources": 282,
+    "matched": 281,
+    "ra": 0.5921714815440488,
+    "dec": -0.4050859102619597,
+    "ratio": 0.9329449184011436,
+    "faint_n": 28,
+    "faint_ratio": 0.9991544608856255
+   },
+   "pybdsf": {
+    "sources": 289,
+    "matched": 286,
+    "ra": 0.5976512352718875,
+    "dec": -0.39988796780789926,
+    "ratio": 0.9307459907798845,
+    "faint_n": 29,
+    "faint_ratio": 1.010090898741985
+   },
+   "gates": {
+    "Q1_offsets": true,
+    "Q2_flux": true,
+    "Q3_faint": true
+   }
+  },
+  {
+   "image": "h12.fits",
+   "snel": {
+    "sources": 287,
+    "matched": 287,
+    "ra": 0.6018279383789636,
+    "dec": -0.40004398754263093,
+    "ratio": 0.9312387070916797,
+    "faint_n": 29,
+    "faint_ratio": 1.0642937292070385
+   },
+   "pybdsf": {
+    "sources": 292,
+    "matched": 291,
+    "ra": 0.6001607049772087,
+    "dec": -0.3998159526076961,
+    "ratio": 0.9307485172686228,
+    "faint_n": 29,
+    "faint_ratio": 1.0706650317699244
+   },
+   "gates": {
+    "Q1_offsets": true,
+    "Q2_flux": true,
+    "Q3_faint": true
+   }
+  },
+  {
+   "image": "h13.fits",
+   "snel": {
+    "sources": 280,
+    "matched": 280,
+    "ra": 0.59776573589959,
+    "dec": -0.40009423664031374,
+    "ratio": 0.9316736750356551,
+    "faint_n": 29,
+    "faint_ratio": 1.0548460743398709
+   },
+   "pybdsf": {
+    "sources": 285,
+    "matched": 285,
+    "ra": 0.6004657935682214,
+    "dec": -0.39909034940137644,
+    "ratio": 0.9307303829096626,
+    "faint_n": 31,
+    "faint_ratio": 1.0764154705179094
+   },
+   "gates": {
+    "Q1_offsets": true,
+    "Q2_flux": true,
+    "Q3_faint": true
+   }
+  },
+  {
+   "image": "h14.fits",
+   "snel": {
+    "sources": 281,
+    "matched": 281,
+    "ra": 0.5990620185126391,
+    "dec": -0.399497918419911,
+    "ratio": 0.9342452024386595,
+    "faint_n": 23,
+    "faint_ratio": 1.0279774654419978
+   },
+   "pybdsf": {
+    "sources": 285,
+    "matched": 285,
+    "ra": 0.5986454325919247,
+    "dec": -0.4002761920702369,
+    "ratio": 0.9313281495504736,
+    "faint_n": 24,
+    "faint_ratio": 1.0097009519976097
+   },
+   "gates": {
+    "Q1_offsets": true,
+    "Q2_flux": true,
+    "Q3_faint": true
+   }
+  }
+ ],
+ "pass": true
+}

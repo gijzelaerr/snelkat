@@ -581,6 +581,13 @@ impl ConcatSource {
         })
     }
 
+    /// The member whose mark blocks fallback, in the same order as check_fallback.
+    pub(super) fn first_pending(&self, name: &str) -> Option<(&Path, &crate::ms_pending::Attempt)> {
+        self.tables
+            .iter()
+            .find_map(|t| Some((t.path.as_path(), t.pending()?.attempt(name)?)))
+    }
+
     /// `CHAN_FREQ`, `CHAN_WIDTH` and `CORR_TYPE` of one MS's data description.
     fn ms_band(path: &Path, ddid: i32) -> Result<SourceBand, String> {
         let (spw, pol) = match Table::open(path.join("DATA_DESCRIPTION")) {
@@ -831,16 +838,13 @@ impl Main<'_> {
     }
 }
 
-/// Whether the input at `path` has a main-table column `name` (an MS is
-/// opened with [`Table::open`], its error as that gives it).
+/// Whether MAIN has `name`. A pending mark blocks both choosing the column
+/// and falling back when it has not yet been created.
 pub fn has_column(path: &Path, name: &str) -> Result<bool, String> {
     let opened = Opened::open(path)?;
     let main = opened.main();
-    let has = main.has(name);
-    if !has {
-        main.check_fallback(name)?;
-    }
-    Ok(has)
+    main.check_fallback(name)?;
+    Ok(main.has(name))
 }
 
 /// The rows of the input's main table, or None when it cannot be opened.
@@ -1121,13 +1125,20 @@ pub fn band(path: &Path, sel: &Selection) -> Result<Band, String> {
 /// The rows of `path` the selection takes, in row order.
 pub fn selected_rows(path: &Path, sel: &Selection) -> Result<Vec<u64>, String> {
     let opened = Opened::open(path)?;
-    let main = opened.main();
+    selected(&opened.main(), sel)
+}
+
+pub(super) fn selected_locked(table: &Table, sel: &Selection) -> Result<Vec<u64>, String> {
+    selected(&Main::Table(table), sel)
+}
+
+fn selected(main: &Main, sel: &Selection) -> Result<Vec<u64>, String> {
     let nrows = main.nrows();
     let mut rows = Vec::new();
     let mut start = 0;
     while start < nrows {
         let count = sel.chunk_rows.max(1).min(nrows - start);
-        let keep = mask_rows(&main, sel, start, count)?;
+        let keep = mask_rows(main, sel, start, count)?;
         rows.extend((0..count).filter(|&i| keep[i as usize]).map(|i| start + i));
         start += count;
     }
@@ -1144,7 +1155,26 @@ pub fn selected_uvw(
     mut f: impl FnMut(&[f64]) -> Result<(), String>,
 ) -> Result<(), String> {
     let opened = Opened::open(path)?;
-    let main = opened.main();
+    visit_uvw(&opened.main(), rows, per_block, chunk, &mut f)
+}
+
+pub(super) fn check_locked_uvw(
+    table: &Table,
+    rows: &[u64],
+    per_block: usize,
+    chunk: u64,
+    f: impl FnMut(&[f64]) -> Result<(), String>,
+) -> Result<(), String> {
+    visit_uvw(&Main::Table(table), rows, per_block, chunk, f)
+}
+
+fn visit_uvw(
+    main: &Main,
+    rows: &[u64],
+    per_block: usize,
+    chunk: u64,
+    mut f: impl FnMut(&[f64]) -> Result<(), String>,
+) -> Result<(), String> {
     for block in rows.chunks(per_block.max(1)) {
         f(&uvw_of(block, chunk, |rows| main.read_rows("UVW", rows))?)?;
     }
@@ -2640,13 +2670,13 @@ mod tests {
         write_chunk_case(&other);
         let clean = Table::open(&path)
             .unwrap()
-            .read_column("DATA", 0, 1)
+            .read_column("TIME", 0, 1)
             .unwrap();
         let json = serde_json::json!({
             "version":1, "nrows":23, "row_digest":"0".repeat(64),
             "attempts":[{"id":"A7","operation":"apply","columns":[
-                {"name":"DATA","dtype":9,"shape":[4,5],"runs":[{"rows":[1,3],"channels":[[0,1,1]]}]},
-                {"name":"CORRECTED_DATA","dtype":9,"shape":[4,5],"runs":[{"rows":[0,23],"channels":[[0,5,15]]}]}
+                {"name":"DATA","dtype":9,"shape":[4,5]},
+                {"name":"CORRECTED_DATA","dtype":9,"shape":[4,5]}
             ]}]
         });
         let mut w = TableWriter::open(&path, 1, std::time::Duration::ZERO).unwrap();
@@ -2669,7 +2699,7 @@ mod tests {
                 .unwrap_err()
                 .contains("tiny.ms")
         );
-        assert!(joint.read("DATA", 23, 2).err().unwrap().contains("row 1"));
+        assert!(joint.read("DATA", 23, 2).err().unwrap().contains("A7"));
         assert!(
             read_ms(&path, &Selection::default())
                 .err()
@@ -2692,7 +2722,7 @@ mod tests {
         unsafe {
             assert_eq!(snelkat_core_ms_open(name.as_ptr(), &mut handle), 0);
             assert_eq!(
-                snelkat_core_ms_read(handle, c"DATA".as_ptr(), 0, 1, &mut out),
+                snelkat_core_ms_read(handle, c"TIME".as_ptr(), 0, 1, &mut out),
                 0
             );
             assert_eq!(
@@ -2701,7 +2731,7 @@ mod tests {
             );
             snelkat_core_ms_free(&mut out);
             assert_eq!(
-                snelkat_core_ms_read(handle, c"DATA".as_ptr(), 0, 0, &mut out),
+                snelkat_core_ms_read(handle, c"DATA".as_ptr(), 0, 1, &mut out),
                 1
             );
             let mut msg = [0; 1024];

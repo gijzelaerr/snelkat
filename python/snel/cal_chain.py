@@ -48,6 +48,7 @@ import numpy as np
 
 from . import (
     applycal,
+    cal_amplitude,
     cal_bandpass,
     cal_delay,
     cal_fluxscale,
@@ -70,6 +71,8 @@ K_ALONE = (
 )
 
 
+# What the flux check records in the summary (Xfparang+QU, Dflls; issue #97).
+FLUX_KEYS = ("flux_ratio", "flux_ratio_range", "flux_unchecked_channels")
 # The solve types `run`'s `solve_calwt` takes (task calwt-terms).
 CALWT_TYPES = frozenset({"K", "G", "Gpol", "KCROSS", "Df"})
 
@@ -230,11 +233,38 @@ def _solve_one(ms, term, field_id, tables, common):
     raise ValueError(f"not a solved term: {kind}")
 
 
+def field_rows(table, gainfield, ms, field_id):
+    """`table` with only the rows that `gainfield` (a field, `nearest`; an
+    empty string or `all`: every row) gives MS field `field_id`, as
+    `apply.targets` maps fields (`applycal.field_map`; issue #714)."""
+    if str(gainfield or "").strip() in ("", "all"):
+        return table
+    use = applycal.field_map(table, gainfield, applycal.ms_info(ms), [field_id])
+    keep = np.flatnonzero(table.column("FIELD_ID") == use[field_id])
+    if len(keep) == table.nrows:
+        return table
+    main = {name: [rows[i] for i in keep] for name, rows in table.main.items()}
+    return caltable.CalTable(
+        table.vis_cal, main, table.subtables, dict(table.keywords), list(table.info)
+    )
+
+
 def _solve_pol(ms, term, field_id, tables, common):
     """One Gpol, KCROSS, Xf or Df solve on one field (task C6w,
     `snel.cal_pol`): `(CalTable, record)`."""
     kind = term["type"]
+    chosen = {}
+    if term.get("scan_from"):  # issue #97: KCROSS on the best scan
+        best, spread = cal_pol.equal_xy_scan(
+            tables[term["scan_from"]]["table"], field_id
+        )
+        chosen = {"scan": best, "xy_spread": spread}
+        term = {**term, "scan": str(best)}
     gaintable = [tables[n]["table"] for n in term["preapply"]]
+    if term.get("gainfield"):
+        gaintable = [
+            field_rows(t, g, ms, field_id) for t, g in zip(gaintable, term["gainfield"])
+        ]
     kwargs = {
         "field_id": field_id,
         "solint": term["solint"],
@@ -268,15 +298,20 @@ def _solve_pol(ms, term, field_id, tables, common):
     if term["model"] == "unit":
         nrow, nchan = _rows_of(ms, field_id, sel)
         kwargs["model"] = cal_fluxscale.smodel_view(nrow, nchan)
+    elif term["model"] == "point":  # issue #97: the term's smodel
+        nrow, nchan = _rows_of(ms, field_id, sel)
+        kwargs["model"] = cal_fluxscale.smodel_view(nrow, nchan, term["smodel"])
     elif term["model"] == "qu":
         # Issue #97: CARACal's smodel [1, Q, U, 0] from an Xfparang+QU table.
-        q, u = np.asarray(
-            tables[term["qu_from"]]["table"].keywords["QU"]["QU"], float
-        ).reshape(2, -1)[:, 0]
+        q, u = caltable.fitted_qu(tables[term["qu_from"]]["table"], field_id)
         nrow, nchan = _rows_of(ms, field_id, sel)
         kwargs["model"] = cal_fluxscale.smodel_view(nrow, nchan, (1.0, q, u, 0.0))
     record = {"field_id": int(field_id)}
     if kind == "Gpol":
+        if term.get("calmode") is not None:
+            kwargs["calmode"] = term["calmode"]  # issue #97: ap or a
+        if term.get("solnorm"):
+            kwargs["solnorm"] = True  # issue #97, with calmode a
         table, sol, info = cal_pol.gpol(
             ms,
             refant=term["refant"],
@@ -304,10 +339,12 @@ def _solve_pol(ms, term, field_id, tables, common):
             delay_ns=[float(v) for v in sol.delay_ns],
             err_ns=[float(v) for v in sol.err_ns],
             estimator=sol.settings["estimator"],
+            **chosen,
         )
         return table, record
     if kind == "Xf" and term.get("poltype") == "Xfparang+QU":
         kwargs.pop("budget", None)  # issue #97: one load (Q, U span channels)
+        kwargs.pop("average_time", None)  # the fit averages each time itself
         table, sol, ld = cal_pol.xfparang_qu(ms, **kwargs)
         _note_pol(record, sol)
         record.update(
@@ -316,6 +353,7 @@ def _solve_pol(ms, term, field_id, tables, common):
             poltype="Xfparang+QU",
             flagged_fraction=float((~sol.ok).mean()),
             **{k: sol.settings[k] for k in ("q", "u", "p", "chi_deg")},
+            **{k: sol.settings[k] for k in FLUX_KEYS if k in sol.settings},
         )
         return table, record
     if kind == "Xf":
@@ -336,6 +374,8 @@ def _solve_pol(ms, term, field_id, tables, common):
         if term.get("poltype") is not None:
             kwargs["poltype"] = term["poltype"]  # issue #97
             record["poltype"] = term["poltype"]
+        if term["model"] == "qu":
+            kwargs["check_flux"] = True  # issue #97: that model has 1 Jy
         if term.get("exact"):
             kwargs["exact"] = True  # issue #418
             record["exact"] = True
@@ -353,6 +393,7 @@ def _solve_pol(ms, term, field_id, tables, common):
             intervals=len(ld.keys),
             flagged_fraction=float(sol.flags.mean()),
             gauge_fixed=sol.gauge_fixed,
+            **{k: sol.settings[k] for k in FLUX_KEYS if k in sol.settings},
             data_fraction_flagged_channels=sol.settings.get(
                 "data_fraction_flagged_channels", 0
             ),
@@ -450,6 +491,9 @@ def _solution_record(sol, info, field_id):
     if "solver_flags" in info:  # issue #58
         out["solver_flags"] = info["solver_flags"]
     settings = getattr(sol, "settings", None) or {}
+    for key in ("solnorm", "scan_phase_loss"):  # issue #97, calmode a
+        if key in settings:
+            out[key] = settings[key]
     if cal_gain.NONFINITE in settings:  # issue #507
         out[cal_gain.NONFINITE] = int(settings[cal_gain.NONFINITE])
     if "zero_start_intervals" in settings:  # research/k-ambiguity.md
@@ -966,7 +1010,9 @@ def recipe(fn, ms, term, field_id, tables, common):
     import dataclasses
     import json
 
-    used = {n: tables[n] for n in term.get("preapply", ())}
+    # Issue #97: `scan_from` and `qu_from` may name a table that is not applied.
+    named = [term[k] for k in ("scan_from", "qu_from") if term.get(k)]
+    used = {n: tables[n] for n in dict.fromkeys([*term.get("preapply", ()), *named])}
     if any(not t.get("path") for t in used.values()):
         return None
     common = dict(common)
@@ -1250,7 +1296,8 @@ def _unshippable(payload):
 class _Block:
     """A block of terms run by `run` in a spawned child process: its log
     lines reach `say` as they come; `wait()` returns its `run` result (the
-    block's tables and steps) and counts its FLAG writes in this process."""
+    block's tables and steps) and counts its FLAG writes in this process, also
+    when it failed."""
 
     def __init__(self, ms, terms, given, args, say):
         import multiprocessing
@@ -1286,7 +1333,8 @@ class _Block:
                     self._end = ("error", RuntimeError(
                         f"calibrate: the secondary block's process ended (exit code "
                         f"{code}) without a result"
-                    ))  # fmt: skip
+                    ), 1)  # fmt: skip
+                    # it may have written FLAG: counted as one write
                     return
             if message[0] == "log":
                 self._say(message[1])
@@ -1300,27 +1348,26 @@ class _Block:
         False, dropped: an error here is already on its way)."""
         self._thread.join()
         self._proc.join()
-        kind, *rest = self._end
+        kind, result, flag_writes = self._end
+        core_writeback.add_flag_writes(flag_writes)
         if kind == "done":
-            result, flag_writes = rest
-            core_writeback.add_flag_writes(flag_writes)
             return result
         if raise_error:
-            raise rest[0]
+            raise result
         return None
 
 
 def _block_main(ms, terms, given, args, queue, malloc=None):
     """The child process of `_Block`: `run` on `terms` with the earlier
     tables `given`; puts `("log", text)` lines, then `("done", result, FLAG
-    writes)` (the block's own tables) or `("error", exception)`. With
+    writes)` (the block's own tables) or `("error", exception, FLAG writes)`. With
     `malloc` (`core_malloc.inherit()` of the parent), glibc's malloc
     settings of the parent first, its watchdog on the same tree and limit
     (issue #523)."""
+    before = core_writeback.flag_writes()
     try:
         if malloc is not None:
             core_malloc.tune(**malloc)
-        before = core_writeback.flag_writes()
         out = run(
             ms, terms, log=lambda text: queue.put(("log", text)), _given=given, **args
         )
@@ -1337,7 +1384,7 @@ def _block_main(ms, terms, given, args, queue, malloc=None):
         except Exception:  # noqa: BLE001
             error = RuntimeError(text)
         queue.put(("log", f"secondary block failed:\n{text}"))
-        queue.put(("error", error))
+        queue.put(("error", error, core_writeback.flag_writes() - before))
 
 
 def run(
@@ -1703,6 +1750,14 @@ def run(
                     _note_step(
                         step, [r.get(cal_gain.NONFINITE, 0) for r in records], say
                     )
+                    for r in records:  # issue #97: calmode a
+                        text = cal_amplitude.warning(
+                            r.get("scan_phase_loss"),
+                            f"Gpol {name}, field {r.get('field_id')}",
+                        )
+                        if text:
+                            step.setdefault("warnings", []).append(text)
+                            say(f"warning: {text}")
                     step["frame"] = term.get("frame", "casa")
                     if kind == "Df" and term.get("clip") is not None:
                         table, clipped = cal_pol.clip_df(table, term["clip"])

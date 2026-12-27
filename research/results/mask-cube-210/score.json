@@ -1,0 +1,1834 @@
+{
+ "sky1-H": {
+  "checks": {
+   "1 identical": true,
+   "2 dirty and psf": false,
+   "3 confined": true,
+   "4 clean": true,
+   "5 flux": true,
+   "6 outside": true
+  },
+  "pass": false,
+  "teeth": {
+   "3 fails when shifted": true,
+   "5 fails when shifted": true
+  },
+  "picks_outside": 0.0,
+  "channels": [
+   {
+    "channel": 0,
+    "sigma_jy": 0.0007217482282809214,
+    "identical": true,
+    "relative_difference": {
+     "dirty": 5.580888448420369e-08,
+     "psf": 5.960464477539063e-08
+    },
+    "model_pixels_outside": {
+     "g": 0,
+     "w": 0,
+     "shift": 0
+    },
+    "model_pixels": {
+     "g": 7,
+     "w": 7
+    },
+    "clean_rms_over_sigma": [
+     2.0239480846650358e-07,
+     2.0239480846650358e-07
+    ],
+    "clean_max_jy": [
+     1.2217151942883753e-09,
+     1.2217151942883753e-09
+    ],
+    "flux": [
+     {
+      "g": 0.0344325534242671,
+      "w": 0.03443255616002716,
+      "ok": true
+     }
+    ],
+    "flux_shifted": [
+     {
+      "g": 0.0,
+      "w": 0.03443255616002716,
+      "ok": false
+     }
+    ],
+    "uncovered_point_sigma": 8.064815212932065e-08,
+    "checks": {
+     "1 identical": true,
+     "2 dirty and psf": true,
+     "3 confined": true,
+     "4 clean": true,
+     "5 flux": true,
+     "6 outside": true
+    }
+   },
+   {
+    "channel": 1,
+    "sigma_jy": 0.0007294272847269667,
+    "identical": true,
+    "relative_difference": {
+     "dirty": 9.12247867232905e-08,
+     "psf": 5.960464477539063e-08
+    },
+    "model_pixels_outside": {
+     "g": 0,
+     "w": 0,
+     "shift": 0
+    },
+    "model_pixels": {
+     "g": 87,
+     "w": 82
+    },
+    "clean_rms_over_sigma": [
+     0.002211208216265782,
+     0.002211208216265782
+    ],
+    "clean_max_jy": [
+     3.987952357996762e-05,
+     3.987952357996762e-05
+    ],
+    "flux": [
+     {
+      "g": 0.16499342562747188,
+      "w": 0.16580015355430078,
+      "ok": true
+     },
+     {
+      "g": 0.024374593107495457,
+      "w": 0.024067943886620924,
+      "ok": true
+     }
+    ],
+    "flux_shifted": [
+     {
+      "g": 0.16496191867918242,
+      "w": 0.16580015355430078,
+      "ok": true
+     },
+     {
+      "g": 0.0,
+      "w": 0.024067943886620924,
+      "ok": true
+     }
+    ],
+    "uncovered_point_sigma": 0.0003424978553333324,
+    "checks": {
+     "1 identical": true,
+     "2 dirty and psf": true,
+     "3 confined": true,
+     "4 clean": true,
+     "5 flux": true,
+     "6 outside": true
+    }
+   },
+   {
+    "channel": 2,
+    "sigma_jy": 0.0007295823144027963,
+    "identical": true,
+    "relative_difference": {
+     "dirty": 4.57528038233239e-08,
+     "psf": 5.960464477539063e-08
+    },
+    "model_pixels_outside": {
+     "g": 0,
+     "w": 0,
+     "shift": 0
+    },
+    "model_pixels": {
+     "g": 208,
+     "w": 201
+    },
+    "clean_rms_over_sigma": [
+     0.002184471525360533,
+     0.002184471525360533
+    ],
+    "clean_max_jy": [
+     2.4424697462887028e-05,
+     2.4424697462887028e-05
+    ],
+    "flux": [
+     {
+      "g": 0.16587727412115782,
+      "w": 0.16621029608359095,
+      "ok": true
+     },
+     {
+      "g": 0.18381555897940416,
+      "w": 0.18381517397938296,
+      "ok": true
+     }
+    ],
+    "flux_shifted": [
+     {
+      "g": 0.16587727412115782,
+      "w": 0.16621029608359095,
+      "ok": true
+     },
+     {
+      "g": 0.18381555897940416,
+      "w": 0.18381517397938296,
+      "ok": true
+     }
+    ],
+    "uncovered_point_sigma": 0.0012599200432892978,
+    "checks": {
+     "1 identical": true,
+     "2 dirty and psf": true,
+     "3 confined": true,
+     "4 clean": true,
+     "5 flux": true,
+     "6 outside": true
+    }
+   },
+   {
+    "channel": 3,
+    "sigma_jy": 0.0007308168817166006,
+    "identical": true,
+    "relative_difference": {
+     "dirty": 8.626146436426767e-08,
+     "psf": 5.960464477539063e-08
+    },
+    "model_pixels_outside": {
+     "g": 0,
+     "w": 0,
+     "shift": 0
+    },
+    "model_pixels": {
+     "g": 284,
+     "w": 282
+    },
+    "clean_rms_over_sigma": [
+     0.00103984744553302,
+     0.00103984744553302
+    ],
+    "clean_max_jy": [
+     1.656026463479478e-05,
+     1.656026463479478e-05
+    ],
+    "flux": [
+     {
+      "g": 0.034634415846085176,
+      "w": 0.03463441657368094,
+      "ok": true
+     },
+     {
+      "g": 0.010358154802815989,
+      "w": 0.010358156403526664,
+      "ok": true
+     },
+     {
+      "g": 0.33027274326013867,
+      "w": 0.33026772493030876,
+      "ok": true
+     }
+    ],
+    "flux_shifted": [
+     {
+      "g": 0.03448701427259948,
+      "w": 0.03463441657368094,
+      "ok": true
+     },
+     {
+      "g": 0.0,
+      "w": 0.010358156403526664,
+      "ok": false
+     },
+     {
+      "g": 0.33033424107998144,
+      "w": 0.33026772493030876,
+      "ok": true
+     }
+    ],
+    "uncovered_point_sigma": 0.0009838046241000206,
+    "checks": {
+     "1 identical": true,
+     "2 dirty and psf": true,
+     "3 confined": true,
+     "4 clean": true,
+     "5 flux": true,
+     "6 outside": true
+    }
+   },
+   {
+    "channel": 4,
+    "sigma_jy": 0.0007282949060038845,
+    "identical": true,
+    "relative_difference": {
+     "dirty": 9.748048050858296e-08,
+     "psf": 5.960464477539063e-08
+    },
+    "model_pixels_outside": {
+     "g": 0,
+     "w": 0,
+     "shift": 3
+    },
+    "model_pixels": {
+     "g": 216,
+     "w": 216
+    },
+    "clean_rms_over_sigma": [
+     2.14368237667786e-07,
+     2.14368237667786e-07
+    ],
+    "clean_max_jy": [
+     1.862645149230957e-09,
+     1.862645149230957e-09
+    ],
+    "flux": [
+     {
+      "g": 0.07764862904150505,
+      "w": 0.07764863166084979,
+      "ok": true
+     },
+     {
+      "g": 0.18606190862192307,
+      "w": 0.18606191431172192,
+      "ok": true
+     }
+    ],
+    "flux_shifted": [
+     {
+      "g": 0.07764879819296766,
+      "w": 0.07764863166084979,
+      "ok": true
+     },
+     {
+      "g": 0.1859186368092196,
+      "w": 0.18606191431172192,
+      "ok": true
+     }
+    ],
+    "uncovered_point_sigma": 0.0,
+    "checks": {
+     "1 identical": true,
+     "2 dirty and psf": true,
+     "3 confined": true,
+     "4 clean": true,
+     "5 flux": true,
+     "6 outside": true
+    }
+   },
+   {
+    "channel": 5,
+    "sigma_jy": 0.0007217541397403692,
+    "identical": true,
+    "relative_difference": {
+     "dirty": 9.519434210523811e-08,
+     "psf": 5.960464477539063e-08
+    },
+    "model_pixels_outside": {
+     "g": 0,
+     "w": 0,
+     "shift": 0
+    },
+    "model_pixels": {
+     "g": 82,
+     "w": 78
+    },
+    "clean_rms_over_sigma": [
+     0.0013609702635715315,
+     0.0013609702635715315
+    ],
+    "clean_max_jy": [
+     1.2348481769125215e-05,
+     1.2348481769125215e-05
+    ],
+    "flux": [
+     {
+      "g": 0.07753302351920865,
+      "w": 0.07768324605422094,
+      "ok": true
+     },
+     {
+      "g": 0.02470897074090317,
+      "w": 0.024550659887609072,
+      "ok": true
+     }
+    ],
+    "flux_shifted": [
+     {
+      "g": 0.07753302351920865,
+      "w": 0.07768324605422094,
+      "ok": true
+     },
+     {
+      "g": 0.02470897074090317,
+      "w": 0.024550659887609072,
+      "ok": true
+     }
+    ],
+    "uncovered_point_sigma": 0.0011819696367168105,
+    "checks": {
+     "1 identical": true,
+     "2 dirty and psf": true,
+     "3 confined": true,
+     "4 clean": true,
+     "5 flux": true,
+     "6 outside": true
+    }
+   },
+   {
+    "channel": 6,
+    "sigma_jy": 0.0007241139339428628,
+    "identical": true,
+    "relative_difference": {
+     "dirty": 1.4023112145538963e-07,
+     "psf": 5.960464477539063e-08
+    },
+    "model_pixels_outside": {
+     "g": 0,
+     "w": 0,
+     "shift": 47
+    },
+    "model_pixels": {
+     "g": 3,
+     "w": 3
+    },
+    "clean_rms_over_sigma": [
+     2.0027070284465063e-07,
+     2.0027070284465063e-07
+    ],
+    "clean_max_jy": [
+     8.149072527885437e-10,
+     8.149072527885437e-10
+    ],
+    "flux": [
+     {
+      "g": 0.008916638500522822,
+      "w": 0.00891663768561557,
+      "ok": true
+     }
+    ],
+    "flux_shifted": [
+     {
+      "g": 0.008914468984585255,
+      "w": 0.00891663768561557,
+      "ok": true
+     }
+    ],
+    "uncovered_point_sigma": 1.6076934356592664e-07,
+    "checks": {
+     "1 identical": true,
+     "2 dirty and psf": true,
+     "3 confined": true,
+     "4 clean": true,
+     "5 flux": true,
+     "6 outside": true
+    }
+   },
+   {
+    "channel": 7,
+    "sigma_jy": 0.0007219399623689241,
+    "identical": true,
+    "relative_difference": {
+     "dirty": 4.84290882305925e-07,
+     "psf": 5.960464477539063e-08
+    },
+    "model_pixels_outside": {
+     "g": 0,
+     "w": 0,
+     "shift": 2
+    },
+    "model_pixels": {
+     "g": 0,
+     "w": 0
+    },
+    "clean_rms_over_sigma": [
+     2.0021427317406332e-07,
+     2.0021427317406332e-07
+    ],
+    "clean_max_jy": [
+     9.313225746154785e-10,
+     9.313225746154785e-10
+    ],
+    "flux": [],
+    "flux_shifted": [],
+    "uncovered_point_sigma": 1.2597927101702126e-07,
+    "checks": {
+     "1 identical": true,
+     "2 dirty and psf": false,
+     "3 confined": true,
+     "4 clean": true,
+     "5 flux": true,
+     "6 outside": true
+    }
+   }
+  ]
+ },
+ "sky1-M": {
+  "checks": {
+   "1 identical": true,
+   "2 dirty and psf": false,
+   "3 confined": true,
+   "4 clean": true,
+   "5 flux": true,
+   "6 outside": true
+  },
+  "pass": false,
+  "teeth": {
+   "3 fails when shifted": true,
+   "5 fails when shifted": true
+  },
+  "picks_outside": 0.0,
+  "channels": [
+   {
+    "channel": 0,
+    "sigma_jy": 0.0007217482498555909,
+    "identical": true,
+    "relative_difference": {
+     "dirty": 5.580888448420369e-08,
+     "psf": 5.960464477539063e-08
+    },
+    "model_pixels_outside": {
+     "g": 0,
+     "w": 0,
+     "shift": 0
+    },
+    "model_pixels": {
+     "g": 7,
+     "w": 7
+    },
+    "clean_rms_over_sigma": [
+     2.0179066472511434e-07,
+     2.0179066472511434e-07
+    ],
+    "clean_max_jy": [
+     8.149072527885437e-10,
+     8.149072527885437e-10
+    ],
+    "flux": [
+     {
+      "g": 0.03443255546153523,
+      "w": 0.03443255637830589,
+      "ok": true
+     }
+    ],
+    "flux_shifted": [
+     {
+      "g": 0.0,
+      "w": 0.03443255637830589,
+      "ok": false
+     }
+    ],
+    "uncovered_point_sigma": 8.064814971856701e-08,
+    "checks": {
+     "1 identical": true,
+     "2 dirty and psf": true,
+     "3 confined": true,
+     "4 clean": true,
+     "5 flux": true,
+     "6 outside": true
+    }
+   },
+   {
+    "channel": 1,
+    "sigma_jy": 0.0007275918785424437,
+    "identical": true,
+    "relative_difference": {
+     "dirty": 9.12247867232905e-08,
+     "psf": 5.960464477539063e-08
+    },
+    "model_pixels_outside": {
+     "g": 259202,
+     "w": 259131,
+     "shift": 0
+    },
+    "model_pixels": {
+     "g": 262140,
+     "w": 262060
+    },
+    "clean_rms_over_sigma": [
+     2.3428103906977618e-07,
+     2.3428103906977618e-07
+    ],
+    "clean_max_jy": [
+     1.1351684696403463e-09,
+     1.1351684696403463e-09
+    ],
+    "flux": [
+     {
+      "g": 0.16514435135425024,
+      "w": 0.16514435955264162,
+      "ok": true
+     },
+     {
+      "g": 0.04139677960444356,
+      "w": 0.0413967742487649,
+      "ok": true
+     }
+    ],
+    "flux_shifted": [
+     {
+      "g": 0.16512755844451021,
+      "w": 0.16514435955264162,
+      "ok": true
+     },
+     {
+      "g": 0.0,
+      "w": 0.0413967742487649,
+      "ok": true
+     }
+    ],
+    "uncovered_point_sigma": 0.0,
+    "checks": {
+     "1 identical": true,
+     "2 dirty and psf": true,
+     "3 confined": true,
+     "4 clean": true,
+     "5 flux": true,
+     "6 outside": true
+    }
+   },
+   {
+    "channel": 2,
+    "sigma_jy": 0.0007251932499348186,
+    "identical": true,
+    "relative_difference": {
+     "dirty": 4.57528038233239e-08,
+     "psf": 5.960464477539063e-08
+    },
+    "model_pixels_outside": {
+     "g": 259206,
+     "w": 259193,
+     "shift": 259206
+    },
+    "model_pixels": {
+     "g": 262144,
+     "w": 262131
+    },
+    "clean_rms_over_sigma": [
+     2.4518294504495984e-07,
+     2.4518294504495984e-07
+    ],
+    "clean_max_jy": [
+     6.93643414928502e-09,
+     6.93643414928502e-09
+    ],
+    "flux": [
+     {
+      "g": 0.16600772948388726,
+      "w": 0.1660077341688293,
+      "ok": true
+     },
+     {
+      "g": 0.23641770504527349,
+      "w": 0.23641770359575937,
+      "ok": true
+     }
+    ],
+    "flux_shifted": [
+     {
+      "g": 0.16600772948388726,
+      "w": 0.1660077341688293,
+      "ok": true
+     },
+     {
+      "g": 0.23641770504527349,
+      "w": 0.23641770359575937,
+      "ok": true
+     }
+    ],
+    "uncovered_point_sigma": 0.0,
+    "checks": {
+     "1 identical": true,
+     "2 dirty and psf": true,
+     "3 confined": true,
+     "4 clean": true,
+     "5 flux": true,
+     "6 outside": true
+    }
+   },
+   {
+    "channel": 3,
+    "sigma_jy": 0.0007255818744568386,
+    "identical": true,
+    "relative_difference": {
+     "dirty": 8.626146436426767e-08,
+     "psf": 5.960464477539063e-08
+    },
+    "model_pixels_outside": {
+     "g": 259094,
+     "w": 259092,
+     "shift": 259094
+    },
+    "model_pixels": {
+     "g": 262144,
+     "w": 262142
+    },
+    "clean_rms_over_sigma": [
+     2.0898241957604132e-07,
+     2.0898241957604132e-07
+    ],
+    "clean_max_jy": [
+     3.741565772485966e-09,
+     3.741565772485966e-09
+    ],
+    "flux": [
+     {
+      "g": 0.03463821871396309,
+      "w": 0.03463821914035313,
+      "ok": true
+     },
+     {
+      "g": 0.010385364502424211,
+      "w": 0.010385366046507057,
+      "ok": true
+     },
+     {
+      "g": 0.39849288245580405,
+      "w": 0.39849289119401254,
+      "ok": true
+     }
+    ],
+    "flux_shifted": [
+     {
+      "g": 0.034490886570484866,
+      "w": 0.03463821914035313,
+      "ok": true
+     },
+     {
+      "g": 1.245126290077116e-11,
+      "w": 0.010385366046507057,
+      "ok": false
+     },
+     {
+      "g": 0.39911159846729494,
+      "w": 0.39849289119401254,
+      "ok": true
+     }
+    ],
+    "uncovered_point_sigma": 0.0,
+    "checks": {
+     "1 identical": true,
+     "2 dirty and psf": true,
+     "3 confined": true,
+     "4 clean": true,
+     "5 flux": true,
+     "6 outside": true
+    }
+   },
+   {
+    "channel": 4,
+    "sigma_jy": 0.0007226519404528289,
+    "identical": true,
+    "relative_difference": {
+     "dirty": 9.748048050858296e-08,
+     "psf": 5.960464477539063e-08
+    },
+    "model_pixels_outside": {
+     "g": 259207,
+     "w": 259199,
+     "shift": 259207
+    },
+    "model_pixels": {
+     "g": 262144,
+     "w": 262136
+    },
+    "clean_rms_over_sigma": [
+     2.1633132243822084e-07,
+     2.1633132243822084e-07
+    ],
+    "clean_max_jy": [
+     2.0756529689469616e-09,
+     2.0756529689469616e-09
+    ],
+    "flux": [
+     {
+      "g": 0.07764796589610976,
+      "w": 0.07764796484346947,
+      "ok": true
+     },
+     {
+      "g": 0.23763293870600838,
+      "w": 0.2376329375147006,
+      "ok": true
+     }
+    ],
+    "flux_shifted": [
+     {
+      "g": 0.0776481565986926,
+      "w": 0.07764796484346947,
+      "ok": true
+     },
+     {
+      "g": 0.237632650835712,
+      "w": 0.2376329375147006,
+      "ok": true
+     }
+    ],
+    "uncovered_point_sigma": 0.0,
+    "checks": {
+     "1 identical": true,
+     "2 dirty and psf": true,
+     "3 confined": true,
+     "4 clean": true,
+     "5 flux": true,
+     "6 outside": true
+    }
+   },
+   {
+    "channel": 5,
+    "sigma_jy": 0.0007200090510217705,
+    "identical": true,
+    "relative_difference": {
+     "dirty": 9.519434210523811e-08,
+     "psf": 5.960464477539063e-08
+    },
+    "model_pixels_outside": {
+     "g": 259204,
+     "w": 259151,
+     "shift": 259204
+    },
+    "model_pixels": {
+     "g": 262141,
+     "w": 262088
+    },
+    "clean_rms_over_sigma": [
+     2.135467696610797e-07,
+     2.1349138160683354e-07
+    ],
+    "clean_max_jy": [
+     2.0273678014159913e-09,
+     2.0281428758650577e-09
+    ],
+    "flux": [
+     {
+      "g": 0.07768866964606433,
+      "w": 0.0776886669685465,
+      "ok": true
+     },
+     {
+      "g": 0.04135710756517555,
+      "w": 0.04135710509053202,
+      "ok": true
+     }
+    ],
+    "flux_shifted": [
+     {
+      "g": 0.07768866964606433,
+      "w": 0.0776886669685465,
+      "ok": true
+     },
+     {
+      "g": 0.04135710756517555,
+      "w": 0.04135710509053202,
+      "ok": true
+     }
+    ],
+    "uncovered_point_sigma": 0.0,
+    "checks": {
+     "1 identical": true,
+     "2 dirty and psf": true,
+     "3 confined": true,
+     "4 clean": true,
+     "5 flux": true,
+     "6 outside": true
+    }
+   },
+   {
+    "channel": 6,
+    "sigma_jy": 0.0007241139555175323,
+    "identical": true,
+    "relative_difference": {
+     "dirty": 1.4023112145538963e-07,
+     "psf": 5.960464477539063e-08
+    },
+    "model_pixels_outside": {
+     "g": 0,
+     "w": 0,
+     "shift": 48
+    },
+    "model_pixels": {
+     "g": 3,
+     "w": 3
+    },
+    "clean_rms_over_sigma": [
+     2.0035701780478552e-07,
+     2.0035701780478552e-07
+    ],
+    "clean_max_jy": [
+     8.149072527885437e-10,
+     8.149072527885437e-10
+    ],
+    "flux": [
+     {
+      "g": 0.00891663896618411,
+      "w": 0.008916638675145805,
+      "ok": true
+     }
+    ],
+    "flux_shifted": [
+     {
+      "g": 0.00891446668538265,
+      "w": 0.008916638675145805,
+      "ok": true
+     }
+    ],
+    "uncovered_point_sigma": 1.6076933877587195e-07,
+    "checks": {
+     "1 identical": true,
+     "2 dirty and psf": true,
+     "3 confined": true,
+     "4 clean": true,
+     "5 flux": true,
+     "6 outside": true
+    }
+   },
+   {
+    "channel": 7,
+    "sigma_jy": 0.0007219399623689241,
+    "identical": true,
+    "relative_difference": {
+     "dirty": 4.84290882305925e-07,
+     "psf": 5.960464477539063e-08
+    },
+    "model_pixels_outside": {
+     "g": 0,
+     "w": 0,
+     "shift": 2
+    },
+    "model_pixels": {
+     "g": 0,
+     "w": 0
+    },
+    "clean_rms_over_sigma": [
+     2.0021427317406332e-07,
+     2.0021427317406332e-07
+    ],
+    "clean_max_jy": [
+     9.313225746154785e-10,
+     9.313225746154785e-10
+    ],
+    "flux": [],
+    "flux_shifted": [],
+    "uncovered_point_sigma": 1.2597927101702126e-07,
+    "checks": {
+     "1 identical": true,
+     "2 dirty and psf": false,
+     "3 confined": true,
+     "4 clean": true,
+     "5 flux": true,
+     "6 outside": true
+    }
+   }
+  ]
+ },
+ "sky2-H": {
+  "checks": {
+   "1 identical": true,
+   "2 dirty and psf": false,
+   "3 confined": true,
+   "4 clean": true,
+   "5 flux": true,
+   "6 outside": true
+  },
+  "pass": false,
+  "teeth": {
+   "3 fails when shifted": true,
+   "5 fails when shifted": true
+  },
+  "picks_outside": 0.0,
+  "channels": [
+   {
+    "channel": 0,
+    "sigma_jy": 0.0007227854736673179,
+    "identical": true,
+    "relative_difference": {
+     "dirty": 1.0976973712014045e-07,
+     "psf": 5.960464477539063e-08
+    },
+    "model_pixels_outside": {
+     "g": 0,
+     "w": 0,
+     "shift": 0
+    },
+    "model_pixels": {
+     "g": 6,
+     "w": 6
+    },
+    "clean_rms_over_sigma": [
+     2.030350604296866e-07,
+     2.030350604296866e-07
+    ],
+    "clean_max_jy": [
+     1.2711256699993179e-09,
+     1.2711256699993179e-09
+    ],
+    "flux": [
+     {
+      "g": 0.03323047670710366,
+      "w": 0.03323047744925134,
+      "ok": true
+     }
+    ],
+    "flux_shifted": [
+     {
+      "g": 0.0,
+      "w": 0.03323047744925134,
+      "ok": false
+     }
+    ],
+    "uncovered_point_sigma": 1.610648332986811e-07,
+    "checks": {
+     "1 identical": true,
+     "2 dirty and psf": true,
+     "3 confined": true,
+     "4 clean": true,
+     "5 flux": true,
+     "6 outside": true
+    }
+   },
+   {
+    "channel": 1,
+    "sigma_jy": 0.0007166743035716535,
+    "identical": true,
+    "relative_difference": {
+     "dirty": 4.582262191360585e-08,
+     "psf": 5.960464477539063e-08
+    },
+    "model_pixels_outside": {
+     "g": 0,
+     "w": 0,
+     "shift": 0
+    },
+    "model_pixels": {
+     "g": 78,
+     "w": 75
+    },
+    "clean_rms_over_sigma": [
+     0.001566054852184382,
+     0.001566054852184382
+    ],
+    "clean_max_jy": [
+     3.118360293173465e-05,
+     3.118360293173465e-05
+    ],
+    "flux": [
+     {
+      "g": 0.16500503243878484,
+      "w": 0.1651773080957355,
+      "ok": true
+     },
+     {
+      "g": 0.02398083874140866,
+      "w": 0.02382626332109794,
+      "ok": true
+     }
+    ],
+    "flux_shifted": [
+     {
+      "g": 0.16500383777020033,
+      "w": 0.1651773080957355,
+      "ok": true
+     },
+     {
+      "g": 0.0,
+      "w": 0.02382626332109794,
+      "ok": true
+     }
+    ],
+    "uncovered_point_sigma": 3.70359216791528e-05,
+    "checks": {
+     "1 identical": true,
+     "2 dirty and psf": true,
+     "3 confined": true,
+     "4 clean": true,
+     "5 flux": true,
+     "6 outside": true
+    }
+   },
+   {
+    "channel": 2,
+    "sigma_jy": 0.0007273786560836015,
+    "identical": true,
+    "relative_difference": {
+     "dirty": 4.5356933210917996e-08,
+     "psf": 8.940696716308594e-08
+    },
+    "model_pixels_outside": {
+     "g": 0,
+     "w": 0,
+     "shift": 0
+    },
+    "model_pixels": {
+     "g": 213,
+     "w": 211
+    },
+    "clean_rms_over_sigma": [
+     0.0032374075371337167,
+     0.0032374075371337167
+    ],
+    "clean_max_jy": [
+     5.9702555539147256e-05,
+     5.9702555539147256e-05
+    ],
+    "flux": [
+     {
+      "g": 0.1661827383795753,
+      "w": 0.16694466922490392,
+      "ok": true
+     },
+     {
+      "g": 0.18200074136257172,
+      "w": 0.18184964428655803,
+      "ok": true
+     }
+    ],
+    "flux_shifted": [
+     {
+      "g": 0.1661827383795753,
+      "w": 0.16694466922490392,
+      "ok": true
+     },
+     {
+      "g": 0.18200074136257172,
+      "w": 0.18184964428655803,
+      "ok": true
+     }
+    ],
+    "uncovered_point_sigma": 0.0033392363857291996,
+    "checks": {
+     "1 identical": true,
+     "2 dirty and psf": true,
+     "3 confined": true,
+     "4 clean": true,
+     "5 flux": true,
+     "6 outside": true
+    }
+   },
+   {
+    "channel": 3,
+    "sigma_jy": 0.0007317240965698146,
+    "identical": true,
+    "relative_difference": {
+     "dirty": 4.5769690578583814e-08,
+     "psf": 5.960464477539063e-08
+    },
+    "model_pixels_outside": {
+     "g": 0,
+     "w": 0,
+     "shift": 0
+    },
+    "model_pixels": {
+     "g": 264,
+     "w": 262
+    },
+    "clean_rms_over_sigma": [
+     0.0009175583306580002,
+     0.0009175583306580002
+    ],
+    "clean_max_jy": [
+     1.2703832141854748e-05,
+     1.2703832141854748e-05
+    ],
+    "flux": [
+     {
+      "g": 0.034275968675501645,
+      "w": 0.03427596646361053,
+      "ok": true
+     },
+     {
+      "g": 0.008315164683153853,
+      "w": 0.008315167331602424,
+      "ok": true
+     },
+     {
+      "g": 0.3332610809302423,
+      "w": 0.3332507960003568,
+      "ok": true
+     }
+    ],
+    "flux_shifted": [
+     {
+      "g": 0.03443529090145603,
+      "w": 0.03427596646361053,
+      "ok": true
+     },
+     {
+      "g": 0.0,
+      "w": 0.008315167331602424,
+      "ok": true
+     },
+     {
+      "g": 0.3329335500166053,
+      "w": 0.3332507960003568,
+      "ok": true
+     }
+    ],
+    "uncovered_point_sigma": 0.00034110459279255696,
+    "checks": {
+     "1 identical": true,
+     "2 dirty and psf": true,
+     "3 confined": true,
+     "4 clean": true,
+     "5 flux": true,
+     "6 outside": true
+    }
+   },
+   {
+    "channel": 4,
+    "sigma_jy": 0.0007342098944060666,
+    "identical": true,
+    "relative_difference": {
+     "dirty": 9.953792504435908e-08,
+     "psf": 5.960464477539063e-08
+    },
+    "model_pixels_outside": {
+     "g": 0,
+     "w": 0,
+     "shift": 3
+    },
+    "model_pixels": {
+     "g": 209,
+     "w": 207
+    },
+    "clean_rms_over_sigma": [
+     0.0008998869867688906,
+     0.0008998869867688906
+    ],
+    "clean_max_jy": [
+     1.211914602891747e-05,
+     1.211914602891747e-05
+    ],
+    "flux": [
+     {
+      "g": 0.07905882058548741,
+      "w": 0.07905881800979842,
+      "ok": true
+     },
+     {
+      "g": 0.18698185293760616,
+      "w": 0.18728610342077445,
+      "ok": true
+     }
+    ],
+    "flux_shifted": [
+     {
+      "g": 0.07905863533960655,
+      "w": 0.07905881800979842,
+      "ok": true
+     },
+     {
+      "g": 0.18698212060553487,
+      "w": 0.18728610342077445,
+      "ok": true
+     }
+    ],
+    "uncovered_point_sigma": 0.0007712292216168916,
+    "checks": {
+     "1 identical": true,
+     "2 dirty and psf": true,
+     "3 confined": true,
+     "4 clean": true,
+     "5 flux": true,
+     "6 outside": true
+    }
+   },
+   {
+    "channel": 5,
+    "sigma_jy": 0.0007274067031539744,
+    "identical": true,
+    "relative_difference": {
+     "dirty": 2.157718521648649e-08,
+     "psf": 5.960464477539063e-08
+    },
+    "model_pixels_outside": {
+     "g": 0,
+     "w": 0,
+     "shift": 0
+    },
+    "model_pixels": {
+     "g": 75,
+     "w": 72
+    },
+    "clean_rms_over_sigma": [
+     0.0011081052173906277,
+     0.0011081052173906277
+    ],
+    "clean_max_jy": [
+     1.5276733603165242e-05,
+     1.5276733603165242e-05
+    ],
+    "flux": [
+     {
+      "g": 0.07923033337283414,
+      "w": 0.07938164053484797,
+      "ok": true
+     },
+     {
+      "g": 0.022009111562510952,
+      "w": 0.02231367790955119,
+      "ok": true
+     }
+    ],
+    "flux_shifted": [
+     {
+      "g": 0.07923033337283414,
+      "w": 0.07938164053484797,
+      "ok": true
+     },
+     {
+      "g": 0.022009111562510952,
+      "w": 0.02231367790955119,
+      "ok": true
+     }
+    ],
+    "uncovered_point_sigma": 0.00036617514684030245,
+    "checks": {
+     "1 identical": true,
+     "2 dirty and psf": true,
+     "3 confined": true,
+     "4 clean": true,
+     "5 flux": true,
+     "6 outside": true
+    }
+   },
+   {
+    "channel": 6,
+    "sigma_jy": 0.0007144878050788122,
+    "identical": true,
+    "relative_difference": {
+     "dirty": 1.6526926212601965e-07,
+     "psf": 5.960464477539063e-08
+    },
+    "model_pixels_outside": {
+     "g": 0,
+     "w": 0,
+     "shift": 56
+    },
+    "model_pixels": {
+     "g": 3,
+     "w": 3
+    },
+    "clean_rms_over_sigma": [
+     2.004075645988733e-07,
+     2.004075645988733e-07
+    ],
+    "clean_max_jy": [
+     8.585629984736443e-10,
+     8.585629984736443e-10
+    ],
+    "flux": [
+     {
+      "g": 0.008239736431278288,
+      "w": 0.008239736460382119,
+      "ok": true
+     }
+    ],
+    "flux_shifted": [
+     {
+      "g": 0.008239534770837054,
+      "w": 0.008239736460382119,
+      "ok": true
+     }
+    ],
+    "uncovered_point_sigma": 3.258707034589443e-07,
+    "checks": {
+     "1 identical": true,
+     "2 dirty and psf": true,
+     "3 confined": true,
+     "4 clean": true,
+     "5 flux": true,
+     "6 outside": true
+    }
+   },
+   {
+    "channel": 7,
+    "sigma_jy": 0.0007253114219846111,
+    "identical": true,
+    "relative_difference": {
+     "dirty": 3.597830164270668e-07,
+     "psf": 5.960464477539063e-08
+    },
+    "model_pixels_outside": {
+     "g": 0,
+     "w": 0,
+     "shift": 0
+    },
+    "model_pixels": {
+     "g": 0,
+     "w": 0
+    },
+    "clean_rms_over_sigma": [
+     2.0058050355139874e-07,
+     2.0058050355139874e-07
+    ],
+    "clean_max_jy": [
+     9.604264050722122e-10,
+     9.604264050722122e-10
+    ],
+    "flux": [],
+    "flux_shifted": [],
+    "uncovered_point_sigma": 1.605039136270555e-07,
+    "checks": {
+     "1 identical": true,
+     "2 dirty and psf": false,
+     "3 confined": true,
+     "4 clean": true,
+     "5 flux": true,
+     "6 outside": true
+    }
+   }
+  ]
+ },
+ "sky2-M": {
+  "checks": {
+   "1 identical": true,
+   "2 dirty and psf": false,
+   "3 confined": true,
+   "4 clean": true,
+   "5 flux": true,
+   "6 outside": true
+  },
+  "pass": false,
+  "teeth": {
+   "3 fails when shifted": true,
+   "5 fails when shifted": true
+  },
+  "picks_outside": 0.0,
+  "channels": [
+   {
+    "channel": 0,
+    "sigma_jy": 0.0007227854736673179,
+    "identical": true,
+    "relative_difference": {
+     "dirty": 1.0976973712014045e-07,
+     "psf": 5.960464477539063e-08
+    },
+    "model_pixels_outside": {
+     "g": 0,
+     "w": 0,
+     "shift": 0
+    },
+    "model_pixels": {
+     "g": 6,
+     "w": 6
+    },
+    "clean_rms_over_sigma": [
+     2.0261526726309043e-07,
+     2.0261526726309043e-07
+    ],
+    "clean_max_jy": [
+     1.0913936421410664e-09,
+     1.0913936421410664e-09
+    ],
+    "flux": [
+     {
+      "g": 0.03323047653248068,
+      "w": 0.033230477798497304,
+      "ok": true
+     }
+    ],
+    "flux_shifted": [
+     {
+      "g": 0.0,
+      "w": 0.033230477798497304,
+      "ok": false
+     }
+    ],
+    "uncovered_point_sigma": 1.610648332986811e-07,
+    "checks": {
+     "1 identical": true,
+     "2 dirty and psf": true,
+     "3 confined": true,
+     "4 clean": true,
+     "5 flux": true,
+     "6 outside": true
+    }
+   },
+   {
+    "channel": 1,
+    "sigma_jy": 0.0007145723637513583,
+    "identical": true,
+    "relative_difference": {
+     "dirty": 4.582262191360585e-08,
+     "psf": 5.960464477539063e-08
+    },
+    "model_pixels_outside": {
+     "g": 259204,
+     "w": 259173,
+     "shift": 0
+    },
+    "model_pixels": {
+     "g": 262144,
+     "w": 262113
+    },
+    "clean_rms_over_sigma": [
+     2.419116572539888e-07,
+     2.419116572539888e-07
+    ],
+    "clean_max_jy": [
+     5.804696667777165e-09,
+     5.804696667777165e-09
+    ],
+    "flux": [
+     {
+      "g": 0.16484380083298458,
+      "w": 0.1648437983418335,
+      "ok": true
+     },
+     {
+      "g": 0.0425438564531993,
+      "w": 0.042543857696493825,
+      "ok": true
+     }
+    ],
+    "flux_shifted": [
+     {
+      "g": 0.16498968294763472,
+      "w": 0.1648437983418335,
+      "ok": true
+     },
+     {
+      "g": 0.0,
+      "w": 0.042543857696493825,
+      "ok": true
+     }
+    ],
+    "uncovered_point_sigma": 0.0,
+    "checks": {
+     "1 identical": true,
+     "2 dirty and psf": true,
+     "3 confined": true,
+     "4 clean": true,
+     "5 flux": true,
+     "6 outside": true
+    }
+   },
+   {
+    "channel": 2,
+    "sigma_jy": 0.0007232139503120834,
+    "identical": true,
+    "relative_difference": {
+     "dirty": 4.5356933210917996e-08,
+     "psf": 8.940696716308594e-08
+    },
+    "model_pixels_outside": {
+     "g": 259204,
+     "w": 259197,
+     "shift": 259204
+    },
+    "model_pixels": {
+     "g": 262144,
+     "w": 262137
+    },
+    "clean_rms_over_sigma": [
+     2.3877850283883604e-07,
+     2.3877850283883604e-07
+    ],
+    "clean_max_jy": [
+     4.507658163399597e-09,
+     4.507658163399597e-09
+    ],
+    "flux": [
+     {
+      "g": 0.16621248840589797,
+      "w": 0.1662124906458176,
+      "ok": true
+     },
+     {
+      "g": 0.2330584579343738,
+      "w": 0.23305845098021377,
+      "ok": true
+     }
+    ],
+    "flux_shifted": [
+     {
+      "g": 0.16621248840589797,
+      "w": 0.1662124906458176,
+      "ok": true
+     },
+     {
+      "g": 0.2330584579343738,
+      "w": 0.23305845098021377,
+      "ok": true
+     }
+    ],
+    "uncovered_point_sigma": 0.0,
+    "checks": {
+     "1 identical": true,
+     "2 dirty and psf": true,
+     "3 confined": true,
+     "4 clean": true,
+     "5 flux": true,
+     "6 outside": true
+    }
+   },
+   {
+    "channel": 3,
+    "sigma_jy": 0.0007264561355193336,
+    "identical": true,
+    "relative_difference": {
+     "dirty": 4.5769690578583814e-08,
+     "psf": 5.960464477539063e-08
+    },
+    "model_pixels_outside": {
+     "g": 259091,
+     "w": 259091,
+     "shift": 259091
+    },
+    "model_pixels": {
+     "g": 262144,
+     "w": 262144
+    },
+    "clean_rms_over_sigma": [
+     2.0533495086087146e-07,
+     2.0533495086087146e-07
+    ],
+    "clean_max_jy": [
+     9.378437471063705e-10,
+     9.378437471063705e-10
+    ],
+    "flux": [
+     {
+      "g": 0.03444125998505212,
+      "w": 0.0344412592088731,
+      "ok": true
+     },
+     {
+      "g": 0.008198172980849926,
+      "w": 0.008198173130176975,
+      "ok": true
+     },
+     {
+      "g": 0.39699970726307543,
+      "w": 0.39699968578529354,
+      "ok": true
+     }
+    ],
+    "flux_shifted": [
+     {
+      "g": 0.034453615036024114,
+      "w": 0.0344412592088731,
+      "ok": true
+     },
+     {
+      "g": -1.2848962829993668e-11,
+      "w": 0.008198173130176975,
+      "ok": true
+     },
+     {
+      "g": 0.3964656428932229,
+      "w": 0.39699968578529354,
+      "ok": true
+     }
+    ],
+    "uncovered_point_sigma": 0.0,
+    "checks": {
+     "1 identical": true,
+     "2 dirty and psf": true,
+     "3 confined": true,
+     "4 clean": true,
+     "5 flux": true,
+     "6 outside": true
+    }
+   },
+   {
+    "channel": 4,
+    "sigma_jy": 0.0007295925950699257,
+    "identical": true,
+    "relative_difference": {
+     "dirty": 9.953792504435908e-08,
+     "psf": 5.960464477539063e-08
+    },
+    "model_pixels_outside": {
+     "g": 259204,
+     "w": 259200,
+     "shift": 259204
+    },
+    "model_pixels": {
+     "g": 262144,
+     "w": 262140
+    },
+    "clean_rms_over_sigma": [
+     2.1136500455512525e-07,
+     2.1136500455512525e-07
+    ],
+    "clean_max_jy": [
+     1.884435350818503e-09,
+     1.884435350818503e-09
+    ],
+    "flux": [
+     {
+      "g": 0.07906438793710521,
+      "w": 0.07906438829712589,
+      "ok": true
+     },
+     {
+      "g": 0.23751314344584507,
+      "w": 0.23751313815704245,
+      "ok": true
+     }
+    ],
+    "flux_shifted": [
+     {
+      "g": 0.0790641951824361,
+      "w": 0.07906438829712589,
+      "ok": true
+     },
+     {
+      "g": 0.23751284513158288,
+      "w": 0.23751313815704245,
+      "ok": true
+     }
+    ],
+    "uncovered_point_sigma": 0.0,
+    "checks": {
+     "1 identical": true,
+     "2 dirty and psf": true,
+     "3 confined": true,
+     "4 clean": true,
+     "5 flux": true,
+     "6 outside": true
+    }
+   },
+   {
+    "channel": 5,
+    "sigma_jy": 0.0007261125897523016,
+    "identical": true,
+    "relative_difference": {
+     "dirty": 2.157718521648649e-08,
+     "psf": 5.960464477539063e-08
+    },
+    "model_pixels_outside": {
+     "g": 259201,
+     "w": 259180,
+     "shift": 259201
+    },
+    "model_pixels": {
+     "g": 262141,
+     "w": 262120
+    },
+    "clean_rms_over_sigma": [
+     2.076086212593752e-07,
+     2.076086212593752e-07
+    ],
+    "clean_max_jy": [
+     9.168594078401426e-10,
+     9.168594078401426e-10
+    ],
+    "flux": [
+     {
+      "g": 0.07951039576563866,
+      "w": 0.07951039392745081,
+      "ok": true
+     },
+     {
+      "g": 0.04048406884008866,
+      "w": 0.04048406887169892,
+      "ok": true
+     }
+    ],
+    "flux_shifted": [
+     {
+      "g": 0.07951039576563866,
+      "w": 0.07951039392745081,
+      "ok": true
+     },
+     {
+      "g": 0.04048406884008866,
+      "w": 0.04048406887169892,
+      "ok": true
+     }
+    ],
+    "uncovered_point_sigma": 0.0,
+    "checks": {
+     "1 identical": true,
+     "2 dirty and psf": true,
+     "3 confined": true,
+     "4 clean": true,
+     "5 flux": true,
+     "6 outside": true
+    }
+   },
+   {
+    "channel": 6,
+    "sigma_jy": 0.000714487803056187,
+    "identical": true,
+    "relative_difference": {
+     "dirty": 1.6526926212601965e-07,
+     "psf": 5.960464477539063e-08
+    },
+    "model_pixels_outside": {
+     "g": 0,
+     "w": 0,
+     "shift": 56
+    },
+    "model_pixels": {
+     "g": 3,
+     "w": 3
+    },
+    "clean_rms_over_sigma": [
+     2.0027860075417698e-07,
+     2.0027860075417698e-07
+    ],
+    "clean_max_jy": [
+     8.585629984736443e-10,
+     8.585629984736443e-10
+    ],
+    "flux": [
+     {
+      "g": 0.008239736896939576,
+      "w": 0.00823973654769361,
+      "ok": true
+     }
+    ],
+    "flux_shifted": [
+     {
+      "g": 0.00823953645885922,
+      "w": 0.00823973654769361,
+      "ok": true
+     }
+    ],
+    "uncovered_point_sigma": 3.2587070438144335e-07,
+    "checks": {
+     "1 identical": true,
+     "2 dirty and psf": true,
+     "3 confined": true,
+     "4 clean": true,
+     "5 flux": true,
+     "6 outside": true
+    }
+   },
+   {
+    "channel": 7,
+    "sigma_jy": 0.0007253114219846111,
+    "identical": true,
+    "relative_difference": {
+     "dirty": 3.597830164270668e-07,
+     "psf": 5.960464477539063e-08
+    },
+    "model_pixels_outside": {
+     "g": 0,
+     "w": 0,
+     "shift": 0
+    },
+    "model_pixels": {
+     "g": 0,
+     "w": 0
+    },
+    "clean_rms_over_sigma": [
+     2.0058050355139874e-07,
+     2.0058050355139874e-07
+    ],
+    "clean_max_jy": [
+     9.604264050722122e-10,
+     9.604264050722122e-10
+    ],
+    "flux": [],
+    "flux_shifted": [],
+    "uncovered_point_sigma": 1.605039136270555e-07,
+    "checks": {
+     "1 identical": true,
+     "2 dirty and psf": false,
+     "3 confined": true,
+     "4 clean": true,
+     "5 flux": true,
+     "6 outside": true
+    }
+   }
+  ]
+ }
+}

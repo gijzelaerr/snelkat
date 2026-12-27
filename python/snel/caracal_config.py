@@ -23,7 +23,9 @@ What is mapped (`MAPPING` documents it key by key):
 - `crosscal`: `uvrange`, `set_model`, `primary` and `secondary` (`order`,
   `solint`, `calmode`, `combine`, `b_fillgaps`, `apply`) into
   `calibrate.primary` and `calibrate.secondary`, and `apply.targets`.
-- `polcal` (strategy `xcal` angle, `fcal` leakage) into `calibrate.polcal`.
+- `polcal` into `calibrate.polcal`: strategy 1 (`xcal` angle, `fcal` leakage),
+  and strategies 2 and 3 (both from `xcal`, with a known or an unknown model;
+  issue #97).
 - `selfcal`: the `img_*` keys into `image`, the rounds, gain types and
   solution intervals into `selfcal`.
 
@@ -573,6 +575,22 @@ def convert(caracal, ms=None):
     r.use("crosscal.enable")
     pol = _worker(caracal, "polcal")
     pol_on = "polcal" in caracal and _enabled(pol)
+    # Issue #97: a polcal worker that would be left out is refused, as one
+    # with another strategy is (`_polcal`).
+    for name in caracal:
+        if name == "polcal" or name.split("__")[0] != "polcal":
+            continue
+        if _enabled(_merge(DEFAULTS["polcal"], caracal[name] or {})):
+            raise CaracalError(
+                f"{name}: only one polcal worker, named polcal, is translated. Rename "
+                f"it, or set {name}.enable: false to translate the other workers"
+            )
+    if pol_on and not _enabled(cc):
+        raise CaracalError(
+            "polcal: enabled while crosscal is not, so CARACal takes the crosscal "
+            "tables of an earlier run, which this translation cannot do. Set "
+            "polcal.enable: false to translate the other workers"
+        )
     if _enabled(cc):
         cal = cfg.setdefault("calibrate", {})
         model = _model(cc, fields, out, r)
@@ -603,7 +621,7 @@ def convert(caracal, ms=None):
         cal["secondary"] = {"field": ["gcal"], "terms": secondary}
         polterms = []
         if pol_on:
-            cal["polcal"], polterms = _polcal(pol, fields, primary, out, r)
+            cal["polcal"], polterms = _polcal(pol, fields, primary, secondary, out, r)
         r.use("crosscal.apply_cal.applyto", "polcal.applyto", "polcal.apply_pcal")
         cfg["apply"] = _apply(fields, primary, secondary, polterms)
 
@@ -760,7 +778,7 @@ def _secondary(block, primary, out, r):
     return terms
 
 
-def _polcal(pol, fields, primary, out, r):
+def _polcal(pol, fields, primary, secondary, out, r):
     r.use(
         "polcal.enable",
         "polcal.extendflags",
@@ -771,18 +789,36 @@ def _polcal(pol, fields, primary, out, r):
         "polcal.gain_solint",
         "polcal.time_solint",
     )
-    if pol["pol_calib"] != "xcal" or pol["leakage_calib"] != "fcal":
+    calibs = (pol["pol_calib"], pol["leakage_calib"])
+    if calibs[0] in ("none", None) or (
+        calibs[0] == calibs[1] and calibs != ("xcal", "xcal")
+    ):
+        # Issue #97: another calibration is not written as one that maps.
+        raise CaracalError(
+            "polcal: CARACal's strategies with pol_calib xcal and leakage_calib fcal or "
+            f"xcal are translated; this file has pol_calib {calibs[0]} and "
+            f"leakage_calib {calibs[1]}. Set polcal.enable: false to translate the "
+            "other workers, and write calibrate.polcal by hand "
+            "(docs/howto/calibrate.md, a polarisation calibrator with an unknown "
+            "model)"
+        )
+    own = calibs == ("xcal", "xcal")
+    if not own and calibs != ("xcal", "fcal"):
         out.notes.append(
             "calibrate.polcal: only CARACal's xcal-angle, fcal-leakage strategy "
             f"maps; this file has pol_calib {pol['pol_calib']}, leakage_calib "
             f"{pol['leakage_calib']}, written as the mapped strategy"
         )
     smp = pol.get("set_model_pol", True)
-    if _enabled(smp) and (not isinstance(smp, dict) or smp.get("nrao_model", True)):
+    known = _enabled(smp)
+    if known and (not isinstance(smp, dict) or smp.get("nrao_model", True)):
         r.use("polcal.set_model_pol")
     xcal = [f for f in fields.get("xcal", []) if isinstance(f, str)]
     name = next((NRAO_XCAL[f] for f in xcal if f in NRAO_XCAL), None)
     model = {"source": "nrao", "name": name} if name else {"source": "nrao"}
+    if own and not known:
+        r.use("polcal.set_model_pol")
+        model = {"source": "column"}  # the terms bring their own
     section = {"field": ["xcal"], "model": model}
     rot = pol.get("feed_angle_rotation")
     if rot not in (None, ""):
@@ -792,9 +828,39 @@ def _polcal(pol, fields, primary, out, r):
         section["extendflags"] = True
     g = _solint(pol["gain_solint"])
     t = _solint(pol["time_solint"])
-    base = [x["name"] for x in primary]
-    lin = ["linear"] * len(base)
-    terms = [
+    if own:
+        base, gainfield, lin = _target_tables(fields, primary, secondary)
+        terms = _from_xcal(known, base, lin, g, t, out)
+    else:
+        base = [x["name"] for x in primary]
+        # Issue #714: with several primary fields CARACal's translation has
+        # always interpolated their gains in time; said, not changed.
+        gainfield = ["all" if n == "G" else "" for n in base]
+        if "G" not in base or _one_field(fields, "fcal") != "nearest":
+            gainfield = []
+        else:
+            out.notes.append(
+                "calibrate.polcal: with several primary fields, gainfield: all "
+                "interpolates their gains in time between the fields for the "
+                "polarised calibrator, and apply does the same for the "
+                "calibrators. Where the phases of the fields differ, put nearest or "
+                "a field's name there, in both places (issue #714)"
+            )
+        lin = ["linear"] * len(base)
+        terms = _angle_and_leakage(base, lin, g, t)
+    for term in terms:
+        if gainfield and (own or term["type"] != "Df"):
+            more = len(term["preapply"]) - len(base)
+            term["gainfield"] = [*gainfield, *[""] * more]
+        if str(pol["uvrange"]) != str(_cal_uvrange(r)):
+            term["uvrange"] = str(pol["uvrange"])
+    section["terms"] = terms
+    return section, terms
+
+
+def _angle_and_leakage(base, lin, g, t):
+    """Strategy 1's terms: the X-Y phase from xcal, the leakages from fcal."""
+    return [
         {"type": "Gpol", "name": "Gpol", "solint": g, "calmode": "p", "parang": True,
          "preapply": list(base), "interp": list(lin)},
         {"type": "KCROSS", "name": "Kcross", "solint": t, "parang": True,
@@ -805,53 +871,128 @@ def _polcal(pol, fields, primary, out, r):
          "parang": True, "clip": [-0.6, 0.6],
          "preapply": [*base, "Kcross", "Xf"], "interp": [*lin, "nearest", "nearest"]},
     ]  # fmt: skip
-    if str(pol["uvrange"]) != str(_cal_uvrange(r)):
-        for term in terms:
-            term["uvrange"] = str(pol["uvrange"])
-    section["terms"] = terms
-    return section, terms
+
+
+def _from_xcal(known, base, lin, g, t, out):
+    """The terms of strategies 2 (`known` model) and 3, both from xcal (issue
+    #97, research/polcal-target-97.md section 1). `base`: the crosscal tables
+    CARACal applies to xcal."""
+    dflls = {"type": "Df", "poltype": "Dflls", "reference": "none", "solint": t,
+             "combine": "scan", "clip": [-0.9, 0.9]}  # fmt: skip
+    near = ["linear", "nearest", "nearest"]
+    out.notes.append(
+        "calibrate.polcal: CARACal's tfcrop pass over the cross-hand phase table and "
+        "its calwt on xcal's own gains are not repeated"
+    )
+    if known:
+        return [
+            {"type": "Gpol", "name": "Gpol", "solint": g, "calmode": "ap",
+             "parang": True, "preapply": list(base), "interp": list(lin)},
+            {"type": "KCROSS", "name": "Kcross", "solint": t, "parang": True,
+             "preapply": [*base, "Gpol"], "interp": [*lin, "linear"]},
+            {"type": "Xf", "name": "Xf", "solint": t, "combine": "scan",
+             "preapply": [*base, "Gpol", "Kcross"], "interp": [*lin, *near[:2]]},
+            {**dflls, "name": "Df", "preapply": [*base, "Gpol", "Kcross", "Xf"],
+             "interp": [*lin, *near]},
+        ]  # fmt: skip
+    out.notes.append(
+        "calibrate.polcal: the term Gxyphase is not CARACal's. CARACal solves the "
+        "X/Y amplitudes for the other fields (Gxyamp) on xcal averaged over all its "
+        "scans, which loses amplitude where the gain phases differ between the scans. "
+        "Gxyphase takes those phases out first. For CARACal's own table, take it "
+        "out of Gxyamp's preapply, and the last entry out of Gxyamp's interp and "
+        "gainfield (research/polcal-target-97.md)"
+    )
+    strict = {"refantmode": "strict"}
+    unit = [1.0, 0.0, 0.0, 0.0]
+    pol = [*base, "Kcross", "Xf", "Df"]
+    qu = {"qu_from": "Xf", "parang": True}
+    return [
+        {"type": "Gpol", "name": "Gpol1", "solint": g, "calmode": "ap",
+         "parang": False, **strict, "smodel": unit, "preapply": list(base),
+         "interp": list(lin)},
+        {"type": "KCROSS", "name": "Kcross", "solint": t, "scan_from": "Gpol1",
+         "parang": False, **strict, "smodel": [1.0, 0.0, 1.0, 0.0],
+         "preapply": [*base, "Gpol1"], "interp": [*lin, "linear"]},
+        {"type": "Xf", "name": "Xf", "poltype": "Xfparang+QU", "solint": t,
+         "combine": "scan", "smodel": list(unit),
+         "preapply": [*base, "Gpol1", "Kcross"], "interp": [*lin, *near[:2]]},
+        {"type": "Gpol", "name": "Gpol2", "solint": g, "calmode": "ap", **qu,
+         **strict, "preapply": list(base), "interp": list(lin)},
+        {**dflls, "name": "Df", "qu_from": "Xf",
+         "preapply": [*base, "Gpol2", "Kcross", "Xf"], "interp": [*lin, *near]},
+        {"type": "Gpol", "name": "Gxyphase", "solint": "inf", "calmode": "p", **qu,
+         **strict, "preapply": list(base), "interp": list(lin)},
+        {"type": "Gpol", "name": "Gxyamp", "solint": "inf", "combine": "scan",
+         "calmode": "a", "solnorm": True, **qu, **strict,
+         "preapply": [*pol, "Gxyphase"],
+         "interp": [*lin, *["nearest"] * 3, "linear"]},
+    ]  # fmt: skip
 
 
 def _cal_uvrange(r):
     return _worker(r.raw, "crosscal")["uvrange"]
 
 
-def _apply(fields, primary, secondary, polterms):
-    pnames = [t["name"] for t in primary]
+def _one_field(fields, role):
+    """The field of `role` when it has one, else `nearest`."""
+    one = [f for f in fields.get(role, []) if isinstance(f, (str, int))]
+    return one[0] if len(one) == 1 else "nearest"
+
+
+def _target_tables(fields, primary, secondary):
+    """The crosscal tables CARACal applies to every field but the primary, in
+    order: `(tables, gainfield, interp)`."""
     snames = {t["type"]: t["name"] for t in secondary if t["type"] in "GF"}
     gain_tables = snames.get("F") or snames.get("G")
+    tables, gainfield = [], []
+    for name in (t["name"] for t in primary):
+        if name != "G":
+            tables.append(name)
+            gainfield.append(_one_field(fields, "fcal"))
+        elif gain_tables:
+            tables.append(gain_tables)
+            gainfield.append(_one_field(fields, "gcal"))
+    return tables, gainfield, ["linear"] * len(tables)
+
+
+def _apply(fields, primary, secondary, polterms):
+    pnames = [t["name"] for t in primary]
+    names = [t["name"] for t in polterms]
+    tables, gainfield, interp = _target_tables(fields, primary, secondary)
+    base = {
+        "tables": list(tables),
+        "gainfield": list(gainfield),
+        "interp": list(interp),
+    }
+    # xcal's own gains are for xcal; the X/Y table of strategy 3 for the others.
+    own = next((n for n in ("Gpol2", "Gpol") if n in names), None)
+    amp = ["Gxyamp"] if "Gxyamp" in names else []
     pol = [t["name"] for t in polterms if t["type"] != "Gpol"]
-    one = [f for f in fields.get("fcal", []) if isinstance(f, (str, int))]
-    gcal = fields.get("gcal", [])
-    fcal_field = one[0] if len(one) == 1 else "nearest"
-    gcal_field = gcal[0] if len(gcal) == 1 else "nearest"
-    tables, gainfield, interp = [], [], []
-    for name in pnames:
-        if name == "G":
-            if gain_tables:
-                tables.append(gain_tables)
-                gainfield.append(gcal_field)
-                interp.append("linear")
-            continue
-        tables.append(name)
-        gainfield.append(fcal_field)
-        interp.append("linear")
-    tables += pol
-    gainfield += [""] * len(pol)
-    interp += ["nearest"] * len(pol)
+    from_xcal = any(t.get("poltype") == "Dflls" for t in polterms)
+
+    def add(target, first):
+        target["tables"] += [*first, *pol]
+        if "gainfield" in target:
+            target["gainfield"] += [""] * (len(first) + len(pol))
+        target["interp"] += ["linear"] * len(first) + ["nearest"] * len(pol)
+        return target
+
+    add({"tables": tables, "gainfield": gainfield, "interp": interp}, amp)
     calibrators = [r for r in ("fcal", "bpcal") if r == "fcal" or fields.get("bpcal")]
     if fields.get("bpcal") in (None, [], fields.get("fcal")):
         calibrators = ["fcal"]
-    if polterms:
+    if polterms and not from_xcal:
         calibrators.append("xcal")
-    ctables = [*pnames, *[t["name"] for t in polterms]]
-    cinterp = ["linear"] * (len(pnames) + (1 if polterms else 0))
-    cinterp += ["nearest"] * (len(ctables) - len(cinterp))
+    flux = {"tables": list(pnames), "interp": ["linear"] * len(pnames)}
+    add(flux, amp if from_xcal else [own] if own else [])
     targets = [
         {"field": ["gcal", "target"], "tables": tables, "gainfield": gainfield,
          "interp": interp},
-        {"field": calibrators, "tables": ctables, "interp": cinterp},
+        {"field": calibrators, **flux},
     ]  # fmt: skip
+    if from_xcal:
+        targets.append({"field": ["xcal"], **add(base, [own])})
     section = {"calwt": False}
     if polterms:
         section["parang"] = True

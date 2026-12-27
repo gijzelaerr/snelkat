@@ -1,0 +1,103 @@
+{
+ "table C": {
+  "median": 1.6143561368198167e-05,
+  "p95": 4.0002726293930645e-05,
+  "max": 5.4276838755140666e-05,
+  "n": 32,
+  "flags_equal": true,
+  "pass": true
+ },
+ "solnorm C": {
+  "rms_minus_1": 4.43925074478102e-09,
+  "pass": true
+ },
+ "phase C": {
+  "max": 0.0,
+  "pass": true
+ },
+ "table P": {
+  "median": 6.790888618712909e-06,
+  "p95": 1.2381126590316204e-05,
+  "max": 1.5042577657942147e-05,
+  "n": 32,
+  "flags_equal": true,
+  "pass": true
+ },
+ "solnorm P": {
+  "rms_minus_1": 1.225801016246919e-09,
+  "pass": true
+ },
+ "phase P": {
+  "max": 0.0,
+  "pass": true
+ },
+ "KCROSS scan": {
+  "snel": 14,
+  "casa": 14,
+  "pass": true
+ },
+ "target C": {
+  "median": 5.877525109099224e-05,
+  "p95": 0.00024635830777697265,
+  "max": 0.0017500795656815171,
+  "n": 6152908,
+  "flags_equal": true,
+  "pass": true
+ },
+ "target P": {
+  "median": 5.520755803445354e-05,
+  "p95": 0.00024498713901266456,
+  "max": 0.0017634055111557245,
+  "n": 6152908,
+  "flags_equal": true,
+  "pass": true
+ },
+ "P against the truth": {
+  "i_to_q": 0.0008396653694466294,
+  "i": 0.0021831054500758285,
+  "baselines": 120,
+  "support": 1.0,
+  "pass": true
+ },
+ "reported: C against the truth": {
+  "i_to_q": 0.05812911539120402,
+  "i": 0.23521115382654234,
+  "baselines": 120,
+  "support": 1.0
+ },
+ "predicted loss per antenna": {
+  "max": 4.6223506276366066e-05,
+  "n": 32,
+  "support": 1.0,
+  "pass": true
+ },
+ "predicted loss per baseline": {
+  "record": {
+   "i_to_q": 0.05825467306331611,
+   "i": 0.23472825115190266
+  },
+  "casa": {
+   "i_to_q": 0.05827018353875979,
+   "i": 0.234641001210096,
+   "baselines": 120,
+   "support": 1.0
+  },
+  "pass": true
+ },
+ "warning": {
+  "C": true,
+  "P": false,
+  "should": true,
+  "near": false,
+  "pass": true
+ },
+ "reported: record of P": {
+  "i_to_q": 1.4181281164926673e-06,
+  "i": 1.417104524614743e-06
+ },
+ "reported: target Q over I, table None": 0.0017427054699510336,
+ "reported: target Q over I, table C": 0.0026424990501254797,
+ "reported: target Q over I, table P": 0.0016155637567862868,
+ "casa": "6.7.6.14",
+ "pass": true
+}

@@ -83,13 +83,13 @@ def test_the_polcal_section_runs_with_carcals_defaults():
 def test_what_cal_pol_cannot_run_is_an_error_without_a_task():
     terms = POLCAL["calibrate"]["polcal"]["terms"]
     bad = [dict(t) for t in terms]
-    bad[0]["calmode"] = "ap"
+    bad[0]["smodel"] = [1, 0]  # calmode: ap runs since #97
     bad[2]["parang"] = False
     bad[2]["preavg"] = 300.0
     bad[3]["clip"] = [0.1, 0.6]
     got = _problems(_config(**{"calibrate.polcal.terms": bad}))
     for path in (
-        "calibrate.polcal.terms[0].calmode",
+        "calibrate.polcal.terms[0].smodel",
         "calibrate.polcal.terms[2].parang",
         "calibrate.polcal.terms[2].preavg",
         "calibrate.polcal.terms[3].clip",

@@ -206,3 +206,97 @@ def test_refuses_what_is_not_caracal(tmp_path, capsys):
         main(["config", "from-caracal", str(bad)])
     assert exc.value.code == 2
     assert "not a CARACal configuration" in capsys.readouterr().err
+
+
+def _from_xcal(known, **change):
+    raw = yaml.safe_load((RESULTS / PAIRS[0][0]).read_text(encoding="utf-8"))
+    raw["polcal"] = {**raw.get("polcal", {}), "enable": True, "pol_calib": "xcal",
+                     "leakage_calib": "xcal", "set_model_pol": {"enable": known}}  # fmt: skip
+    raw["obsconf"].update(change)
+    return caracal_config.convert(raw)
+
+
+@pytest.mark.parametrize("known", [True, False])
+def test_leakages_from_the_polarised_calibrator(known):
+    """Issue #97: CARACal's strategies 2 (known model) and 3."""
+    converted = _from_xcal(known)
+    config = converted.config
+    core_config.validate(config, config["run"]["stages"])
+    polcal = config["calibrate"]["polcal"]
+    terms = {t["name"]: t for t in polcal["terms"]}
+    targets = {tuple(t["field"]): t for t in config["apply"]["targets"]}
+    gain = config["apply"]["targets"][0]["tables"][1]
+    assert gain != "G"  # the gain calibrator's gains, not the primary's
+    base = ["K", gain, "B"]
+    for t in terms.values():
+        n = len(t["preapply"])
+        assert t["preapply"][:3] == base and "G" not in t["preapply"]
+        assert len(t["gainfield"]) == len(t["interp"]) == n and all(t["gainfield"][:3])
+    assert not any(k == ("fcal",) and "Gpol" in str(t) for k, t in targets.items())
+    leak = terms["Df"]
+    assert leak["poltype"] == "Dflls" and leak["reference"] == "none"
+    assert leak["clip"] == [-0.9, 0.9] and "field" not in leak
+    notes = " ".join(converted.notes)
+    assert "tfcrop" in notes
+    if known:
+        assert list(terms) == ["Gpol", "Kcross", "Xf", "Df"]
+        assert polcal["model"]["source"] == "nrao"
+        own, amp = "Gpol", []
+        assert "Gxy" not in notes
+    else:
+        assert list(terms) == [
+            "Gpol1", "Kcross", "Xf", "Gpol2", "Df", "Gxyphase", "Gxyamp"]  # fmt: skip
+        assert terms["Kcross"]["scan_from"] == "Gpol1"
+        assert terms["Gxyamp"]["preapply"][-1] == "Gxyphase"
+        assert "the term Gxyphase is not CARACal's" in notes
+        own, amp = "Gpol2", ["Gxyamp"]
+    pol = ["Kcross", "Xf", "Df"]
+    assert targets["gcal", "target"]["tables"] == [*base, *amp, *pol]
+    assert targets["fcal",]["tables"] == ["K", "G", "B", *amp, *pol]
+    assert targets["xcal",]["tables"] == [*base, own, *pol]
+
+
+def test_several_primary_fields_are_pooled_as_before_and_said():
+    """Issue #714: written out, because the solve now refuses to do it
+    without a word. Apply is as before."""
+    raw = yaml.safe_load((RESULTS / PAIRS[0][0]).read_text(encoding="utf-8"))
+    raw["obsconf"]["fcal"] = ["J1939-6342", "J0408-6545"]
+    converted = caracal_config.convert(raw)
+    config = converted.config
+    core_config.validate(config, config["run"]["stages"])
+    for t in config["calibrate"]["polcal"]["terms"]:
+        if t["type"] == "Df":  # on the primary fields themselves
+            assert "gainfield" not in t
+            continue
+        assert t["preapply"][:3] == ["K", "G", "B"]
+        assert t["gainfield"] == ["", "all", *[""] * (len(t["preapply"]) - 2)]
+    assert "gainfield" not in config["apply"]["targets"][1]
+    assert any("gainfield: all" in n for n in converted.notes)
+
+
+@pytest.mark.parametrize(
+    "polcal", [{"pol_calib": "fcal"}, {"pol_calib": "none"}, {"pol_calib": None}]
+)
+def test_another_polcal_strategy_is_refused_not_replaced(polcal):
+    """Issue #97: another strategy was written as strategy 1."""
+    raw = yaml.safe_load((RESULTS / PAIRS[0][0]).read_text(encoding="utf-8"))
+    raw["polcal"] = {**raw.get("polcal", {}), "enable": True, **polcal}
+    with pytest.raises(caracal_config.CaracalError, match="polcal.enable: false"):
+        caracal_config.convert(raw)
+    raw["polcal"]["enable"] = False
+    assert caracal_config.convert(raw).config["calibrate"]
+
+
+@pytest.mark.parametrize("change, match", [
+    ({"polcal__2": {"enable": True, "leakage_calib": "xcal"}}, "polcal__2: only one"),
+    ({"crosscal": {"enable": False}}, "polcal: enabled while crosscal is not"),
+])  # fmt: skip
+def test_a_polcal_worker_is_never_left_out_in_silence(change, match):
+    raw = yaml.safe_load((RESULTS / PAIRS[0][0]).read_text(encoding="utf-8"))
+    raw.update(change)
+    with pytest.raises(caracal_config.CaracalError, match=match):
+        caracal_config.convert(raw)
+    for name in raw:
+        if name.split("__")[0] == "polcal":
+            raw[name]["enable"] = False
+    caracal_config.convert(raw)

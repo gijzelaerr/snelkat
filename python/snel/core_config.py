@@ -650,13 +650,14 @@ SCHEMA = {
             "calchain-floor.md section 12)",
         ),
         "bandpass_model_divided": _k(
-            False,
-            "bool",
+            None,
+            "bool?",
             "B solves divide the pre-applied data by the model (which the K and "
             "G pre-applies corrupt) before averaging, with weight w|M|^2 and "
             "model 1, as CASA's divideCorrByModel; matters with average_time "
-            "and K or G varying inside the B interval; false: data and model "
-            "averaged separately (task e2a-3b-diag, research/e2a-3b-diag.md)",
+            "and K or G varying inside the B interval; null: on with average_time; "
+            "false: data and model averaged separately, as before 0.8 "
+            "(research/e2a-3b-diag.md, research/k-b-defaults-94.md)",
         ),
         "primary": {
             "field": _k(["fcal"], "fields", "fields of the primary solves"),
@@ -1165,8 +1166,10 @@ SCHEMA = {
             "changrid": _k(
                 "auto",
                 "str",
-                "auto: the grid every row covers (CARACal's rule); or "
-                "'nchan,start,width' with units (Hz or km/s)",
+                "auto: the grid every row covers (CARACal's rule); auto-rms: "
+                "the same span with the channels placed closest to the rows' samples, "
+                "so a nearest regrid moves no line by the track's Doppler drift "
+                "(issue #539; evenly spaced channels only); or 'nchan,start,width' with units (Hz or km/s)",
             ),
             "interpolation": _k(
                 "nearest",
@@ -1343,7 +1346,14 @@ TERM_KEYS = {
         "the times the term solves on, CASA's gaincal timerange, such as "
         "2026/03/01/20:10:00~20:40:00 or 20:10:00+00:30:00 (default all)",
     ),
-    "calmode": _k(None, "choice?", "ap, p or a", ("ap", "p", "a")),
+    "calmode": _k(
+        None,
+        "choice?",
+        "ap or p; Gpol: p by default, ap for CARACal's strategies 2 and 3, a for the "
+        "amplitudes alone of data averaged over the whole interval, scans included, "
+        "as CARACal's Gxyamp (issue #97); G and F do not take a",
+        ("ap", "p", "a"),
+    ),
     "refant": _k(None, "refant", "overrides calibrate.refant"),
     "refantmode": _k(None, "choice?", "flex or strict", ("flex", "strict")),
     "uvrange": _k(None, "str?", "overrides calibrate.uvrange"),
@@ -1358,10 +1368,28 @@ TERM_KEYS = {
         "(default: the one mode of every table pre-applied in the section "
         "before it, else linear)",
     ),
-    "gainfield": _k([], "strs", "per pre-applied term: a field, nearest or empty"),
+    "gainfield": _k(
+        [],
+        "strs",
+        "Gpol, KCROSS, Xf, Df: per pre-applied term the field whose solutions are "
+        "used: a field, nearest or empty (the solved field's, or every field's when "
+        "the table has none of it). Gains of several fields, none of them the solved "
+        "one, need an entry; all takes every field's, interpolated in time between "
+        "the fields (issue #714)",
+    ),
     "fillgaps": _k(None, "int?", "B: channels bridged (CARACal: 70)"),
-    "solnorm": _k(None, "bool?", "B: normalise"),
-    "smodel": _k(None, "floats?", "F: a point model, such as [1, 0, 0, 0]"),
+    "solnorm": _k(
+        None,
+        "bool?",
+        "Gpol with calmode a: divide the amplitudes by their rms over every antenna, "
+        "hand and interval (issue #97); B: true is not ported",
+    ),
+    "smodel": _k(
+        None,
+        "floats?",
+        "F, Gpol, KCROSS, Xf with poltype Xfparang+QU: solve against a point model "
+        "[I, Q, U, V], such as [1, 0, 0, 0], instead of the model column (issue #97)",
+    ),
     "parang": _k(
         None, "bool?", "apply the parallactic angle while solving (default true)"
     ),
@@ -1415,6 +1443,13 @@ TERM_KEYS = {
         "matters only on a polarised calibrator; experimental, unmeasured on "
         "real data; issue #418)",
     ),
+    "scan_from": _k(
+        None,
+        "str?",
+        "KCROSS: solve on the one scan where the named earlier Gpol term has the most "
+        "equal X and Y gain amplitudes, as CARACal does for a calibrator of unknown "
+        "polarisation (issue #97); not with scan",
+    ),
     "qu_from": _k(
         None,
         "str?",
@@ -1450,9 +1485,9 @@ TERM_KEYS = {
     "solver_step": _k(
         None,
         "choice?",
-        "Sp: least_squares takes the least-squares Gauss-Newton phase step; "
+        "Sp, Sd: least_squares takes the least-squares Gauss-Newton step; "
         "QuartiCal's (quartical, the default) shrinks with the visibilities' "
-        "signal-to-noise and stops unconverged on noisy data (issue #533)",
+        "signal-to-noise and stops unconverged on noisy data (issues #533, #534)",
         ("quartical", "least_squares"),
     ),
     "start": _k(
@@ -1465,9 +1500,11 @@ TERM_KEYS = {
         "1.43/bandwidth (issue #535, experimental)",
         ("zero", "offset", "phase"),
     ),
-    "max_iterations": _k(50, "int", "complex, Sp, Sa: solver iterations"),
-    "stop_criterion": _k(1e-7, "float", "complex, Sp, Sa: convergence criterion"),
-    "stop_fraction": _k(0.99, "float", "complex, Sp, Sa: fraction converged to stop"),
+    "max_iterations": _k(50, "int", "complex, Sp, Sa, Sd: solver iterations"),
+    "stop_criterion": _k(1e-7, "float", "complex, Sp, Sa, Sd: convergence criterion"),
+    "stop_fraction": _k(
+        0.99, "float", "complex, Sp, Sa, Sd: fraction converged to stop"
+    ),
 }
 _CASA = {
     "type",
@@ -1492,6 +1529,7 @@ ABSENT_TERM_KEYS = frozenset(
     {
         "scan", "timerange", "skip_filled_b", "minuvw_m", "gain_clip", "branch",
         "poltype", "reference", "qu_from", "exact", "solver_step", "start",
+        "scan_from",
     }
 )  # fmt: skip
 # Issue #75 (research/cal-select.md): Xf at solint inf combines scans unless
@@ -1506,9 +1544,9 @@ ALLOWED_TERM_KEYS = {
     "B": _CASA | {"fillgaps", "solnorm"},
     "A": {"type", "name", "field", "strategy", "interp"},
     "F": _CASA | {"calmode", "smodel"},
-    "Gpol": _CASA | {"calmode", "parang", "qu_from"},
-    "KCROSS": _CASA | {"parang", "estimator", "skip_filled_b"},
-    "Xf": _CASA | {"parang", "preavg", "skip_filled_b", "branch", "poltype"},
+    "Gpol": _CASA | {"calmode", "parang", "qu_from", "smodel", "solnorm"},
+    "KCROSS": _CASA | {"parang", "estimator", "skip_filled_b", "smodel", "scan_from"},
+    "Xf": _CASA | {"parang", "preavg", "skip_filled_b", "branch", "poltype", "smodel"},
     "Df": _CASA
     | {
         "parang",
@@ -1530,6 +1568,7 @@ ALLOWED_TERM_KEYS = {
         "stop_fraction",
         "minuvw_m",
         "gain_clip",
+        "solver_step",
         "start",
     },
     "Sp": {"type", "name", "solint", "minuvw_m", "gain_clip", "solver_step"} | _SOLVER,
@@ -1970,7 +2009,11 @@ def _terms(path, value, errors):
                 term[name] = _check(f"{where}.{name}", key, raw[name], errors)
             else:
                 term[name] = copy.deepcopy(key.default)
-            if name in ABSENT_TERM_KEYS and term[name] is None:
+            # an F term had smodel, and a B term solnorm, as null, before the
+            # others (#97)
+            had = {"smodel": "F", "solnorm": "B"}
+            absent = name in ABSENT_TERM_KEYS or had.get(name, kind) != kind
+            if absent and term[name] is None:
                 del term[name]
         if kind == "K":
             # Issue #100: left out when not given (the hash as before), and
@@ -2753,14 +2796,14 @@ def _line_refusals(line_cfg):
                 "as the regrid reads the MS",
             )
         )
-    if dop["enable"] and dop["changrid"] != "auto":
+    if dop["enable"] and dop["changrid"] not in ("auto", "auto-rms"):
         parts = [p.strip() for p in dop["changrid"].split(",")]
         if len(parts) != 3:
             out.append(
                 Refusal(
                     "line.doppler.changrid",
                     "",
-                    f"auto or 'nchan,start,width', not {dop['changrid']!r}",
+                    f"auto, auto-rms or 'nchan,start,width', not {dop['changrid']!r}",
                 )
             )
         else:
@@ -3295,16 +3338,22 @@ def _chain_refusals(config, out):
                     f"combine {sorted(combine - COMBINE_OK)}: one field and one "
                     "window per solve (scan and obs are taken)",
                 )
-            if term.get("calmode") == "a":
-                bad(f"{where}.calmode", "calmode a (amplitude only) is not ported")
-            if term.get("solnorm"):
+            if term.get("calmode") == "a" and kind != "Gpol":
+                bad(
+                    f"{where}.calmode",
+                    f"calmode a (amplitude only) is not ported for {kind}; Gpol takes it",
+                )
+            if term.get("solnorm") and kind == "Gpol":
+                if term.get("calmode") != "a":
+                    bad(f"{where}.solnorm", "Gpol normalises with calmode a only")
+            elif term.get("solnorm"):
                 bad(f"{where}.solnorm", "solnorm true is not ported (CARACal: false)")
-            if term["gainfield"] and any(term["gainfield"]):
+            if kind not in POL_TERMS and any(term["gainfield"]):
                 bad(
                     f"{where}.gainfield",
                     "pre-applied tables use the rows of the solved field, or of "
                     "every field when the table has none of it; other field maps "
-                    "are applied by apply.targets only",
+                    "are applied by polcal terms and apply.targets only",
                 )
             for j, name in enumerate(term["preapply"]):
                 if name not in seen:
@@ -3332,12 +3381,6 @@ def _pol_term_errors(where, term, bad):
     """What `snel.cal_pol` cannot run as written in a Gpol, KCROSS, Xf or
     Df term (task C6w, research/c6w-polwire.md)."""
     kind = term["type"]
-    if kind == "Gpol" and term.get("calmode") not in (None, "p"):
-        bad(
-            f"{where}.calmode",
-            "Gpol is phase-only (CARACal's gaincal calmode p); use a G term for "
-            "amplitudes",
-        )
     if kind in ("Xf", "Df") and term.get("parang") is False:
         bad(
             f"{where}.parang",
@@ -3345,6 +3388,20 @@ def _pol_term_errors(where, term, bad):
             "parang argument)",
         )
     poltype = term.get("poltype")
+    smodel = term.get("smodel")
+    if smodel is not None:
+        if len(smodel) != 4 or not smodel[0] > 0:
+            bad(f"{where}.smodel", "[I, Q, U, V] with I above 0, such as [1, 0, 0, 0]")
+        if kind == "Xf" and poltype != "Xfparang+QU":
+            bad(
+                f"{where}.smodel",
+                "Xf with poltype Xfparang+QU only: a plain Xf solves against the "
+                "calibrator's known model (calibrate.polcal.model)",
+            )
+        if term.get("qu_from") is not None:
+            bad(f"{where}.smodel", "smodel or qu_from, not both")
+    if term.get("scan_from") is not None and term.get("scan") is not None:
+        bad(f"{where}.scan_from", "scan or scan_from, not both")
     allowed = {"Xf": ("Xf", "Xfparang+QU"), "Df": ("Df", "Dflls")}.get(kind, ())
     if poltype is not None and poltype not in allowed:
         bad(f"{where}.poltype", f"{kind} takes poltype {' or '.join(allowed)}")
@@ -3466,7 +3523,7 @@ HASH_DEFAULTS = {
         "average_freq": False,
         "casa_phase_weights": False,
         "phase_least_squares": False,
-        "bandpass_model_divided": False,
+        "bandpass_model_divided": None,
         "k_zero_start": False,
         "k_error": "diagonal",
         # Issue #458: on by default since 0.7.0; at the new default the key
@@ -3531,7 +3588,8 @@ BEHAVIOUR_CHANGES = {
     # UVW and weights (#381). selfcal: madmax for all-Sd terms (#436), an empty
     # model (#502), small weights (#427), averaging (#468), image's changes.
     "0.7.0": ("calibrate", "apply", "image", "selfcal"),
-    # calibrate: Stokes I of the nrao and pb2013 polarisation models (#615).
+    # calibrate: Stokes I of the nrao and pb2013 polarisation models (#615),
+    # bandpass_model_divided with average_time (#94).
     # The stages after it go stale when it has run again.
     "0.8.0": ("calibrate",),
 }
@@ -3694,30 +3752,39 @@ _KEYS_ADDED = {
 def stage_hash_matches(config, stage, digest, made_by):
     """Whether `digest` is the hash of the resolved `config` as the release
     `made_by`, which finished the stage, wrote it. A default that a release
-    changed is not an edit: for a stage from before 0.7.0 the hashes with the
+    changed is not an edit: for a stage from before 0.8.0 the hashes with the
     old defaults count as well, each over the whole configuration, so that any
     other difference still shows."""
     part = _hashed_part(config, stage)
     if _digest(part) == digest:
         return True
     version = _version_tuple(made_by)
-    if version is None or version >= (0, 7, 0):
+    if version is None or version >= (0, 8, 0):
         return False
+    before_070 = version < (0, 7, 0)
     # Each entry: the keys to change together, {(section, key): value or
     # _ABSENT}.
     old = [
         {k: _ABSENT}
         for k, default in _KEYS_ADDED.items()
-        if k[0] in part and part[k[0]].get(k[1], _ABSENT) == default
+        if before_070 and k[0] in part and part[k[0]].get(k[1], _ABSENT) == default
     ]
-    if "calibrate" in part:
+    if (
+        "bandpass_model_divided" in part.get("calibrate", {})
+        and config["calibrate"]["bandpass_model_divided"] is not True
+    ):
+        # #94: false was the default with average_time too, and left the hash.
+        old.append({("calibrate", "bandpass_model_divided"): _ABSENT})
+    if before_070 and "calibrate" in part:
         # #458: xf_calwt was off, and left the hash when off; now when on.
         on = config["calibrate"]["xf_calwt"]
         old.append({("calibrate", "xf_calwt"): True if on else _ABSENT})
-    if "selfcal" in part and config["selfcal"]["solver_flags"] == {
-        **HASH_DEFAULTS["selfcal"]["solver_flags"],
-        "mode": "auto",
-    }:
+    if (
+        before_070
+        and "selfcal" in part
+        and config["selfcal"]["solver_flags"]
+        == {**HASH_DEFAULTS["selfcal"]["solver_flags"], "mode": "auto"}
+    ):
         # #436: no flag pass before 0.7.0, whose `auto` runs one after Sd.
         old.append({("selfcal", "solver_flags"): _ABSENT})
     for used in itertools.product((False, True), repeat=len(old)):
@@ -3742,6 +3809,13 @@ def _digest(part):
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
+def bandpass_divided(cal):
+    """Whether B solves divide by the model before averaging, for the resolved
+    `calibrate` section: null follows average_time (issue #94)."""
+    divided = cal.get("bandpass_model_divided")
+    return bool(cal.get("average_time") if divided is None else divided)
+
+
 def _hashed_part(config, stage):
     """The part of `config` that `stage_hash` hashes."""
     part = {}
@@ -3754,6 +3828,14 @@ def _hashed_part(config, stage):
             # as `off` (left out below) where it does not run, and as
             # `quartical` where it does.
             section = {**section, "solver_flags": selfcal_solver_flags(section)}
+        if name == "calibrate":
+            # Issue #94: with average_time, how B averages, as it runs. The hash
+            # always holds it there, so a stage without it is from before the key
+            # followed average_time.
+            divided = bandpass_divided(section)
+            if not divided and not section.get("average_time"):
+                divided = None  # the default, left out below
+            section = {**section, "bandpass_model_divided": divided}
         if name in HASH_DEFAULTS:
             omit = HASH_DEFAULTS[name]
             section = {
@@ -3794,6 +3876,38 @@ def _hashed_part(config, stage):
     if stage == "calibrate" and residual.get("mode", "off") != "off":
         part["flag.residual"] = residual
     return part
+
+
+def stage_part(config, stage):
+    """What `stage_hash` hashes of the resolved `config`, as state.json keeps
+    it (issue #705)."""
+    return json.loads(json.dumps(_hashed_part(config, stage), default=str))
+
+
+def edits(old, new, path=""):
+    """The settings that differ between two nested ones, as dotted names
+    (issue #705)."""
+    if old == new:
+        return []
+    if any(isinstance(v, dict) for v in (old, new)):
+        if not all(isinstance(v, dict) for v in (old or {}, new or {})):
+            return [path]
+        a, b = old or {}, new or {}
+        items = [
+            (f"{path}.{key}" if path else str(key), a.get(key), b.get(key))
+            for key in dict.fromkeys([*a, *b])
+        ]
+    elif all(
+        isinstance(v, list) and all(isinstance(item, dict) for item in v)
+        for v in (old, new)
+    ):
+        items = [
+            (f"{path}[{i}]", a, b)
+            for i, (a, b) in enumerate(itertools.zip_longest(old, new))
+        ]
+    else:
+        return [path]
+    return [name for key, a, b in items for name in edits(a, b, key)] or [path]
 
 
 # -- the defaults, written down ----------------------------------------------------

@@ -475,7 +475,7 @@ calibrate:
   df_calwt: false  # Df solves weight each cell as CASA's calwt scales it by the pre-applied tables that correct the data: times F(p) F(q), F per antenna and hand the product of CASA's calcWtScale per table (|G|^2 times |B|^2's channel mean); false: unscaled (research/calwt-terms.md)
   k_error: diagonal  # the delay error of delay_and_offset K solves (PARAMERR): diagonal, each antenna's own block of the Hessian with the noise the weights give (low by 1.2-2x, more where a pre-applied bandpass left the weights wrong); sandwich, the whole interval's Hessian with every antenna's covariance and the residuals' sandwich, referenced to the interval's refant, which matches the delays' scatter over noise draws (issue #101, docs/limits.md)
   k_zero_start: false  # K solves also run from zero delays and keep, per solution interval, the run with the lower weighted residual; guards against the FFT start (refant baselines only) landing on a sidelobe of a sparsely sampled interval; false: the FFT start alone (research/calchain-floor.md section 12)
-  bandpass_model_divided: false  # B solves divide the pre-applied data by the model (which the K and G pre-applies corrupt) before averaging, with weight w|M|^2 and model 1, as CASA's divideCorrByModel; matters with average_time and K or G varying inside the B interval; false: data and model averaged separately (task e2a-3b-diag, research/e2a-3b-diag.md)
+  bandpass_model_divided: null  # B solves divide the pre-applied data by the model (which the K and G pre-applies corrupt) before averaging, with weight w|M|^2 and model 1, as CASA's divideCorrByModel; matters with average_time and K or G varying inside the B interval; null: on with average_time; false: data and model averaged separately, as before 0.8 (research/e2a-3b-diag.md, research/k-b-defaults-94.md)
   primary:
     field: ["fcal"]  # fields of the primary solves
     terms: [{type: complex}]  # terms solved in order
@@ -617,7 +617,7 @@ line:
   doppler:
     enable: true  # regrid to a new MS in `frame` (L6)
     frame: bary  # the output frame
-    changrid: auto  # auto: the grid every row covers (CARACal's rule); or 'nchan,start,width' with units (Hz or km/s)
+    changrid: auto  # auto: the grid every row covers (CARACal's rule); auto-rms: the same span with the channels placed closest to the rows' samples, so a nearest regrid moves no line by the track's Doppler drift (issue #539; evenly spaced channels only); or 'nchan,start,width' with units (Hz or km/s)
     interpolation: nearest  # nearest (CARACal's) or linear in frequency
     one_pass: false  # subtract the model and the uv continuum as the regrid reads each chunk, writing only the regridded MS and leaving the input MS as it is (issue #221; the same output MS as the steps one by one)
   cube:
@@ -678,7 +678,7 @@ run:
 #   combine: ""  # CASA combine, such as scan (Xf at solint inf: scan unless given, as CASA polcal and CARACal; combine: '' solves per scan)
 #   scan: null  # the scans the term solves on, CASA's gaincal scan: 21, 17,21~23 or a list (default every scan)
 #   timerange: null  # the times the term solves on, CASA's gaincal timerange, such as 2026/03/01/20:10:00~20:40:00 or 20:10:00+00:30:00 (default all)
-#   calmode: null  # ap, p or a
+#   calmode: null  # ap or p; Gpol: p by default, ap for CARACal's strategies 2 and 3, a for the amplitudes alone of data averaged over the whole interval, scans included, as CARACal's Gxyamp (issue #97); G and F do not take a
 #   refant: null  # overrides calibrate.refant
 #   refantmode: null  # flex or strict
 #   uvrange: null  # overrides calibrate.uvrange
@@ -686,10 +686,10 @@ run:
 #   minblperant: null  # overrides calibrate.minblperant
 #   preapply: []  # terms applied while solving, by name
 #   interp: []  # per pre-applied term: linear, nearest, linearvalid or nearestvalid (optionally <time>,<freq>); A: one, for every table it applies (default: the one mode of every table pre-applied in the section before it, else linear)
-#   gainfield: []  # per pre-applied term: a field, nearest or empty
+#   gainfield: []  # Gpol, KCROSS, Xf, Df: per pre-applied term the field whose solutions are used: a field, nearest or empty (the solved field's, or every field's when the table has none of it). Gains of several fields, none of them the solved one, need an entry; all takes every field's, interpolated in time between the fields (issue #714)
 #   fillgaps: null  # B: channels bridged (CARACal: 70)
-#   solnorm: null  # B: normalise
-#   smodel: null  # F: a point model, such as [1, 0, 0, 0]
+#   solnorm: null  # Gpol with calmode a: divide the amplitudes by their rms over every antenna, hand and interval (issue #97); B: true is not ported
+#   smodel: null  # F, Gpol, KCROSS, Xf with poltype Xfparang+QU: solve against a point model [I, Q, U, V], such as [1, 0, 0, 0], instead of the model column (issue #97)
 #   parang: null  # apply the parallactic angle while solving (default true)
 #   preavg: null  # Xf, Df: pre-averaging in seconds (not ported)
 #   clip: null  # Df: amplitude range kept, [-a, a] (default CARACal's [-0.6, 0.6]; [] for none)
@@ -698,17 +698,18 @@ run:
 #   poltype: null  # Xf: Xfparang+QU (CASA's: the cross-hand phase and the calibrator's fractional Q, U from its parallactic-angle coverage, for a calibrator of unknown polarisation); Df: Dflls (CASA's, written as DfLLS and applied by its full inverse). Unset: Xf, Df (issue #97)
 #   reference: null  # Df with poltype Dflls: none solves the leakages with no reference antenna (CARACal's refant=''; a polarised calibrator only). Unset: the refant (issue #97)
 #   exact: null  # Df with poltype Dflls: true solves against the full Jones product D_p M D_q^H instead of CASA's linear model (3 fixed-point steps; matters only on a polarised calibrator; experimental, unmeasured on real data; issue #418)
+#   scan_from: null  # KCROSS: solve on the one scan where the named earlier Gpol term has the most equal X and Y gain amplitudes, as CARACal does for a calibrator of unknown polarisation (issue #97); not with scan
 #   qu_from: null  # Gpol, Df: the name of an earlier Xf term with poltype Xfparang+QU; the solve's model is then the point model [1, Q, U, 0] with that term's fitted Q, U (CARACal's smodel S2; issue #97)
 #   min_data_fraction: null  # Df: flag channels whose unflagged cross-hand fraction is below this (snelkat's rule, CASA has none; default off)
 #   skip_filled_b: null  # Xf, Df: flag the solutions in channels where a pre-applied B is interpolated, not solved (gap-filled); KCROSS: leave those channels out of the delay fit (issue #92; default off)
 #   strategy: null  # A: a Tricolour strategy for the corrected data
 #   minuvw_m: null  # Sd, Sp, Sa: overrides selfcal.minuvw_m for this term (issue #126)
 #   gain_clip: null  # Sd, Sp, Sa: overrides selfcal.gain_clip for this term, [low, high] or [] (issue #126)
-#   solver_step: null  # Sp: least_squares takes the least-squares Gauss-Newton phase step; QuartiCal's (quartical, the default) shrinks with the visibilities' signal-to-noise and stops unconverged on noisy data (issue #533)
+#   solver_step: null  # Sp, Sd: least_squares takes the least-squares Gauss-Newton step; QuartiCal's (quartical, the default) shrinks with the visibilities' signal-to-noise and stops unconverged on noisy data (issues #533, #534)
 #   start: null  # Sd: offset starts each offset from its refant baselines at zero delay; phase from a phase-only least-squares solve over all baselines; zero (the default) starts offsets and delays at zero, from which an offset beyond +-90 degrees can send the delay to the first sidelobe, 1.43/bandwidth (issue #535, experimental)
-#   max_iterations: 50  # complex, Sp, Sa: solver iterations
-#   stop_criterion: 1.0e-07  # complex, Sp, Sa: convergence criterion
-#   stop_fraction: 0.99  # complex, Sp, Sa: fraction converged to stop
+#   max_iterations: 50  # complex, Sp, Sa, Sd: solver iterations
+#   stop_criterion: 1.0e-07  # complex, Sp, Sa, Sd: convergence criterion
+#   stop_fraction: 0.99  # complex, Sp, Sa, Sd: fraction converged to stop
 # Term types: complex, K, G, B, A, F, Gpol, KCROSS, Xf, Df, Sd, Sp, Sa.
 # Implemented: complex, K, G, B, A, F (C2e), Gpol, KCROSS, Xf, Df (C6w); in selfcal, Sd, Sp, Sa (C5).
 ```
@@ -1025,6 +1026,7 @@ options:
 ```text
 $ snel line doppler-factors -h
 usage: snel line doppler-factors [-h] [--outframe {BARY,LSRK}] [--field FIELD]
+                                 [--align {extreme,rms}]
                                  ms out
 
 the frame factor of every row, for gemclean -doppler-factors (Doppler
@@ -1041,6 +1043,10 @@ options:
                         (BARY)
   --field FIELD         FIELD_ID whose rows set the common grid (repeat;
                         default every field)
+  --align {extreme,rms}
+                        the common grid's channels: extreme (CARACal's
+                        changrid auto) or closest to the rows' samples (rms,
+                        issue #539; evenly spaced channels only) (extreme)
 ```
 
 ```text
@@ -1250,8 +1256,7 @@ options:
   --name NAME          writes NAME-NNNN-<kind>.fits
   --channels CHANNELS  first~last channel (default every channel)
   --batch BATCH        channels per gemclean process (16)
-  --mask MASK          mask cube, one plane per channel (each channel then
-                       alone)
+  --mask MASK          mask cube, one plane per channel
 
 gemclean's own options (-size, -scale, -weight, -niter, ...) follow --
 ```
@@ -2083,7 +2088,8 @@ Selection and masks (research/g4-masks.md; WSClean's options):
   -taper-edge-tukey <l>     Tukey transition inside the edge
   -minuv-l / -maxuv-l <l>   uv distance range in wavelengths (on the weight grid's cells)
   -minuvw-m / -maxuvw-m <m> baseline |uvw| range in metres (rows)
-  -fits-mask <file>         clean only where the FITS image (same size, one plane) is nonzero
+  -fits-mask <file>         clean only where the FITS image (same size) is nonzero: one plane, or
+                            with -channels-out and no -join-channels one per output channel
                             (with -multiscale: the component centres, at every scale; their
                             scale shapes reach outside the mask, as in WSClean)
   -fits-mask-after-auto     with -fits-mask and -auto-mask: clean unmasked to the auto-mask

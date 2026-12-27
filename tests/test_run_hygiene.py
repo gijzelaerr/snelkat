@@ -192,7 +192,7 @@ def harness(tmp_path, monkeypatch):
         return list(ran), lines
 
     go.path, go.tmp, go.state = path, tmp_path, tmp_path / "run" / "state.json"
-    go.config = config
+    go.config, go.info = config, info
     go.code = dict(CODE)
     monkeypatch.setattr(pipe, "code_identity", lambda: dict(go.code))
     return go
@@ -246,6 +246,324 @@ def test_a_stage_from_before_274_compares_the_summary_strategy_digest(harness):
     harness.state.write_text(json.dumps(state), encoding="utf-8")
     with pytest.raises(pipe.Refused, match="other contents of flag.strategy"):
         harness()
+
+
+# -- #705: a stage on its own starts from what an older configuration made --------
+
+CHAIN = ["flag", "calibrate", "apply", "image", "selfcal"]
+
+
+@pytest.fixture
+def chain(harness, tmp_path):
+    """`harness` on an MS with four fields and a sky model for calibrate."""
+    lsm = tmp_path / "sky.lsm"
+    lsm.write_bytes(b"sky")
+    harness.info["fields"] = ["flux", "gain", "pol", "target"]
+    harness.config["calibrate"]["model"].update(source="lsm", lsm=str(lsm))
+    harness.config["fields"].update(
+        fcal=["flux"], gcal=["gain"], xcal=["pol"], target=["target"]
+    )
+    harness.lsm = lsm
+    return harness
+
+
+def _warned(lines):
+    """The #705 warnings, as [(the stages that run, {earlier stage: edits})]."""
+    out = []
+    for line in lines:
+        if "earlier stages may be out of date" in line:
+            users, text = line.split(": earlier stages may be out of date: ")
+            rows = [
+                part.split(", made before an edit of ")
+                for part in text.split(". If the edit")[0].split("; ")
+            ]
+            assert f"run `snel {rows[0][0]} ... --force`" in text
+            out.append((users.removeprefix("snel: warning: "), dict(rows)))
+    return out
+
+
+def _forget(harness, *keys):
+    """The state as a release before #705 (or older) wrote it."""
+    state = json.loads(harness.state.read_text(encoding="utf-8"))
+    for entry in state["stages"].values():
+        for key in keys:
+            entry.pop(key, None)
+    harness.state.write_text(json.dumps(state), encoding="utf-8")
+
+
+@pytest.mark.parametrize("force", [(), ("apply",)])
+@pytest.mark.parametrize("section, change, named", [
+    ("calibrate", {"minsnr": 7.0}, "calibrate.minsnr"),
+    ("calibrate", {"average_time": True}, "calibrate.average_time"),
+    ("calibrate", {"refant": "auto-quality"}, "calibrate.refant"),
+    ("fields", {"fcal": ["pol"]}, "fields.fcal"),
+    ("fields", {"gcal": ["pol"]}, "fields.gcal"),
+    ("fields", {"xcal": ["gain"]}, "fields.xcal"),
+    ("fields", {"bpcal": ["gain"]}, "fields.bpcal"),
+])  # fmt: skip
+def test_apply_alone_refuses_tables_of_other_settings(
+    chain, force, section, change, named
+):
+    chain(["calibrate"])
+    if force:
+        assert chain(["apply"])[0] == ["apply"]
+    before = chain.state.read_bytes()
+    chain.config[section].update(change)
+    with pytest.raises(pipe.Refused, match="old solutions. Run `snel calibrate") as err:
+        chain(["apply"], force=force)
+    assert named in str(err.value).split(", so apply")[0]
+    assert chain.state.read_bytes() == before
+    assert chain(["calibrate"], force=("calibrate",))[0] == ["calibrate"]
+    assert chain(["apply"])[0] == ["apply"]
+
+
+def test_apply_alone_refuses_an_edit_behind_another_role(chain):
+    chain.config["fields"]["fcal"] = ["gcal"]
+    chain(["calibrate"])
+    chain.config["fields"]["gcal"] = ["pol"]
+    with pytest.raises(pipe.Refused, match="fields.fcal, .*fields.gcal"):
+        chain(["apply"])
+
+
+@pytest.mark.parametrize("key", ["frame", "feed_angle_rotation"])
+def test_apply_alone_refuses_a_polcal_edit_without_polcal_terms(chain, key):
+    chain(["calibrate"])
+    assert chain.config["calibrate"]["polcal"]["terms"] == []
+    chain.config["calibrate"]["polcal"][key] = "other"
+    with pytest.raises(pipe.Refused, match=f"calibrate.polcal.{key}"):
+        chain(["apply"])
+
+
+def test_a_refusal_names_the_setting_inside_the_section(chain):
+    chain(["calibrate"])
+    terms = chain.config["calibrate"]["primary"]["terms"]
+    terms.append({"type": "G"})
+    chain.config["calibrate"]["model"]["lsm"] = None
+    with pytest.raises(pipe.Refused) as err:
+        chain(["apply"])
+    assert f"calibrate.primary.terms[{len(terms) - 1}].type" in str(err.value)
+    assert "calibrate.model.lsm" in str(err.value)
+
+
+def test_apply_alone_refuses_an_edited_sky_model_but_not_a_missing_one(chain):
+    chain(["calibrate"])
+    chain.lsm.write_bytes(b"another sky")
+    with pytest.raises(pipe.Refused, match="the contents of calibrate.model.lsm"):
+        chain(["apply"])
+    chain.lsm.unlink()
+    assert chain(["apply"])[0] == ["apply"]
+
+
+@pytest.mark.parametrize("section, change", [
+    ("apply", {"parang": None}),
+    ("fields", {"fcal": [0]}),  # the same field by its number
+    ("fields", {"bpcal": ["fcal"]}),  # what an empty bpcal means
+    ("run", {"stages": ["apply"]}),
+])  # fmt: skip
+def test_apply_alone_takes_what_calibrate_does_not_depend_on(chain, section, change):
+    chain(["calibrate"])
+    if change == {"parang": None}:
+        change = {"parang": not chain.config["apply"]["parang"]}
+    chain.config[section].update(change)
+    ran, lines = chain(["apply"])
+    assert ran == ["apply"] and _warned(lines) == []
+
+
+@pytest.mark.parametrize("section, change, named", [
+    ("fields", {"target": ["gain"]}, "fields.target"),
+    ("data", {"scans": [3]}, "data.scans"),
+    ("data", {"weights": "uniform"}, "data.weights"),
+])  # fmt: skip
+def test_apply_alone_warns_of_an_edit_that_may_not_matter(
+    chain, section, change, named
+):
+    chain(["calibrate"])
+    chain.config[section].update(change)
+    ran, lines = chain(["apply"])
+    assert ran == ["apply"] and _warned(lines) == [("apply", {"calibrate": named})]
+
+
+def test_a_term_named_as_a_role_is_no_reason_to_refuse(chain):
+    chain.config["calibrate"]["primary"]["terms"] = [{"type": "G", "name": "target"}]
+    chain(["calibrate"])
+    chain.config["fields"]["target"] = ["gain"]
+    assert chain(["apply"])[0] == ["apply"]
+
+
+@pytest.mark.parametrize("why", ["not recorded", "another release", "damaged"])
+def test_apply_alone_only_warns_without_certain_evidence(chain, why):
+    """An older run has no settings, or defaults of its release; an old
+    config.resolved.json is not evidence, as any later command rewrites it."""
+    chain(["calibrate"])
+    if why == "not recorded":
+        _forget(chain, "config", "calibrators")
+    elif why == "damaged":
+        _forget(chain, "calibrators")
+    else:
+        chain.code = dict(CODE, git="v0.6.1", snelkat="0.6.1")
+    chain.config["calibrate"]["minsnr"] = 7.0
+    ran, lines = chain(["apply"])
+    assert ran == ["apply"]
+    ((users, rows),) = _warned(lines)
+    named = {"another release": "calibrate.minsnr"}.get(
+        why, "a setting of sections fields, data, calibrate"
+    )
+    assert (users, rows) == ("apply", {"calibrate": named})
+
+
+@pytest.mark.parametrize("running", ["0.6.0", "0.8.0"])
+def test_an_older_run_with_an_edited_sky_model_only_warns(chain, running):
+    chain(["calibrate"])
+    _forget(chain, "config", "calibrators")
+    chain.code = dict(CODE, snelkat=running)
+    chain.lsm.write_bytes(b"another sky")
+    ran, lines = chain(["apply"], keep_stale_code=True)
+    assert ran == ["apply"]
+    assert _warned(lines) == [
+        ("apply", {"calibrate": f"the contents of calibrate.model.lsm ({chain.lsm})"})
+    ]
+
+
+def test_a_role_that_names_itself_only_warns(chain):
+    chain.config["fields"]["gcal"] = ["gcal"]
+    assert chain(["calibrate", "image"])[0] == ["calibrate", "image"]
+    chain.config["fields"]["gcal"] = ["gain"]
+    ran, lines = chain(["apply"])
+    assert ran == ["apply"]
+    assert _warned(lines) == [("apply", {"calibrate": "fields.gcal"})]
+
+
+def test_the_sky_model_is_compared_where_the_configuration_names_it(chain):
+    """The same relative path beside another configuration file."""
+    chain.config["calibrate"]["model"]["lsm"] = "sky.lsm"
+    chain(["calibrate"])
+    other = chain.tmp / "b"
+    other.mkdir()
+    (other / "sky.lsm").write_bytes(b"sky")
+    info, release = chain.info, CODE["snelkat"]
+    entry = json.loads(chain.state.read_text(encoding="utf-8"))["stages"]["calibrate"]
+
+    def edits():
+        return pipe._edits_since(
+            entry, chain.config, other / "c.yaml", "calibrate", info, release
+        )
+
+    chain.lsm.write_bytes(b"edited later, not used here")
+    assert edits() == ([], [])
+    (other / "sky.lsm").write_bytes(b"another sky")
+    named = [f"the contents of calibrate.model.lsm ({other / 'sky.lsm'})"]
+    assert edits() == (named, named)
+
+
+def test_auto_quality_warns_when_a_name_becomes_its_fields(chain):
+    chain.info["fields"] = ["flux", "gain", "gain", "target"]
+    chain.config["fields"]["xcal"] = []
+    chain.config["calibrate"]["refant"] = "auto-quality"
+    chain(["calibrate"])
+    chain.config["fields"]["gcal"] = [1, 2]
+    ran, lines = chain(["apply"])
+    assert ran == ["apply"]
+    assert _warned(lines) == [("apply", {"calibrate": "fields.gcal"})]
+
+
+def test_a_checkout_without_a_version_is_not_taken_for_0_6_0(chain):
+    chain.code = dict(CODE, snelkat=None)
+    chain(["calibrate"])
+    chain.config["calibrate"]["xf_calwt"] = not chain.config["calibrate"]["xf_calwt"]
+    with pytest.raises(pipe.Refused, match="calibrate.xf_calwt"):
+        chain(["apply"])
+
+
+def test_a_default_that_a_release_changed_does_not_warn(chain):
+    """A 0.6.0 stage recorded no version; xf_calwt's old default (#458)."""
+    chain(["calibrate"])
+    part = core_config._hashed_part(chain.config, "calibrate")
+    part["calibrate"]["xf_calwt"] = True
+    _forget(chain, "config", "calibrators", "code")
+    state = json.loads(chain.state.read_text(encoding="utf-8"))
+    state["stages"]["calibrate"]["config_sha256"] = core_config._digest(part)
+    chain.state.write_text(json.dumps(state), encoding="utf-8")
+    ran, lines = chain(["apply"])
+    assert ran == ["apply"] and _warned(lines) == []
+
+
+def test_calibrate_and_apply_together_are_as_before(chain):
+    chain(["calibrate"])
+    chain.config["calibrate"]["minsnr"] = 7.0
+    with pytest.raises(pipe.Refused) as err:
+        chain(["calibrate", "apply"])
+    assert str(err.value).startswith("calibrate finished with a different conf")
+    assert "apply:" not in str(err.value)
+    ran, lines = chain(["calibrate", "apply"], force=("calibrate",))
+    assert ran == ["calibrate", "apply"] and _warned(lines) == []
+
+
+@pytest.mark.parametrize("run, section, change, expect", [
+    ("image", "flag", {"column": "OTHER"}, {"flag": "flag.column"}),
+    ("image", "calibrate", {"minsnr": 7.0},
+     {"calibrate": "calibrate.minsnr", "apply": "calibrate.minsnr"}),
+    ("image", "data", {"scans": [3]},
+     dict.fromkeys(["flag", "calibrate", "apply"], "data.scans")),
+    ("image", "fields", {"xcal": ["gain"]},
+     dict.fromkeys(["flag", "calibrate", "apply"], "fields.xcal")),
+    ("line", "selfcal", {"rounds": 5}, {"selfcal": "selfcal.rounds"}),
+    # line can subtract the model that image wrote, whatever image.write_model is
+    ("line", "image", {"niter": 7}, {"image": "image.niter", "selfcal": "image.niter"}),
+    ("selfcal", "image", {"niter": 7}, None),
+    ("image", "image", {"niter": 7}, None),
+    ("image", "data", {"memory_limit_gb": 3.0}, None),
+])  # fmt: skip
+def test_a_later_stage_warns_of_edits_before_it(chain, run, section, change, expect):
+    assert chain(CHAIN)[0] == CHAIN
+    chain.config[section].update(change)
+    ran, lines = chain([run], force=(run,))
+    assert ran == [run]
+    assert _warned(lines) == ([(run, expect)] if expect else [])
+
+
+def test_a_later_stage_warns_of_calibrate_without_apply(chain):
+    """calibrate itself writes flags and models."""
+    chain(["flag", "calibrate"])
+    chain.config["calibrate"]["minsnr"] = 7.0
+    _, lines = chain(["image"])
+    assert _warned(lines) == [("image", {"calibrate": "calibrate.minsnr"})]
+
+
+def test_one_warning_for_several_stages_and_none_when_nothing_runs(chain):
+    chain(CHAIN)
+    chain.config["flag"]["column"] = "OTHER"
+    _, lines = chain(["image", "selfcal"], force=("image", "selfcal"))
+    assert _warned(lines) == [("image, selfcal", {"flag": "flag.column"})]
+    assert _warned(chain(["image"])[1]) == []
+
+
+def test_an_edited_input_file_warns_and_nothing_is_looked_up(chain, monkeypatch):
+    """The strategy is compared where it was found: a named one is not
+    fetched again, which can fail offline."""
+    chain(CHAIN)
+    path = chain.tmp / "s.yaml"
+    path.write_text(GOOD + "\n# edited\n", encoding="utf-8")
+
+    def lookup(value, config_path):
+        raise OSError("offline")
+
+    monkeypatch.setattr(pipe, "strategy_file", lookup)
+    ran, lines = chain(["image"], force=("image",))
+    assert ran == ["image"]
+    assert _warned(lines) == [
+        ("image", {"flag": f"the contents of flag.strategy ({path})"})
+    ]
+
+
+def test_edits_names_what_differs():
+    edits = core_config.edits
+    old = {"a": {"b": 1, "c": [{"d": 1}, {"d": 2}]}, "e": [1, 2], "f": None}
+    assert edits(old, old) == []
+    new = {"a": {"b": 2, "c": [{"d": 1}, {"d": 3}]}, "e": [1], "f": {"g": 1}}
+    assert edits(old, new) == ["a.b", "a.c[1].d", "e", "f.g"]
+    assert edits({"a": None}, {"a": {}}) == ["a"]
+    assert edits({"a": 1}, {"a": {"b": 1}}) == ["a"]
+    assert edits({"a": [{"b": 1}]}, {"a": []}) == ["a[0].b"]
 
 
 # -- #276: an MS changed between stages ------------------------------------------
@@ -479,7 +797,9 @@ def test_a_default_that_a_release_changed_is_no_edit():
 def test_0_6_0_stage_hashes_hold_except_for_changed_defaults():
     """A new key at its default must leave the hash, or a finished 0.6.0
     stage is refused instead of kept. selfcal differs: the all-Sd default
-    changed (issue #436), and the table reruns it."""
+    changed (issue #436), and the table reruns it. calibrate, and apply, which
+    hashes it, differ too: this run averages in time, where the bandpass default
+    changed (issue #94). `stage_hash_matches` takes each as no edit (above)."""
     state = json.loads((RUN_060 / "state.json").read_text(encoding="utf-8"))
     config = core_config.validate(
         core_config.load(RUN_060 / "config.yaml"), list(state["stages"])
@@ -489,7 +809,7 @@ def test_0_6_0_stage_hashes_hold_except_for_changed_defaults():
         for s, e in state["stages"].items()
         if e["config_sha256"] != core_config.stage_hash(config, s)
     ]
-    assert differ == ["selfcal"]
+    assert sorted(differ) == ["apply", "calibrate", "selfcal"]
 
 
 def test_behaviour_changes_table():
@@ -747,6 +1067,55 @@ def test_an_edited_fast_subminor_stage_still_needs_force(harness):
     with pytest.raises(pipe.Refused, match="different configuration.*--force image"):
         harness(["image"])
     assert harness(["image"], force=["image"])[0] == ["image"]
+
+
+@pytest.mark.parametrize("version", ["0.7.0", "0.8.0"])
+@pytest.mark.parametrize(
+    "first, then, edited",
+    [
+        (None, False, True),  # divided, then the opt-out
+        (False, None, True),
+        (True, False, True),
+        (None, True, False),  # the same solve, written out
+        (None, None, False),
+        (False, False, False),
+    ],
+)
+def test_an_averaged_bandpass_opt_out_is_an_edit(harness, version, first, then, edited):
+    """Issue #94: within one version, resuming with the other average is refused."""
+    cal = harness.config["calibrate"]
+    cal.update(average_time=True, bandpass_model_divided=first)
+    harness.code = dict(CODE, snelkat=version)
+    assert harness(["calibrate"])[0] == ["calibrate"]
+    cal["bandpass_model_divided"] = then
+    if edited:
+        with pytest.raises(pipe.Refused, match="different configuration.*--force cal"):
+            harness(["calibrate"])
+        assert harness(["calibrate"], force=["calibrate"])[0] == ["calibrate"]
+    assert harness(["calibrate"])[0] == []
+
+
+@pytest.mark.parametrize("key, edited", [(None, False), (False, False), (True, True)])
+def test_an_averaged_bandpass_from_before_the_default(harness, key, edited):
+    """Issue #94: a 0.7.0 stage left `false`, its default, out of the hash. It is no
+    edit to keep the default or to write `false` out; both run again in 0.8.0."""
+    cal = harness.config["calibrate"]
+    cal.update(average_time=True, bandpass_model_divided=None)
+    part = core_config._hashed_part(harness.config, "calibrate")
+    assert part["calibrate"].pop("bandpass_model_divided") is True
+    harness.code = dict(CODE, snelkat="0.7.0")
+    harness(["calibrate"])
+    state = json.loads(harness.state.read_text(encoding="utf-8"))
+    state["stages"]["calibrate"]["config_sha256"] = core_config._digest(part)
+    harness.state.write_text(json.dumps(state), encoding="utf-8")
+    harness.code = dict(CODE, snelkat="0.8.0")
+    cal["bandpass_model_divided"] = key
+    if edited:
+        with pytest.raises(pipe.Refused, match="different configuration"):
+            harness(["calibrate"])
+        return
+    ran, lines = harness(["calibrate"])
+    assert ran == ["calibrate"] and any(": stale: snelkat 0.8.0" in t for t in lines)
 
 
 def test_the_stage_hash_does_not_include_file_contents(harness):
