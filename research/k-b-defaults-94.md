@@ -146,6 +146,10 @@ extension against this branch:
 
 ## 11. Timing of `k_zero_start` on nash: plan (2026-12-27, frozen by its commit, before any run)
 
+**Amended 2026-12-27, before any run,** after a review by Codex. The first version would have been
+refused in the `full` chain (memory), checked the first `on` run only, had two outcomes that
+overlapped, and could have reused runs of another commit. The text below is the amended plan.
+
 **What is known about the cost.** The key runs every K solve twice, so the cost depends on how much of
 the calibration is K. On the E2-A subset in 2026-11 two runs took 10 % and 13 % longer with the key
 ([calchain-floor.md](calchain-floor.md) section 13), with a tighter stop than the default and with
@@ -157,22 +161,34 @@ held. Two chains:
 - `avg`: the fixture's own configuration, which has `average_time: true`;
 - `full`: the same with `average_time: false`, so that K solves on every integration.
 
+**Memory limit.** It is set for each chain, and is the same in its `off` and `on` runs. `avg` has
+`data.memory_limit_gb: 8`, the default. `full` has 64: K solves a scan whole (`solint: inf`), and the
+largest scan, 148,428 rows by 1,024 channels, needs 55.1 GiB by the solver's own estimate, so the
+default refuses it. `solint` stays as in the fixture, because it would change the solutions. Node 1 of
+nash has about 264 GB. The memory ratio of `full` therefore holds at a limit of 64 GiB only.
+
 Per chain: off, on, on, off. If the two on/off wall ratios differ by more than 0.02, a third pair.
 
-**Checks.**
-1. The two `off` runs must give the same bytes; otherwise there is no reading.
-2. Where the key kept no interval from its second run, the `on` run may differ from `off` in JSON
-   reports only.
-3. Where it kept some, the note lists each: interval, and the largest change of delay in it. No
-   other interval's delay may change at all.
+**Which build and settings.** Each run is stored with its commit, the hashes of its wheel, base
+configuration, fixture manifest and `dev_bench.py`, its overrides, threads and binding. A finished run
+is reused or scored only if all of these are the same; otherwise the script stops.
 
-**Rule**, on the worse of the two chains' median on/off ratios of the calibrate stage's wall time:
-- a check fails: **no recommendation**, find the cause;
-- the pairs still differ by more than 0.04 after the third: **not decided**;
-- wall at most 1.05 and peak memory at most 1.05: **recommend on**, to the owner;
-- wall above 1.05 and at most 1.15, or memory above 1.05: the numbers go to the owner **without a
-  recommendation**;
-- wall above 1.15: **keep off**.
+**Checks.**
+1. Every `off` run must give the same bytes as the first `off` run, and every `on` run the same bytes
+   as the first `on` run.
+2. Every `on` run is compared with the first `off` run. Where the key kept no interval from its second
+   run, it may differ from `off` in JSON reports only.
+3. Where it kept some, the note lists each: interval, and the largest change of delay in it. No
+   other interval's delay may change at all, and no interval may be missing or new.
+
+**Rule**, on the worse of the two chains' median on/off ratios of the calibrate stage's wall time and of
+its peak memory. The first line that applies is the outcome:
+1. a run or a value is missing or not finite: **undecided**;
+2. a check fails: **no recommendation**, find the cause;
+3. the pairs of a chain still differ by more than 0.04 after the third: **undecided**;
+4. wall above 1.15: **keep off**, whatever the memory;
+5. wall above 1.05, or memory above 1.05: the numbers go to the owner **without a recommendation**;
+6. otherwise (both at most 1.05): **recommend on**, to the owner.
 
 The benefit is not measured again here: it rests on section 8's second cut and on the one bad delay
 of E2-A. `dev-cal` solves K first, from raw phases, where section 8 found no benefit, so this run
@@ -180,5 +196,4 @@ can show the cost and that nothing else moves, not a gain.
 
 **Cost on nash:** about 1.5 h alone on the machine (eight runs of about 10 minutes, copies and hashes
 included; 2.3 h with both third pairs), 0.3 h to build in a shared hold, 60 GB of temporary disk,
-about 5 GB of memory averaged; the unaveraged chain's memory is not known and is limited by the
-configuration. Script: `results/k-b-defaults-94/timing94.sh`.
+about 5 GB of memory averaged and up to about 64 GB unaveraged (from the estimate, not measured). Script: `results/k-b-defaults-94/timing94.sh`.

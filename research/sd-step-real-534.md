@@ -23,6 +23,10 @@ is measured here to tell the two changes apart, and is never recommended on its 
 | B | `start: phase`, `solver_step: least_squares` |
 | L | `solver_step: least_squares` |
 
+**Amended 2026-12-27, before any run,** after a review by Codex: every repeat is scored, not the first
+only (sections 4 to 6); a missing or non-finite value reads "undecided" (section 6); results are tied
+to their commit and settings (section 4). No bound has changed.
+
 ## 3. Data and schedules
 
 - **Data:** #430's row R0s (UHF, 62 antennas, 1,024 channels, one scan of about 225 dumps), with its
@@ -41,10 +45,18 @@ is measured here to tell the two changes apart, and is never recommended on its 
 - **Not timed:** L long, and D, B and L short, once each in a shared hold. Their times are recorded
   but not used.
 
+**Every valid run is scored.** A repeat whose images and gains have the same bytes as those of an earlier
+run of its arm shares that run's scores. Any other repeat gets its own gains, catalogue, held-out
+image and comparison. B-k is compared with D-k. The arms that run once cannot show their scatter.
+
+**Which build and settings.** Each result is stored with its commit and the hashes of its wheel,
+configuration, input and run scripts. The gains, posts, pairs and score are stored with the hashes of
+the runs they were made from. Anything that does not match is refused, not reused.
+
 ## 5. Measures
 
-All with #430's own scorers. One mask serves all six arms: a held-out cell counts only if every
-arm, and #430's K and Q, have a valid gain there. An arm cannot gain by flagging more.
+All with #430's own scorers. One mask serves all scored runs: a held-out cell counts only if every
+one, and #430's K and Q, have a valid gain there. An arm cannot gain by flagging more.
 
 - **Held-out residual** F: the robust rms of the dirty image of (corrected data minus the arm's final
   model) on held-out channels, within 1°. As a ratio to D. N is the same without gains.
@@ -57,10 +69,13 @@ arm, and #430's K and Q, have a valid gain there. An arm cannot gain by flagging
 
 ## 6. Frozen rule
 
-The reading is for B against D. "Both schedules" means long and short.
+The reading is for B against D. "Both schedules" means long and short, and in the long one every pair
+B-k / D-k.
 
-**Not informative** (no reading) if F is not below N for D in either schedule, or under two
-valid timed pairs.
+**Undecided** if anything the rule needs is missing or not finite: a run, a score, a solve report, a delay
+of a valid solution, or a second timed pair (a third, if the first two differ by more than 0.02).
+
+**Not informative** (no reading) if F is not below N for any D run in either schedule.
 
 **Safe** needs all of:
 1. held-out F ratio at most 1.001 and image rms ratio at most 1.015, both schedules;
@@ -70,7 +85,7 @@ valid timed pairs.
 4. no jump in a schedule, unless its F ratio is at most 0.999 (then the held-out data prefer B).
 
 **Gain** needs one of:
-- **quality:** F ratio at most 0.999 in at least one schedule;
+- **quality:** F ratio at most 0.999 in at least one schedule (in the long one, in every pair);
 - **time:** median B/D of the solves' wall at most 0.90, and of the whole run at most 1.00.
 
 **Affordable:** median B/D of wall time at most 1.02 (1.10 with a quality gain) and of peak memory at
@@ -96,4 +111,5 @@ signal-to-noise. L band is not covered. A recommendation says so.
 ## 8. Cost on nash
 
 About 7 h: 1.7 h alone on the machine (four runs with staging; 2.6 h with a third pair) and about 5 h
-in shared holds of 16 slots. Up to 48 GB of memory per hold and 120 GB of temporary disk.
+in shared holds of 16 slots. Each repeat that is not byte-identical adds about half an hour of
+shared holds, at most 2 h. Up to 48 GB of memory per hold and 120 GB of temporary disk.
