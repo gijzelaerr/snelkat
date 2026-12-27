@@ -3,8 +3,8 @@
 
 Status: **limits frozen 2026-12-27** before the held-out images were made;
 **simulated part measured the same day: passes**, with the guard of amendments 1-3 (after three reviews) too. The real-image part ran on
-ESO 137-006 the same day and could not judge the finder: **amendment 4**
-replaces its gates, and that check has not run. Results go under "Measured result"; nothing above it changes except by a dated,
+ESO 137-006 the same day and could not judge the finder. **Amendment 4**
+replaces its gates, and that check **passes on ESO 137-006 and E2-N**. Results go under "Measured result"; nothing above it changes except by a dated,
 labelled amendment. A correctness check of a tool, not a scientific claim.
 
 ## 1. Question
@@ -342,5 +342,39 @@ as a row. It now takes the first table and others with the same columns,
 each read in its own units (the review found that they were all read in the
 first one's).
 
-**Not shown.** Real images: artefacts, extended emission, position-dependent
-beams. That run is part C of [real-data-checks.md](real-data-checks.md).
+### Real images (amendment 4's check)
+
+2026-12-27, nash, at `5ea227a5`; `results/qa-394/direct-eso137.json` and
+`direct-e2n.json`. **R1, R2 and R3 pass on both images.** `snel qa` against
+PyBDSF, source by source, medians:
+
+| | ESO 137-006 | E2-N | Limit |
+| --- | --- | --- | --- |
+| R1, RA and Dec | -0.025", -0.016" | -0.012", -0.012" | 0.05" |
+| R2, flux ratio, 10 sigma and up | 1.010 (315 sources) | 1.011 (471) | 0.02 from 1 |
+| R3, flux ratio, 5-10 sigma | 0.995 (395) | 1.009 (232) | 0.05 from 1 |
+| Single, isolated PyBDSF sources found | 710 of 730 | 704 of 797 | none |
+| Several Gaussians or a close neighbour, flux ratio | 1.02, 84th percentile 2.04 | 1.03, 1.99 | none |
+| All sources, `snel qa` / PyBDSF | 1,334 / 1,098 | 3,890 / 1,206 | none |
+
+**Reported, not gated:**
+
+- `snel qa` lists 3.2 times as many sources as PyBDSF on E2-N, and has no counterpart
+  within half a beam for 12 % of the compared ones there (3 % on ESO). The cause was not
+  looked for. One difference that could do it: `snel qa` uses one rms for the whole
+  image, PyBDSF by default a map of it, so noise or artefacts above the average
+  count as sources in `snel qa`. Do not read its source count as a number of real sources.
+- Sources in parts or close together can differ by a factor of two in flux, as section 2 expects.
+
+**The offset from RACS on ESO 137-006 is in the image or in RACS, not in a finder.** PyBDSF's sources lie at +3.39" in RA and
++2.24" in Dec (medians of 141, with a scatter of about 1.5" and 1.2"). By quadrant the
+medians are 2.9" to 3.8" and 2.0" to 2.5", the same within that scatter, so the whole field is shifted. Glacier's
+reading of the data, not repeated here: the calibrator J1939-6342's PHASE_DIR in
+the MS accounts for about 2.0" in Dec but only 0.16" in RA. **Most of the RA shift has no
+shown cause.** It gets an issue of its own for v0.9.0.
+
+**Correction to amendment 4:** this image's rms as `snel qa` measures it is 22.1 uJy/beam, not
+19.9, so 10 sigma is 0.22 mJy, not 0.20. Its argument does not change.
+
+**Not shown.** Images corrected for the primary beam, and an absolute flux scale against a
+survey on real data.

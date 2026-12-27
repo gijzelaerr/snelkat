@@ -1,8 +1,8 @@
 <!-- SPDX-License-Identifier: MIT -->
 # Real-data checks for #181, #395, #394 and #540
 
-Status: **frozen 2026-12-27; B passes, C could not judge and is replaced
-(amendments below), A and D not read yet.** The code of #181, #395 and #394 is on
+Status: **frozen 2026-12-27; B passes, C passes with the gates of its
+amendment (the first ones could not judge), A and D not read yet.** The code of #181, #395 and #394 is on
 `main`; each issue waits for one read on real data. The scripts below ran on
 synthetic data in a cloud container. None needs an archive token. `R` is the
 run root, `S` this checkout's `research/results`. All inputs are read only.
@@ -106,4 +106,7 @@ None is above 1e-5, so the issue's own 1e-6 is met by every cell too. The other 
 block; not L band.
 
 **C, #394 (2026-12-27, nash): Q1, Q2 and Q3 fail on ESO 137-006**, and could not judge
-the finder there (amendment above). E2-N was not read. The new check has not run.
+the finder there (amendment above). **The new check passes, R1 to R3, on ESO 137-006 and
+E2-N**: positions within 0.025" of PyBDSF's and fluxes within 1.1 %, in the median. Numbers and
+what they do not show: [qa-oracle-394.md](qa-oracle-394.md), "Real images". The offset
+of ESO 137-006 from RACS is a separate question, most of it unexplained.
