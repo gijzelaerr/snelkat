@@ -32,7 +32,7 @@ neither confirms nor refutes the DD half of #229.
 | **U5**, **U15** | same | as R0, without visibilities below 500 or 1,500 wavelengths |
 
 Snapshots are 1024² pixels of 4", unit weights, `--candidates 5`. A sample is used only if all four correlations can be, so that Stokes I and V are made of
-the same samples. The share of `snel lightcurve`'s own samples that this keeps is reported.
+the same samples. The share of `snel lightcurve`'s own samples that this keeps is reported for each arm, after its uv cut.
 
 ## 3. Measures
 
@@ -42,7 +42,7 @@ the same samples. The share of `snel lightcurve`'s own samples that this keeps i
   same residual, scaled to the noise that the samples of Stokes I in integration k give. Each arm has its own, after its own uv cut. The difference removes
   leaked sources that stay put. A second estimate, from the second difference of three neighbouring channels in Stokes I, is reported beside it. It keeps
   some sky far from the centre, so it may lie above T. Both are read at every fourth pixel in x and y.
-- An estimate counts only if at least 90 % of the integrations have a finite noise image. Otherwise the arm has no T.
+- An estimate counts only if at least 90 % of all integrations, those without data included, have a finite noise image. Otherwise the arm has no T.
 - **Excess** E = √(σ² - T²), per arm.
 - Reported, not gated: the rms across each image (which contains the static sky), the correlation between neighbouring integrations, and
   candidates at 5σ and 7σ, positive and negative, beside the counts in the noise images.
@@ -54,7 +54,7 @@ the same samples. The share of `snel lightcurve`'s own samples that this keeps i
 **Void, not null:** T above σ by more than 5 % in any arm; the channel estimate below 0.85 of T in any arm, because then Stokes V holds more
 than noise; or the oracle fails.
 
-**Undecided, not null:** σ, T, the channel estimate or E is missing or not finite in any arm; or the matching of Stokes I and V leaves less than 90 % of the
+**Undecided, not null:** σ, T, the channel estimate or E is missing or not finite in any arm; or, in any arm, the matching of Stokes I and V leaves less than 90 % of the
 samples of the light curve, because then the noise is not that curve's.
 
 1. E(R0) ≤ 0.5 T: the floor is already mostly noise, and no cause has to be found. #229 can close.
@@ -120,3 +120,11 @@ between channels. For the same reason its void rule works in one direction only.
 4. The Stokes V check holds for every arm, not only R0. The oracle no longer passes when one of its three differences is not a number.
 
 The three arms need about 0.7 GB more memory for the noise images, within the 8 GB booked, and no more disk.
+
+## Amendment 4 (2026-12-27, before any reading, after Codex's third review)
+
+Both limits stay at 90 %. The wording now says what each is a share of, and the script follows it.
+
+1. **The share of samples kept was R0's in every arm.** A cut can lose more than the whole: 91 % kept overall with 88.75 % in U15 gave a recommendation. Each arm now counts its
+   own samples, after its uv cut.
+2. **The noise images were counted over the integrations with data,** not over all: 389 of 450 passed, as 93 % of 420. They are now counted over all.

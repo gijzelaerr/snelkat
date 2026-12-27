@@ -136,6 +136,40 @@ def test_too_few_noise_images_give_no_noise(small, tmp_path):
     assert arm.noise(null, good) is None
 
 
+def test_the_noise_images_are_counted_over_all_integrations(small, tmp_path):
+    """389 noise images are 93 % of the 420 integrations with data, and 86 % of
+    all 450: too few."""
+    arm = floor.Arm("part", tmp_path, 450)
+    null = np.random.default_rng(9).normal(size=(450, 8, 8)).astype(np.float32)
+    good = np.arange(420)
+    null[405:] = np.nan
+    assert arm.noise(null, good) == pytest.approx(1, rel=0.1)
+    null[389:] = np.nan
+    assert arm.noise(null, good) is None
+
+
+@writer
+def test_the_kept_share_is_each_cuts_own(ms, small, tmp_path):
+    """XY flagged on 11.25 % of the samples beyond 1,500 wavelengths only: over 90 % is kept in all, but not in U15."""
+    other = tmp_path / "other.ms"
+    shutil.copytree(ms, other)
+    freq, _, _ = core_model.band(ms, FIELD)
+    t = core_ms_write.open_table(str(other), readonly=False)
+    flag, uvw = t.getcol("FLAG").astype(bool), t.getcol("UVW")
+    far = floor.keep_long(uvw, freq, np.ones(flag.shape[:2], "f4"), 1500.0) > 0
+    flag[..., 1] |= far & (np.random.default_rng(10).random(far.shape) < 0.1125)
+    t.putcol("FLAG", flag)
+    t.close()
+    argv = ["nash", str(other), "--field", str(FIELD), "--column", "DATA"]
+    argv += ["--model-column", "MODEL_DATA", "--integrations", str(NTIME)]
+    assert floor.main([*argv, "--out", str(tmp_path / "out")]) == 0
+    arms = json.loads((tmp_path / "out" / "result.json").read_text())["arms"]
+    assert arms["R0"]["matched_share"] > 0.9 > arms["U15"]["matched_share"]
+    assert arms["U15"]["matched_share"] == pytest.approx(0.8875, abs=0.01)
+    missing = floor.judge(arms, {"passes": True})["missing"]
+    assert missing == ["U15: the noise needs samples that the curve has not"]
+
+
 def _point(uvw, freq, el, em):
     """The visibilities of 1 Jy at (l, m)."""
     n1 = math.sqrt(1 - el * el - em * em) - 1

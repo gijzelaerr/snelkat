@@ -113,6 +113,14 @@ class Arm:
         )
         self.found, self.null_c, self.null_v = {}, {}, {}
         self.before = None  # (time, V image, its expected noise)
+        self.kept = self.usual = 0.0  # the weight after and before `matched`
+
+    def retain(self, uvw, freq, usual, kept):
+        """Adds one integration's Stokes I weights before and after `matched`,
+        those that this arm's uv cut keeps."""
+        for name, weight in (("usual", usual), ("kept", kept)):
+            total = keep_long(uvw, freq, weight, self.cut).sum(dtype=np.float64)
+            setattr(self, name, getattr(self, name) + float(total))
 
     def add(self, k, when, uvw, freq, vis_i, w_i, vis_v, w_v, gap=math.inf):
         w = keep_long(uvw, freq, w_i, self.cut)
@@ -150,10 +158,10 @@ class Arm:
         return out
 
     def noise(self, null, good):
-        """The scatter over time of the noise images `null`, or None if too few
-        of the integrations in `good` have one."""
+        """The scatter over time of the noise images `null` of the integrations
+        in `good`, or None if fewer than 90 % of all integrations have one."""
         there = good[np.isfinite(null[good]).all(axis=(1, 2))]
-        if len(there) < ENOUGH * len(good):
+        if len(there) < ENOUGH * len(null):
             return None
         return float(np.median(scatter(null[there])))
 
@@ -191,6 +199,7 @@ class Arm:
             "candidates_null_channels": self.null_c,
             "candidates_null_stokes_v": self.null_v,
             "uv_cut_wavelengths": self.cut,
+            "matched_share": self.kept / self.usual if self.usual else math.nan,
         }
 
 
@@ -239,7 +248,6 @@ def nash(args, log=print):
         if not model.complete:
             raise Void("the model images do not cover every channel")
     gap = 1.5 * float(np.median(np.diff(when)))
-    kept = usual = 0.0
     arms = [Arm(arm, out, len(sels), cut) for arm, cut in CUTS.items()]
     with core_ms.open_table(ms) as t:
         for k, sel in enumerate(sels):
@@ -251,18 +259,17 @@ def nash(args, log=print):
             )
             flag, flag_row = t.getcol_rows("FLAG", sel), t.getcol_rows("FLAG_ROW", sel)
             uvw = t.getcol_rows("UVW", sel)
-            usual += float(stokes(data, flag, flag_row, uvw)[2].sum(dtype=np.float64))
+            usual = stokes(data, flag, flag_row, uvw)[2]
             flag = matched(data, flag)
             uvw, vis, w = stokes(data, flag, flag_row, uvw)
-            kept += float(w.sum(dtype=np.float64))
             _, vis_v, w_v = stokes(data, flag, flag_row, uvw, "V")
             for arm in arms:
+                arm.retain(uvw, freq, usual, w)
                 arm.add(k, when[k], uvw, freq, vis, w, vis_v, w_v, gap)
             if k % 25 == 0:
                 log(f"integration {k + 1}/{len(sels)}")
-    share = {"matched_share": kept / usual if usual else math.nan}
     return {"ms": ms.as_posix(), "field": name, "model": args.model or args.model_column,
-            "arms": {arm.name: {**arm.result(), **share} for arm in arms}}  # fmt: skip
+            "arms": {arm.name: arm.result() for arm in arms}}  # fmt: skip
 
 
 # -- WSClean's snapshots ---------------------------------------------------------------
@@ -317,7 +324,7 @@ NEEDED = ("sigma_jy", "noise_jy", "noise_channels_jy", "excess_jy", "matched_sha
 
 
 def judge(arms, oracle):
-    """Section 4. `arms`: {name: Arm.result() and its matched_share}. A figure that
+    """Section 4. `arms`: {name: Arm.result()}. A figure that
     is missing in any arm leaves the question undecided."""
     void = [] if oracle["passes"] else ["the snapshots are not WSClean's"]
     missing = []
