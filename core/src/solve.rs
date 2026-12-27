@@ -454,6 +454,7 @@ fn check(problem: &Problem) -> Result<(), Error> {
     }
     match problem.model {
         Model::Stored(m) if m.len() != 8 * cells => return Err(Error::Shape("model length")),
+        Model::StokesI(m) if m.len() != cells => return Err(Error::Shape("Stokes I model length")),
         Model::Scalar(s) if s.len() != problem.nchan => {
             return Err(Error::Shape("scalar model length"));
         }
@@ -502,10 +503,7 @@ pub fn data_flags(problem: &Problem) -> Vec<bool> {
 }
 
 fn model_at(problem: &Problem, cell: usize, chan: usize) -> Jones {
-    match problem.model {
-        Model::Stored(m) => jones::from_f32(&m[8 * cell..8 * cell + 8]),
-        Model::Scalar(s) => jones::scalar(s[chan]),
-    }
+    problem.model.at(cell, chan)
 }
 
 /// Everything the solver keeps per gain, so that the gains of one solution

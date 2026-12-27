@@ -307,7 +307,18 @@ def solve(
     freq = np.ascontiguousarray(chan_freq, np.float64)
     if freq.shape != (nchan,):
         raise ValueError("chan_freq must hold one frequency per channel")
-    model = np.ascontiguousarray(np.broadcast_to(model, data.shape), np.complex64)
+    if isinstance(model, cal_gain._StokesI):
+        if model.values.shape != (nrow, nchan) or data.shape != (nrow, nchan, 4):
+            raise ValueError("Stokes I must match the four-correlation data")
+        if (
+            kind != "delay_and_offset"
+            or start_phases is not None
+            or zero_start
+            or k_error != "diagonal"
+        ):
+            model = model.expanded()
+    else:
+        model = np.ascontiguousarray(np.broadcast_to(model, data.shape), np.complex64)
     start = None
     if start_phases is not None:
         if kind != "delay_and_offset" or initial_estimate or offset_at_zero:
@@ -336,6 +347,9 @@ def solve(
     data, model, weights, flag, nonfinite = cal_gain.finite_cells_counted(
         data, model, weights, flag, flag_row if flag_row.shape == (nrow,) else None
     )
+    compact = isinstance(model, cal_gain._StokesI)
+    if compact:
+        model = model.values
     time_bin = np.asarray(time_bin, np.int64)
     freq_bin = (
         np.zeros(nchan, np.int64)
@@ -380,7 +394,7 @@ def solve(
         at_zero = bool(offset_at_zero) and not estimate  # issue #535
         common = (
             nrow, nchan, ntime, nfreq, int(nant), cal_gain._floats(data), weights,
-            cal_gain._floats(model), flag, flag_row.astype(np.uint8), a1, a2,
+            model if compact else cal_gain._floats(model), flag, flag_row.astype(np.uint8), a1, a2,
             tb.astype(np.uint32), fb, freq, int(max_iterations), float(stop_criterion),
             float(stop_fraction), -1 if casa_rules else r0, r0 if estimate else -1,
         )  # fmt: skip

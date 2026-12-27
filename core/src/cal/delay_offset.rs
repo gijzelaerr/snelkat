@@ -132,6 +132,7 @@ fn check(problem: &Problem, freq: &[f64], settings: &Settings) -> Result<(), Err
     }
     match problem.model {
         Model::Stored(m) if m.len() != 8 * cells => return Err(Error::Shape("model length")),
+        Model::StokesI(m) if m.len() != cells => return Err(Error::Shape("Stokes I model length")),
         Model::Scalar(s) if s.len() != problem.nchan => {
             return Err(Error::Shape("scalar model length"));
         }
@@ -179,10 +180,7 @@ fn check(problem: &Problem, freq: &[f64], settings: &Settings) -> Result<(), Err
 
 #[inline(always)]
 fn model_at(problem: &Problem, cell: usize, chan: usize) -> Jones {
-    match problem.model {
-        Model::Stored(m) => jones::from_f32(&m[8 * cell..8 * cell + 8]),
-        Model::Scalar(s) => jones::scalar(s[chan]),
-    }
+    problem.model.at(cell, chan)
 }
 
 /// What the solver keeps per antenna of an interval.
@@ -253,10 +251,7 @@ struct Interval {
 fn inputs_bounded(problem: &Problem) -> bool {
     crate::solve::all_finite(problem.data)
         && crate::solve::all_finite(problem.weights)
-        && match problem.model {
-            Model::Stored(m) => crate::solve::all_finite(m),
-            Model::Scalar(s) => s.iter().all(|x| x.abs() <= f64::from(f32::MAX)),
-        }
+        && problem.model.bounded()
 }
 
 /// A gain the parallel-hand kernels take (#414): both hands finite with
@@ -629,16 +624,7 @@ fn cell_terms_par(
         C64::new(f64::from(d[0]), f64::from(d[1])),
         C64::new(f64::from(d[6]), f64::from(d[7])),
     ];
-    let m = match problem.model {
-        Model::Stored(m) => {
-            let m = &m[8 * cell..8 * cell + 8];
-            [
-                C64::new(f64::from(m[0]), f64::from(m[1])),
-                C64::new(f64::from(m[6]), f64::from(m[7])),
-            ]
-        }
-        Model::Scalar(s) => [C64::new(s[chan], 0.), C64::new(s[chan], 0.)],
-    };
+    let m = problem.model.parallel(cell, chan);
     let (gp, gq) = (gains[li * na + p].gain, gains[li * na + q].gain);
     let rop_pq = [gq[0] * m[0].conj(), gq[1] * m[1].conj()];
     let v_pq = [gp[0] * rop_pq[0].conj(), gp[1] * rop_pq[1].conj()];
@@ -2392,6 +2378,45 @@ mod tests {
         v.push(sol.iterations as u64);
         v.push(sol.converged_fraction.to_bits());
         v
+    }
+
+    #[test]
+    fn compact_stokes_i_matches_four_hands_through_delay_errors() {
+        use rustfft::num_complex::Complex32;
+
+        let mut s = sim(5, 3, 64, 0.3, 15e-9);
+        let mut vis = Vec::new();
+        for m in s.model.as_chunks_mut::<8>().0 {
+            let (re, im) = (m[0], m[3]);
+            vis.push(Complex32::new(re, im));
+            m.copy_from_slice(&[re, im, 0., 0., 0., 0., re, im]);
+        }
+        let mut compact = problem(&s);
+        for (estimate, least_squares) in [
+            (None, false),
+            (Some(0), false),
+            (None, true),
+            (Some(0), true),
+        ] {
+            let settings = Settings {
+                estimate_antenna: estimate,
+                offset_start_at_zero: estimate.is_none(),
+                least_squares, // #534 with #637
+                ..Settings::new()
+            };
+            let run = |p: &Problem| {
+                let sol = solve_with(p, &s.freq, &settings, true).unwrap();
+                let err = delay_errors(p, &s.freq, &sol.delays, &sol.offsets, &sol.flags).unwrap();
+                assert!(err.iter().any(|e| e[0] > 0.));
+                let mut bits = solution_bits(&sol);
+                bits.extend(err.into_iter().flatten().map(f64::to_bits));
+                bits
+            };
+            compact.model = Model::StokesI(&vis);
+            assert_eq!(run(&compact), run(&problem(&s)));
+        }
+        compact.model = Model::StokesI(&vis[1..]);
+        assert!(solve(&compact, &s.freq, &Settings::new()).is_err());
     }
 
     #[test]

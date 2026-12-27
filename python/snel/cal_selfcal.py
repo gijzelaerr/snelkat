@@ -413,8 +413,16 @@ def solve(
     freq = _window(ms)
     uvrange = f">{float(minuvw_m):g}" if minuvw_m > 0 else ""
     weight_column = core_writeback.solve_column(ms, weight_column)  # issue #592
+    # Only Sd without a phase pre-solve visits whole, undivided chunks
+    # throughout. Keep the original predictor for replay budgeting.
+    field_model = model
+    if kind == "Sd" and start != "phase" and model is not None:
+        from .core_model import ModelRows
+
+        if type(model) is ModelRows:
+            field_model = model._sd_rows
     fld = cal_gain._Field(
-        ms, rows, data_column=input_column, model=model, model_column=model_column,
+        ms, rows, data_column=input_column, model=field_model, model_column=model_column,
         weight_column=weight_column, sigma_column="SIGMA", tables=[], interp=[],
         nant=nant, field_id=field_id, solved="G", freq=freq, uvrange=uvrange,
     )  # fmt: skip
@@ -614,9 +622,12 @@ class _Fold:
         flags, _ = _clip(gains, np.broadcast_to(flags, gains.shape), self.gain_clip)
         local = self.tb[chunk.pos]
         shape = np.shape(arr["data"])
+        model = arr["model"]
+        if not isinstance(model, cal_gain._StokesI):
+            model = np.broadcast_to(model, shape)
         full = {
             "data": np.asarray(arr["data"]),
-            "model": np.broadcast_to(arr["model"], shape),
+            "model": model,
             "weights": np.broadcast_to(arr["weights"], shape),
             "flag": np.asarray(arr["flag"]),
         }
