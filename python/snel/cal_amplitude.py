@@ -193,13 +193,16 @@ def warning(record, name):
         )
     pair = "-".join
     return (
-        f"{name}: the average over scans in calmode a loses amplitude, because the "
-        "gain phases differ between the scans, so the table is wrong. It would turn "
+        f"{name}: the average over scans in calmode a gives other amplitudes than the "
+        "scans with their phases removed: either it loses amplitude because the gain "
+        "phases differ between the scans, or some antennas have a solution in one of "
+        "the two only (too few baselines in single scans). The difference would turn "
         f"{record['i_to_q']:.2%} of Stokes I into Q on baseline "
         f"{pair(record['i_to_q_baseline'])} (limit {LEAKAGE_LIMIT:.1%}) and change "
         f"Stokes I by {record['i']:.2%} on {pair(record['i_baseline'])} (limit "
-        f"{AMPLITUDE_LIMIT:.0%}). Pre-apply a Gpol term with calmode: p, one "
-        "solution per scan and the same model (issue #97)"
+        f"{AMPLITUDE_LIMIT:.0%}). {record['unchecked']} solutions could not be "
+        "compared. Against differing phases, pre-apply a Gpol term with calmode: p, "
+        "one solution per scan and the same model (issue #97)"
     )
 
 

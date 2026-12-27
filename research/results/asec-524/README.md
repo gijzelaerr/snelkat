@@ -1,0 +1,115 @@
+<!-- SPDX-License-Identifier: MIT -->
+# asec-524: apply chunks behind the A step's flagger
+
+2026-12-27, cloud thread, branch from main 1887024e. Issue #524, leads (b)
+and (d) of `research/results/asec-521/README.md` section 4. Lead (b) is an
+engineering change that must not alter results.
+
+Status: **written and byte-identical in the tests; not timed.** Lead (d) is
+**null**: there is no set-up time worth removing. No speed is claimed until the
+nash runs below.
+
+## Lead (b): the order of the chunks
+
+**Cause of the wait.** Under the memory limit the A step holds one scan in the
+flagger. `applycal` walked the MS from the first row to the last, so with the
+secondary's scans next to each other it reached the next scan at once and
+waited in `FlagAhead.tap` (75 s of dev-cal's 150 s Asec), with the other fields'
+rows still to do after the last scan and those before the first scan done with
+nothing in the flagger.
+
+**Change** (Python only: `cal_chain.FlagAhead.order`, `applycal(order=)`). The
+chunks with rows of a flag group keep their order. The other chunks are shared
+out evenly behind each group's last chunk. A chunk is cut where one group ends
+and the next begins, because in one piece it would wait for the flagger before
+the rows behind the cut are written. Groups whose rows alternate are not cut.
+The order follows from the MS alone, so two runs write in the same order.
+`SNEL_FLAG_AHEAD=0` gives the plain order as before.
+
+**Why the bytes stay.** Each output cell depends on its own row only, and every
+row is written once: `applycal` refuses an order that leaves out or repeats a
+row before it writes anything. The files stay equal too as long as writing a
+cell does not place it. In an existing CORRECTED_DATA without cells it does
+(StandardStMan allocates each array when it is first written), so there the
+rows are written in ascending order as before, without the gain. Codex found
+that case in review: the first version gave the same cells in other bytes. A new CORRECTED_DATA is written with `init="deferred"` and
+stays marked as unfinished until every row is written, so an interrupted run is
+initialised again as before. The flag backup is saved before the first write, in
+the session's own chunk size.
+
+**Checked here** (`tests/test_asec_521.py`, 34 passed; 593 passed and 19 skipped
+in every test file that uses `applycal` or `cal_chain`): the A step against
+main's `flag_corrected` for eleven chunk sizes, selections and memory limits,
+and for alternating scans, with every column, every file of the MS and its flag
+versions equal. One test shows that the other field's rows are written while
+the flagger runs. One expectation changed: the count of FLAG writes is higher by
+the three cuts (the pipeline only asks whether there was any write).
+
+### What to time on nash
+
+Decision rule, written before any run:
+
+- **Identity (required).** `tools/dev_bench.py dev-cal`, main twice and the
+  branch once against main-1: `differences: []`. And over the six timing runs,
+  `check524.py compare` must print `IDENTICAL`. It needs, for every run, a clean
+  exit of `snel calibrate` (its `rc` file), a complete `check524.py hash` record,
+  the same calibration tables, the same cells in every column (a column that
+  cannot be read stops the hash, unless not one of its rows has a cell), the same
+  list of MS files, and the same bytes in every MS file that is equal in the
+  three main runs. Files that differ between main's own runs are printed, not
+  dropped silently. Anything else: not merged.
+- **Timing.** `snel calibrate` alone on a fresh dev-cal copy, 3 runs per arm
+  in the order main, branch, branch, main, main, branch. Each run takes the
+  **exclusive** heavy lock (`heavy_lock.py run -- ...`, no `--slots`), nice 19,
+  ionice -c3, `RAYON_NUM_THREADS=8`. The time is `Elapsed (wall clock)` of
+  `/usr/bin/time -v` started inside the lock, so waiting for the lock is not
+  in it. The copy of the MS and the hashes are outside the timed command. Same
+  wheel in both arms with the branch's `python/snel/*.py` over it (no Rust
+  changes). A run with a non-zero exit is void and is said so, not replaced
+  silently.
+- **Faster**: mean wall at least 2 % lower and the ranges apart: merge.
+  **Slower**: at least 2 % higher with the ranges apart: not merged.
+  **Null**: anything else. Then it is not worth the extra code either.
+- Report beside it: Asec's `seconds` and `io` from `summary.json`, user and
+  system CPU, and peak RSS, which should not rise (the chunks are the same size
+  or smaller).
+
+**Expected**: Asec shorter by at most about 30 s. From asec-521's profile: the
+apply without its waits is 63 s, of which about 13 s are the secondary's rows,
+and the other 50 s would all fit beside four 25 s flag calls. That model leaves
+out that the apply's kernel and the flagger share the same 8 threads, and Asec
+has changed since (glibc malloc, #523), so the older estimate of up to 15 s may
+be nearer. Asec cannot shorten calibrate by more than the gap to the parent
+lane (68 s then).
+
+After each run, in its directory `D` (with the exit code in `D/rc`):
+
+```
+check524.py hash D/dev-cal.ms D/run/calibrate D/hash.json
+check524.py compare main-1 branch-1 branch-2 main-2 main-3 branch-3
+```
+
+The MS copy may go once its `hash.json` is written. `asec-521/nash.sh` still
+carries the old names (`rang-core`, `python/rang`), a shared lock and a `wall`
+with the lock wait in it: do not reuse its `time` phase as it is.
+
+## Lead (d): the apply kernel's set-up
+
+**Null.** The lead gave 2.7 s of Asec as the bound, but that is the whole
+kernel. `setup_share.py` runs the kernel with the same tables and the same
+(antenna, time) pairs once with every baseline (15,930 rows of 1,024 channels,
+60 antennas, K, G and B) and once with 270 rows, which needs the whole set-up:
+
+| threads | all rows | 270 rows | upper bound of the set-up's share |
+| ---: | ---: | ---: | ---: |
+| 1 | 871 ms | 41 ms | 4.7 % |
+| 4 | 406 ms | 29 ms | 7.2 % |
+
+At that share the set-up is at most about 0.2 s of the 2.7 s. The compact
+term tables of #476 already took out the large part. The offsets `Vec` per
+row is one small allocation for 1,024 channels of work. Only the ratio is meant
+to be read: a cloud container with 4 cores that also ran a test suite, so the
+times are not timings. Not coded.
+
+Lead (e), unit weights without an array of ones, was not part of this task and
+stays open. Lead (c) was settled on 2026-12-15 (the column stays).

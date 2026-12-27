@@ -42,6 +42,7 @@ import contextlib
 import copy
 import hashlib
 import os
+from itertools import pairwise
 from pathlib import Path
 
 import numpy as np
@@ -768,6 +769,55 @@ class FlagAhead:
             return  # its bytes are counted until the pool closes
         self._held -= job["held"]
         job["held"] = 0
+
+    # -- the apply's order -----------------------------------------------------
+    def order(self, chunks):
+        """`applycal`'s `order` (issue #524): the chunks with a group's rows
+        first come first served, and the other chunks shared out evenly
+        behind each group's last chunk, so that `applycal` has work while
+        that group is in the flagger instead of waiting in `tap` with those
+        rows still to do. A chunk is split where one group ends and the next
+        begins: in one piece it would wait for the flagger before the rows
+        behind it could be written. The order depends on the MS only, not on
+        how long anything takes."""
+        chunks = [(int(s), int(n)) for s, n in chunks]
+        first = {}  # group: its first row; `last` its last
+        last = {}
+        for i, job in enumerate(self._jobs):
+            if self.enabled and len(job["rows"]):
+                first[i], last[i] = int(job["rows"][0]), int(job["rows"][-1])
+        if not first:
+            return chunks
+        ends = np.sort(list(last.values()))
+        cuts = {
+            f
+            for f in first.values()
+            # nothing to gain inside groups whose rows alternate
+            if (ends < f).any() and not any(first[i] < f <= last[i] for i in first)
+        }
+        pieces = []
+        for start, n in chunks:
+            edges = [start, *sorted(c for c in cuts if start < c < start + n)]
+            edges.append(start + n)
+            pieces += [(a, b - a) for a, b in pairwise(edges)]
+        grouped = [bool((self._group[s : s + n] >= 0).any()) for s, n in pieces]
+        others = [p for p, g in zip(pieces, grouped) if not g]
+        closing = [
+            g and bool(((ends >= s) & (ends < s + n)).any())
+            for (s, n), g in zip(pieces, grouped)
+        ]
+        shares = sum(closing)
+        out, given, seen = [], 0, 0
+        for piece, g, closes in zip(pieces, grouped, closing):
+            if not g:
+                continue
+            out.append(piece)
+            if closes:
+                seen += 1
+                upto = len(others) * seen // shares
+                out += others[given:upto]
+                given = upto
+        return out
 
     # -- the two ends ----------------------------------------------------------
     def tap(self, start, out, flag):
@@ -1686,6 +1736,7 @@ def run(
                             stage=stage,
                             scan=common.get("scan"),
                             tap=None if ahead is None else ahead.tap,
+                            order=None if ahead is None else ahead.order,
                         )
                         flagged = flag_corrected(
                             ms,

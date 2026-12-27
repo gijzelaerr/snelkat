@@ -43,6 +43,17 @@ the release notes are the section of this file for that version.
   stopped at Threshold in the second cycle after the mask was finished. The
   budget is checked only after a cycle's own stop, so 2 and 12 give the same
   run on these data.
+- **Multiscale CLEAN of separate channels uses each channel's own beam.** This changes images made with `-multiscale`
+  and `-channels-out` above 1 without `-join-channels`, including multiscale line cubes (`line.cube.multiscale`). The
+  beam sets the automatic scales and the scale bias, so runs with their own `-multiscale-scales` change too. Until now
+  every channel used the smallest beam of the run, that of the highest frequency. Each channel now equals the image of
+  that channel made alone, as in WSClean. A line cube's scales no longer depend on `line.cube.batch`; its weights
+  still do without a mask and with `-mf-weighting` in `extra_args`, where a batch shares one weight grid (#709). The
+  effect grows with the band. On a simulated 1 Jy Gaussian source in 8 channels over 0.9-1.6 GHz, the largest
+  difference from WSClean 3.7 in the 0.9 GHz channel falls from 1.1 % of the peak to 2e-8 Jy, and its model flux goes
+  from 1.005 to 0.959 Jy, WSClean's value. Over a line cube's narrow band the effect was about 1e-7 of the peak.
+  Joined channels, single images and Högbom CLEAN do not change. From 0.8.0, resume reruns the earlier image, selfcal
+  and line stages concerned.
 - **3C 286 and 3C 138 follow the published flux scale** (#615): the `nrao` and `pb2013` polarisation-calibrator models now follow
   Perley and Butler (2017). They were copied from CARACal's `nrao_xcal.yml`, which gives those authors' coefficients, defined
   about 1 GHz, with a reference frequency of 1.47 GHz, so Stokes I was right only there. At 578 MHz 3C 286 is now 6.2 % and
@@ -78,6 +89,15 @@ the release notes are the section of this file for that version.
   Positions, and results from a PyBDSF list (`--sources`), are unchanged. Not yet compared on real images (`research/qa-oracle-394.md`).
 - `snel qa` reads a VizieR export that holds several tables, such as a query for all of RACS-low. It used to stop on the
   second table's header. It takes the sources, each table in its own units, and leaves out their Gaussian components (#394).
+- **Resuming a run sees edits that it missed** (#707). Some stages read a setting of another stage's section, and an edit of
+  it did not refuse the finished stage. For calibrate these are `flag.static_masks` (with an A term) and, with
+  `flag.residual`, `apply.targets`, `apply.parang` and `apply.parang_flags`. For selfcal they are `apply.column` and, where
+  `selfcal.refant` leaves the choice to them, `calibrate.refant`, `refant_maxdist` and `refant_minbase`. `state.json` now
+  records them per stage (`other_settings`), and an edit is refused until `--force`, like any other. The stage hashes do not
+  change, so runs from 0.7.0 resume as before. An earlier version did not record these settings with the stage. What is known
+  of them is the configuration of the run directory's last run (`config.resolved.json`), kept as `earlier_settings`; a
+  difference gives a warning at each resume, not a refusal, because a later run may have written that file. An edit that
+  an earlier version already resumed over cannot be seen.
 - **CARACal's polcal strategies 2 and 3 run as whole chains** (#97), for a polarisation calibrator that also gives the
   leakages. The documented recipe stopped with `tuple.index(x): x not in tuple` in 0.7.0. New options, all off unless
   set: `calmode: ap` on Gpol, and `smodel` on Gpol, KCROSS and Xf with `poltype: Xfparang+QU`. `Dflls`,
@@ -98,7 +118,8 @@ the release notes are the section of this file for that version.
   You can meet that on upgrading, when calibrate runs again: a hand-written or earlier translated file with two primary
   fields and a separate polarisation calibrator needs a `gainfield` on its polcal terms, a field, `nearest`, or `all` for
   what 0.7.0 did. `snel config from-caracal` writes `all` for several primary fields, with a note, so the results of a
-  newly translated file do not change.
+  newly translated file do not change. The new entry does change the configuration, so finished calibrate and apply
+  stages refuse a file that is translated again, or that `all` is added to, until `--force`.
 - `qu_from` used the first field's Q and U for every field when an `Xfparang+QU` term was solved on several calibrators.
   Each field now has its own, and a field without a fit is refused (#97). A chain whose terms all have `smodel` or `qu_from`
   no longer needs a model column (#710).
@@ -129,6 +150,12 @@ the release notes are the section of this file for that version.
   image, selfcal and line. It can name a setting that makes no difference there. A stage finished by an earlier version
   has no record of its settings and gives the warning only. `state.json` now keeps the settings of each stage (`config`)
   and its calibrator fields (`calibrators`).
+- `snel apply` warns when 3C 286 or 3C 138, corrected with another field's flux scale, is more than 10 % off its
+  Perley and Butler (2017) flux density in any eighth of the band (#615). The ratios are in `flux_scale` of the apply
+  summary, or the reason why there is no comparison. The check reads at most 5,000 rows per field and window from the
+  data being written. It needs one of the two sources in `apply.targets` and changes no data. 3C 138 itself varies.
+  The cause of the remaining difference between the PKS 1934-638 scale and Perley and Butler at the bottom of UHF is
+  still not known.
 - `gemclean -repeat-lost-cycles` reduces that error (#678). On simulated snapshots the brightest source came back to
   within 2.2 % of the truth in all 24 masked images that the warning found. Without a mask 26 of 31 did, and five
   stayed up to 5.9 % low; a fainter source can stay further off. A major cycle that loses more than that limit is

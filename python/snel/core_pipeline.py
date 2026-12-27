@@ -99,6 +99,7 @@ from . import (
     core_stage_profile,
     core_tasks,
     core_writeback,
+    flux_check,
     learned,
     legacy,
     meerkat,
@@ -1922,6 +1923,33 @@ def stage_inputs(config, config_path, stage, info=None):
     return out
 
 
+def _settings_changed(entry, settings, recorded="other_settings"):
+    """Keys of `settings` (`core_config.other_settings`) whose values differ
+    from what the finished stage `entry` recorded; with `recorded`
+    "earlier_settings" from what `_earlier_settings` found for it."""
+    known = entry.get(recorded, {})
+    return [
+        key for key, value in settings.items() if key in known and known[key] != value
+    ]
+
+
+def _earlier_settings(run, stage, config):
+    """The settings of other sections with which a stage from before issue
+    #707, which recorded none, may have been made: those of
+    `config.resolved.json`, the configuration of the run directory's last run.
+    A later run may have written that file, and its time proves nothing, so a
+    difference is a warning and no refusal. All candidates are kept: that run
+    may have left the stage out, with a configuration that does not read them.
+    `_settings_changed` compares those that the stage reads. The values of
+    `config`, that of this run, when the file cannot be read."""
+    path = run.path / "config.resolved.json"
+    try:
+        earlier = json.loads(path.read_text(encoding="utf-8"))
+        return core_config.candidate_settings(earlier, stage, config)
+    except (OSError, ValueError, TypeError, AttributeError):
+        return core_config.candidate_settings(config, stage, config)
+
+
 def _inputs_changed(entry, inputs, config_path):
     """Keys of `inputs` whose contents differ from what the finished stage
     `entry` recorded. An entry from before issue #274 has no `inputs`: its
@@ -1962,6 +1990,29 @@ def _calibrator_fields(config, info):
     return out
 
 
+def _inherited_strategies(config, config_path, stage):
+    """{input key: file} of the strategies `stage` takes from `flag.strategy`
+    without the stage hash holding it (A terms), as the configuration gives
+    them now; None for a named one that is not on this machine."""
+    from . import strategies
+
+    unset = {**config, "flag": {**config["flag"], "strategy": None}}
+    own = {key for key, _ in _strategy_keys(unset, [stage])}
+    out = {}
+    for key, value in _strategy_keys(config, [stage]):
+        if key in own or key.startswith("flag."):
+            continue
+        try:
+            out[key] = (
+                strategies.path(value, fetch=False)
+                if strategies.is_name(value)
+                else _resolve_path(value, config_path)
+            )
+        except ValueError:
+            out[key] = None
+    return out
+
+
 def _edits_since(entry, config, config_path, stage, info, release):
     """What was edited since the finished `stage` (its state `entry`) ran
     (issue #705): `(edited, certain)`, two lists of names. `edited` may name
@@ -1995,13 +2046,21 @@ def _edits_since(entry, config, config_path, stage, info, release):
                 not known or config["calibrate"]["refant"] == "auto-quality"
             ):
                 edited.append(f"fields.{role}")
+    settings = core_config.other_settings(config, stage)  # issue #707
+    edited += _settings_changed(entry, settings)
+    edited += _settings_changed(entry, settings, "earlier_settings")
+    inherited = _inherited_strategies(config, config_path, stage)
     for key, item in (entry.get("inputs") or {}).items():
-        # The file as it was found then: nothing is looked up or fetched, and
-        # one that is gone is no edit.
+        # The file as it was found then, or the one that flag.strategy names
+        # now: nothing is fetched, and one that is gone is no edit.
         path = Path(item["path"])
         if key == "calibrate.model.lsm" and config["calibrate"]["model"]["lsm"]:
             path = _resolve_path(config["calibrate"]["model"]["lsm"], config_path)
-        now = _input_digest(path)
+        elif key in inherited:
+            path = inherited[key]
+        now = _input_digest(path) if path else None
+        if now is None and key in inherited and path != Path(item["path"]):
+            edited.append("flag.strategy")  # another one, which cannot be read here
         if None not in (now, item["sha256"]) and now != item["sha256"]:
             edited.append(f"the contents of {key} ({path})")
             if not now.startswith("size="):  # else a copy looks like an edit
@@ -4256,6 +4315,27 @@ def stage_apply(ctx):
             "receptor_angle": None if angle is None else float(np.deg2rad(angle)),
             "parang_flags": cfg["parang_flags"],
         }
+    # Issue #615: 3C286 and 3C138 against their model, when CASA tables carry
+    # the flux scale of another field to them.
+    block = config["calibrate"]["primary"]
+    primary = {
+        f
+        for term in block["terms"]
+        for f in resolve_fields(
+            term["field"] or block["field"], config, info, "calibrate.primary"
+        )
+    }
+    scale = flux_check.FluxCheck(
+        ms,
+        sorted({int(f) for fields, _, _ in targets for f in fields} - primary),
+        scans,
+    )
+    unscaled = [
+        flux_check.unscaled(config["calibrate"], names)
+        if all(made[n].get("format") == "casa" for n in names)
+        else flux_check.NO_TRANSFER
+        for _, names, _ in targets
+    ]
     with (
         core_tasks.executor(config) as ex,
         writeback_session(ctx, "apply", weight_version) as (w, written),
@@ -4298,20 +4378,24 @@ def stage_apply(ctx):
         ):
             # Issue #441: every target group in one pass over the MS, the
             # bytes and summaries of one call per group.
-            one_pass = iter(applycal.applycal_groups(ms, groups, **shared))
+            tap = scale.tap([(t[0], why) for t, why in zip(targets, unscaled)])
+            one_pass = iter(applycal.applycal_groups(ms, groups, tap=tap, **shared))
         for i, (fields, names, target) in enumerate(targets):
             if groups[i] is not None:
                 kinds = [made[n]["type"] for n in names]
                 if one_pass is not None:
                     result = next(one_pass)
                 else:
-                    result = applycal.applycal(ms, **groups[i], **shared)
+                    tap = scale.tap([(fields, unscaled[i])])
+                    result = applycal.applycal(ms, **groups[i], tap=tap, **shared)
+                scale.uncovered(fields, result["uncovered"])
                 result["tables_applied"] = names
                 if cal_chain.k_alone(kinds):
                     result["warning"] = cal_chain.K_ALONE
                     warnings.append(f"apply.targets[{i}]: {cal_chain.K_ALONE}")
                 applied.append(result)
                 continue
+            scale.tap([(fields, unscaled[i])])
             for k, name in enumerate(names):
                 table = made[name]
                 result = applycal.apply_complex(
@@ -4372,6 +4456,10 @@ def stage_apply(ctx):
         c in (journal.get("written") or ()) for c in weightversions.COLUMNS
     )
     run.save()
+    flux_scale, off = scale.result()
+    for text in off:
+        warnings.append(text)
+        (ctx.get("log") or print)(f"snel: warning: {text}")
     summary = {
         "chunking": {**plan.describe(), **executor_record},
         "column": cfg["column"],
@@ -4386,6 +4474,7 @@ def stage_apply(ctx):
         "restored_before": restored,
         "applied": applied,
         "warnings": warnings,
+        **({"flux_scale": flux_scale} if flux_scale else {}),
         **({"target_flag": target_flagged} if target_flagged is not None else {}),
         **({"reweight": reweighted} if reweighted is not None else {}),
         **({"weights_initialised": initialised} if initialised is not None else {}),
@@ -5861,8 +5950,9 @@ def execute(
     anything runs, or StageFailed with the state saved.
 
     A finished stage is skipped unless forced; it is refused when its
-    configuration (`core_config.stage_hash`) or the contents of its input
-    files (`stage_inputs`, issue #274) changed. A stage made
+    configuration (`core_config.stage_hash`), a setting of another section
+    that it reads (`core_config.other_settings`, issue #707) or the contents
+    of its input files (`stage_inputs`, issue #274) changed. A stage made
     by other code (`code_identity`) is a warning, and is marked stale (it
     runs again) when a release in `core_config.BEHAVIOUR_CHANGES` changed
     it, unless `keep_stale_code` (issue #272). A stage that runs without an
@@ -5926,6 +6016,17 @@ def execute(
             stage: stage_inputs(config, config_path, stage, None if store else info)
             for stage in stages
         }
+        settings = {
+            s: core_config.other_settings(config, s) for s in core_config.STAGES
+        }
+        for stage, entry in state["stages"].items():
+            # Also for a stage that this run leaves out: it writes its own
+            # configuration over the one these come from (issue #707).
+            known = {"other_settings", "earlier_settings"} & set(entry)
+            if entry.get("status") == "done" and stage in settings and not known:
+                earlier = _earlier_settings(run, stage, config)
+                if earlier:
+                    entry["earlier_settings"] = earlier
         conflicts = []
         for stage in stages:  # before anything runs
             entry = state["stages"].get(stage, {})
@@ -5968,6 +6069,20 @@ def execute(
                     f"({STAGE_SECTIONS_TEXT[stage]}); {how}"
                 )
                 continue
+            changed = _settings_changed(entry, settings[stage])
+            if changed:
+                conflicts.append(
+                    f"{stage} finished with another value of {', '.join(changed)}, "
+                    f"which it reads as well; {how}"
+                )
+                continue
+            changed = _settings_changed(entry, settings[stage], "earlier_settings")
+            if changed:
+                log(
+                    f"snel: warning: {stage} may have been made with another value "
+                    f"of {', '.join(changed)}, which it reads as well: the version "
+                    f"that made it did not record this. If so, {how}"
+                )
             edited = list(_inputs_changed(entry, inputs[stage], config_path))
             for key in edited:
                 conflicts.append(
@@ -6011,8 +6126,8 @@ def execute(
                     log(f"snel: warning: {text}")
         if conflicts:
             raise Refused("\n".join(conflicts))
+        run.save()  # first: `earlier_settings` come from the file written next
         _write_json(run.path / "config.resolved.json", config)
-        run.save()
         for stage in stages:
             entry = state["stages"].get(stage, {})
             digest = core_config.stage_hash(config, stage)
@@ -6040,6 +6155,7 @@ def execute(
                 "config": core_config.stage_part(config, stage),
                 "calibrators": _calibrator_fields(config, info),
                 "inputs": inputs[stage],
+                "other_settings": settings[stage],
                 "code": code,
                 "started": _iso(),
                 "pid": os.getpid(),

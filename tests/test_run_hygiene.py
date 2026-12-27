@@ -9,7 +9,7 @@ import json
 from pathlib import Path
 
 import pytest
-from snel import core_config
+from snel import core_config, strategies
 from snel import core_pipeline as pipe
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -332,6 +332,61 @@ def test_apply_alone_refuses_a_polcal_edit_without_polcal_terms(chain, key):
     chain.config["calibrate"]["polcal"][key] = "other"
     with pytest.raises(pipe.Refused, match=f"calibrate.polcal.{key}"):
         chain(["apply"])
+
+
+def test_an_edited_setting_of_another_section_is_named(chain):
+    """Issue #707: calibrate reads flag.static_masks for an A term."""
+    chain.config["calibrate"]["primary"]["terms"] = [{"type": "A", "strategy": None}]
+    chain(["calibrate"])
+    chain.config["flag"]["static_masks"] = "none"
+    ran, lines = chain(["apply"])
+    assert ran == ["apply"]
+    assert _warned(lines) == [("apply", {"calibrate": "flag.static_masks"})]
+
+
+def test_an_edit_that_an_earlier_version_did_not_record_is_named(chain):
+    """Issue #707, from the configuration of the last run."""
+    chain.config["calibrate"]["primary"]["terms"] = [{"type": "A", "strategy": None}]
+    chain(["calibrate"])
+    _forget(chain, "config", "calibrators", "other_settings")
+    chain.config["flag"]["static_masks"] = "none"
+    ran, lines = chain(["apply"])
+    assert ran == ["apply"]
+    assert _warned(lines) == [("apply", {"calibrate": "flag.static_masks"})]
+
+
+def _inherited(chain):
+    chain.config["calibrate"]["primary"]["terms"] = [{"type": "A", "strategy": None}]
+    chain(["calibrate"])
+
+
+def test_apply_alone_sees_another_file_in_an_inherited_strategy(chain):
+    """An A term without a strategy takes flag.strategy (Codex on #707)."""
+    _inherited(chain)
+    (chain.tmp / "same.yaml").write_text(GOOD, encoding="utf-8")
+    chain.config["flag"]["strategy"] = "same.yaml"
+    ran, lines = chain(["apply"])
+    assert ran == ["apply"] and _warned(lines) == []
+    (chain.tmp / "new.yaml").write_text(GOOD + "\n# new\n", encoding="utf-8")
+    chain.config["flag"]["strategy"] = "new.yaml"
+    where = r"contents of calibrate.primary.terms\[0\].strategy .*new.yaml"
+    with pytest.raises(pipe.Refused, match=where):
+        chain(["apply"], force=("apply",))
+    _forget(chain, "config", "calibrators")  # an earlier version: only a warning
+    ran, lines = chain(["apply"], force=("apply",))
+    assert ran == ["apply"] and "new.yaml" in _warned(lines)[0][1]["calibrate"]
+
+
+def test_an_inherited_strategy_is_not_fetched(chain, monkeypatch, tmp_path):
+    _inherited(chain)
+    monkeypatch.setenv("SNEL_STRATEGY_CACHE", str(tmp_path / "empty"))
+    name = next(n for n in strategies.NAMES if n.startswith("caracal:"))
+    chain.config["flag"]["strategy"] = name
+    edited, certain = pipe._edits_since(
+        json.loads(chain.state.read_text(encoding="utf-8"))["stages"]["calibrate"],
+        chain.config, chain.path, "calibrate", chain.info, CODE["snelkat"],
+    )  # fmt: skip
+    assert edited == ["flag.strategy"] and certain == []
 
 
 def test_a_refusal_names_the_setting_inside_the_section(chain):
@@ -981,6 +1036,55 @@ def test_fast_subminor_resume_follows_the_effective_rule(image, rerun):
     for stage in ("image", "selfcal"):
         changed = core_config.behaviour_changes_if("0.7.0", "0.8.0", stage, config)
         assert changed == (["0.8.0"] if rerun else [])
+
+
+@pytest.mark.parametrize(
+    "image, rerun",
+    [
+        ({"channels_out": 4}, True),
+        ({"extra_args": ["-channels-out", "4"]}, True),
+        ({"channels_out": 4, "multiscale_scales": [0, 8]}, True),
+        ({"extra_args": ["-doppler-grid", "1.4e9", "1e5", "4"]}, True),
+        ({"extra_args": ["-channels-out", "01"]}, False),
+        ({"channels_out": 4, "extra_args": ["-niter", "00"]}, False),
+        ({"channels_out": 1}, False),
+        ({"channels_out": 4, "join_channels": True}, False),
+        ({"channels_out": 4, "extra_args": ["-join-channels"]}, False),
+        ({"channels_out": 4, "niter": 0}, False),
+        ({"channels_out": 4, "multiscale": False}, False),
+        (
+            {"channels_out": 4, "multiscale": False, "extra_args": ["-multiscale"]},
+            True,
+        ),
+    ],
+)
+def test_separate_multiscale_channels_of_0_7_0_are_made_again(image, rerun):
+    """Each channel takes its scales from its own beam since 0.8.0."""
+    config, errors = core_config.resolve(
+        {"version": 1, "image": {"multiscale": True, **image}}
+    )
+    assert not errors
+    for stage in ("image", "selfcal"):
+        changed = core_config.behaviour_changes_if("0.7.0", "0.8.0", stage, config)
+        assert changed == (["0.8.0"] if rerun else [])
+
+
+@pytest.mark.parametrize(
+    "cube, rerun",
+    [
+        ({}, True),
+        ({"batch": 1}, False),
+        ({"nchans": 1}, False),
+        ({"niter": 0}, False),
+        ({"enable": False}, False),
+        ({"multiscale": False, "extra_args": ["-no-fast-subminor"]}, False),
+    ],
+)
+def test_multiscale_line_cubes_of_0_7_0_are_made_again(cube, rerun):
+    raw = {"version": 1, "line": {"cube": {"multiscale": True, **cube}}}
+    config = core_config.validate(raw, ["line"])
+    changed = core_config.behaviour_changes_if("0.7.0", "0.8.0", "line", config)
+    assert changed == (["0.8.0"] if rerun else [])
 
 
 def test_line_resume_combines_the_cube_and_imcontsub_rules():

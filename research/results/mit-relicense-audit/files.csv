@@ -230,6 +230,7 @@ python/snel/f8net.py,308,a,-,-,-,0,-,-
 python/snel/flag_extend.py,247,c-src,CASA,LGPL-2.0-or-later,"casacore MSIter MSInterval::comp, BaseTabIter; CASA FlagDataHandler, FlagMSHandler",30,MSIter interval rules,-
 python/snel/flag_residual.py,167,a,-,-,-,0,-,-
 python/snel/flagdata.py,1145,c,-,-,CASA flagdata documentation and probes,0,-,-
+python/snel/flux_check.py,275,a,-,-,-,0,-,-
 python/snel/fluxstd.py,437,c,-,-,"papers; PB2010, SR2016 and Baars fitted to setjy outputs",0,-,-
 python/snel/formats/__init__.py,30,a,-,-,-,0,-,-
 python/snel/formats/_aipsio.py,285,c-src,casacore,LGPL-2.0-or-later,through the Rust parser,0,AipsIO through the Rust parser,-
@@ -401,6 +402,7 @@ tests/test_f2_cnnflag.py,56,a,-,-,-,0,-,-
 tests/test_f2_sim.py,35,a,-,-,-,0,-,-
 tests/test_f3_flag.py,105,a,-,-,-,0,-,-
 tests/test_flagging_followup_archives.py,358,a,-,-,-,0,-,-
+tests/test_flux_scale_615.py,287,a,-,-,-,0,-,-
 tests/test_fluxstd.py,190,a,-,-,-,0,-,-
 tests/test_g6_model.py,116,a,-,-,-,0,-,-
 tests/test_g7_defaults.py,17,a,-,-,-,0,-,-

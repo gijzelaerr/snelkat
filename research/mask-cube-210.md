@@ -115,7 +115,10 @@ An all-zero plane also stopped the other channels of a run at first, because
 the component budget was set from the first plane (#570's rule); the existing
 test `test_line_570.py` caught it before any comparison.
 
-## 6. The same scales without a mask cube (open, the owner's decision)
+## 6. The same scales without a mask cube (decided 2026-12-27)
+
+**Decision (owner, 2026-12-27):** each channel uses its own beam there too, as in WSClean. The text below
+describes GeMClean before that change; the row "that channel alone" is now also the result of the 8-channel run.
 
 Runs without a mask cube still take the run's smallest beam, so their results
 do not change here. Over a line cube's band the effect is about 1e-7 of the

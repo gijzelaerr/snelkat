@@ -1587,7 +1587,9 @@ TARGET_KEYS = {
 }
 
 # The configuration sections each stage depends on: a finished stage is
-# skipped only while the hash of these is unchanged.
+# skipped only while the hash of these is unchanged. A setting of another
+# section that a stage reads belongs in `other_settings`
+# (tests/test_stage_settings_707.py finds one that is missing).
 STAGE_SECTIONS = {
     "flag": ("fields", "data", "flag"),
     "calibrate": ("fields", "data", "calibrate"),
@@ -3650,6 +3652,25 @@ def _fast_subminor(img):
     )
 
 
+def _separate_multiscale(img, channels_out=1):
+    """Multiscale CLEAN of channels not joined: each takes its scales from its
+    own beam since 0.8.0, before from the smallest of the run."""
+    extra = img.get("extra_args", ())
+    values = dict(itertools.pairwise(extra))
+    channels = values.get("-channels-out", img.get("channels_out", channels_out))
+    return (
+        bool(img.get("multiscale") or "-multiscale" in extra)
+        # -doppler-grid sets the count of channels itself, 2 or more.
+        and (str(channels).lstrip("+0") != "1" or "-doppler-grid" in extra)
+        and not (img.get("join_channels") or "-join-channels" in extra)
+        and "-predict" not in extra
+        and all(
+            str(values.get(f"-{key}", img.get(key))).lstrip("+0")
+            for key in ("niter", "nmiter")
+        )
+    )
+
+
 def _selfcal_masked_clean(config):
     # Each round has its own mask and cutoff, as does the final image.
     return any(
@@ -3667,6 +3688,8 @@ def _line_changed_080(config):
         line["imcontsub"]["enable"]
         or _absolute_masked_clean(cube)
         or _fast_subminor(cube)
+        # One gemclean run images `batch` channels, not joined.
+        or (cube.get("nchans") != 1 and _separate_multiscale(cube, cube.get("batch")))
     )
 
 
@@ -3677,14 +3700,20 @@ BEHAVIOUR_CHANGES_IF = {
         # `nearest` with an unwritten PHASE_DIR (#671).
         "apply": _applies_nearest,
         # Automatic masks without an automatic threshold (#675) and
-        # explicit or default fast Högbom (#674, #541).
+        # explicit or default fast Högbom (#674, #541), and multiscale with
+        # channels cleaned separately (`_separate_multiscale`).
         "image": lambda config: (
-            _absolute_masked_clean(config["image"]) or _fast_subminor(config["image"])
+            _absolute_masked_clean(config["image"])
+            or _fast_subminor(config["image"])
+            or _separate_multiscale(config["image"])
         ),
         "selfcal": lambda config: (
-            _selfcal_masked_clean(config) or _fast_subminor(config["image"])
+            _selfcal_masked_clean(config)
+            or _fast_subminor(config["image"])
+            or _separate_multiscale(config["image"])
         ),
-        # imcontsub (#646) or the cube's own CLEAN settings (#674, #675, #541).
+        # imcontsub (#646) or the cube's own CLEAN settings (#674, #675, #541,
+        # `_separate_multiscale`).
         "line": _line_changed_080,
     },
 }
@@ -3799,6 +3828,75 @@ def stage_hash_matches(config, stage, digest, made_by):
         if _digest(trial) == digest:
             return True
     return False
+
+
+# Every setting that `other_settings` can name, by stage (issue #707).
+OTHER_SETTINGS = {
+    "calibrate": (
+        "flag.static_masks",
+        "apply.targets",
+        "apply.parang",
+        "apply.parang_flags",
+    ),
+    "selfcal": (
+        "apply.column",
+        "calibrate.refant",
+        "calibrate.refant_maxdist",
+        "calibrate.refant_minbase",
+    ),
+}
+
+
+def _setting(config, key):
+    section, name = key.split(".")
+    return config[section][name]
+
+
+def candidate_settings(config, stage, unread):
+    """{dotted key: value} of OTHER_SETTINGS[stage], whether or not `stage`
+    reads them with `config`, which may be that of a run that left the stage
+    out (issue #707). A key that `config` lacks is taken from `unread`."""
+    out = {}
+    for key in OTHER_SETTINGS.get(stage, ()):
+        try:
+            out[key] = _setting(config, key)
+        except KeyError:
+            out[key] = _setting(unread, key)
+    return out
+
+
+def other_settings(config, stage):
+    """{dotted key: value} of the settings outside STAGE_SECTIONS[stage] that
+    change the result of `stage` with the resolved `config` (issue #707); {}
+    for most. The state records them beside the stage hash, which leaves the
+    hash of every earlier run as it was. A key is there only while the stage
+    reads it, so that editing one without effect is not refused.
+
+    A terms without a `strategy` read the file of `flag.strategy`: its
+    contents are recorded with the input files (`core_pipeline.stage_inputs`).
+    `flag.residual` is in calibrate's hash (issue #51)."""
+    from .cal_refant import is_chosen
+
+    keys = []
+    cal = config["calibrate"]
+    if stage == "calibrate":
+        terms = cal["primary"]["terms"] + cal["secondary"]["terms"]
+        if any(term["type"] == "A" for term in terms):
+            keys.append("flag.static_masks")
+        if config["flag"]["residual"]["mode"] != "off":
+            # The calibrators' residuals are those of the apply stage's tables.
+            keys += ["apply.targets", "apply.parang"]
+            if config["apply"]["parang"]:
+                keys.append("apply.parang_flags")
+    elif stage == "selfcal":
+        keys.append("apply.column")  # copied into selfcal.input_column
+        refant = config["selfcal"]["refant"]
+        if not refant:
+            keys.append("calibrate.refant")
+            refant = cal["refant"]
+        if not refant or is_chosen(refant):
+            keys += ["calibrate.refant_maxdist", "calibrate.refant_minbase"]
+    return {key: _setting(config, key) for key in keys}
 
 
 _ABSENT = object()
