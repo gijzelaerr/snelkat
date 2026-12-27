@@ -740,8 +740,39 @@ def _secondary(block, primary, out, r):
     _, rows = _terms_of(block, "secondary", r)
     r.use("crosscal.secondary.apply")
     have = [t["name"] for t in primary]
-    applied = [x for x in str(block.get("apply") or "") if x in have]
+    apply = str(block.get("apply") or "")
+    # CARACal's get_last_gain leaves the primary's G out of a G or F solve,
+    # also when `apply` names it (issue #720).
+    applied = [x for x in apply if x in have and x != "G"]
+    if "B" in have and "B" not in applied and any(row["type"] == "B" for row in rows):
+        applied.append("B")
+        out.notes.append(
+            "calibrate.secondary: CARACal's B on the gain calibrator is not "
+            "solved; snelkat pre-applies the primary's B"
+        )
     pre = ["K", *[x for x in applied if x != "K"]] if "K" in have else applied
+    if "K" in have and "K" not in apply and all(row["type"] != "K" for row in rows):
+        out.notes.append(
+            f"calibrate.secondary: crosscal.secondary.apply is {apply!r}, without the "
+            "primary's K, and CARACal applies no K to the gain calibrator and the "
+            "targets; snelkat applies the primary's K (issue #720)"
+        )
+    if "B" in have and "B" not in pre:
+        text = (
+            f"calibrate.secondary: crosscal.secondary.apply is {apply!r}, without the "
+            "primary's B. CARACal then applies no bandpass to the gain calibrator and "
+            "the targets, and neither does this configuration"
+        )
+        g = next((t for t in primary if t["type"] == "G"), None)
+        if g and "a" not in g.get("calmode", "ap"):
+            text += (
+                ". The primary's G has phases only, so its B alone holds the flux "
+                "scale, which is then not applied either"
+            )
+        out.notes.append(
+            text + ". For a bandpass, put B in crosscal.secondary.apply and "
+            "translate again (issue #720)"
+        )
     terms, seen_a = [], False
     for row in rows:
         t = row["type"]
@@ -942,12 +973,16 @@ def _one_field(fields, role):
 
 def _target_tables(fields, primary, secondary):
     """The crosscal tables CARACal applies to every field but the primary, in
-    order: `(tables, gainfield, interp)`."""
+    order: `(tables, gainfield, interp)`. Of the primary's, those that the
+    secondary's gains were solved behind (issue #720)."""
     snames = {t["type"]: t["name"] for t in secondary if t["type"] in "GF"}
     gain_tables = snames.get("F") or snames.get("G")
+    front = next((t.get("preapply", []) for t in secondary if t["type"] in "GF"), None)
     tables, gainfield = [], []
     for name in (t["name"] for t in primary):
         if name != "G":
+            if front is not None and name not in front:
+                continue
             tables.append(name)
             gainfield.append(_one_field(fields, "fcal"))
         elif gain_tables:

@@ -73,6 +73,14 @@ the release notes are the section of this file for that version.
   of them is the configuration of the run directory's last run (`config.resolved.json`), kept as `earlier_settings`; a
   difference gives a warning at each resume, not a refusal, because a later run may have written that file. An edit that
   an earlier version already resumed over cannot be seen.
+- **`snel config from-caracal` corrects the antennas' amplitudes once, as CARACal does** (#720), for a `crosscal.secondary.apply`
+  other than CARACal's default `B`. (1) Without `B` in it, the gain calibrator's gains were solved without the primary's
+  bandpass, which was then applied beside them all the same. Where the primary's G has phases only, that corrected the antennas'
+  amplitudes twice, silently: 14 % on the gain calibrator's flux in a simulation. CARACal applies no bandpass there. The
+  configuration now does the same, with a note that says so. (2) With `G` in it, such as `KGB`, the primary's G was in front of
+  the gain solves but never applied. CARACal leaves it out of them, and so does the configuration now. Configurations written
+  by an earlier version have to be translated again. `snel config check` and `snel run` now warn when an `apply.targets` entry
+  has two tables that each hold the antennas' whole amplitudes, in any configuration.
 - **CARACal's polcal strategies 2 and 3 run as whole chains** (#97), for a polarisation calibrator that also gives the
   leakages. The documented recipe stopped with `tuple.index(x): x not in tuple` in 0.7.0. New options, all off unless
   set: `calmode: ap` on Gpol, and `smodel` on Gpol, KCROSS and Xf with `poltype: Xfparang+QU`. `Dflls`,

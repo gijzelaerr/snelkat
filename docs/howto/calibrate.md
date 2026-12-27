@@ -20,7 +20,9 @@ writes a configuration from a CARACal one: `obsconf` into `fields` (CARACal's
 Tricolour's strategy into `flag`, `crosscal` and `polcal` into the terms
 below and `apply.targets`, and `selfcal` into `image` and `selfcal`. The file
 starts with comments naming the choices it made and every CARACal key it did
-not map, with the reason (the same list goes to stderr). CARACal's three
+not map, with the reason (the same list goes to stderr). The targets get
+the bandpass only if CARACal applies it to them, which it does not without `B` in
+`crosscal.secondary.apply`; a note then says so. CARACal's three
 polarisation strategies that use a polarised calibrator (`pol_calib: xcal`) are
 translated; without one the file is refused. On the three gates'
 paired configurations it gives the hand-written calibration apart from listed
