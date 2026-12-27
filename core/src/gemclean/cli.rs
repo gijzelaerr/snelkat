@@ -6227,6 +6227,7 @@ fn written_json(w: &predict::Written, seconds: f64) -> String {
         ("channels_predicted", w.channels_predicted.to_string()),
         ("blocks", w.blocks.to_string()),
         ("begin_seconds", num(w.begin_seconds)),
+        ("select_seconds", num(w.select_seconds)),
         ("mark_seconds", num(w.mark_seconds)),
         ("sync_seconds", num(w.sync_seconds)),
         ("finish_seconds", num(w.finish_seconds)),

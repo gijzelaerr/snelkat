@@ -78,7 +78,8 @@ the release notes are the section of this file for that version.
 - GeMClean now marks the model column in MAIN before the first write and clears the mark after the last, both for
   `-predict` and for the model update after imaging (#682). After an interruption, snelkat refuses to read the marked
   column until the same command finishes. With the original inputs, the rerun writes a model column byte-identical
-  to that of an uninterrupted run.
+  to that of an uninterrupted run. One read of the row identifiers serves both the row selection and the
+  mark's digest of all rows (#698); `select_seconds` in the report's `written` record times it.
 - `snel qa` reported fluxes too low, most of all for faint sources (#394, in 0.7.0). Its own source finder summed only the
   pixels above 3 sigma, which for a source at 5 sigma is 40 % of the flux. **This changes results:** each flux is now
   corrected for the part of a Gaussian below that edge. On twelve simulated images the median flux ratio is within 0.003 of
