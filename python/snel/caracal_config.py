@@ -742,7 +742,9 @@ def _secondary(block, primary, out, r):
     have = [t["name"] for t in primary]
     apply = str(block.get("apply") or "")
     # CARACal's get_last_gain leaves the primary's G out of a G or F solve,
-    # also when `apply` names it (issue #720).
+    # also when `apply` names it (issue #720). What CARACal applies here and
+    # below was read from GPL source (CARACal 1.2.2, workers/crosscal_worker.py);
+    # nothing was copied from it.
     applied = [x for x in apply if x in have and x != "G"]
     if "B" in have and "B" not in applied and any(row["type"] == "B" for row in rows):
         applied.append("B")

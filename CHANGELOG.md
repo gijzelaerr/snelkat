@@ -106,6 +106,8 @@ the release notes are the section of this file for that version.
   the gain solves but never applied. CARACal leaves it out of them, and so does the configuration now. Configurations written
   by an earlier version have to be translated again. `snel config check` and `snel run` now warn when an `apply.targets` entry
   has two tables that each hold the antennas' whole amplitudes, in any configuration.
+  Licence mark: CARACal's rule comes **from GPL source: `caracal/workers/crosscal_worker.py`** (CARACal 1.2.2), read to
+  learn what it does. No code or structure of it was copied.
 - **CARACal's polcal strategies 2 and 3 run as whole chains** (#97), for a polarisation calibrator that also gives the
   leakages. The documented recipe stopped with `tuple.index(x): x not in tuple` in 0.7.0. New options, all off unless
   set: `calmode: ap` on Gpol, and `smodel` on Gpol, KCROSS and Xf with `poltype: Xfparang+QU`. `Dflls`,
