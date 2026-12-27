@@ -1,0 +1,138 @@
+{
+ "thresh": [
+  3.0,
+  5.0
+ ],
+ "limits": {
+  "offset_arcsec": 0.05,
+  "flux_ratio": 0.01,
+  "faint_flux_ratio": 0.05
+ },
+ "images": [
+  {
+   "image": "k31.fits",
+   "snel": {
+    "sources": 281,
+    "matched": 280,
+    "no_flux": 0,
+    "largest_ratio_unblended": 1.8282865554487393,
+    "ra": 0.5952893917650894,
+    "dec": -0.3947850759900007,
+    "ratio": 0.9313357041276915,
+    "faint_n": 25,
+    "faint_ratio": 1.0252435786958618
+   },
+   "pybdsf": {
+    "sources": 285,
+    "matched": 283,
+    "no_flux": 0,
+    "largest_ratio_unblended": 1.8699398495891253,
+    "ra": 0.5986981194569982,
+    "dec": -0.398869418211234,
+    "ratio": 0.9304309045259999,
+    "faint_n": 25,
+    "faint_ratio": 1.0172207616639748
+   },
+   "gates": {
+    "Q1_offsets": true,
+    "Q2_flux": true,
+    "Q3_faint": true,
+    "Q4_largest": true
+   }
+  },
+  {
+   "image": "k32.fits",
+   "snel": {
+    "sources": 285,
+    "matched": 285,
+    "no_flux": 0,
+    "largest_ratio_unblended": 2.346500571555188,
+    "ra": 0.600977747229116,
+    "dec": -0.3979978516099436,
+    "ratio": 0.9326788358954272,
+    "faint_n": 29,
+    "faint_ratio": 1.210458025041835
+   },
+   "pybdsf": {
+    "sources": 293,
+    "matched": 292,
+    "no_flux": 0,
+    "largest_ratio_unblended": 2.3150667809531966,
+    "ra": 0.6010793999043201,
+    "dec": -0.3973521422935278,
+    "ratio": 0.9309635592375075,
+    "faint_n": 29,
+    "faint_ratio": 1.1786881372235736
+   },
+   "gates": {
+    "Q1_offsets": true,
+    "Q2_flux": true,
+    "Q3_faint": true,
+    "Q4_largest": true
+   }
+  },
+  {
+   "image": "k33.fits",
+   "snel": {
+    "sources": 275,
+    "matched": 275,
+    "no_flux": 0,
+    "largest_ratio_unblended": 1.8924788301776985,
+    "ra": 0.6025633232802386,
+    "dec": -0.3944963002794566,
+    "ratio": 0.9322857950303602,
+    "faint_n": 32,
+    "faint_ratio": 1.026743281890325
+   },
+   "pybdsf": {
+    "sources": 282,
+    "matched": 280,
+    "no_flux": 0,
+    "largest_ratio_unblended": 2.2421541268670513,
+    "ra": 0.5989938798191611,
+    "dec": -0.3970157460642554,
+    "ratio": 0.9312061479962608,
+    "faint_n": 32,
+    "faint_ratio": 1.0564298958577742
+   },
+   "gates": {
+    "Q1_offsets": true,
+    "Q2_flux": true,
+    "Q3_faint": true,
+    "Q4_largest": true
+   }
+  },
+  {
+   "image": "k34.fits",
+   "snel": {
+    "sources": 283,
+    "matched": 281,
+    "no_flux": 0,
+    "largest_ratio_unblended": 1.9311690894096147,
+    "ra": 0.5969760467832582,
+    "dec": -0.40270807348008475,
+    "ratio": 0.9326606440624035,
+    "faint_n": 21,
+    "faint_ratio": 1.0675713974590897
+   },
+   "pybdsf": {
+    "sources": 292,
+    "matched": 289,
+    "no_flux": 0,
+    "largest_ratio_unblended": 2.0589661960887464,
+    "ra": 0.5980302684696913,
+    "dec": -0.4000670859170441,
+    "ratio": 0.9306448389999327,
+    "faint_n": 21,
+    "faint_ratio": 1.0606780670637983
+   },
+   "gates": {
+    "Q1_offsets": true,
+    "Q2_flux": true,
+    "Q3_faint": true,
+    "Q4_largest": true
+   }
+  }
+ ],
+ "pass": true
+}

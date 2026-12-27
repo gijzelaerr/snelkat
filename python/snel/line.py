@@ -624,6 +624,14 @@ def _configure_doppler_factors(p):
         action="append",
         help="FIELD_ID whose rows set the common grid (repeat; default every field)",
     )
+    p.add_argument(
+        "--align",
+        default="extreme",
+        choices=["extreme", "rms"],
+        help="the common grid's channels: extreme (CARACal's changrid auto) or "
+        "closest to the rows' samples (rms, issue #539; evenly spaced channels "
+        "only) (extreme)",
+    )
 
 
 def _configure_cube(p):
@@ -792,9 +800,7 @@ def _configure_image(p):
     p.add_argument(
         "--batch", type=int, default=16, help="channels per gemclean process (16)"
     )
-    p.add_argument(
-        "--mask", help="mask cube, one plane per channel (each channel then alone)"
-    )
+    p.add_argument("--mask", help="mask cube, one plane per channel")
     p.epilog = "gemclean's own options (-size, -scale, -weight, -niter, ...) follow --"
 
 
@@ -997,7 +1003,11 @@ def main(argv):
 
             try:
                 summary = line_regrid.write_doppler_factors(
-                    args.ms, args.out, frame=args.outframe, fields=args.field
+                    args.ms,
+                    args.out,
+                    frame=args.outframe,
+                    fields=args.field,
+                    align=args.align,
                 )
             except line_regrid.RegridError as exc:
                 raise LineError(str(exc)) from None

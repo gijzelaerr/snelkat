@@ -45,7 +45,7 @@ visibility phase is positive, as the gemclean simulator and snelkat's imaging.
 import hashlib
 import json
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import numpy as np
@@ -115,6 +115,11 @@ SEEDS = {
         "sky": 20261157,
         "rfi": 20261158,
         "noise": 20261159,
+    },
+    # Issue #97 (research/polcal-target-97.md section 4): its two held-out sets.
+    **{
+        name: {"jones": 20261166, "sky": 20261167, "rfi": 20261168, "noise": 20261169}
+        for name in ("poltargetharsh", "poltargetcalm")
     },
     # Task C2e (research/c2e-calibrate.md): its held-out set, new seeds.
     "holdout128": {
@@ -234,6 +239,10 @@ SEEDS = {
 # refant leaks (`extra["parang_frame"] == "casa"`, `extra["refant_leakage"]`).
 POL_EXTRA = {"parang_frame": "casa", "refant_leakage": True}
 
+# Issue #97: the gain phases' rms step in degrees from scan to scan, common to
+# X and Y and of X minus Y (`extra["phase_steps_deg"]`).
+PHASE_STEPS_DEG = {"poltargetharsh": (25.0, 7.0), "poltargetcalm": (2.5, 0.5)}
+
 
 @dataclass
 class Design:
@@ -335,6 +344,11 @@ def design(name):
             SEEDS["holdout128"],
             extra={"tau_range_ns": (1.0, 30.0)},
         )
+    if name in PHASE_STEPS_DEG:
+        # Issue #97: poldx with its own seeds and phase steps.
+        base = design("poldx")
+        extra = {**base.extra, "phase_steps_deg": PHASE_STEPS_DEG[name]}
+        return replace(base, name=name, seeds=SEEDS[name], extra=extra)
     if name in ("poldx", "polholdout"):
         # Task C6 (research/c6-polterms.md): small's antennas and schedule, 256
         # channels, P in CASA's frame (`parallactic_angle_casa`) and d_x of the
@@ -352,7 +366,7 @@ def design(name):
         return Design("w3", list(range(64)), 4096, W3_LENGTH, SEEDS["w3"])
     raise ValueError(
         f"unknown version {name!r}: full, small, delay50, holdout256, holdout128, "
-        "poldx, polholdout or w3"
+        "poldx, polholdout, poltargetharsh, poltargetcalm or w3"
     )
 
 
@@ -555,10 +569,15 @@ def jones(d, times, scans, fields, within):
     g_amp = rng.uniform(0.8, 1.25, (nant, 2))
     nscan = int(scans.max())
     scan_field = np.array([fields[scans == s][0] for s in range(1, nscan + 1)])
-    common = np.cumsum(rng.normal(0.0, 25.0, (nscan, nant)), axis=0)
-    hand = rng.uniform(-180, 180, (1, nant, 2)) + np.cumsum(
-        rng.normal(0.0, 5.0, (nscan, nant, 2)), axis=0
-    )
+    steps = d.extra.get("phase_steps_deg")
+    common = rng.normal(0.0, steps[0] if steps else 25.0, (nscan, nant))
+    common = np.cumsum(common, axis=0)
+    hand = rng.uniform(-180, 180, (1, nant, 2))
+    if steps:  # X and Y each take half the step of X minus Y
+        own = rng.normal(0.0, steps[1], (nscan, nant, 1)) * np.array([0.5, -0.5])
+    else:
+        own = rng.normal(0.0, 5.0, (nscan, nant, 2))
+    hand = hand + np.cumsum(own, axis=0)
     phase_scan = DEG * (common[..., None] + hand)  # (scan, ant, hand)
     phase_scan[:, r, 1] = phase_scan[:, r, 0]
     scan_time = np.array([times[scans == s].mean() for s in range(1, nscan + 1)])

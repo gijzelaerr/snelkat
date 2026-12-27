@@ -25,6 +25,7 @@ from snel import (
     core_config,
     core_ms,
     core_ms_write,
+    core_pipeline,
 )
 from test_a3_casa_phase_weights import np_divided
 from test_e2_average_time import cal_ms, np_average, prepared, unit  # noqa: F401
@@ -135,17 +136,45 @@ def test_divided_without_averaging_is_unchanged(exact):
     assert np.allclose(a[~af], d[~af], atol=1e-5)
 
 
-def test_the_key_defaults_off_and_leaves_the_stage_hash():
+def test_the_default_follows_average_time_and_leaves_the_stage_hash():
     raw = {"version": 1, "fields": {"fcal": ["CAL"]},
            "calibrate": {"primary": {"terms": [{"type": "G", "name": "G"}]}}}  # fmt: skip
     config, errors = core_config.resolve(raw)
-    assert not errors and config["calibrate"]["bandpass_model_divided"] is False
+    assert not errors and config["calibrate"]["bandpass_model_divided"] is None
     before = core_config.stage_hash(config, "calibrate")
     gone = dict(config, calibrate={k: v for k, v in config["calibrate"].items()
                                    if k != "bandpass_model_divided"})  # fmt: skip
     assert core_config.stage_hash(gone, "calibrate") == before
     on = dict(config, calibrate=dict(config["calibrate"], bandpass_model_divided=True))
     assert core_config.stage_hash(on, "calibrate") != before
+    # Issue #94: written out, the average as it runs is the same configuration.
+    off = dict(
+        config, calibrate=dict(config["calibrate"], bandpass_model_divided=False)
+    )
+    assert core_config.stage_hash(off, "calibrate") == before
+
+
+@pytest.mark.parametrize(
+    ("key", "average", "divided"),
+    [
+        (None, False, False),
+        (None, True, True),
+        (False, True, False),
+        (True, False, True),
+    ],
+)
+def test_the_stage_divides_by_default_only_with_average_time(
+    monkeypatch, key, average, divided
+):
+    """Issue #94, owner's decision of 2026-12-27 (research/k-b-defaults-94.md)."""
+    seen = {}
+    monkeypatch.setattr(core_pipeline.cal_chain, "run", lambda *a, **k: seen.update(k))
+    monkeypatch.setattr(core_pipeline, "chain_weight_column", lambda *a: None)
+    cal = {"bandpass_model_divided": key, "average_time": average}
+    ctx = {"config": {"calibrate": cal}, "info": {}, "ms": "x.ms"}
+    plan = type("Plan", (), {"rows": lambda self, what: 1})()
+    core_pipeline._chain_solve(ctx, [], None, None, None, None, None, plan)
+    assert seen["bandpass_model_divided"] is divided
 
 
 def test_the_chain_passes_it_to_b_only(monkeypatch, cal_ms):  # noqa: F811

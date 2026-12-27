@@ -65,7 +65,9 @@ def smodel_view(nrow, nchan, stokes=SMODEL_UNIT):
 
 def append(base, *tables):
     """CASA's `append=True`: a copy of `base` with every row of `tables`
-    after its own (the subtables and keywords of `base`)."""
+    after its own (the subtables and keywords of `base`). Tables with a
+    fitted polarisation (`Xfparang+QU`) keep each field's as well, in the
+    keyword `QU_FIELDS` (`caltable.fitted_qu`)."""
     out = copy.deepcopy(base)
     for t in tables:
         if t.vis_cal != base.vis_cal:
@@ -75,6 +77,15 @@ def append(base, *tables):
                 raise ValueError(f"{name} differs between the tables")
         for col, cells in out.main.items():
             cells.extend(copy.deepcopy(t.main[col]))
+    if tables and "QU" in base.keywords:
+        found = {}
+        for t in (base, *tables):
+            for field in sorted({int(f) for f in t.column("FIELD_ID")}):
+                found[field] = _caltable.fitted_qu(t, field)
+        out.keywords["QU_FIELDS"] = {
+            "FIELD_ID": np.array(list(found), np.int64),
+            "QU": np.array(list(found.values()), float).T,
+        }
     return out
 
 

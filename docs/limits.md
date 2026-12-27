@@ -22,6 +22,12 @@ limit, not solved (below).
 
 ## Known problems in 0.7.0
 
+**The strategies for a polarisation calibrator of unknown model do not run
+(issue #97).** A calibrate with a Df term of `poltype: Dflls` that pre-applies
+an `Xfparang+QU` table, as the calibration how-to showed, stops with
+`ValueError: tuple.index(x): x not in tuple`. No option avoids it. Fixed in
+0.8.0.
+
 **GeMClean can report `Threshold` at the mask level (issue #675).** This
 affects CLEAN with `-auto-mask` or `-abs-auto-mask` and no `-auto-threshold`,
 with a lower absolute `-threshold` (also called `-abs-threshold`) or with none
@@ -278,8 +284,11 @@ learned stage that you can turn on:
 - **Overwritten weights (issue #540).** snelkat keeps the MS's own weights as
   `snel_original` before it changes them. Weights that rang-core 0.6.0 or
   another tool overwrote are not rebuilt from SIGMA_SPECTRUM.
-- **Unknown-polarisation strategies (issue #97)** match CASA on a simulation;
-  the whole chain on real data is not run.
+- **Unknown-polarisation strategies (issue #97)** match CASA on a simulation,
+  as whole chains too ({gh}`research/polcal-chain-97.md`), with CARACal's X/Y
+  amplitude table for targets ({gh}`research/polcal-target-97.md`). They are not
+  run on real data. CARACal's call for that table loses amplitude when the gain
+  phases differ between scans; translated CARACal files take the phases out first.
 - **Pre-averaging**, off by default. `calibrate.average_time` and
   `selfcal.average_time` average in time before a solve, as CASA does, which
   differs from CubiCal's estimator. Gpol, KCROSS, Xf and Df with the
@@ -290,8 +299,8 @@ learned stage that you can turn on:
   ({gh}`research/e2-acceptance.md`). `calibrate.casa_phase_weights` (needs
   `average_freq`) gives the calmode `p` solves (Gpol) CASA's phase-only
   weighting instead of QuartiCal's ({gh}`research/e2b-misses.md` 9.26).
-- Options refused for now: `solnorm: true`, `calmode: a`, `gainfield` on
-  pre-applied tables, `complex` terms mixed with K, G, B, A, F; complex gains
+- Options refused for now: `solnorm: true` and `calmode: a` on other terms than
+  Gpol, `gainfield` on K, G, B and F terms, `complex` terms mixed with K, G, B, A, F; complex gains
   are never transferred to a target (`snel config check --all CONFIG`
   refuses those the configuration sets, for every stage).
 - **SDP solutions (`sdp-cal`, `sdp.cal` K, B, G).** Validated against katdal
@@ -307,8 +316,11 @@ learned stage that you can turn on:
   `converged_fraction` in the selfcal summary.
 - **Model absorption.** On simulated truth the loop does not meet its truth
   limits: the model absorbs part of the gain error, and masks do not lift it.
-  Accepted for 0.2.0 (issue #124; {gh}`research/c5-selfcal.md`,
-  {gh}`research/c5b-selfcal-masks.md`).
+  Accepted for 0.2.0 ({gh}`research/c5-selfcal.md`,
+  {gh}`research/c5b-selfcal-masks.md`). In the first round, at least 99.6 % of
+  the phase error above what the true model leaves comes from gain errors that
+  the first CLEAN puts into the model, on three simulations; a deeper CLEAN or leaving out short baselines
+  does not help (issue #124; {gh}`research/selfcal-absorption-124.md`).
   More rounds, longer first intervals and a phase-only first round do not
   meet the truth gate either ({gh}`research/selfcal-arms.md`).
 - Model writing, multiscale and self-calibration with Stokes Q, U or V are
@@ -365,7 +377,12 @@ input channels behave as regridding first, then averaging
 ({gh}`research/gridder-doppler-226.md`). Nearest regridding onto CARACal's
 `changrid: auto` grid shifts a line by half the track's Doppler drift (0.33
 km/s at 26 kHz channels in the simulation) unless the drift spans a whole
-channel (issue #539; `linear` interpolates).
+channel (issue #539). `line.doppler.changrid: auto-rms` places the channels
+closest to the rows' samples instead: in 12 simulated cases the shift stayed
+below 0.001 km/s ({gh}`research/grid-align-539.md`); not measured on real data.
+It needs evenly spaced channels and refuses others.
+`linear` has no such shift but correlates adjacent channels. Average channels
+after a nearest regrid, not before.
 
 Differences from CARACal's defaults: `line.qa` is on (CARACal's
 `predict_noise` is off), and the stage images the run's MS (one field,

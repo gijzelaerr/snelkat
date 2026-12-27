@@ -8,6 +8,7 @@ Windows, and the spawned child never runs the caller's script again."""
 
 import os
 import pickle
+import queue
 import shutil
 import subprocess
 import sys
@@ -193,6 +194,49 @@ def test_an_error_in_the_child_fails_the_run(src, tmp_path, monkeypatch):
     with pytest.raises(Exception, match="nonsense|calmode"):
         _chain(ms, tmp_path / "tables", terms, [])
     assert not core_ms._KNOWN_ROWS
+
+
+def test_the_flag_writes_of_a_failed_child_are_counted(src, tmp_path, monkeypatch):
+    """Issue #716: with F failing, Asec has written FLAG in the child; with
+    Gsec failing it has not, so only this process's own writes are left."""
+    monkeypatch.setenv("SNEL_CAL_CONCURRENT", "1")
+    counts = {}
+    for name, at in (("Gsec", 3), ("F", 5)):
+        ms = shutil.copytree(src, tmp_path / name / "x.ms")
+        terms = _terms()
+        assert terms[at]["name"] == name
+        terms[at] = dict(terms[at], calmode="nonsense")
+        before = wb.flag_writes()
+        with pytest.raises(Exception, match="nonsense|calmode"):
+            _chain(ms, tmp_path / name / "tables", terms, [])
+        counts[name] = wb.flag_writes() - before
+    assert counts["F"] > counts["Gsec"]
+
+
+def test_a_child_that_dies_counts_as_one_flag_write():
+    """Issue #716: it sent no count, and it may have written FLAG."""
+    block = object.__new__(cal_chain._Block)
+
+    class Gone:
+        exitcode = -9
+
+        def is_alive(self):
+            return False
+
+        def join(self):
+            pass
+
+    class Empty:
+        def get(self, timeout):
+            raise queue.Empty
+
+    block._proc, block._queue = Gone(), Empty()
+    block._thread = Gone()
+    block._drain()
+    before = wb.flag_writes()
+    with pytest.raises(RuntimeError, match="exit code -9"):
+        block.wait()
+    assert wb.flag_writes() == before + 1
 
 
 def test_skip_filled_b_is_the_same_serial_and_concurrent(src, tmp_path, monkeypatch):

@@ -128,6 +128,7 @@ python/snel/beam_holography.py,b-copyleft,GPL-3.0-or-later
 python/snel/beam_identifiability.py,a,MIT
 python/snel/beams.py,a,MIT
 python/snel/blocked.py,a,MIT
+python/snel/cal_amplitude.py,a,MIT
 python/snel/cal_apply.py,c-src,GPL-3.0-or-later
 python/snel/cal_bandpass.py,c-src,GPL-3.0-or-later
 python/snel/cal_chain.py,c-src,GPL-3.0-or-later

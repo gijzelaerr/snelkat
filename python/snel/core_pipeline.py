@@ -988,6 +988,17 @@ def _setjy_problems(config, info):
     return out
 
 
+def _reads_polcal_model(config):
+    """Whether a polcal term solves against `calibrate.polcal.model`: not one
+    with its own point model (`smodel`, `qu_from`; issue #710)."""
+    return any(
+        (term["type"] in ("Gpol", "KCROSS", "Xf") or term.get("poltype") == "Dflls")
+        and term.get("smodel") is None
+        and term.get("qu_from") is None
+        for term in config["calibrate"]["polcal"]["terms"]
+    )
+
+
 def _polcal_problems(config, info):
     """The polcal model's names and column, before anything is written
     (task C6w)."""
@@ -998,7 +1009,11 @@ def _polcal_problems(config, info):
     fields = polcal_fields(config, info)
     if not fields:
         return out
-    if pm["source"] == "column" and pm["column"] not in info["columns"]:
+    if (
+        pm["source"] == "column"
+        and pm["column"] not in info["columns"]
+        and _reads_polcal_model(config)
+    ):
         out.append(f"calibrate.polcal.model.column: {info['ms']} has no {pm['column']}")
     if pm["source"] == "pb2013":
         for field, name in polcal_models(config, info):
@@ -1930,6 +1945,118 @@ def _inputs_changed(entry, inputs, config_path):
         for key, item in inputs.items()
         if key in recorded and recorded[key].get("sha256") != item["sha256"]
     ]
+
+
+def _calibrator_fields(config, info):
+    """{calibrator role: FIELD ids}, None for a role that does not resolve
+    (issue #705)."""
+    out = {}
+    for role in CALIBRATOR_ROLES:
+        tokens = config["fields"][role]
+        if role == "bpcal" and not tokens:
+            tokens = config["fields"]["fcal"]
+        try:
+            out[role] = resolve_fields(tokens, config, info, f"fields.{role}")
+        except (Refused, KeyError, RecursionError):  # such as gcal: [gcal]
+            out[role] = None
+    return out
+
+
+def _edits_since(entry, config, config_path, stage, info, release):
+    """What was edited since the finished `stage` (its state `entry`) ran
+    (issue #705): `(edited, certain)`, two lists of names. `edited` may name
+    a setting that the stage does not read. `certain` is the part that
+    surely changes what calibrate solves from: its own section, the
+    calibrator fields and the contents of its input files, where this
+    `release` recorded the settings."""
+    made_by = (entry.get("code") or {}).get("snelkat")
+    recorded = "config" in entry
+    edited, certain = [], []
+    if not core_config.stage_hash_matches(
+        config,
+        stage,
+        entry.get("config_sha256"),
+        made_by or (None if recorded else core_config.UNRECORDED_VERSION),
+    ):
+        if not recorded:
+            return [f"a setting of {STAGE_SECTIONS_TEXT[stage]}"], []
+        old, new = dict(entry["config"]), core_config.stage_part(config, stage)
+        old_fields, new_fields = old.pop("fields"), new.pop("fields")
+        edited = core_config.edits(old, new) if old != new else []
+        certain = [name for name in edited if name.startswith("calibrate.")]
+        was, now = entry["calibrators"], _calibrator_fields(config, info)
+        for role in core_config.ROLES:
+            known = None not in (was.get(role), now.get(role))
+            if known and was[role] != now[role]:
+                edited.append(f"fields.{role}")
+                certain.append(f"fields.{role}")
+            elif old_fields.get(role) != new_fields.get(role) and (
+                # auto-quality takes one field of a name that several have
+                not known or config["calibrate"]["refant"] == "auto-quality"
+            ):
+                edited.append(f"fields.{role}")
+    for key, item in (entry.get("inputs") or {}).items():
+        # The file as it was found then: nothing is looked up or fetched, and
+        # one that is gone is no edit.
+        path = Path(item["path"])
+        if key == "calibrate.model.lsm" and config["calibrate"]["model"]["lsm"]:
+            path = _resolve_path(config["calibrate"]["model"]["lsm"], config_path)
+        now = _input_digest(path)
+        if None not in (now, item["sha256"]) and now != item["sha256"]:
+            edited.append(f"the contents of {key} ({path})")
+            if not now.startswith("size="):  # else a copy looks like an edit
+                certain.append(edited[-1])
+    if not recorded or made_by != release:
+        certain = []  # another release's defaults can differ
+    return edited, certain
+
+
+def _earlier_edits(config, config_path, state, stages, running, info, release):
+    """The edits made since the finished stages that `running` starts from and
+    that this run (`stages`) leaves out (issue #705): `(warnings, refusals)`.
+    Only apply is refused, and only on calibrate's `certain` edits
+    (`_edits_since`), as it would apply the solutions of another
+    configuration. This check itself never stops a run."""
+    outdated, refusals = [], []
+    for stage in core_config.STAGES:
+        entry = state["stages"].get(stage, {})
+        users = [s for s in running if _starts_from(s, stage)]
+        if stage in stages or not users or entry.get("status") != "done":
+            continue
+        try:
+            edited, certain = _edits_since(
+                entry, config, config_path, stage, info, release
+            )
+        except (AttributeError, KeyError, TypeError, ValueError):
+            # a state that another release wrote, or damaged by hand
+            edited, certain = [f"a setting of {STAGE_SECTIONS_TEXT[stage]}"], []
+        if stage == "calibrate" and "apply" in users and certain:
+            refusals.append(
+                f"apply: calibrate was made before an edit of {', '.join(certain)}, "
+                "so apply would use the old solutions. Run `snel calibrate ... "
+                "--force` first, which restores the flags saved before it, or undo "
+                "the edit"
+            )
+        elif edited:
+            outdated.append((stage, edited))
+    if not outdated:
+        return [], refusals
+    first = outdated[0][0]
+    users = [s for s in running if any(_starts_from(s, o) for o, _ in outdated)]
+    made = "; ".join(f"{s}, made before an edit of {', '.join(e)}" for s, e in outdated)
+    text = (
+        f"{', '.join(users)}: earlier stages may be out of date: {made}. If the edit "
+        f"matters there, run `snel {first} ... --force` and the stages after it"
+    )
+    return [text], refusals
+
+
+def _starts_from(stage, earlier):
+    """Whether `stage` starts from what the stage `earlier` left behind. Image
+    writes nothing that selfcal reads; line can subtract its model."""
+    if earlier == "image":
+        return stage == "line"
+    return core_config.STAGES.index(earlier) < core_config.STAGES.index(stage)
 
 
 def code_identity():
@@ -3324,7 +3451,7 @@ def chain_terms(config, info, config_path):
             history.append((name, kind))
             if kind == "F":
                 fields_of[name] = sorted(set(fields) | set(fields_of[spec["base"]]))
-    terms += polcal_terms(config, info, types, primary_model)
+    terms += polcal_terms(config, info, types, primary_model, fields_of)
     return terms
 
 
@@ -3375,7 +3502,35 @@ TABLE_KIND = {
 }
 
 
-def polcal_terms(config, info, types, primary_model):
+def _pooled_gains(where, spec, types, fields_of):
+    """Issue #714: refuse gains of several fields, none of them the solved
+    one, that a polcal term would pre-apply interpolated in time across the
+    fields. Phases that differ between the directions of the fields then go
+    wrong (a primary at 0 deg and a secondary at 20 deg gave the calibrator
+    between them 10 deg); a drift common to them is followed better. Which
+    holds is the user's to say: `gainfield` names a field, `nearest` or
+    `all`."""
+    maps = spec.get("gainfield") or [""] * len(spec["preapply"])
+    for name, text in zip(spec["preapply"], maps):
+        held = fields_of[name]
+        if (
+            str(text).strip()
+            or TABLE_KIND[types[name]] != "G"
+            or len(held) < 2
+            or set(spec["fields"]) <= set(held)
+        ):
+            continue
+        raise Refused(
+            f"{where} ({spec['name']}): {name} holds gains of fields {held} and none "
+            f"of field {sorted(set(spec['fields']) - set(held))}, which this term "
+            "solves. Say in gainfield whose gains to use (one entry per preapply "
+            "entry, empty for the others): a field, nearest, or all to interpolate in "
+            "time between the fields, which gives wrong phases where theirs differ "
+            "(issue #714)"
+        )
+
+
+def polcal_terms(config, info, types, primary_model, fields_of):
     """`snel.cal_chain.run`'s terms for `calibrate.polcal` (task C6w,
     research/c6w-polwire.md): Gpol, KCROSS, Xf and Df in the order given,
     with CASA's defaults where the configuration is silent (`minsnr` 3,
@@ -3471,14 +3626,52 @@ def polcal_terms(config, info, types, primary_model):
                     f"calibrate.polcal.terms[{i}] ({name}): qu_from {src!r} must "
                     "name an earlier Xf term with poltype Xfparang+QU"
                 )
+            fitted = resolve_fields(
+                earlier[src]["field"] or block["field"],
+                config,
+                info,
+                "calibrate.polcal",
+            )
+            if not set(fields) <= set(fitted):
+                raise Refused(
+                    f"calibrate.polcal.terms[{i}] ({name}): qu_from {src!r} fits Q and "
+                    f"U of fields {fitted}, not of field "
+                    f"{sorted(set(fields) - set(fitted))}, which this term solves"
+                )
             spec["model"] = "qu"
             spec["qu_from"] = src
+        if term.get("scan_from") is not None:  # issue #97
+            src = term["scan_from"]
+            gpol = {t["name"]: t for t in block["terms"][:i]}.get(src)
+            if (
+                gpol is None
+                or gpol["type"] != "Gpol"
+                or gpol.get("calmode") != "ap"
+                or gpol["combine"]
+            ):
+                raise Refused(
+                    f"calibrate.polcal.terms[{i}] ({name}): scan_from {src!r} must "
+                    "name an earlier Gpol term with calmode: ap and without combine, "
+                    "whose amplitudes in each scan are compared"
+                )
+            spec["scan_from"] = src
+        if term.get("smodel") is not None:  # issue #97
+            spec["model"] = "point"
+            spec["smodel"] = [float(v) for v in term["smodel"]]
+        if kind == "Gpol" and term.get("calmode") in ("ap", "a"):
+            spec["calmode"] = term["calmode"]  # only when given (p is the default)
+        if kind == "Gpol" and term.get("solnorm"):
+            spec["solnorm"] = True  # issue #97, with calmode a
         if kind == "KCROSS":
             spec["estimator"] = term["estimator"] or "casa"
         if term.get("skip_filled_b"):
             spec["skip_filled_b"] = True  # issue #92: only when on
+        if any(term["gainfield"]):
+            spec["gainfield"] = [str(g) for g in term["gainfield"]]
+        _pooled_gains(f"calibrate.polcal.terms[{i}]", spec, types, fields_of)
         out.append(spec)
         types[name] = kind
+        fields_of[name] = fields
     if block["extendflags"]:
         # Task E0: CARACal's flagdata mode=extend before the polcal solves, on
         # pol_calib (the Gpol, KCROSS, Xf fields), then leakage_calib (Df's).
@@ -3569,7 +3762,7 @@ def _chain_solve(
         average_freq=bool(cal.get("average_freq")),  # task E2, amended arm
         casa_phase_weights=bool(cal.get("casa_phase_weights")),  # task A3
         phase_least_squares=bool(cal.get("phase_least_squares")),  # issue #428
-        bandpass_model_divided=bool(cal.get("bandpass_model_divided")),  # e2a-3b-diag
+        bandpass_model_divided=core_config.bandpass_divided(cal),  # e2a-3b-diag
         k_zero_start=bool(cal.get("k_zero_start")),  # calchain-floor
         k_error=cal.get("k_error", "diagonal"),  # issue #101
         xf_calwt=bool(cal.get("xf_calwt", True)),  # xf-gap; default on (#458)
@@ -5672,7 +5865,9 @@ def execute(
     files (`stage_inputs`, issue #274) changed. A stage made
     by other code (`code_identity`) is a warning, and is marked stale (it
     runs again) when a release in `core_config.BEHAVIOUR_CHANGES` changed
-    it, unless `keep_stale_code` (issue #272).
+    it, unless `keep_stale_code` (issue #272). A stage that runs without an
+    earlier one whose settings were edited since is a warning; an apply on
+    tables that calibrate made with other settings is refused (issue #705).
 
     Issue #276: each stage records the MS's fingerprint (`ms_fingerprint`)
     when it finishes; before the first stage that runs, a fingerprint that
@@ -5786,6 +5981,17 @@ def execute(
                 changed += core_config.behaviour_changes_if(*versions, stage, config)
                 if changed:
                     _mark_stale(entry, stage, changed, log)
+        running = [
+            s
+            for s in stages
+            if s in force or state["stages"].get(s, {}).get("status") != "done"
+        ]
+        warnings, refusals = _earlier_edits(
+            config, config_path, state, stages, running, info, code["snelkat"]
+        )
+        for text in warnings:
+            log(f"snel: warning: {text}")
+        conflicts += refusals
         if not store and any(
             state["stages"].get(s, {}).get("status") != "done" or s in force
             for s in stages
@@ -5831,6 +6037,8 @@ def execute(
                 "status": "running",
                 "config_sha256": digest,
                 "sections": list(core_config.STAGE_SECTIONS[stage]),
+                "config": core_config.stage_part(config, stage),
+                "calibrators": _calibrator_fields(config, info),
                 "inputs": inputs[stage],
                 "code": code,
                 "started": _iso(),
@@ -5926,8 +6134,9 @@ def execute(
                     ) from exc
                 from . import solver_flags as _sf
 
-                if isinstance(exc, _sf.TripwireFired):
-                    # Issue #58: the re-solve lost solutions.
+                if isinstance(exc, (_sf.TripwireFired, cal_gain.FluxScaleMismatch)):
+                    # Issue #58: the re-solve lost solutions. Issue #97: data
+                    # and model on different flux scales.
                     raise StageFailed(f"{stage}: {exc}") from exc
                 raise
             if profiling:

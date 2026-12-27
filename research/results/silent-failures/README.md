@@ -72,6 +72,10 @@ unit point at 1.2 GHz. Högbom uses seed 5, multiscale seed 11.
 
 ## (a) Gates accept missing evidence or return the wrong status
 
+**Fixed in #648** (2026-12-27): `check.py`, `check_all.py` and the five
+`core_compare.py` gates below. Their tests now run without an xfail mark, each
+with a complete input that still passes. No archived comparison was rerun.
+
 | Location and cause | Test and observation | Possible duplicate | Fix direction |
 |---|---|---|---|
 | `python/snel/check.py:701–715,739–743,792–802` starts with zero failures even when filtering removes every step. | `test_check_must_run_a_step` selected `--rust --only pytest`. No runner call, `steps=[]`, `pass=true`, exit 0. | ? | Reject an empty selection before computing the overall verdict. |

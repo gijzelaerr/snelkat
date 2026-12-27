@@ -58,7 +58,6 @@ from __future__ import annotations
 
 import argparse
 import ast
-import contextlib
 import json
 import os
 import re
@@ -749,9 +748,15 @@ def inner(a: argparse.Namespace) -> int:
     return 0 if status == 0 else 1
 
 
+# How long `_tee` waits for its writer once the command has ended. The pipe is
+# broken by then, so a longer wait means another process holds it open.
+FEED_JOIN_SECONDS = 60
+
+
 def _tee(command: list[str], root: Path, env: dict, out, feed=None) -> tuple[int, str]:
     """Run `command`, echo and log its output; `feed(stdin)`, when given,
-    writes the command's stdin from a thread."""
+    writes the command's stdin from a thread. A command that succeeds on input
+    `feed` could not complete returns 1: it only saw part of that input."""
     out.write("$ " + " ".join(command) + "\n")
     out.flush()
     proc = subprocess.Popen(
@@ -762,18 +767,22 @@ def _tee(command: list[str], root: Path, env: dict, out, feed=None) -> tuple[int
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
     )
+    errors: list[Exception] = []
+    writer = None
     if feed:
 
         def write() -> None:
             try:
                 feed(proc.stdin)
-            except OSError:
-                pass  # the command ended early; its status says why
-            finally:
-                with contextlib.suppress(OSError):
-                    proc.stdin.close()
+            except Exception as exc:  # noqa: BLE001 - reported below
+                errors.append(exc)
+            try:
+                proc.stdin.close()  # flushes what is still buffered
+            except OSError as exc:
+                errors.append(exc)
 
-        threading.Thread(target=write, daemon=True).start()
+        writer = threading.Thread(target=write, daemon=True)
+        writer.start()
     seen = []
     # A console in a legacy code page (cp1252) cannot print every character a
     # build writes (maturin prints emoji); never let the echo end the check.
@@ -787,7 +796,21 @@ def _tee(command: list[str], root: Path, env: dict, out, feed=None) -> tuple[int
         out.write(line)
         out.flush()
         seen.append(line)
-    return proc.wait(), "".join(seen)
+    status = proc.wait()
+    if writer is not None:
+        writer.join(FEED_JOIN_SECONDS)
+        if writer.is_alive():
+            errors.append(TimeoutError("still writing after the command ended"))
+        # A command that failed says why itself, and usually broke the pipe.
+        if status == 0 and errors:
+            line = f"FAIL: the command's input is incomplete: {errors[0]!r}\n"
+            sys.stdout.write(line)
+            sys.stdout.flush()
+            out.write(line)
+            out.flush()
+            seen.append(line)
+            status = 1
+    return status, "".join(seen)
 
 
 def _held(value: str) -> tuple[int, float] | None:

@@ -29,11 +29,6 @@ def _load():
 ca = _load()
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="a successful reader hides a source stream error",
-)
 def test_mirror_input_error_fails_check(tmp_path):
     import tarfile
 
@@ -53,6 +48,29 @@ def test_mirror_input_error_fails_check(tmp_path):
         child, tmp_path, dict(os.environ), io.StringIO(), feed=feed
     )
     assert status != 0, output
+    assert "second source file unreadable" in output
+
+
+@pytest.mark.parametrize(
+    "code, sent, expected",
+    [
+        ("sys.exit(len(sys.stdin.buffer.read()) != 9)", 9, 0),
+        # Ends well without reading what it was sent.
+        ("pass", 1 << 24, 1),
+        # A command that fails keeps its own status.
+        ("sys.exit(7)", 1 << 24, 7),
+    ],
+)
+def test_tee_reports_incomplete_input(tmp_path, code, sent, expected):
+    status, output = ca._tee(
+        [sys.executable, "-c", f"import sys; {code}"],
+        tmp_path,
+        dict(os.environ),
+        io.StringIO(),
+        feed=lambda stream: stream.write(b"x" * sent),
+    )
+    assert status == expected, output
+    assert ("input is incomplete" in output) == (expected == 1)
 
 
 @pytest.mark.parametrize(

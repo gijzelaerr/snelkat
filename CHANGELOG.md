@@ -12,6 +12,11 @@ the release notes are the section of this file for that version.
 
 ### Behaviour changes (changes results)
 
+- **Bandpass solves with `calibrate.average_time` now divide the data by the model before averaging** (#94), as CASA does:
+  `calibrate.bandpass_model_divided` is on by default where `average_time` is. The bandpass no longer picks up the drift of
+  K and G inside its interval. In simulation its error fell to as little as 0.37 of the old default's and was never higher
+  (`research/k-b-defaults-94.md`; not measured on real data). `bandpass_model_divided: false` restores the old average. Runs
+  without `average_time`, which is off by default, do not change.
 - **GeMClean now uses fast Högbom sub-minor loops by default** when
   `-mgain` or `-minor-to-threshold` sets the stopping rule (#541). Each
   minor loop fixes its candidate pixels at the start, so even unmasked images
@@ -63,6 +68,46 @@ the release notes are the section of this file for that version.
   `-predict` and for the model update after imaging (#682). After an interruption, snelkat refuses to read the marked
   column until the same command finishes. With the original inputs, the rerun writes a model column byte-identical
   to that of an uninterrupted run.
+- `snel qa` reported fluxes too low, most of all for faint sources (#394, in 0.7.0). Its own source finder summed only the
+  pixels above 3 sigma, which for a source at 5 sigma is 40 % of the flux. **This changes results:** each flux is now
+  corrected for the part of a Gaussian below that edge. On twelve simulated images the median flux ratio is within 0.003 of
+  PyBDSF 1.14.1's, and within 0.04 for sources below 10 sigma. Before, on three others, those read 0.3 to 0.5 too low.
+  The median is what improves: a single faint source can still be far off, as in PyBDSF. A source gets no flux (`null`,
+  counted in `sources.flux_not_measured`) when the image's edge or a masked pixel beside it cuts its island, when the beam is under 2 pixels
+  wide, or when it peaks too close to the island threshold; the last is rare with a beam of 4 pixels or more.
+  Positions, and results from a PyBDSF list (`--sources`), are unchanged. Not yet compared on real images (`research/qa-oracle-394.md`).
+- `snel qa` reads a VizieR export that holds several tables, such as a query for all of RACS-low. It used to stop on the
+  second table's header. It takes the sources, each table in its own units, and leaves out their Gaussian components (#394).
+- **CARACal's polcal strategies 2 and 3 run as whole chains** (#97), for a polarisation calibrator that also gives the
+  leakages. The documented recipe stopped with `tuple.index(x): x not in tuple` in 0.7.0. New options, all off unless
+  set: `calmode: ap` on Gpol, and `smodel` on Gpol, KCROSS and Xf with `poltype: Xfparang+QU`. `Dflls`,
+  `Xfparang+QU` and a `Df` with `qu_from` now refuse data that are more than 5 % off the model's flux in a solution
+  interval, or whose flux cannot be checked. Such data gave wrong leakages without an error. A configuration that already
+  used these terms can be refused too.
+  Compared with CASA 6.7.6 on simulations only (`research/polcal-chain-97.md`).
+- `snel config from-caracal` translates CARACal's polcal strategies 2 and 3, which take the leakages from the polarised
+  calibrator; it wrote strategy 1 instead, with a note. A polcal worker without a polarised calibrator is now refused
+  (#97).
+- **X/Y amplitudes for the target** (#97): Gpol takes `calmode: a` with `solnorm: true`, CARACal's `Gxyamp`, and KCROSS
+  takes `scan_from`, which picks the scan as CARACal does. Where gain phases differ between scans CARACal's call loses
+  amplitude; snelkat records and warns about that, and translated files take the phases out first, in a term
+  `Gxyphase` that CARACal does not have. Compared with CASA 6.7.6 on simulations only (`research/polcal-target-97.md`).
+- **Gains of several fields are no longer pooled for a polarisation calibrator without a word** (#714). A polcal term that
+  pre-applied gains of, say, two primary calibrators, or the primary and the secondary, and none of its own field,
+  interpolated between them in time: with phases of 0 and 20 degrees it took 10. **Such a configuration is now refused.**
+  You can meet that on upgrading, when calibrate runs again: a hand-written or earlier translated file with two primary
+  fields and a separate polarisation calibrator needs a `gainfield` on its polcal terms, a field, `nearest`, or `all` for
+  what 0.7.0 did. `snel config from-caracal` writes `all` for several primary fields, with a note, so the results of a
+  newly translated file do not change.
+- `qu_from` used the first field's Q and U for every field when an `Xfparang+QU` term was solved on several calibrators.
+  Each field now has its own, and a field without a fit is refused (#97). A chain whose terms all have `smodel` or `qu_from`
+  no longer needs a model column (#710).
+- Checks no longer pass on missing evidence (#648). `snel check` fails when its options select no step.
+  `tools/check_all.py` fails when it could not send the whole checkout to the Linux leg. `snel research compare` fails
+  on: `backends` with a missing directory or nothing to compare; `weights` with any of the protocol's 21 WSClean runs
+  missing; `injections` with a case that lacks one of its four checks; `flags` with different array shapes, no oracle
+  stages or stages that only one side has. `weights` now also exits with 1 when a criterion fails; it printed the
+  failure and exited 0 before. No calibration, flagging or imaging result changes.
 - GeMClean warns when a major cycle loses more than 10 % of the misfit decrease its minor loop predicted, or more than
   6 % in a run with fast Högbom sub-minor loops and an automatic mask, also in its cycles before the mask is in use
   (#678). With w-gridding the minor loop uses the phase-centre PSF for every source, so a deep cycle on strong
@@ -77,6 +122,13 @@ the release notes are the section of this file for that version.
   automatic mask they have their own limit. On 100 simulated masked snapshots it flagged 24 of 25 bad images and gave
   11 false alarms; 10 % flagged 21 and gave 4. Silence does not mean the fluxes are right. Images, models and exit
   status are unchanged, and the warning does not cure the error.
+- **`snel apply` on its own no longer applies the tables of an older calibrate configuration without a word** (#705). It is
+  refused when the `calibrate` section, the calibrator fields or the contents of an input file of calibrate changed since
+  calibrate ran, until calibrate runs again. The same holds for `snel run` with apply but not calibrate in `run.stages`.
+  Any other edit since an earlier stage ran is one warning that names the settings and the stage to run again, also for
+  image, selfcal and line. It can name a setting that makes no difference there. A stage finished by an earlier version
+  has no record of its settings and gives the warning only. `state.json` now keeps the settings of each stage (`config`)
+  and its calibrator fields (`calibrators`).
 - `gemclean -repeat-lost-cycles` reduces that error (#678). On simulated snapshots the brightest source came back to
   within 2.2 % of the truth in all 24 masked images that the warning found. Without a mask 26 of 31 did, and five
   stayed up to 5.9 % low; a fainter source can stay further off. A major cycle that loses more than that limit is
@@ -150,6 +202,22 @@ the release notes are the section of this file for that version.
 
 ### Options (unmeasured at full size)
 
+- Self-calibration Sd terms take `solver_step: least_squares` (issue #534), as Sp terms already do; off by default. The
+  default step shrinks with the noise per visibility, so on noisy data the Sd solve stops unconverged at 50 iterations. In
+  simulations started from `start: phase` the new step converges in 25 to 42 iterations, with a phase error 0.56 to 0.87
+  times the default's. Use it with `start: phase`: from the zero start, large starting phases still end on a wrong delay
+  (#535). Not measured on real data.
+- GeMClean's `-fits-mask` takes a cube with one plane per output channel, with `-channels-out` and separate channels
+  (#210). Channel k is cleaned inside plane k, byte-identical to the one-channel run with that plane. `snel line image
+  --mask` now images masked channels in batches of `--batch`, as unmasked ones, instead of one process per channel; the
+  images are the same. On two simulated line cubes model fluxes in the mask agree with WSClean 3.7's within 1.4 % (Högbom)
+  and 2e-7 (multiscale), the same as for single masked channels (`research/mask-cube-210.md`). The channel files' `CDELT3`
+  is now the channel width, as without a mask; it was 0. With `-mf-weighting` masked channels still run one by one. A cube
+  whose planes are not along ascending frequency (Stokes, velocity) is refused.
+- `line.doppler.changrid: auto-rms` (and `snel line doppler-factors --align rms`) places the common regrid grid closest
+  to the rows' samples (#539). CARACal's grid, still the default `auto`, moves a nearest-regridded line by half the
+  track's Doppler drift, up to 0.32 km/s in 12 simulated cases; with `auto-rms` it was at most 0.0005 km/s
+  (`research/grid-align-539.md`). Not measured on real data. It needs evenly spaced channels and refuses others.
 - `snel line imcontsub` warns when the continuum fitted under a mask is noisier than a single channel (issue #670). There the
   spline extrapolates, and the line flux can be far off. No pixel changes. `--blank-noise N` (`line.imcontsub.blank_noise`),
   off by default, makes such spectra NaN above `N` times the channel noise. Tested on synthetic spectra only.
