@@ -69,6 +69,18 @@ VizieR query at its field centre. Limits: [qa-oracle-394.md](qa-oracle-394.md)
 section 3; for real images Q2 is read as 0.02 from the JSON, where the script
 prints its verdict for 0.01.
 
+## Amendment 1 (2026-12-27, before parts B and C ran; coordinator's call)
+
+- **B:** run without `--own`. P2 has no limit and only reports; P1 decides #395. P2 is dropped.
+  katdal comes from its own environment beside this build (`katdal==0.24`,
+  `katsdptelstate[rdb]==1.0.0`), not from the build's own one.
+- **C:** the ESO 137-006 image only: `selfcal/ESO137-001/final/image-MFS-image.fits` of the
+  22 December weekly run (defaults arm), with `$S/dd4-eso137/catalogue/racs-low.tsv`. E2-N is
+  dropped, because its catalogue would need a new query. PyBDSF 1.14.1 from an existing environment.
+- **A:** run on the `cal-native.ms` and `e2n-native.ms` that `extract.py` wrote on 2026-12-05
+  (`20261205-cal-avg-flag`), not extracted again; started 11:31 UTC, before this amendment.
+- All parts run on the merged candidate `b8be5cdd`, which holds this branch.
+
 ## D. #540: weights against SIGMA_SPECTRUM
 
     python $S/weights-sigma-540/measure540.py find ROOT [ROOT ...]

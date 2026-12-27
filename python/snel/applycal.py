@@ -1017,6 +1017,7 @@ def applycal(
     executor=None,
     tap=None,
     pass_rows=None,
+    order=None,
 ):
     """Apply CASA calibration tables (paths or `CalTable`s) to `ms` as CASA
     `applycal` (module docstring). `session` lets a caller pass an open
@@ -1032,8 +1033,8 @@ def applycal(
     keeps the tables' flags (snelkat before task df-flag-rule). `executor` (a
     `snel.core_tasks.Executor`; default inline): with tables given as paths,
     the row chunks are `apply-casa` tasks run by it and written here in
-    plan order (research/chunk-task-api-1b.md 1.1). `tap` and `pass_rows`
-    as `applycal_groups`'s. Returns a summary."""
+    plan order (research/chunk-task-api-1b.md 1.1). `tap`, `pass_rows` and
+    `order` as `applycal_groups`'s. Returns a summary."""
     group = {
         "gaintable": gaintable,
         "interp": interp,
@@ -1059,6 +1060,7 @@ def applycal(
         executor=executor,
         tap=tap,
         pass_rows=pass_rows,
+        order=order,
     )[0]
 
 
@@ -1076,6 +1078,23 @@ def disjoint(ms, fields):
             return False
         seen |= ids
     return True
+
+
+def _ordered(order, chunks):
+    """`order(chunks)`, refused unless it covers the rows of `chunks` once."""
+    out = [(int(start), int(n)) for start, n in order(list(chunks))]
+    at = 0
+    for start, n in sorted(out):
+        if n <= 0 or start != at:
+            raise ApplyError(
+                f"apply: the order of the chunks has ({start}, {n}) where row {at} "
+                "should start; it must cover every row once"
+            )
+        at += n
+    nrows = sum(n for _, n in chunks)
+    if at != nrows:
+        raise ApplyError(f"apply: the order of the chunks covers {at} of {nrows} rows")
+    return out
 
 
 def applycal_groups(
@@ -1096,6 +1115,7 @@ def applycal_groups(
     executor=None,
     tap=None,
     pass_rows=None,
+    order=None,
 ):
     """`applycal` of several target groups in one pass over the MS (issue
     #441): `groups` is a list of dicts with `gaintable` and, optionally,
@@ -1110,7 +1130,14 @@ def applycal_groups(
     to be written (`flag` None for a chunk of a fresh column without a
     selected row); it must not change them and writes nothing. `pass_rows`
     (issue #521): the rows of each chunk of the pass when not `chunk_rows`,
-    which stays the session's (its flag backup is saved in those)."""
+    which stays the session's (its flag backup is saved in those). `order`
+    (issue #524): `order(chunks)` gives the pass's `(start, n)` chunks in the
+    order to read, correct and write them; it may split a chunk, and one that
+    does not cover the same rows once is refused before anything is written.
+    Every output cell depends on its own row only. An existing `column`
+    without cells is written in row order whatever `order` says: its storage
+    manager (StandardStMan, for one) places each cell when it is first
+    written, so another order would give the same cells in other bytes."""
     from pathlib import Path
 
     from . import cal_pol
@@ -1235,6 +1262,8 @@ def applycal_groups(
         w.begin()
     summaries = [p[-1] for p in prepared]
     try:
+        chunks = list(w.chunks(pass_rows or chunk_rows))
+        ordered = chunks if order is None else _ordered(order, chunks)
         # Before the first write: these reads can fail (a FEED, a phase centre).
         angle_tables = {}
         if parang:
@@ -1281,7 +1310,8 @@ def applycal_groups(
             )
             for _, tables, interp, maps, fields, weighted, _ in prepared
         ]
-        chunks = list(w.chunks(pass_rows or chunk_rows))
+        if added or not fresh:  # else cells are placed as they are written
+            chunks = ordered
         executor = executor or core_tasks.INLINE
         paths = (
             [[str(t) for t in p[0]] for p in prepared]
