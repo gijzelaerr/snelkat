@@ -274,7 +274,7 @@ def test_the_advice_adds_a_mask_where_there_is_none(tmp_path, masked):
     assert done.returncode == 0, done.stderr
     (said,) = [x for x in done.stderr.splitlines() if x.startswith("warning: gemclean")]
     assert "A smaller -mgain makes the cycles shallower" in said
-    assert ("also use a mask, such as -auto-mask 5" in said) is not masked
+    assert ("a mask, such as -auto-mask 5 together with -mgain:" in said) is not masked
     assert said.endswith(" (#678)")
 
 
