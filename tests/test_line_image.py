@@ -78,6 +78,60 @@ def test_a_mask_cube_gives_each_channel_its_plane(tmp_path):
         )
 
 
+def test_masked_channels_do_not_depend_on_the_batch_with_mf_weighting(tmp_path):
+    """`-mf-weighting` makes one weight grid of a run's channels (issue #210,
+    review of PR 706): masked channels then run one by one, as before."""
+    ms = g8.tiny_ms(tmp_path / "x.ms")
+    mask = np.zeros((3, 64, 64), np.float32)
+    mask[:, 28:36, 28:36] = 1
+    line_image._write_planes(fits.Header(), mask, tmp_path / "m.fits")
+    # Teeth: in one gemclean run the option does change a channel's image.
+    dirty = []
+    for name, extra in (("own", []), ("shared", ["-mf-weighting"])):
+        done = subprocess.run(
+            [sys.executable, "-m", "snel.gemclean", "-name", str(tmp_path / name),
+             "-channel-range", "2", "5", "-channels-out", "3", *OPTS, *extra, str(ms)],
+            capture_output=True, text=True, check=False,
+        )  # fmt: skip
+        assert done.returncode == 0, done.stderr[-2000:]
+        dirty.append(fits.getdata(tmp_path / f"{name}-0000-dirty.fits"))
+    assert dirty[0].tobytes() != dirty[1].tobytes()
+    for extra, batches in (
+        (["-mf-weighting"], 3),
+        (["-mf-weighting", "-no-mf-weighting"], 1),
+    ):
+        out = line_image.run(ms, tmp_path / "c", [*OPTS, *extra], channels=(2, 5),
+                             batch=8, mask=tmp_path / "m.fits")  # fmt: skip
+        assert out["batches"] == batches
+        for k, c in enumerate(range(2, 5)):
+            plane = tmp_path / f"p{k}.fits"
+            line_image._write_planes(fits.Header(), mask[k : k + 1], plane)
+            one_channel(ms, tmp_path / f"s{c}", c, ["-fits-mask", plane, *extra])
+            for kind in line_image.KINDS:
+                got = fits.getdata(tmp_path / f"c-{k:04d}-{kind}.fits")
+                want = fits.getdata(tmp_path / f"s{c}-{kind}.fits")
+                assert got.tobytes() == want.tobytes(), (extra, c, kind)
+
+
+def test_a_stokes_cube_is_no_channel_mask(tmp_path):
+    """Four Stokes planes for four channels: refused, by both commands."""
+    ms = g8.tiny_ms(tmp_path / "x.ms")
+    h = fits.Header()
+    h["CTYPE3"] = "STOKES"
+    mask = tmp_path / "iquv.fits"
+    fits.PrimaryHDU(np.ones((4, 64, 64), np.float32), h).writeto(mask)
+    with pytest.raises(line_image.LineImageError, match="STOKES"):
+        line_image.run(ms, tmp_path / "c", OPTS, channels=(0, 4), mask=mask)
+    done = subprocess.run(
+        [sys.executable, "-m", "snel.gemclean", "-name", str(tmp_path / "d"), *OPTS,
+         "-channel-range", "0", "4", "-channels-out", "4", "-fits-mask", str(mask),
+         str(ms)],
+        capture_output=True, text=True, check=False,
+    )  # fmt: skip
+    assert done.returncode != 0
+    assert "STOKES" in done.stderr and "ascending frequency" in done.stderr
+
+
 @pytest.mark.parametrize("empty", [0, 1])
 @pytest.mark.parametrize("extra", [["-multiscale"], ["-auto-mask", "4"]])
 def test_gemclean_takes_a_mask_plane_per_output_channel(tmp_path, extra, empty):

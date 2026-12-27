@@ -743,6 +743,18 @@ pub fn read_fits_mask(
                 path.display()
             ));
         }
+        // Plane k goes to output channel k, and those ascend in frequency. An
+        // axis that says it is another one (Stokes, a velocity) or runs the
+        // other way would put the planes on the wrong channels.
+        let name = get(&format!("CTYPE{k}")).unwrap_or_default();
+        if !(name.is_empty() || is_freq(k)) || num(&format!("CDELT{k}"), 1.0)? < 0.0 {
+            return Err(format!(
+                "{}: axis {k} of the mask ({}, {len} planes) is not in ascending frequency: \
+                 give one plane per output channel along a FREQ axis",
+                path.display(),
+                if name.is_empty() { "unnamed" } else { &name }
+            ));
+        }
         planes = channels_out;
     }
     let bitpix = num("BITPIX", 0.0)? as i64;
@@ -1032,6 +1044,25 @@ mod tests {
             set(&mut bytes, &format!("NAXIS{other}"), "3");
             std::fs::write(&cube, &bytes).unwrap();
             assert!(read_fits_mask(&cube, n, 3).unwrap_err().contains("Stokes"));
+        }
+        // As many planes as output channels, but not along ascending frequency.
+        for (name, step, ok) in [
+            ("'FREQ    '", "1000.0", true),
+            ("'        '", "1000.0", true),
+            ("'STOKES  '", "1.0", false),
+            ("'VRAD    '", "1000.0", false),
+            ("'FREQ    '", "-1000.0", false),
+        ] {
+            let mut bytes = three.clone();
+            set(&mut bytes, "NAXIS", "3");
+            set(&mut bytes, "NAXIS3", "3");
+            set(&mut bytes, "CTYPE3", name);
+            set(&mut bytes, "CDELT3", step);
+            std::fs::write(&cube, &bytes).unwrap();
+            match read_fits_mask(&cube, n, 3) {
+                Ok(planes) => assert!(ok && planes.len() == 3, "{name} {step}"),
+                Err(e) => assert!(!ok && e.contains("ascending frequency"), "{e}"),
+            }
         }
         // A non-ASCII byte at a card's value indicator.
         let mut bytes = std::fs::read(&path).unwrap();

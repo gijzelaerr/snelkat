@@ -256,6 +256,24 @@ def _rms_phase(factors, f_mid, k_mean, step, samples=2000):
     return float(phases[int(np.argmin(cost))])
 
 
+def check_even_channels(freq, width):
+    """Refuse channels that are not evenly spaced at their widest width: the
+    `rms` and `mean` grids lie on the input channels times one factor, so
+    with uneven channels they are off the samples by another fraction of a
+    channel at every frequency (issue #539). One hundredth of a channel is
+    allowed."""
+    step = float(np.abs(width).max())
+    sign = 1.0 if freq[-1] >= freq[0] else -1.0
+    off = np.abs(freq - freq[0] - sign * step * np.arange(len(freq))) / step
+    if off.max() > 0.01:
+        raise RegridError(
+            "the channels are not evenly spaced (channel "
+            f"{int(np.argmax(off > 0.01))} is off by more than 1 % of a channel): "
+            "auto-rms (--align rms) has no phase that fits them all; use auto "
+            "(--align extreme) or an explicit grid"
+        )
+
+
 def common_grid(
     ms, frame, fields=None, align="extreme", *, _factors=None, _field_col=None
 ):
@@ -270,7 +288,7 @@ def common_grid(
     centre: at the input channels times the rows' mean factor (step: the
     widest input width times that factor), shifted by the fraction of a
     channel that makes the mean squared offset at mid-band least, inside the
-    `extreme` grid's span. A nearest regrid onto `extreme` moves every line
+    `extreme` grid's span. It needs evenly spaced channels. A nearest regrid onto `extreme` moves every line
     by the mean of offsets in [-drift, 0]. `align="mean"` is without the
     shift; it failed that note's rule and only its script uses it."""
     if align not in ("extreme", "mean", "rms"):
@@ -278,6 +296,8 @@ def common_grid(
     _, freq, width, ref = _spw(ms)
     if ref != FRAME_CODES["TOPO"]:
         raise RegridError(f"{ms}: changrid auto needs TOPO input (frame code {ref})")
+    if align != "extreme":
+        check_even_channels(freq, width)
     if _factors is None:
         factors, field_col = _row_factors_and_fields(ms, frame)
     else:

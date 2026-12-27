@@ -133,3 +133,29 @@ Joined channels, single-channel images and Hogbom are not affected. The
 change is to use each channel's own beam there too. It alters results of such
 runs, so it waits for the owner. (In this one case the present scales happen
 to land nearer the true 1 Jy; that is one source, not evidence for them.)
+
+## 7. Review of PR 706 (2026-12-27)
+
+**Against the version before** (main 1887024e; `against_main.py`,
+`against-main.json`, a small MS). Every FITS file is byte-identical for 14
+gemclean runs: one channel, one broadcast plane, separate and joined
+channels, Hogbom, `-multiscale`, `-auto-mask`, `-mf-weighting`. So is `line
+image` without a mask. With a mask cube its pixels are identical and one
+card differs: a channel file's `CDELT3` was 0, because a gemclean run on one
+channel has no channel spacing to write, and is now the channel width. That
+is the right value and the one `line image` writes without a mask, so it
+stays. The assembled cube holds the same number, printed in another form.
+
+**`-mf-weighting` made the images depend on the batch** (found by the
+review). Cause: the option builds one weight grid from all channels of a
+gemclean run. Before, masked channels always ran alone, so it had no effect
+there. They run alone again when it is given. Without a mask the option's
+result depends on `--batch`, as it did before this change.
+
+**Planes along another axis.** Plane k goes to output channel k, in ascending
+frequency. A cube of Stokes planes with as many planes as channels was
+accepted at first. A mask axis that is named otherwise than FREQ, or whose
+frequency descends, is now refused; an unnamed one is taken by its order.
+
+**With `-repeat-lost-cycles`** each channel repeats its own cycles inside its
+own plane, equal to the run on that channel alone (test).

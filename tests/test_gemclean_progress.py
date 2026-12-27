@@ -426,6 +426,44 @@ def test_a_lost_cycle_is_repeated_shallower(tmp_path, options):
         assert run["q_final_over_q0"] < bad["q_final_over_q0"]
 
 
+def test_lost_cycles_repeat_inside_each_channels_own_mask(tmp_path):
+    """`-repeat-lost-cycles` with a mask plane per output channel (#678, #210):
+    each channel repeats its own cycles inside its own plane, as when it is
+    imaged alone."""
+    ms = g8.tiny_ms(tmp_path / "tiny.ms")
+    _offset_sky(ms, 20)
+    boxes = [(102, 19), (15, 102), (115, 77)]
+    mask = np.zeros((2, 128, 128), np.float32)
+    for k, sources in enumerate((boxes, boxes[:2])):
+        for y, x in sources:
+            mask[k, y - 4 : y + 5, x - 4 : x + 5] = 1
+
+    def run(name, planes, *options):
+        path = tmp_path / f"{name}-mask.fits"
+        line_image._write_planes(fits.Header(), planes, path)
+        argv = [g8.script(), "-name", tmp_path / name, *WIDE, "-scale", "20asec"]
+        argv += ["-mgain", 0.95, "-nmiter", 100, "-repeat-lost-cycles"]
+        done = g8.run([*argv, "-fits-mask", path, *options, ms])
+        assert done.returncode == 0, done.stderr
+        text = (tmp_path / f"{name}-report.json").read_text(encoding="utf-8")
+        return json.loads(text)
+
+    both = run("both", mask, "-channels-out", 2)["channels"]
+    for k in range(2):
+        alone = run(f"c{k}", mask[k : k + 1], "-channel-range", 4 * k, 4 * k + 4)
+        got, want = both[k]["run"], alone["run"]
+        assert got["rejected"]["cycles"]
+        for key in ("major_cycles", "components", "stop", "q_final_over_q0"):
+            assert got[key] == want[key], key
+        assert got["rejected"]["major_cycles"] == want["rejected"]["major_cycles"]
+        for kind in ("model", "residual", "image"):
+            a = fits.getdata(tmp_path / f"both-{k:04d}-{kind}.fits")
+            b = fits.getdata(tmp_path / f"c{k}-{kind}.fits")
+            assert a.tobytes() == b.tobytes(), (k, kind)
+        model = np.squeeze(fits.getdata(tmp_path / f"both-{k:04d}-model.fits"))
+        assert np.any(model) and not np.any(model[mask[k] == 0])
+
+
 def test_joined_channels_use_the_masked_limit_before_the_mask(tmp_path):
     """A loss of 9 % in a cycle that still makes the mask: over the 6 % of the
     masked fast loops, under the 10 % of the others (#678)."""

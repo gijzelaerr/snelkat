@@ -629,7 +629,8 @@ def _configure_doppler_factors(p):
         default="extreme",
         choices=["extreme", "rms"],
         help="the common grid's channels: extreme (CARACal's changrid auto) or "
-        "closest to the rows' samples (rms, issue #539) (extreme)",
+        "closest to the rows' samples (rms, issue #539; evenly spaced channels "
+        "only) (extreme)",
     )
 
 

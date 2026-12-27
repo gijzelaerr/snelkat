@@ -143,6 +143,13 @@ CARACal's and CASA's grid; changing it is the owner's decision.
 by test: `common_grid` without `align` is the `extreme` grid
 (`tests/test_grid_align_539.py`), and `auto` still takes that path.
 
+*Correction 2026-12-27 (review of PR 706).* That test compares two calls of
+the new code, so it does not show criterion 3. The line stage with its
+default grid was then run by main 1887024e and by the branch at the same
+path: every file of the regridded MS is byte-identical, for nearest and for
+linear (`results/mask-cube-210/against_main.py`, `against-main.json`). The
+test now holds the grid main gave as fixed numbers.
+
 E_prof and centroid error in km/s; noise and adjacent correlation of R
 against A:
 
@@ -165,6 +172,12 @@ The largest centroid error falls from 0.320 to 0.0005 km/s. E_prof is lower
 in every case, by a factor of 5 or more except where the drift is close to a
 whole channel (d at 3.3 kHz). There the two grids are equally good, as section
 5's cause predicts.
+
+**Even channels only.** The grid is the input channels times one factor, with
+one phase. Channels of unequal width or with gaps are off the samples by
+another fraction of a channel at every frequency, so no phase removes the
+shift. `auto-rms` refuses them (more than 1 % of a channel off an even
+grid), before the stage changes the MS; `auto` still takes them.
 
 **What stands.** `auto-rms` is fit to merge, off by default. Simulation only:
 one line per case, a factor model shared by truth and arms, no real data.

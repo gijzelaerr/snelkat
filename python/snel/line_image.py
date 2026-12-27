@@ -15,8 +15,11 @@ batch, not the cube), and renames the planes to `<name>-NNNN-<kind>.fits`
 With a mask cube (one plane per selected channel, e.g. SoFiA-2's), each
 batch gets its own planes as one FITS cube, passed as `-fits-mask` (#210):
 gemclean cleans output channel k inside plane k, byte-identical to the
-one-channel run with that plane (tests/test_line_image.py). The MFS images
-of a batch are removed (they describe the batch, not the cube).
+one-channel run with that plane (tests/test_line_image.py). With
+`-mf-weighting` gemclean makes one weight grid of all channels of a run, so
+masked channels then run one by one: their images do not depend on `batch`.
+The MFS images of a batch are removed (they describe the batch, not the
+cube).
 
 A channel with no weighted visibilities (every row flagged, or zero
 weight) gets empty planes, as WSClean writes them, where gemclean refuses
@@ -40,6 +43,9 @@ import numpy as np
 KINDS = ("dirty", "psf", "model", "residual", "image")
 # gemclean options this step sets itself.
 OWNED = ("-name", "-channel-range", "-channels-out", "-fits-mask", "-join-channels")
+# One weight grid for all channels of a gemclean run, and one per channel (its
+# default without -join-channels); the last one given counts.
+MF_WEIGHTING = ("-mf-weighting", "-no-mf-weighting")
 
 
 class LineImageError(Exception):
@@ -177,6 +183,8 @@ def _mask_planes(mask, count):
 
     with fits.open(mask, memmap=False) as hdul:
         header, data = hdul[0].header, np.asarray(hdul[0].data)
+    if str(header.get("CTYPE3", "")).strip().upper().startswith("STOKES"):
+        raise LineImageError(f"{mask}: its third axis is STOKES, not the channels")
     if data.ndim == 4:
         if data.shape[0] != 1:
             raise LineImageError(f"{mask}: one Stokes plane expected")
@@ -239,6 +247,9 @@ def run(
     planes = None
     if mask is not None:
         header, planes = _mask_planes(mask, count)
+        weighting = [a for a in gemclean_args if str(a) in MF_WEIGHTING]
+        if weighting and weighting[-1] == MF_WEIGHTING[0]:
+            batch = 1
     name = Path(name)
     name.parent.mkdir(parents=True, exist_ok=True)
     files = {}

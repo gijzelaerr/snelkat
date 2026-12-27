@@ -150,11 +150,13 @@ the release notes are the section of this file for that version.
   (#210). Channel k is cleaned inside plane k, byte-identical to the one-channel run with that plane. `snel line image
   --mask` now images masked channels in batches of `--batch`, as unmasked ones, instead of one process per channel; the
   images are the same. On two simulated line cubes model fluxes in the mask agree with WSClean 3.7's within 1.4 % (Högbom)
-  and 2e-7 (multiscale), the same as for single masked channels (`research/mask-cube-210.md`).
+  and 2e-7 (multiscale), the same as for single masked channels (`research/mask-cube-210.md`). The channel files' `CDELT3`
+  is now the channel width, as without a mask; it was 0. With `-mf-weighting` masked channels still run one by one. A cube
+  whose planes are not along ascending frequency (Stokes, velocity) is refused.
 - `line.doppler.changrid: auto-rms` (and `snel line doppler-factors --align rms`) places the common regrid grid closest
   to the rows' samples (#539). CARACal's grid, still the default `auto`, moves a nearest-regridded line by half the
   track's Doppler drift, up to 0.32 km/s in 12 simulated cases; with `auto-rms` it was at most 0.0005 km/s
-  (`research/grid-align-539.md`). Not measured on real data.
+  (`research/grid-align-539.md`). Not measured on real data. It needs evenly spaced channels and refuses others.
 - `snel line imcontsub` warns when the continuum fitted under a mask is noisier than a single channel (issue #670). There the
   spline extrapolates, and the line flux can be far off. No pixel changes. `--blank-noise N` (`line.imcontsub.blank_noise`),
   off by default, makes such spectra NaN above `N` times the channel noise. Tested on synthetic spectra only.

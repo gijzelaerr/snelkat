@@ -339,6 +339,12 @@ def stage_line(ctx):
         raise core_pipeline.StageFailed(f"line.restfreq: {exc}") from None
     if kind != "freq":
         raise core_pipeline.StageFailed("line.restfreq: a frequency, such as 1.42GHz")
+    if cfg["doppler"]["enable"] and cfg["doppler"]["changrid"] == "auto-rms":
+        # Before the subtractions change the MS, not after them.
+        try:
+            line_regrid.check_even_channels(*line_regrid._spw(ms)[1:3])
+        except line_regrid.RegridError as exc:
+            raise core_pipeline.StageFailed(f"line.doppler.changrid: {exc}") from exc
     summary = {"field_id": field, "steps": []}
 
     def step(name, record):
