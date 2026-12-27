@@ -2768,7 +2768,7 @@ def refusals(config, stages):
 
 def _line_refusals(line_cfg):
     """Configuration checks for the `line` stage that need no MS (#576)."""
-    from . import line_regrid
+    from . import line_image, line_regrid
 
     out = []
     rest_hz = None
@@ -2786,6 +2786,14 @@ def _line_refusals(line_cfg):
                 )
             )
             rest_hz = None
+    cube = line_cfg["cube"]
+    if (
+        cube["enable"]
+        and cube["nchans"] > cube["batch"]  # with nchans 0, line image checks
+        and line_image.mf_weighting(cube["extra_args"])
+    ):
+        text = line_image.MF_REFUSAL.format(count=cube["nchans"], batch=cube["batch"])
+        out.append(Refusal("line.cube.extra_args", "", text))
     dop = line_cfg["doppler"]
     if dop["one_pass"] and not dop["enable"]:
         out.append(

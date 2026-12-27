@@ -15,11 +15,8 @@ batch, not the cube), and renames the planes to `<name>-NNNN-<kind>.fits`
 With a mask cube (one plane per selected channel, e.g. SoFiA-2's), each
 batch gets its own planes as one FITS cube, passed as `-fits-mask` (#210):
 gemclean cleans output channel k inside plane k, byte-identical to the
-one-channel run with that plane (tests/test_line_image.py). With
-`-mf-weighting` gemclean makes one weight grid of all channels of a run, so
-masked channels then run one by one: their images do not depend on `batch`.
-The MFS images of a batch are removed (they describe the batch, not the
-cube).
+one-channel run with that plane (tests/test_line_image.py). The MFS images
+of a batch are removed (they describe the batch, not the cube).
 
 A channel with no weighted visibilities (every row flagged, or zero
 weight) gets empty planes, as WSClean writes them, where gemclean refuses
@@ -28,6 +25,12 @@ output channel, the batch is imaged again around it and that channel's
 planes are written with zero pixels, the header of the nearest imaged
 channel at its own frequency, no restoring beam and the visibility counts
 0. `line cube` stacks them (and blanks them with `blank_empty`).
+
+`-mf-weighting` (off by default) makes one weight grid of all channels of a
+gemclean run, where WSClean makes one of all channels it images. With the
+channels in more than one run each run would have its own grid, and a
+channel's image would depend on `batch` (#709), so `run` takes the option
+only when one run holds every channel, and refuses it otherwise.
 """
 
 import json
@@ -52,6 +55,18 @@ _AXIS_3_4 = re.compile(
     r"(CTYPE|CRVAL|CDELT|CRPIX|CUNIT|CROTA)[34]"
     r"|(PC|CD)(\d_[34]|[34]_\d|00\d00[34]|00[34]00\d)|P[VS][34]_\d+"
 )
+MF_REFUSAL = (
+    "-mf-weighting makes one weight grid of all channels of a gemclean run, and "
+    "{count} channels with batch {batch} take several runs: a channel's image "
+    "would depend on the batch. Give a batch of {count} or more (it holds them "
+    "all in memory), or leave the option out for weights per channel"
+)
+
+
+def mf_weighting(gemclean_args):
+    """Whether these options turn on one weight grid for all channels."""
+    given = [str(a) for a in gemclean_args if str(a) in MF_WEIGHTING]
+    return given[-1:] == [MF_WEIGHTING[0]]
 
 
 class LineImageError(Exception):
@@ -272,9 +287,9 @@ def run(
     planes = None
     if mask is not None:
         header, planes = _mask_planes(mask, count)
-        weighting = [a for a in gemclean_args if str(a) in MF_WEIGHTING]
-        if weighting and weighting[-1] == MF_WEIGHTING[0]:
-            batch = 1
+    shared = mf_weighting(gemclean_args)
+    if shared and count > batch:
+        raise LineImageError(MF_REFUSAL.format(count=count, batch=batch))
     name = Path(name)
     name.parent.mkdir(parents=True, exist_ok=True)
     files = {}
@@ -308,6 +323,12 @@ def run(
                 c = lo + k
                 say(f"line image: channel {c} has no weighted visibilities: empty")
                 empty.append(c)
+                if shared and lo < c < hi - 1:
+                    raise LineImageError(
+                        f"-mf-weighting: channel {c} has no weighted visibilities "
+                        "and splits the others into two runs with a weight grid "
+                        "each; leave the option out"
+                    ) from None
                 todo[:0] = [r for r in ((lo, c), (c + 1, hi)) if r[0] < r[1]]
                 continue
             for k in range(hi - lo):

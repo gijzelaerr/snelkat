@@ -78,39 +78,66 @@ def test_a_mask_cube_gives_each_channel_its_plane(tmp_path):
         )
 
 
-def test_masked_channels_do_not_depend_on_the_batch_with_mf_weighting(tmp_path):
-    """`-mf-weighting` makes one weight grid of a run's channels (issue #210,
-    review of PR 706): masked channels then run one by one, as before."""
+@pytest.mark.parametrize("masked", [False, True])
+def test_mf_weighting_never_depends_on_the_batch(tmp_path, masked):
+    """Issue #709: `-mf-weighting` shares one weight grid among the channels of
+    a gemclean run. `line image` gives the images of one run on all channels,
+    as WSClean, or refuses."""
     ms = g8.tiny_ms(tmp_path / "x.ms")
     mask = np.zeros((3, 64, 64), np.float32)
     mask[:, 28:36, 28:36] = 1
     line_image._write_planes(fits.Header(), mask, tmp_path / "m.fits")
-    # Teeth: in one gemclean run the option does change a channel's image.
-    dirty = []
-    for name, extra in (("own", []), ("shared", ["-mf-weighting"])):
-        done = subprocess.run(
-            [sys.executable, "-m", "snel.gemclean", "-name", str(tmp_path / name),
-             "-channel-range", "2", "5", "-channels-out", "3", *OPTS, *extra, str(ms)],
-            capture_output=True, text=True, check=False,
-        )  # fmt: skip
-        assert done.returncode == 0, done.stderr[-2000:]
-        dirty.append(fits.getdata(tmp_path / f"{name}-0000-dirty.fits"))
-    assert dirty[0].tobytes() != dirty[1].tobytes()
-    for extra, batches in (
-        (["-mf-weighting"], 3),
-        (["-mf-weighting", "-no-mf-weighting"], 1),
-    ):
-        out = line_image.run(ms, tmp_path / "c", [*OPTS, *extra], channels=(2, 5),
-                             batch=8, mask=tmp_path / "m.fits")  # fmt: skip
-        assert out["batches"] == batches
-        for k, c in enumerate(range(2, 5)):
-            plane = tmp_path / f"p{k}.fits"
-            line_image._write_planes(fits.Header(), mask[k : k + 1], plane)
-            one_channel(ms, tmp_path / f"s{c}", c, ["-fits-mask", plane, *extra])
-            for kind in line_image.KINDS:
-                got = fits.getdata(tmp_path / f"c-{k:04d}-{kind}.fits", memmap=False)
-                want = fits.getdata(tmp_path / f"s{c}-{kind}.fits", memmap=False)
-                assert got.tobytes() == want.tobytes(), (extra, c, kind)
+    cube = tmp_path / "m.fits" if masked else None
+
+    def images(name, batch, *extra):
+        out = line_image.run(ms, tmp_path / name, [*OPTS, *extra], channels=(2, 5),
+                             batch=batch, mask=cube)  # fmt: skip
+        return out["batches"], [
+            fits.getdata(tmp_path / f"{name}-{k:04d}-{kind}.fits").tobytes()
+            for k in range(3)
+            for kind in line_image.KINDS
+        ]
+
+    for batch in (1, 2):
+        with pytest.raises(line_image.LineImageError, match="depend on the batch"):
+            images("r", batch, "-mf-weighting")
+    done = subprocess.run(
+        [sys.executable, "-m", "snel.gemclean", "-name", str(tmp_path / "g"),
+         "-channel-range", "2", "5", "-channels-out", "3", *OPTS, "-mf-weighting",
+         *(["-fits-mask", str(cube)] if masked else []), str(ms)],
+        capture_output=True, text=True, check=False,
+    )  # fmt: skip
+    assert done.returncode == 0, done.stderr[-2000:]
+    want = [
+        fits.getdata(tmp_path / f"g-{k:04d}-{kind}.fits").tobytes()
+        for k in range(3)
+        for kind in line_image.KINDS
+    ]
+    assert images("s", 3, "-mf-weighting") == (1, want)
+    assert images("t", 8, "-mf-weighting") == (1, want)
+    # Turned off again, and by default: weights per channel, any batch.
+    default = images("d", 3)[1]
+    assert default != want
+    assert images("e", 2, "-mf-weighting", "-no-mf-weighting") == (2, default)
+
+
+def test_mf_weighting_and_an_empty_channel(tmp_path):
+    """An empty channel at the end leaves one run; one between others would
+    make two weight grids (#709)."""
+    ms = g8.tiny_ms(tmp_path / "x.ms")
+    with core_ms_write.open_table(ms, readonly=False) as t:
+        flag = t.getcol("FLAG")
+        flag[:, 3] = True
+        t.putcol("FLAG", flag)
+    opts = [*OPTS, "-mf-weighting"]
+    out = line_image.run(ms, tmp_path / "a", opts, channels=(3, 6), batch=3)
+    assert out["empty"] == [0]
+    line_image.run(ms, tmp_path / "b", opts, channels=(4, 6), batch=2)
+    for k in range(2):
+        a = fits.getdata(tmp_path / f"a-{k + 1:04d}-image.fits")
+        assert a.tobytes() == fits.getdata(tmp_path / f"b-{k:04d}-image.fits").tobytes()
+    with pytest.raises(line_image.LineImageError, match="channel 3 has no weighted"):
+        line_image.run(ms, tmp_path / "c", opts, channels=(2, 6), batch=4)
 
 
 def test_a_stokes_cube_is_no_channel_mask(tmp_path):
