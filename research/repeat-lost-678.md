@@ -561,9 +561,12 @@ recorded beside it.
 | `--rms` | `mad` | gemclean's own noise estimate (1.4826 MAD) for `-auto-threshold`; sources and sidelobes left in the residual hardly raise it, so they cannot loosen the flux rule |
 | `--connectivity` | `8` | pixels that touch at a corner are one source; with 4, a narrow slanted beam could count as several of the five |
 
-"Residual rms" in the flux rule and in "nowhere worse" is this `mad` too, over the
-whole residual image of the reference, and the five brightest islands are those of
-the count.
+"Residual rms" in the flux rule and in "nowhere worse" is this `mad` too, of the
+reference's residual, and the five brightest islands are those of the count. The
+number is the one that gemclean wrote: `residual_mad_sigma` under `run` in the
+image's report. It is there for every image of A and B, and in A's joined images it
+is that of the integrated residual. It is not computed again: `snel.qa` averages
+the two middle values where gemclean takes the upper one.
 
 **A second reference.** A cut is dropped when its reference has a cycle over the
 limit. A rehearsal of the harness on simulated data showed that this can drop
@@ -582,6 +585,12 @@ The cut is dropped only if that one has a cycle over the limit too. This is
 decided on the references alone. Without it B could end as "not tested" for want
 of a reference.
 
+B's results are reported for all cuts, and also apart for the cuts with a
+reference at 0.3 and at 0.15: the cuts, the images over their limit, the flux
+errors and the verdicts. The second reference and the repeat both make cycles
+shallower, so their flux errors may be alike, and agreement with a 0.15 reference
+may be weaker evidence. The pass rule uses all cuts together, as before.
+
 **Less time on nash, with the same images judged.**
 
 - *Four images of B at once*, with 4 threads each, instead of one with 16. B's
@@ -593,13 +602,20 @@ of a reference.
   arms with fewer than four L cuts, or twelve in all. The answer is "not tested"
   either way.
 - *One UHF selfcal instead of two*, where there is room: its MS stays for A if the
-  quota is at 9,200 G or less when the L band starts, and is deleted otherwise.
-  Then two large MSs are on disk, about 300 GB. If the run stops early it is
-  deleted.
+  L band's 260 GB still fit beside it in the quota's 9,500 G, and is deleted
+  otherwise. Then two large MSs are on disk, about 300 GB. After the count both
+  stay if B is "tested". If it is "not tested", both are deleted, unless evidence is
+  missing, because then the count can still change.
 - *C in the same four lanes.* The `off` and `on` run of one cut and arm follow each
-  other in one lane, and which one is first alternates. C stays the summed wall
+  other in one lane. Which one is first alternates from cut to cut within each arm
+  and band, starting with `off` in the first and third arm and with `on` in the
+  others, so that each arm and band has as many of one as of the other, or one more. C stays the summed wall
   time of `on` over that of `off`, now at 4 threads. Every `off` image must be
   byte-identical to the one of steps 1 and 2.
+
+The quota is checked against what is still to come, not only what is used: 300 GB
+at the start, 75 before the UHF copy and 260 before the L copy must fit in 9,500 G.
+Images that the rules leave out are listed as skipped, apart from missing ones.
 
 A stays as it is, one image at a time on 16 cores, because its rule is on wall
 time.

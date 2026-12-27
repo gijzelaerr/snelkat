@@ -208,6 +208,7 @@ def report(limit, *shares):
         "cycles": cycles,
         "major_cycles": len(cycles),
         "lost_share_limit": limit,
+        "residual_mad_sigma": 1.0,
         "major_cycles_over_lost_share": sum(c["over_lost_share"] for c in cycles),
         "stop": "Threshold",
     }
@@ -347,6 +348,11 @@ def test_a_second_reference_replaces_one_over_its_limit(tmp_path, monkeypatch):
     assert plan.reference_row(rows, "l", "t1-c3")["arm"] == "reference"
     answer = plan.decide(rows, refs)
     assert answer["status"] == "tested" and not answer["dropped"]
+    groups = answer["by_reference"]
+    assert groups["reference-2"]["mgain"] == "0.15"
+    assert groups["reference-2"]["cuts"] == ["l/t1-c1"]
+    assert len(groups["reference-2"]["images_over_limit"]) == 3
+    assert len(groups["reference"]["cuts"]) == 23
     calls = []
     monkeypatch.setattr(plan, "b_images", lambda *args: calls.append(args[2:4]))
     monkeypatch.setattr(plan, "load_rows", lambda root: rows)
@@ -362,6 +368,63 @@ def test_off_arms_of_a_dropped_cut_are_not_needed():
                 del rows[band, cut, arm]
     answer = plan.decide(rows, refs)
     assert answer["status"] == "tested" and not answer["invalid"]
+    assert set(answer["skipped"]) == set(answer["dropped"])
+
+
+@pytest.mark.parametrize("band,uhf,l", [("uhf", 3, 0), ("l", 4, 7)])
+def test_a_stop_records_skipped_images_and_not_missing_ones(band, uhf, l):
+    rows, refs = fixture(uhf, l)
+    for b, cut, arm in list(rows):
+        if (
+            b == band
+            and arm in plan.OFF
+            or band == "uhf"
+            and b == "l"
+            or b == "uhf"
+            and arm in plan.OFF
+            and plan.CUTS.index(cut) >= uhf
+        ):
+            del rows[b, cut, arm]
+    if band == "uhf":
+        refs = {name: ref for name, ref in refs.items() if name.startswith("uhf")}
+    stopped = {"after_references_of": band}
+    answer = plan.decide(rows, refs, stopped)
+    assert answer["status"] == "not tested" and not answer["invalid"]
+    assert answer["skipped"][f"{band}/t1-c1"].endswith("after the references")
+    assert ("l/t1-c1" in answer["skipped"]) and len(answer["skipped"]) == 24 - (
+        0 if band == "uhf" else uhf
+    )
+    # Without the marker the same images are missing, and a stop never hides one lost.
+    assert plan.decide(rows, refs)["invalid"]
+    del refs[f"{band}/t1-c1"]
+    assert plan.decide(rows, refs, stopped)["invalid"] == [f"{band}/t1-c1/reference"]
+
+
+def test_a_stopped_run_is_never_tested():
+    rows, refs = fixture(12, 12)
+    assert plan.decide(rows, refs)["status"] == "tested"
+    stopped = {"after_references_of": "l"}
+    assert plan.decide(rows, refs, stopped)["status"] == "not tested"
+
+
+@pytest.mark.parametrize(
+    "result,left",
+    [
+        ({"status": "tested", "invalid": [], "errors": {}}, ["uhf", "l"]),
+        (
+            {"status": "not tested", "invalid": ["l/t1-c1/fast"], "errors": {}},
+            ["uhf", "l"],
+        ),
+        ({"status": "not tested", "invalid": [], "errors": {}}, []),
+    ],
+)
+def test_clean_up_after_the_count(tmp_path, monkeypatch, result, left):
+    plan.save(tmp_path / "count.json", result)
+    for band in plan.INPUT:
+        (tmp_path / band / "run.ms").mkdir(parents=True)
+    monkeypatch.setattr(plan, "delete_large", lambda d: (d / "run.ms").rmdir())
+    plan.clean_up(tmp_path)
+    assert [b for b in plan.INPUT if (tmp_path / b / "run.ms").exists()] == left
 
 
 @pytest.mark.parametrize(
@@ -425,7 +488,7 @@ def test_held_out_channels_are_the_recorded_ones(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize(
     "used,stopped,kept",
-    [(9200, False, True), (9201, False, False), (9000, True, False)],
+    [(9240, False, True), (9241, False, False), (9000, True, False)],
 )
 def test_uhf_stays_for_step_4_only_with_room(
     tmp_path, monkeypatch, used, stopped, kept
@@ -450,7 +513,7 @@ def test_count_from_synthetic_fits(tmp_path):
     restored[0, 0, 1, 1] = 12  # diagonal only
     restored[0, 0, 0, 6:8] = 10  # exactly 10 sigma
     assert (
-        plan.reference_stats(restored.squeeze(), residual.squeeze(), "rms", "8")[
+        plan.reference_stats(restored.squeeze(), residual.squeeze(), None, "8")[
             "islands"
         ]
         == 3
@@ -473,6 +536,27 @@ def test_count_from_synthetic_fits(tmp_path):
     }
 
 
+def test_mad_is_the_one_of_the_report(tmp_path):
+    rows, _ = fixture(12, 12)
+    key = ("uhf", "t1-c1", "reference")
+    rows[key]["residual_mad_sigma"] = 0.5
+    (tmp_path / "runs.jsonl").write_text(json.dumps(rows[key]) + "\n")
+    path = tmp_path / "uhf/b/t1-c1/reference"
+    path.mkdir(parents=True)
+    restored = np.zeros((8, 8))
+    restored[::2, 0] = 6  # above 10 x 0.5, under 10 x the plane's own rms
+    fits.writeto(path / "image-image.fits", restored)
+    fits.writeto(path / "image-residual.fits", np.ones((8, 8)))
+    for rms, sigma, islands in [("mad", 0.5, 4), ("rms", 1.0, 0)]:
+        options = SimpleNamespace(rms=rms, connectivity="8")
+        _, refs, errors = plan.load_images(tmp_path, options)
+        assert not errors and refs["uhf/t1-c1"] == {
+            "arm": "reference",
+            "islands": islands,
+            "residual_rms": sigma,
+        }
+
+
 def test_time_and_quota(tmp_path):
     timing = tmp_path / "time.txt"
     timing.write_text("""    User time (seconds): 90.03
@@ -484,10 +568,12 @@ def test_time_and_quota(tmp_path):
     assert stats["cpu_s"] == pytest.approx(91.04)
     assert stats["wall_s"] == pytest.approx(3723.45)
     assert stats["peak_rss_kib"] == 123456
-    plan.check_quota("Filesystem space quota limit\n/dev/root 9500G 9600G 9700G")
+    plan.check_quota("Filesystem space quota limit\n/dev/root 9200G 9600G 9700G", 300)
+    with pytest.raises(ValueError, match="9201 G . up to 300 G is over 9500 G"):
+        plan.check_quota("/dev/root 9201G", 300)
     for text in ("", "/dev/sda 9501G*", "net:/data 10T", "/dev/root unknown"):
         with pytest.raises(ValueError):
-            plan.check_quota(text)
+            plan.check_quota(text, 0)
 
 
 def test_delete_requires_saved_cuts_and_own_directory(tmp_path, monkeypatch):
