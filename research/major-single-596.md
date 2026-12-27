@@ -103,14 +103,23 @@ model flux. The cost of `single` on the fast loop is not known.
 | Part A, 4 runs with staging | exclusive, 16 cores on node 1 | 30 GB | up to 120 GB | 1.7 h |
 | Scores of S-1 and D-1 | 16 slots | 40 GB | 40 GB | 0.7 h |
 | Part B | 16 slots | 64 GB | 60 GB | 0.8 h |
-| Part C, run | exclusive, 16 cores on node 1 | 75 GB | 260 GB | 1.3 h |
-| Part C, scores | 16 slots | 64 GB | 260 GB | 0.7 h |
+| Part C, run | exclusive, 16 cores on node 1 | 75 GB | about 200 GB | 1.3 h |
+| Part C, scores | 16 slots | 64 GB | 246 GB | 0.7 h |
 
 - About **5.5 h, of which 3 h exclusive**. The times come from the runs of 24-26 December, except part B's,
   which is an estimate. A third pair adds 0.9 h.
 - UHF reads the input in place (a link, checked by SHA-256), and L band hard-links the target MS. Only the
   runs' own working copies take space. The chain removes them once their results are saved, and stops when a
   step would pass 9,500 GB of quota. About 5 GB stays.
+- **The peak is 246 GB, for part C's scores.** The run's MS and the scores' MS never exist together: the run
+  removes its own as soon as its result is written, before the scores start. Both figures are measured on
+  25-26 December ([fast-subminor-r3.md](fast-subminor-r3.md)), and each step asks for 260 GB of room. The run's
+  MS is removed only when everything that the scores read is on disk (final images, models and residuals per
+  channel, the last gains, the cost figures); otherwise it is kept and part C stops. The scores do not read
+  the run's MS: its held-out channels are flagged and its data columns rewritten, so they start from the
+  target MS, as for every arm of #430.
+- Part C is reported and does not decide (section 5), so it can be left out when space is short. Without it the
+  peak is about 120 GB.
 - Kept data it needs: `20261226-fsd674/K` or `20261226-r3m/uhf/K`, `20261226-r3m/l` with `venv-M9a7`,
   `20261223-wsc38/q`, `20261221-fair-430`, `20261214-caracal-compare-S0`.
 

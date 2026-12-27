@@ -337,8 +337,30 @@ def l_remove(p):
     p = Path(p)
     assert T / "l" in p.parents, p
     assert p.name in ("run.ms", "run.ms.flagversions", "score-R.ms"), p
+    if p.name == "run.ms":
+        r = p.parent / "result.json"
+        if r.exists() and jl(r)["rc"] == 0 and (gone := l_missing(p.parent)):
+            sys.exit(f"{p} kept: the run's saved results lack {', '.join(gone)}")
     if p.exists() and not p.is_symlink():
         shutil.rmtree(p)
+
+
+def l_missing(d):
+    """What post.sh reads of a finished run and does not find in `d`: the final images, one model
+    and residual per channel, the last round's gains, and the summary the cost row reads."""
+    final = "selfcal/selfcal/*/final"
+    want = {
+        **{f"final MFS {k}": f"{final}/*-MFS-{k}.fits" for k in ("image", "model", "residual")},
+        **{f"channel {c} {k}": f"{final}/*-{c:04d}-{k}.fits"
+           for c in range(3) for k in ("model", "residual")},
+        "round 2's gains": "selfcal/selfcal/*/round-2/gains.qc/**/*",
+    }  # fmt: skip
+    gone = [k for k, g in want.items()
+            if not any(f.is_file() and f.stat().st_size for f in d.glob(g))]  # fmt: skip
+    r = jl(d / "result.json")
+    return gone + [
+        k for k in ("wall_s", "cpu_s", "peak_rss_gb", "images") if not r.get(k)
+    ]
 
 
 def l_config(arm, p):
