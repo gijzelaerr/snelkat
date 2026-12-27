@@ -1,0 +1,16 @@
+ring: leak = share of the source's own flux in its reference (one 8 s snapshot);
+sig = noise of (f-ref)/(1-leak) over noise of f; k_* = rms offset left / rms offset before, after (f-ref)/(1-leak),
+for a residual with visibility power: white (sidelobes of many errors) and u^-2, u^-3 (extended flux), coherent sky
+    r   n    leak    sig   white    u^-2    u^-3   leak(1h mean)
+   15   8   0.391  1.282    0.45    0.07    0.03    0.393
+   15  24   0.395  1.268    0.45    0.07    0.03      nan
+   30   8   0.188  1.146    0.62    0.17    0.07    0.186
+   30  24   0.193  1.121    0.62    0.17    0.07      nan
+   60   8   0.041  1.076    0.90    0.37    0.18    0.040
+   60  24   0.039  1.052    0.89    0.37    0.18      nan
+  120   8  -0.005  1.059    1.05    0.64    0.38   -0.001
+  120  24  -0.003  1.029    1.04    0.64    0.38      nan
+  300   8   0.003  1.061    1.07    0.95    0.76   -0.001
+  300  24  -0.001  1.020    1.03    0.95    0.76      nan
+  600   8   0.003  1.060    1.06    1.07    1.05    0.001
+  600  24  -0.001  1.021    1.02    1.06    1.05      nan
