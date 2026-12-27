@@ -19,7 +19,7 @@ index edeaa6211..369a9e39d 100644
                          None
                      };
 +                    let lr = std::env::var_os("LOWRANK_DIR").map(std::path::PathBuf::from);
-+                    let check = lr.is_some() && shaped && !lr.as_ref().unwrap().join("before").exists();
++                    let check = lr.is_some() && shaped && !lr.as_ref().unwrap().join("before0").exists();
 +                    let wr = |name: &str, v: &[f64]| {
 +                        let b: Vec<u8> = v.iter().flat_map(|x| x.to_le_bytes()).collect();
 +                        std::fs::write(lr.as_ref().unwrap().join(name), b).unwrap();
@@ -37,7 +37,7 @@ index edeaa6211..369a9e39d 100644
 +                            let sc = run.scales[sel].scale;
 +                            wr(&format!("kernel{sc:.6}"), &shape_function(sc, n, ms.shape).1);
 +                        }
-+                        if check { wr("before", &maps[0]); }
++                        if check { for (k, m) in maps.iter().enumerate() { wr(&format!("before{k}"), m); } }
 +                    }
                      let (beams, positions, sub_model) = (&run.beams, &positions, &sub_model);
                      by_lanes(&mut maps, &mut run.lanes, |k, map, lane| {
@@ -46,7 +46,7 @@ index edeaa6211..369a9e39d 100644
                              lane.buf[p] = 0.0;
                          }
                      });
-+                    if check { wr("after", &maps[0]); }
++                    if check { for (k, m) in maps.iter().enumerate() { wr(&format!("after{k}"), m); } }
                      run.split.resync_beam += t_beam.elapsed().as_secs_f64();
                      run.convolutions += kc as u64;
                  } else {

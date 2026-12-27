@@ -4,13 +4,13 @@
 #   ROOT624=<new run root> heavy_lock.py run --slots 16 --mem 64 -- nice -n 19 ionice -c3 bash nash.sh
 # Not timed, so a shared hold will do. Reads the MS and never writes it. SNELPY: a python with
 # NumPy, SciPy and astropy. It leaves score.json and gemclean's log and report; the trace, the PSFs
-# and the images (about 25 GB) are removed when the score has been written.
+# and the images (about 25 GB) are removed only when score.py has passed its validity check on every
+# channel and written the score. Otherwise everything stays.
 set -euo pipefail
 H=$(cd "$(dirname "$0")" && pwd)
 : "${ROOT624:?a new run root}" "${SNELPY:?python with scipy and astropy}"
-MS=${MS624:-$HOME/rang-data/outputs/dev-img-eso-src/eso137-lband-B.ms}
-[ -d "$MS" ] || MS=$HOME/rang-data/batch-set/eso137-l/eso137-lband-B.ms
-[ -d "$MS" ] || { echo "no ESO 137-006 MS; give MS624" >&2; exit 1; }
+MS=${MS624-$HOME/rang-data/outputs/dev-img-eso-src/eso137-lband-B.ms}
+[ -d "$MS" ] || { echo "no MS at $MS" >&2; exit 1; }
 J=${J624:-16}
 mkdir "$ROOT624" "$ROOT624/trace" "$ROOT624/replay"
 export CARGO_TARGET_DIR=$ROOT624/target

@@ -78,7 +78,13 @@ Per scale, r_b r_c <= 4 at 0.01 T, as passing share (loops); W's scales are abou
 | F | 0.04 (23) | 0.19 (16) | 0.57 (14) | 1 (13) | 1 (14) | 1 (4) | 1 (6) |
 | W | 0 (13) | 0.50 (2) | 0 (2) | 0.30 (10) | 0.89 (9) | 0.67 (3) | 1 (5) |
 
-- **Validity:** the computed maps equal the run's own change to 2.9e-7, 3.7e-7 and 2.9e-7 of the peak.
+- **Validity:** in the checked loop (17 in each arm) all 8 channels' computed maps equal the run's own change, to at worst
+  3.5e-7 (N), 3.7e-7 (F) and 3.7e-7 (W) of the peak.
+- **Correction (2026-12-27, after review):** the first version checked channel 0 only, and skipped the check when the sampling
+  missed that loop. It also read the shares at rank <= 4 and <= 6 from ranks 4 and 6 alone, although the largest error can grow with
+  the rank. All three arms were traced again: every loop's trace is byte-identical to the first one's. The shares were made
+  again from the stored errors of each loop; 21 loops computed again gave exactly the stored errors. **One figure changes:** arm N at
+  0.1 T has r_u <= 4 in 0.919 of its loops, not 0.907 (scale 0: 0.788, not 0.758). Every figure in the tables above stands.
 - **Arm W**, chosen after seeing N and F: the same sky and settings as N, 8 channels of 95 MHz from 0.95 GHz (the full L band),
   every eighth loop. It was added because the rule's cut has a band of only 11 %, which favours the idea.
 - **Why it splits by scale:** a large scale's kernel removes the long baselines, where the channels' beams differ most. At
