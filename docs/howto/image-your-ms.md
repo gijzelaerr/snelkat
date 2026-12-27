@@ -87,7 +87,9 @@ snel run config.yaml my.ms
 
 A rerun skips every finished stage whose configuration hash is unchanged,
 reruns a failed or interrupted one, and refuses a stage whose configuration
-changed until you `--force` it. It refuses in the same way a stage whose input
+changed until you `--force` it. `snel apply` on its own also refuses when
+calibrate's settings or input files changed after it made the tables: run
+`snel calibrate --force` first. It refuses in the same way a stage whose input
 files changed since it ran: the strategy, the sky model and the FITS masks are
 recorded by SHA-256 in `state.json` (by size and modification time above
 1 GiB), so editing a file in place is not ignored. A stage finished before

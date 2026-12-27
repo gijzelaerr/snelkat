@@ -1932,6 +1932,43 @@ def _inputs_changed(entry, inputs, config_path):
     ]
 
 
+def _tables_conflicts(config, config_path, entry, info):
+    """[message] where `config` is not the one that made the tables of the
+    finished calibrate stage `entry` (issue #705), for an apply that runs
+    without calibrate: the same tests as for a stage run again
+    (`stage_hash_matches`, `_inputs_changed`), but an input file that is gone
+    is no edit, as nothing reads it here. Nor is `data.write_weights`, which
+    only apply reads."""
+    if entry.get("status") != "done":
+        return []  # apply itself refuses it
+    made_by = (entry.get("code") or {}).get("snelkat")
+    how = (
+        "apply would use the old solutions. Run `snel calibrate ... --force` "
+        "first, which restores the flags saved before it, or undo the edit"
+    )
+    if not any(
+        core_config.stage_hash_matches(
+            {**config, "data": {**config["data"], "write_weights": written}},
+            "calibrate",
+            entry.get("config_sha256"),
+            made_by or core_config.UNRECORDED_VERSION,
+        )
+        for written in (False, True)
+    ):
+        text = (
+            "apply: calibrate made its tables with a different configuration "
+            f"({STAGE_SECTIONS_TEXT['calibrate']}); {how}"
+        )
+        return [text]
+    inputs = stage_inputs(config, config_path, "calibrate", info)
+    return [
+        f"apply: calibrate made its tables with other contents of {key} "
+        f"({inputs[key]['path']}); {how}"
+        for key in _inputs_changed(entry, inputs, config_path)
+        if inputs[key]["sha256"] is not None
+    ]
+
+
 def code_identity():
     """What code makes a stage (issue #272): the snelkat distribution
     version, `git describe` of the checkout (None for an installed wheel)
@@ -5672,7 +5709,9 @@ def execute(
     files (`stage_inputs`, issue #274) changed. A stage made
     by other code (`code_identity`) is a warning, and is marked stale (it
     runs again) when a release in `core_config.BEHAVIOUR_CHANGES` changed
-    it, unless `keep_stale_code` (issue #272).
+    it, unless `keep_stale_code` (issue #272). An apply that runs without
+    calibrate is refused when calibrate's tables were made with another
+    configuration or other input files (issue #705).
 
     Issue #276: each stage records the MS's fingerprint (`ms_fingerprint`)
     when it finishes; before the first stage that runs, a fingerprint that
@@ -5786,6 +5825,20 @@ def execute(
                 changed += core_config.behaviour_changes_if(*versions, stage, config)
                 if changed:
                     _mark_stale(entry, stage, changed, log)
+        if (
+            "apply" in stages
+            and "calibrate" not in stages
+            and (
+                "apply" in force
+                or state["stages"].get("apply", {}).get("status") != "done"
+            )
+        ):
+            conflicts += _tables_conflicts(
+                config,
+                config_path,
+                state["stages"].get("calibrate", {}),
+                None if store else info,
+            )
         if not store and any(
             state["stages"].get(s, {}).get("status") != "done" or s in force
             for s in stages

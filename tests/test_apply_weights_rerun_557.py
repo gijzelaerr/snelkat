@@ -26,6 +26,8 @@ pytestmark = pytest.mark.skipif(
 STAGES = "run: {stages: [flag, calibrate, apply]}\n"
 REWEIGHT = "apply: {reweight: {mode: stokes_v, chanbin: 4, minsamp: 4, smooth: 0}}\n"
 WRITE = "data: {write_weights: true, weights: uniform}\n"
+# The writes off; `weights` stays, as calibrate solved with it (issue #705).
+OFF = {REWEIGHT: "", WRITE: "data: {weights: uniform}\n"}
 
 
 def _weights(ms):
@@ -71,7 +73,7 @@ def test_forced_apply_with_the_weight_option_off_starts_from_the_archive(fresh, 
     assert any(changed[c].tobytes() != expected[c].tobytes() for c in expected)
     entry = _apply_entry(ms)
     assert entry["weight_version"] == "snel_original" and entry["weights_written"]
-    config = w2.write_config(work, STAGES, name="off.yaml")
+    config = w2.write_config(work, STAGES + OFF[first], name="off.yaml")
     w2.cli("apply", config, ms, "--force")
     now = _weights(ms)
     for c in expected:  # WEIGHT_SPECTRUM added by the first run: spread back
@@ -120,6 +122,6 @@ def test_weights_changed_before_a_new_run_directory_get_their_own_version(fresh)
         assert np.array_equal(weightversions.load(ms, own, c), after_first[c]), c
     for c, v in archive.items():  # kept as it was
         assert np.array_equal(weightversions.load(ms, "snel_original", c), v), c
-    config = w2.write_config(work, STAGES, name="off.yaml")
+    config = w2.write_config(work, STAGES + OFF[WRITE], name="off.yaml")
     w2.cli("apply", config, ms, "--force")
     _same(_weights(ms), after_first)

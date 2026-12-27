@@ -248,6 +248,82 @@ def test_a_stage_from_before_274_compares_the_summary_strategy_digest(harness):
         harness()
 
 
+# -- #705: apply on its own uses tables of the configuration that made them -------
+
+
+def _calibrated(harness, tmp_path):
+    lsm = tmp_path / "sky.lsm"
+    lsm.write_bytes(b"sky")
+    harness.config["calibrate"]["model"].update(source="lsm", lsm=str(lsm))
+    assert harness(["calibrate"])[0] == ["calibrate"]
+    return lsm
+
+
+@pytest.mark.parametrize("force", [(), ("apply",)])
+@pytest.mark.parametrize("section, change", [
+    ("calibrate", {"minsnr": 7.0}),
+    ("calibrate", {"average_time": True}),
+    ("data", {"scans": [3]}),
+])  # fmt: skip
+def test_apply_alone_refuses_an_edited_calibrate(
+    harness, tmp_path, force, section, change
+):
+    _calibrated(harness, tmp_path)
+    if force:
+        assert harness(["apply"])[0] == ["apply"]
+    before = harness.state.read_bytes()
+    assert {k: harness.config[section][k] for k in change} != change
+    harness.config[section].update(change)
+    with pytest.raises(
+        pipe.Refused, match="apply: calibrate made its tables with a different conf"
+    ) as err:
+        harness(["apply"], force=force)
+    assert "snel calibrate ... --force" in str(err.value)
+    assert harness.state.read_bytes() == before
+    assert harness(["calibrate"], force=("calibrate",))[0] == ["calibrate"]
+    assert harness(["apply"])[0] == ["apply"]
+
+
+def test_apply_alone_refuses_an_edited_sky_model_but_not_a_missing_one(
+    harness, tmp_path
+):
+    lsm = _calibrated(harness, tmp_path)
+    lsm.write_bytes(b"another sky")
+    with pytest.raises(pipe.Refused, match="other contents of calibrate.model.lsm"):
+        harness(["apply"])
+    lsm.unlink()
+    assert harness(["apply"])[0] == ["apply"]
+
+
+def test_apply_alone_takes_its_own_edits_and_a_released_default(harness, tmp_path):
+    _calibrated(harness, tmp_path)
+    harness.config["apply"]["parang"] = not harness.config["apply"]["parang"]
+    assert harness(["apply"])[0] == ["apply"]
+    harness.config["data"].update(write_weights=True)  # only apply reads it
+    assert harness(["apply"], force=("apply",))[0] == ["apply"]
+    harness.config["data"].update(write_weights=False)
+    # A 0.6.0 stage recorded no version; xf_calwt's old default is no edit (#458).
+    part = core_config._hashed_part(harness.config, "calibrate")
+    part["calibrate"]["xf_calwt"] = True
+    state = json.loads(harness.state.read_text(encoding="utf-8"))
+    entry = state["stages"]["calibrate"]
+    entry["config_sha256"] = core_config._digest(part)
+    del entry["code"]
+    harness.state.write_text(json.dumps(state), encoding="utf-8")
+    assert harness(["apply"], force=("apply",))[0] == ["apply"]
+
+
+def test_calibrate_and_apply_together_are_as_before(harness, tmp_path):
+    _calibrated(harness, tmp_path)
+    harness.config["calibrate"]["minsnr"] = 7.0
+    with pytest.raises(pipe.Refused) as err:
+        harness(["calibrate", "apply"])
+    assert str(err.value).startswith("calibrate finished with a different conf")
+    assert "apply:" not in str(err.value)
+    ran, _ = harness(["calibrate", "apply"], force=("calibrate",))
+    assert ran == ["calibrate", "apply"]
+
+
 # -- #276: an MS changed between stages ------------------------------------------
 
 

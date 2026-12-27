@@ -59,6 +59,10 @@ the release notes are the section of this file for that version.
 
 ### Fixed
 
+- **`snel apply` on its own no longer applies the tables of an older calibrate configuration without a word** (#705). It is
+  refused when the finished calibrate stage was made with other settings (sections fields, data and calibrate) or other
+  contents of its input files, until calibrate runs again. The same holds for `snel run` with apply but not calibrate in
+  `run.stages`. A default that a release changed does not count as an edit.
 - GeMClean warns when a major cycle loses more than 10 % of the misfit decrease its minor loop predicted, or more than
   6 % in a run with fast Högbom sub-minor loops and an automatic mask, also in its cycles before the mask is in use
   (#678). With w-gridding the minor loop uses the phase-centre PSF for every source, so a deep cycle on strong
