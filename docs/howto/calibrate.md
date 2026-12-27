@@ -229,7 +229,8 @@ gains, and at its model.
   a flux error.
 - `not_compared` in the summary gives the reason when there is no comparison: the
   tables do not carry the scale (for example only K), a table has no solution for
-  the window, the band is outside the model, or the field has no phase centre.
+  the window, the band is outside the model, the field has no phase centre, or the
+  chain of solves is too complex to judge whether its tables carry the scale.
 - A part of the band has a ratio only when at least a tenth of the rows have half
   of its channels unflagged, and a signal-to-noise ratio of 10 or more per row.
   Noise makes amplitudes too high, so a noisier part says so in `not_compared`.

@@ -47,6 +47,10 @@ MIN_ROWS = 0.1
 MIN_SNR = 10.0
 
 NO_TRANSFER = "the tables applied to it do not carry the primary calibrator's scale"
+TOO_COMPLEX = (
+    "the calibration chain is too complex to judge whether the tables applied to it "
+    "carry the primary calibrator's scale"
+)
 NO_COVER = "a table has no solution for this field and window"
 NO_CENTRE = "the field has no readable phase centre"
 LOW_SNR = f"signal-to-noise ratio of a row under {MIN_SNR:g}"
@@ -78,8 +82,9 @@ def unscaled(calibrate, names):
     phase-only G an F carries no scale. A phase-only F of a G with amplitudes does,
     but not each antenna's own amplitude, so its ratio is as good as these are equal. The data are on the primary's scale when
     the applied tables hold `raw` once and `own` not at all, and when the
-    amplitudes that an applied gain was solved behind are applied too (F after B
-    without B leaves the bandpass)."""
+    amplitudes that an applied gain was solved behind, or a later solve in their
+    place, are applied too (F after B without B leaves the bandpass). Other chains
+    are not guessed at: `TOO_COMPLEX`."""
     primary = {t["name"]: t for t in calibrate["primary"]["terms"]}
     terms = {t["name"]: t for t in calibrate["secondary"]["terms"]} | primary
     last_g = [t["name"] for t in primary.values() if t["type"] == "G"][-1:]
@@ -103,17 +108,33 @@ def unscaled(calibrate, names):
         levels = [level(name) for name in names]
         return sum(x[0] for x in levels), sum(x[1] for x in levels)
 
+    raw, own = total(names)
+    if raw == 0 or own != 0:
+        return NO_TRANSFER
+    if raw != 1:
+        return TOO_COMPLEX
     for name in names:
-        if terms.get(name, {}).get("type") in ("G", "F"):
-            behind = [p for p in terms[name]["preapply"] if amplitude(terms.get(p, {}))]
-            if any(p not in names for p in behind):
-                return NO_TRANSFER
-            # An F with amplitudes must have been left as much as its G was, or
-            # the antennas' amplitudes come in twice (F beside B, not after it).
-            twice = 1 - total(behind)[0] != level(name)[0]
-            if terms[name]["type"] == "F" and amplitude(terms[name]) and twice:
-                return NO_TRANSFER
-    return None if total(names) == (1, 0) else NO_TRANSFER
+        term = terms.get(name, {})
+        if term.get("type") not in ("G", "F"):
+            continue
+        behind = [p for p in term["preapply"] if amplitude(terms.get(p, {}))]
+        for p in behind:
+            if p in names:
+                continue
+            # A later solve of the same type and level takes its place: B1,
+            # solved behind the G1 that was solved behind B0 (a refined bandpass).
+            kind = terms[p]["type"]
+            others = [
+                n for n in names if n != name and terms.get(n, {}).get("type") == kind
+            ]
+            if not any(level(n) == level(p) for n in others):
+                return TOO_COMPLEX if others or kind != "B" else NO_TRANSFER
+        # An F with amplitudes must have been left as much as its G was, or the
+        # antennas' amplitudes come in twice (F beside B, not after it).
+        twice = 1 - total(behind)[0] != level(name)[0]
+        if term["type"] == "F" and amplitude(term) and twice:
+            return TOO_COMPLEX
+    return None
 
 
 class FluxCheck:
@@ -192,7 +213,7 @@ class FluxCheck:
             for key, entry in self.sums.items():
                 if key[0] not in fields:
                     continue
-                if self.skipped.get(key) in (NO_TRANSFER, NO_COVER):
+                if self.skipped.get(key) in (NO_TRANSFER, TOO_COMPLEX, NO_COVER):
                     del self.skipped[key]
                 if reason is not None:
                     self.skipped.setdefault(key, reason)

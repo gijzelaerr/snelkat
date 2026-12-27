@@ -187,6 +187,61 @@ def test_every_solve_mode(tmp_path, g, second, bandpass):
     assert len(warned) == record["over_limit"]
 
 
+REFINED = """\
+      - {type: G, name: G0, preapply: [K]}
+      - {type: B, name: B0, combine: scan, fillgaps: 2, preapply: [K, G0]}
+      - {type: K, name: K1, preapply: [G0, B0]}
+      - {type: G, name: G1, preapply: [K1, B0]}
+      - {type: B, name: B1, combine: scan, fillgaps: 2, preapply: [K1, G1]}
+"""
+
+
+def refined(applied, behind_f=None):
+    """tests/data/w2/e2a.yaml's chain: G1 behind B0, then B1 behind G1. TGT gets
+    `applied`; with `behind_f`, after an F solved behind those."""
+    head, rest = CONFIG.split("      - {type: G, name: G, ")
+    tail = rest[rest.index("  secondary:") :]
+    f = "{type: K, name: K2}"
+    if behind_f:
+        f = f"{{type: F, name: F, smodel: [14, 0, 0, 0], preapply: [{behind_f}]}}"
+    near = ", ".join("nearest" if n == "F" else "CAL" for n in applied)
+    tail = tail.replace(SECONDARY_F, f).replace("[K, G, B]", "[K1, G1, B1]")
+    tail = tail.replace(TARGET, f"tables: [{', '.join(applied)}], gainfield: [{near}]")
+    return head + REFINED + tail
+
+
+@pytest.mark.parametrize(
+    "applied, behind_f",
+    [
+        (["K1", "G1", "B1"], None),
+        (["K1", "F", "B1"], "K1, B1"),
+        (["K1", "F", "B1"], "K1, B0"),
+    ],
+)
+def test_a_refined_bandpass_replaces_the_first(tmp_path, applied, behind_f):
+    ms = source_ms(tmp_path / "x.ms", lambda x: 1 + 0 * x)
+    with core_ms_write.open_table(ms, readonly=False) as t:
+        data = t.getcol("DATA") * np.float32(1.3)
+        data[t.getcol("FIELD_ID") == 0] *= np.float32(0.84)
+        t.putcol("DATA", data)
+    summary = apply_summary(tmp_path, ms, refined(applied, behind_f))
+    (record,) = summary["flux_scale"]
+    ratios = [b["ratio"] for b in record["measured_over_model"]]
+    np.testing.assert_allclose(ratios, 1 / 0.84, atol=0.01)
+    assert len([w for w in summary["warnings"] if "3C286" in w]) == 1
+
+
+def test_a_chain_too_complex_to_judge_says_so():
+    chain_terms = terms(refined(["K1", "G1", "B1"]))
+    assert flux_check.unscaled(chain_terms, ["K1", "G1", "B1"]) is None
+    assert flux_check.unscaled(chain_terms, ["K1", "G1", "B0"]) is None
+    # Without a bandpass the scale is not what is judged, and G0 is no G1.
+    assert flux_check.unscaled(chain_terms, ["K1", "G1"]) == flux_check.NO_TRANSFER
+    # Both gains: the raw scale twice.
+    twice = flux_check.unscaled(chain_terms, ["K1", "G0", "G1", "B1"])
+    assert twice == flux_check.TOO_COMPLEX
+
+
 def test_what_a_gain_was_solved_behind_counts():
     # The gain calibrator's own G beside the primary's undoes the scale.
     own = CONFIG.replace(SECONDARY_F, "{type: G, name: Gs, preapply: [K, G, B]}")
@@ -200,7 +255,7 @@ def test_what_a_gain_was_solved_behind_counts():
     text, _ = chain("p", "ap", "after")
     beside = terms(text.replace("0], preapply: [K, B]", "0], preapply: [K]"))
     assert beside["secondary"]["terms"][0]["preapply"] == ["K"]
-    assert flux_check.unscaled(beside, ["K", "F", "B"])
+    assert flux_check.unscaled(beside, ["K", "F", "B"]) == flux_check.TOO_COMPLEX
     # A normalised B (not ported yet) takes no amplitude.
     normal = terms(chain("p", "ap", "after")[0])
     normal["primary"]["terms"][2]["solnorm"] = True
