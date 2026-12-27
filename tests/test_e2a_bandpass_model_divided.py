@@ -147,14 +147,11 @@ def test_the_default_follows_average_time_and_leaves_the_stage_hash():
     assert core_config.stage_hash(gone, "calibrate") == before
     on = dict(config, calibrate=dict(config["calibrate"], bandpass_model_divided=True))
     assert core_config.stage_hash(on, "calibrate") != before
-    # Issue #94: false written out is an edit from 0.8.0 on. Before, it was the default.
+    # Issue #94: written out, the average as it runs is the same configuration.
     off = dict(
         config, calibrate=dict(config["calibrate"], bandpass_model_divided=False)
     )
-    assert not core_config.stage_hash_matches(off, "calibrate", before, "0.8.0")
-    assert core_config.stage_hash_matches(off, "calibrate", before, "0.7.0")
-    assert not core_config.stage_hash_matches(on, "calibrate", before, "0.7.0")
-    assert core_config.behaviour_changes("0.7.0", "0.8.0", "calibrate")
+    assert core_config.stage_hash(off, "calibrate") == before
 
 
 @pytest.mark.parametrize(

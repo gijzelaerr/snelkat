@@ -3553,9 +3553,6 @@ def _chain_solve(
     its solves through `executor` (research/chunk-task-api-1b.md)."""
     config, info, ms = ctx["config"], ctx["info"], ctx["ms"]
     cal = config["calibrate"]
-    divided = cal.get("bandpass_model_divided")
-    if divided is None:  # issue #94: as CASA where B's solves average in time
-        divided = cal.get("average_time")
     return cal_chain.run(
         ms,
         terms,
@@ -3572,7 +3569,7 @@ def _chain_solve(
         average_freq=bool(cal.get("average_freq")),  # task E2, amended arm
         casa_phase_weights=bool(cal.get("casa_phase_weights")),  # task A3
         phase_least_squares=bool(cal.get("phase_least_squares")),  # issue #428
-        bandpass_model_divided=bool(divided),  # e2a-3b-diag
+        bandpass_model_divided=core_config.bandpass_divided(cal),  # e2a-3b-diag
         k_zero_start=bool(cal.get("k_zero_start")),  # calchain-floor
         k_error=cal.get("k_error", "diagonal"),  # issue #101
         xf_calwt=bool(cal.get("xf_calwt", True)),  # xf-gap; default on (#458)

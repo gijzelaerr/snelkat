@@ -706,9 +706,9 @@ run:
 #   gain_clip: null  # Sd, Sp, Sa: overrides selfcal.gain_clip for this term, [low, high] or [] (issue #126)
 #   solver_step: null  # Sp, Sd: least_squares takes the least-squares Gauss-Newton step; QuartiCal's (quartical, the default) shrinks with the visibilities' signal-to-noise and stops unconverged on noisy data (issues #533, #534)
 #   start: null  # Sd: offset starts each offset from its refant baselines at zero delay; phase from a phase-only least-squares solve over all baselines; zero (the default) starts offsets and delays at zero, from which an offset beyond +-90 degrees can send the delay to the first sidelobe, 1.43/bandwidth (issue #535, experimental)
-#   max_iterations: 50  # complex, Sp, Sa: solver iterations
-#   stop_criterion: 1.0e-07  # complex, Sp, Sa: convergence criterion
-#   stop_fraction: 0.99  # complex, Sp, Sa: fraction converged to stop
+#   max_iterations: 50  # complex, Sp, Sa, Sd: solver iterations
+#   stop_criterion: 1.0e-07  # complex, Sp, Sa, Sd: convergence criterion
+#   stop_fraction: 0.99  # complex, Sp, Sa, Sd: fraction converged to stop
 # Term types: complex, K, G, B, A, F, Gpol, KCROSS, Xf, Df, Sd, Sp, Sa.
 # Implemented: complex, K, G, B, A, F (C2e), Gpol, KCROSS, Xf, Df (C6w); in selfcal, Sd, Sp, Sa (C5).
 ```

@@ -130,5 +130,16 @@ good data.
 ## 9. Owner's decision (Gijs, 2026-12-27)
 
 **`bandpass_model_divided` on by default.** Built as `null`, which is on where `average_time` is, so
-runs without it stay byte-identical. `false` restores the old average. Whether `k_zero_start`
+runs without it stay byte-identical. `false` restores the old average. The calibrate stage's hash
+holds the average as it runs, so resuming with the other one is refused as an edit. Whether `k_zero_start`
 becomes the default waits for its timing on nash.
+
+## 10. Byte check against main (2026-12-27, cloud container; `bytes94.py`, `bytes94.json`)
+
+The output-hash gate's chain on A1 small with `average_time: true`, main `b196bac5` with its own
+extension against this branch:
+
+- **`bandpass_model_divided: false` gives main's bytes in every stage** (335 items: calibrate,
+  apply, image, both selfcal cases and the light curves). This includes the default Sd round.
+- **The new default** changes B, then F and Gsec, which pre-apply it, and the products after them.
+  K, G, the flags and every other calibrate item keep main's bytes.

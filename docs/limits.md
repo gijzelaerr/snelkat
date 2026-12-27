@@ -297,8 +297,8 @@ learned stage that you can turn on:
   limits: the model absorbs part of the gain error, and masks do not lift it.
   Accepted for 0.2.0 ({gh}`research/c5-selfcal.md`,
   {gh}`research/c5b-selfcal-masks.md`). In the first round, at least 99.6 % of
-  the phase error comes from gain errors that the first CLEAN puts into the
-  model, on three simulations; a deeper CLEAN or leaving out short baselines
+  the phase error above what the true model leaves comes from gain errors that
+  the first CLEAN puts into the model, on three simulations; a deeper CLEAN or leaving out short baselines
   does not help (issue #124; {gh}`research/selfcal-absorption-124.md`).
   More rounds, longer first intervals and a phase-only first round do not
   meet the truth gate either ({gh}`research/selfcal-arms.md`).

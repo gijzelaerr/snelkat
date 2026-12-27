@@ -176,6 +176,27 @@ default needs a real target with a delay schedule, and the owner. The pairing me
 `start: phase` with `solver_step: least_squares`; from the zero start, section 5's failure at ±180°
 still holds.
 
-**Merge order.** `codex/637-model-expand` changes the same three files (`delay_offset.rs`,
-`cal_delay.py`, `cal_selfcal.py`) in other functions. If that lands first, this rebases onto it, and
-a rebase that changes more than context lines in the step reruns part of this cut.
+**Merge order.** `codex/637-model-expand` changes the same functions, not only the same files:
+
+- `cell_terms_par` in `core/src/cal/delay_offset.rs`;
+- `solve` and its nested `kernel` in `python/snel/cal_delay.py`;
+- `solve` in `python/snel/cal_selfcal.py`;
+- all four bindings in `core/py/src/cal_delay_offset.rs` (`solve`, `trace`, `trace_kept`,
+  `solve_kept`).
+
+Whichever lands second must keep both its compact-model dispatch and the least-squares choice in
+every one of these bindings. A merge that changes more than context lines in the step reruns part of
+this cut.
+
+## 8. Correction to the delay score (2026-12-27, after review): still a pass
+
+The scorer took channel 0's gain flag for the validity of a whole delay. D flags a few gains at s1 2,
+so in five of its noisy cases 62 to 122 of 6,944 delay products were left out, and L's none. A delay
+is now valid while any channel of its antenna and hand has an unflagged gain; all 6,944 products then
+count in both arms. The three seeds were run again: every phase score, iteration count and old delay
+score (kept as `delay_p95_ns_ch0`) comes back exactly.
+
+The five delay p95 of D move by at most 0.6 %. **The verdict does not change:** worst L/D 0.858 and
+best 0.490 for the delay, as in section 7. The bounds were not touched. Section 5's cut used the same
+scorer and was not run again: its fail rests on delay ratios of up to 8.9 and on the noiseless cases.
+#535's `sim535.py` has the same line and was not rescored here.

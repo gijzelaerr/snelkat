@@ -1466,9 +1466,11 @@ TERM_KEYS = {
         "1.43/bandwidth (issue #535, experimental)",
         ("zero", "offset", "phase"),
     ),
-    "max_iterations": _k(50, "int", "complex, Sp, Sa: solver iterations"),
-    "stop_criterion": _k(1e-7, "float", "complex, Sp, Sa: convergence criterion"),
-    "stop_fraction": _k(0.99, "float", "complex, Sp, Sa: fraction converged to stop"),
+    "max_iterations": _k(50, "int", "complex, Sp, Sa, Sd: solver iterations"),
+    "stop_criterion": _k(1e-7, "float", "complex, Sp, Sa, Sd: convergence criterion"),
+    "stop_fraction": _k(
+        0.99, "float", "complex, Sp, Sa, Sd: fraction converged to stop"
+    ),
 }
 _CASA = {
     "type",
@@ -3714,8 +3716,11 @@ def stage_hash_matches(config, stage, digest, made_by):
         for k, default in _KEYS_ADDED.items()
         if before_070 and k[0] in part and part[k[0]].get(k[1], _ABSENT) == default
     ]
-    if part.get("calibrate", {}).get("bandpass_model_divided") is False:
-        # #94: false was the default, and left the hash.
+    if (
+        "bandpass_model_divided" in part.get("calibrate", {})
+        and config["calibrate"]["bandpass_model_divided"] is not True
+    ):
+        # #94: false was the default with average_time too, and left the hash.
         old.append({("calibrate", "bandpass_model_divided"): _ABSENT})
     if before_070 and "calibrate" in part:
         # #458: xf_calwt was off, and left the hash when off; now when on.
@@ -3751,6 +3756,13 @@ def _digest(part):
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
+def bandpass_divided(cal):
+    """Whether B solves divide by the model before averaging, for the resolved
+    `calibrate` section: null follows average_time (issue #94)."""
+    divided = cal.get("bandpass_model_divided")
+    return bool(cal.get("average_time") if divided is None else divided)
+
+
 def _hashed_part(config, stage):
     """The part of `config` that `stage_hash` hashes."""
     part = {}
@@ -3763,6 +3775,14 @@ def _hashed_part(config, stage):
             # as `off` (left out below) where it does not run, and as
             # `quartical` where it does.
             section = {**section, "solver_flags": selfcal_solver_flags(section)}
+        if name == "calibrate":
+            # Issue #94: with average_time, how B averages, as it runs. The hash
+            # always holds it there, so a stage without it is from before the key
+            # followed average_time.
+            divided = bandpass_divided(section)
+            if not divided and not section.get("average_time"):
+                divided = None  # the default, left out below
+            section = {**section, "bandpass_model_divided": divided}
         if name in HASH_DEFAULTS:
             omit = HASH_DEFAULTS[name]
             section = {

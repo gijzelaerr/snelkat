@@ -109,9 +109,13 @@ def score(sol, row_tindex, g_true, tau_true):
     phase = np.degrees(np.abs(np.angle((ps / pt)[ok])))
     d = np.asarray(sol.delays)  # (bin, freq bin, ant, 2), ns
     d = d.reshape(d.shape[0], -1, nant, 2)[:, 0]
-    dflag = np.asarray(sol.flags).reshape(d.shape[0], -1, nant, 2)[:, 0]
+    # A delay is valid while any channel's gain is. Channel 0's flag stood for it until the
+    # review of 2026-12-27 (section 8); the scores with that rule keep the suffix `_ch0`.
+    chan_flags = np.broadcast_to(sol.flags, sol.gains.shape)
+    dflag = chan_flags.all(1)
     ddiff = np.abs((d[:, p] - d[:, q]) - (tau_true[p] - tau_true[q])[None])
     dok = ~dflag[:, p] & ~dflag[:, q]
+    ch0 = ddiff[~chan_flags[:, 0][:, p] & ~chan_flags[:, 0][:, q]]
     ddiff = ddiff[dok]
 
     # As #535's scorer: an arm with every solution flagged scores worst, not a crash.
@@ -124,6 +128,8 @@ def score(sol, row_tindex, g_true, tau_true):
         "phase_p95_deg": pct(phase, 95),
         "delay_median_ns": pct(ddiff, 50),
         "delay_p95_ns": pct(ddiff, 95),
+        "delay_p95_ns_ch0": pct(ch0, 95),
+        "delay_products_ch0": int(ch0.size),
         "products": int(ok.sum()),
         "delay_products": int(dok.sum()),
         "time_bins": int(sol.gains.shape[0]),
