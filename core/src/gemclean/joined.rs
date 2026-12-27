@@ -417,13 +417,64 @@ pub(crate) fn spill_read(
     Ok(images)
 }
 
+/// What a resync leaves of the entries' own exact maps, beside the joined one.
+enum Exact<'a> {
+    /// Every map whole: the lazy loop picks from them and subtracts on them.
+    Whole(&'a mut [Vec<f64>]),
+    /// `out[k]`, map `k` at the ascending pixels `px` only. The sub-minor loop
+    /// (`-fast-subminor`) works on its own copy of the candidate pixels and
+    /// reads the maps nowhere else, so they are not kept (issue #32,
+    /// research/iquv-streamed-32.md).
+    At {
+        px: &'a [usize],
+        out: &'a mut [Vec<f64>],
+    },
+}
+
+/// One band's part of an entry's map in [`Exact`].
+enum BandMap<'a> {
+    Whole(&'a mut [f64]),
+    At {
+        px: &'a [usize],
+        out: &'a mut [f64],
+        /// The pair of rows being made.
+        rows: Vec<f64>,
+    },
+}
+
+impl<'a> BandMap<'a> {
+    /// Entry `k`'s map in bands of `size` pixels, of `pixels` in all.
+    fn split(exact: &'a mut Exact<'_>, k: usize, size: usize, pixels: usize) -> Vec<BandMap<'a>> {
+        match exact {
+            Exact::Whole(maps) => maps[k].chunks_mut(size).map(BandMap::Whole).collect(),
+            Exact::At { px, out } => {
+                let mut px: &[usize] = px;
+                let mut out: &mut [f64] = &mut out[k];
+                (0..pixels.div_ceil(size))
+                    .map(|b| {
+                        let here = px.partition_point(|&p| p < (b + 1) * size);
+                        let (p, rest) = px.split_at(here);
+                        let (o, tail) = std::mem::take(&mut out).split_at_mut(here);
+                        (px, out) = (rest, tail);
+                        BandMap::At {
+                            px: p,
+                            out: o,
+                            rows: Vec::new(),
+                        }
+                    })
+                    .collect()
+            }
+        }
+    }
+}
+
 /// One worker owns whole tile rows and whole inverse FFT pairs. The last
 /// channel finishes the maxima in raster order, including ties and empty
 /// masks, before the integrated rows leave the cache (#632).
 struct ResyncBand<'a> {
     start: usize,
     residual: narrow::Values<'a>,
-    map: &'a mut [f64],
+    map: BandMap<'a>,
     sum: &'a mut [f64],
     upper: &'a mut [f64],
     pixel: &'a mut [usize],
@@ -439,12 +490,29 @@ impl ResyncBand<'_> {
     ) {
         let n = pair.len();
         let lo = y * n;
-        let hi = (lo + 2 * n).min(self.map.len());
-        let map = &mut self.map[lo..hi];
+        let hi = (lo + 2 * n).min(self.sum.len());
         let sum = &mut self.sum[lo..hi];
+        let map = match &mut self.map {
+            BandMap::Whole(m) => &mut m[lo..hi],
+            BandMap::At { rows, .. } => {
+                rows.resize(hi - lo, 0.0);
+                &mut rows[..]
+            }
+        };
         match &self.residual {
             narrow::Values::Wide(r) => update_pair(map, sum, &r[lo..hi], pair, first, weight),
             narrow::Values::Narrow(r) => update_pair(map, sum, &r[lo..hi], pair, first, weight),
+        }
+        if let BandMap::At { px, out, rows } = &mut self.map {
+            let (from, to) = (self.start + lo, self.start + hi);
+            let i = px.partition_point(|&p| p < from);
+            for (o, &p) in out[i..]
+                .iter_mut()
+                .zip(&px[i..])
+                .take_while(|(_, p)| **p < to)
+            {
+                *o = rows[p - from];
+            }
         }
     }
 
@@ -508,13 +576,12 @@ fn update_pair<V: Copy + Into<f64>, R: Copy + Into<f64>>(
 
 impl State<'_> {
     /// Every channel's map made exact, `r̃_k = r_k − B_k (m_k − m_k,major)`,
-    /// then the integrated map from them.
-    #[allow(clippy::too_many_arguments)]
+    /// then the integrated map from them. What is kept of the channels' maps
+    /// is `exact`'s choice.
     fn resync(
         &mut self,
         work: &mut Working,
-        maps: &mut [Vec<f64>],
-        since: &mut [Since],
+        mut exact: Exact<'_>,
         models: &Models,
         touched: &Touched,
         residuals: &[Image],
@@ -525,18 +592,18 @@ impl State<'_> {
         let height = rows * tile;
         let mask = work.mask.as_deref();
         self.delta.resize(models.slot.len(), 0.0);
-        for k in 0..maps.len() {
+        for k in 0..residuals.len() {
             touched.delta_into(k, models, &mut self.delta);
-            let last = k + 1 == maps.len();
-            let bands = maps[k]
-                .par_chunks_mut(height * n)
+            let last = k + 1 == residuals.len();
+            let bands = BandMap::split(&mut exact, k, height * n, n * n)
+                .into_par_iter()
                 .zip(work.r.par_chunks_mut(height * n))
                 .zip(work.upper.par_chunks_mut(rows * work.tiles))
                 .zip(work.pixel.par_chunks_mut(rows * work.tiles))
                 .enumerate()
                 .map(|(b, (((map, sum), upper), pixel))| {
                     let start = b * height * n;
-                    let residual = residuals[k].band(start, map.len())?;
+                    let residual = residuals[k].band(start, sum.len())?;
                     Ok(ResyncBand {
                         start,
                         residual,
@@ -562,7 +629,6 @@ impl State<'_> {
             };
             touched.clear(&mut self.delta);
             result?;
-            since[k].clear();
         }
         work.stale.fill(false);
         work.work.full_scans += 1;
@@ -800,7 +866,8 @@ fn joined<M: Measurement>(
     // With the dirty images kept in their file (`-reorder`), the residuals
     // of each major cycle wait in a temporary file of their own beside it,
     // and are read from it (research/iquv-mem2.md):
-    // once per cycle for the working maps and the integrated map, and one
+    // once per cycle for the sub-minor pixels (or the working maps) and the
+    // integrated map, and one
     // at a time in each resync. A cycle's file goes when its last residual
     // has been replaced.
     let residual_file = |cycle: usize| -> Result<Option<Arc<TempFile>>, String> {
@@ -926,10 +993,23 @@ fn joined<M: Measurement>(
         if stage_mask.is_some() {
             work.set_mask(stage_mask.as_deref());
         }
-        let mut maps: Vec<Vec<f64>> = residuals
-            .iter()
-            .map(Image::to_vec)
-            .collect::<Result<_, _>>()?;
+        // The entries' working maps. Between two resyncs the sub-minor loop
+        // reads and changes only its own copy of the candidate pixels, so with
+        // it the maps are not held, nor is the joined one kept up: a resync
+        // makes both from the components (issue #32).
+        let streamed = s.subminor_set && !s.radler_residual;
+        #[cfg(test)]
+        let streamed = streamed && !tests::KEEP_MAPS.get();
+        let mut maps: Vec<Vec<f64>> = if streamed {
+            vec![Vec::new(); kc]
+        } else {
+            residuals
+                .iter()
+                .map(Image::to_vec)
+                .collect::<Result<_, _>>()?
+        };
+        // Steps since the last resync.
+        let mut pending = 0;
         let mut since: Vec<Since> = (0..kc).map(|_| Since::default()).collect();
         let mut predicted = 0.0;
         let mut resyncs = Resyncs::default();
@@ -948,8 +1028,12 @@ fn joined<M: Measurement>(
         if s.subminor_set {
             let level = super::subminor_level(threshold, stop_rule, first_peak);
             let set = super::subminor_set(&work.r, in_force.as_deref(), level);
-            let views: Vec<&[f64]> = maps.iter().map(Vec::as_slice).collect();
-            sub = Some(super::SubMinor::new(&set, &views, n));
+            sub = Some(if streamed {
+                super::SubMinor::of_images(&set, &residuals, n)?
+            } else {
+                let views: Vec<&[f64]> = maps.iter().map(Vec::as_slice).collect();
+                super::SubMinor::new(&set, &views, n)
+            });
             work.set_mask(Some(&set));
         }
         let mut stage = 0;
@@ -961,11 +1045,20 @@ fn joined<M: Measurement>(
         let unmeasured = cycles.is_empty();
         let minor_start = Instant::now();
         macro_rules! resync {
-            () => {{
+            () => {
+                resync!(if streamed {
+                    Exact::At {
+                        px: &[],
+                        out: &mut maps,
+                    }
+                } else {
+                    Exact::Whole(&mut maps)
+                })
+            };
+            ($exact:expr) => {{
                 let tr = Instant::now();
-                st.resync(
-                    &mut work, &mut maps, &mut since, &models, &touched, &residuals,
-                )?;
+                st.resync(&mut work, $exact, &models, &touched, &residuals)?;
+                since.iter_mut().for_each(Since::clear);
                 ct.resync += tr.elapsed().as_secs_f64();
             }};
         }
@@ -1013,12 +1106,14 @@ fn joined<M: Measurement>(
                 if repeats.runaway(r, peak) {
                     break MinorStop::Diverged;
                 }
-                let pending = since[0].steps;
                 if r.abs() < threshold || r == 0.0 {
-                    if pending == 0 {
+                    // The sub-minor loop's values are exact already: the
+                    // resync that ends the cycle or its stage is enough.
+                    if pending == 0 || streamed {
                         break MinorStop::Threshold;
                     }
                     resync!();
+                    pending = 0;
                     resyncs.threshold += 1;
                     continue;
                 }
@@ -1032,6 +1127,7 @@ fn joined<M: Measurement>(
                 let tau = r.abs() / (rt.abs() + e);
                 if tau < s.tau_min {
                     resync!();
+                    pending = 0;
                     resyncs.tau += 1;
                     continue;
                 }
@@ -1089,23 +1185,33 @@ fn joined<M: Measurement>(
                     // after a fit c is no longer γ r / b(0).
                     predicted -= a[k] * (c * exact[k] - 0.5 * c * c * beam.peak);
                     coef[k] = a[k] * c;
-                    since[k].add(p, beam.key(p), c);
+                    if !streamed {
+                        since[k].add(p, beam.key(p), c);
+                    }
                 }
+                pending += 1;
                 if let Some(t) = sub.as_mut() {
                     t.subtract(p, &beams, &values);
                 }
                 // Every entry's patch in one pass per map (issue #487).
-                subtract_step(
-                    level,
-                    &mut maps,
-                    &mut work,
-                    &beams,
-                    n,
-                    p,
-                    &values,
-                    &coef,
-                    super::PATCH_PAR_MIN,
-                );
+                if !streamed {
+                    subtract_step(
+                        level,
+                        &mut maps,
+                        &mut work,
+                        &beams,
+                        n,
+                        p,
+                        &values,
+                        &coef,
+                        super::PATCH_PAR_MIN,
+                    );
+                }
+                #[cfg(test)]
+                if streamed {
+                    // Nothing may read the joined map before the next resync.
+                    work.r.fill(f64::NAN);
+                }
                 steps.push(CleanStep { pixel: p, peak: r });
                 if let Some(am) = carried.auto.as_mut() {
                     am.record_pick(in_force.as_deref(), p);
@@ -1116,8 +1222,9 @@ fn joined<M: Measurement>(
                     break MinorStop::MajorFraction;
                 }
                 let drifted = (r - rt).abs() > s.drift * rt.abs();
-                if drifted || since[0].steps >= s.resync_every {
+                if !streamed && (drifted || since[0].steps >= s.resync_every) {
                     resync!();
+                    pending = 0;
                     if drifted {
                         resyncs.drift += 1;
                     } else {
@@ -1138,20 +1245,37 @@ fn joined<M: Measurement>(
                 );
                 auto_stop = reason;
                 if let Some(k) = cont {
-                    if since[0].steps > 0 {
-                        resync!();
-                    }
-                    if s.radler_residual {
-                        st.resync_radler(
-                            &mut work, &mut maps, &mut since, &models, &touched, &residuals,
-                        )?;
-                    }
                     if carried.auto_pixels.is_none() {
                         let found = mask::seeded(models.mask(), seed);
                         carried.auto_pixels = Some(match (&fits_mask, after_auto) {
                             (Some(f), true) => mask::union(&found, f),
                             _ => found,
                         });
+                    }
+                    // The exact maps inside the mask, where the next
+                    // candidates are.
+                    let mut inside: (Vec<usize>, Vec<Vec<f64>>) = Default::default();
+                    if streamed {
+                        let m = carried.auto_pixels.as_deref().unwrap_or_default();
+                        inside.0 = (0..m.len()).filter(|&i| m[i]).collect();
+                        if pending == 0 {
+                            inside.1 = super::pixels_of(&residuals, &inside.0)?;
+                        } else {
+                            inside.1 = vec![vec![0.0; inside.0.len()]; kc];
+                            resync!(Exact::At {
+                                px: &inside.0,
+                                out: &mut inside.1,
+                            });
+                            pending = 0;
+                        }
+                    } else if pending > 0 {
+                        resync!();
+                        pending = 0;
+                    }
+                    if s.radler_residual {
+                        st.resync_radler(
+                            &mut work, &mut maps, &mut since, &models, &touched, &residuals,
+                        )?;
                     }
                     work.set_mask(carried.auto_pixels.as_deref());
                     in_force.clone_from(&carried.auto_pixels);
@@ -1162,8 +1286,12 @@ fn joined<M: Measurement>(
                     if s.subminor_set {
                         let level = super::subminor_level(threshold, stop_rule, first_peak);
                         let set = super::subminor_set(&work.r, in_force.as_deref(), level);
-                        let views: Vec<&[f64]> = maps.iter().map(Vec::as_slice).collect();
-                        sub = Some(super::SubMinor::new(&set, &views, n));
+                        sub = Some(if streamed {
+                            super::SubMinor::of_pixels(&set, &inside.0, &inside.1, n)
+                        } else {
+                            let views: Vec<&[f64]> = maps.iter().map(Vec::as_slice).collect();
+                            super::SubMinor::new(&set, &views, n)
+                        });
                         work.set_mask(Some(&set));
                     }
                     taken_before = steps.len();
@@ -1172,7 +1300,7 @@ fn joined<M: Measurement>(
             }
             break stage_stop;
         };
-        if since[0].steps > 0 {
+        if pending > 0 {
             resync!();
         }
         ct.minor = minor_start.elapsed().as_secs_f64() - ct.resync;
@@ -1504,6 +1632,130 @@ mod tests {
             bits(&wide.integrated.residual),
             bits(&held.integrated.residual)
         );
+    }
+
+    thread_local! {
+        /// Hold the working maps in the sub-minor loop too, as before #32.
+        pub(super) static KEEP_MAPS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    }
+
+    /// Issue #32: the sub-minor loop holds no working maps and does not keep
+    /// the joined one up between resyncs. It gives the bits of the loop that
+    /// does, with and without a mask, a continued stage and cycles taken
+    /// back. In test builds the joined map is NaN from the first component to
+    /// the next resync, and the entries' maps are empty, so a later change
+    /// that reads either between resyncs fails here.
+    #[test]
+    fn subminor_loop_reads_no_working_map() {
+        use super::super::mask;
+        let n = 32;
+        let (p1, p2, p3) = (10 * n + 12, 21 * n + 20, 5 * n + 25);
+        let i = measurement(11, 1.2e9, n, &[(p1, 1.0), (p2, 0.4), (p3, 0.05)]);
+        let q = measurement(11, 1.2e9, n, &[(p1, -0.3), (p2, 0.2)]);
+        let u = measurement(12, 1.4e9, n, &[(p1, 0.8), (p3, 0.3)]);
+        let v = measurement(12, 1.4e9, n, &[(p2, 0.02)]);
+        let b1 = Beam::from_double(n, &i.psf_image(2 * n).unwrap(), 8).unwrap();
+        let b2 = Beam::from_double(n, &u.psf_image(2 * n).unwrap(), 8).unwrap();
+        let mut fits = vec![false; n * n];
+        for y in 4..24 {
+            fits[y * n + 8..y * n + 24].fill(true);
+        }
+        let masks = |fits: Option<&Vec<bool>>, sigma: Option<f64>| mask::Masking {
+            fits: fits.cloned(),
+            auto: sigma.map(|sigma| mask::AutoMask {
+                sigma: Some(sigma),
+                absolute: None,
+                nmiter: 12,
+                single: false,
+            }),
+            seed: None,
+            fits_after_auto: fits.is_some() && sigma.is_some(),
+        };
+        let plain = Settings {
+            threshold: 0.0,
+            auto_threshold: Some(1.0),
+            cycle_stop: CycleStop::PeakFraction(0.8),
+            max_components: 600,
+            max_major: 10,
+            subminor_set: true,
+            ..settings()
+        };
+        // Resyncs in the middle of a cycle, which only the maps need.
+        let often = Settings {
+            resync_every: 7,
+            ..plain
+        };
+        let repeats = Settings {
+            repeat_lost: true,
+            ..plain
+        };
+        let deep = Settings {
+            cycle_stop: CycleStop::Threshold,
+            ..plain
+        };
+        let mut continued = 0;
+        for (what, s, fits, sigma, lies) in [
+            ("plain", plain, None, None, &[][..]),
+            ("often", often, None, None, &[]),
+            ("deep", deep, None, None, &[]),
+            ("fits mask", often, Some(&fits), None, &[]),
+            ("auto-mask", often, None, Some(5.0), &[]),
+            // Nothing reaches the automatic threshold: the continued stage
+            // starts before the first component.
+            ("both masks at once", plain, Some(&fits), Some(500.0), &[]),
+            ("both masks", often, Some(&fits), Some(5.0), &[]),
+            ("taken back", repeats, None, None, &[1, 3, 4]),
+            (
+                "taken back, auto-mask",
+                repeats,
+                None,
+                Some(5.0),
+                &[1, 3, 4],
+            ),
+        ] {
+            let masking = masks(fits, sigma);
+            let run = |keep| {
+                KEEP_MAPS.set(keep);
+                let m = [&i, &q, &u, &v].map(|m| super::super::tests::Liar::new(m, lies));
+                let pairs = [(&m[0], &b1), (&m[1], &b1), (&m[2], &b2), (&m[3], &b2)];
+                let j = run_joined_masked(&pairs, 2, &[1.0, 2.0], 1.0, None, &s, Some(&masking))
+                    .unwrap();
+                KEEP_MAPS.set(false);
+                j
+            };
+            let (new, old) = (run(false), run(true));
+            assert!(new.integrated.steps.len() > 20, "{what}");
+            assert_eq!(new.integrated.stop, old.integrated.stop, "{what}");
+            let steps = |j: &Joined| -> Vec<(usize, u64)> {
+                j.integrated
+                    .steps
+                    .iter()
+                    .map(|s| (s.pixel, s.peak.to_bits()))
+                    .collect()
+            };
+            assert_eq!(steps(&new), steps(&old), "{what}");
+            assert_eq!(bits(&new.integrated.model), bits(&old.integrated.model));
+            assert_eq!(
+                bits(&new.integrated.residual),
+                bits(&old.integrated.residual),
+                "{what}"
+            );
+            for k in 0..4 {
+                assert_eq!(bits(&new.model[k]), bits(&old.model[k]), "{what}");
+                assert_eq!(bits(&new.residual[k]), bits(&old.residual[k]), "{what}");
+            }
+            assert_eq!(new.auto_mask, old.auto_mask, "{what}");
+            // What the two do differ in: the work saved.
+            assert_eq!(new.integrated.work.pixels_subtracted, 0, "{what}");
+            assert!(old.integrated.work.pixels_subtracted > 0, "{what}");
+            assert!(new.integrated.resyncs.total() <= old.integrated.resyncs.total());
+            if let Some(a) = &new.auto {
+                continued += a.cycles.iter().filter(|c| c.continued.is_some()).count();
+            }
+            let taken_back = new.integrated.rejected.map_or(0, |r| r.cycles.len());
+            assert_eq!(taken_back > 0, !lies.is_empty(), "{what}");
+        }
+        assert!(continued > 0);
     }
 
     fn masked_settings() -> Settings {
