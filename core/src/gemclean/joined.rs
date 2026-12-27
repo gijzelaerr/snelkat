@@ -867,7 +867,8 @@ fn joined<M: Measurement>(
     };
     let mut target_threshold;
     // `-repeat-lost-cycles` (#678), as in `run_masked`.
-    let mut repeats = super::Repeats::new(s.repeat_lost);
+    let lost_limit = s.lost_share_limit(masking);
+    let mut repeats = super::Repeats::new(s.repeat_lost, lost_limit);
     let mut rejected = s.repeat_lost.then(super::Rejected::default);
     let mut carried = super::Carried::new(auto, initial, s.major_fraction);
     // Every major cycle counts against `max_major`, taken back or not.
@@ -1297,6 +1298,7 @@ fn joined<M: Measurement>(
             work: carried.work,
             audit_max_error: None,
             level,
+            lost_share_limit: lost_limit,
         },
         dirty,
         model: models,

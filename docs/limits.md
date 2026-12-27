@@ -46,9 +46,11 @@ status 0. In simulated MeerKAT data at 2° this affected snapshots of 8 s to
 2 min with one to four 1 MHz channels: the brightest source of one was 18 %
 too faint. Full-band images from 8 s to 8 h were right. Compare `gap` with
 `dq_predicted` for each cycle in `<name>-report.json`; from 0.8.0 on gemclean
-warns when a cycle loses more than 10 % of the predicted decrease. The
-warning can miss a bad image, especially with fast sub-minor loops (the
-default since 0.8.0) and an automatic mask, so a silent run is not proof.
+warns when a cycle loses more than 10 % of the predicted decrease, or 6 % with
+fast sub-minor loops (the default since 0.8.0 with `-mgain`) and an automatic
+mask. The warning can
+miss a bad image, so a silent run is not proof: on 100 simulated snapshots
+with fast loops and an automatic mask it found 24 of the 25 bad ones.
 Try a smaller `-mgain`, such as 0.8 or 0.5, or `-repeat-lost-cycles`,
 which repeats such a cycle half as deep (0.8.0; tested on simulated data only).
 

@@ -2490,7 +2490,7 @@ pub fn run_multiscale_masked<M: Measurement>(
     let mut pending: Vec<(Vec<usize>, Vec<f64>)> = vec![(Vec::new(), Vec::new()); count];
     let mut target_threshold;
     // `-repeat-lost-cycles` (#678), as in `run_masked`.
-    let mut repeats = super::Repeats::new(s.repeat_lost);
+    let mut repeats = super::Repeats::new(s.repeat_lost, super::LOST_SHARE_LIMIT);
     let mut rejected = s.repeat_lost.then(super::Rejected::default);
     let mut carried = super::Carried::new(auto, initial, 0.0);
     // Every major cycle counts against `max_major`, taken back or not.
@@ -3207,6 +3207,7 @@ pub fn run_multiscale_masked<M: Measurement>(
                 work: Work::default(),
                 audit_max_error: None,
                 level,
+                lost_share_limit: super::LOST_SHARE_LIMIT,
             },
             dirty: dirty.back(),
             model: models,

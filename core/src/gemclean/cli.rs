@@ -91,10 +91,10 @@ const USAGE: &str = "usage: gemclean [options] <ms> [<ms> ...]
                             threshold (default 0.02; 0: the exact stop; 0 and not settable with
                             -auto-mask, -multiscale and the joins; research/stop28-default.md)
   -repeat-lost-cycles       take back a major cycle that loses more than 10 % of the misfit decrease
-                            it predicted, and repeat it half as deep, up to 8 times (#678). If it
-                            still raises the misfit, the run stops as Diverged with the model of the
-                            last good cycle. Holds the residuals twice. Off by default
-                            (-no-repeat-lost-cycles)
+                            it predicted (6 % with the fast sub-minor loops and an automatic mask), and
+                            repeat it half as deep, up to 8 times (#678). If it still raises the misfit, the run stops as Diverged
+                            with the model of the last good cycle. Holds the residuals twice. Off by
+                            default (-no-repeat-lost-cycles)
   -stop-rule <rule>         certified: end a cycle at the proved rule, kappa |r_p| <= the bound on
                             the beam error at the pick (research/stop-rule-theorem.md); wins over
                             the other rules. The default is the rules above
@@ -1759,7 +1759,7 @@ impl Args {
 }
 
 /// One warning line when a run's major cycles lost more than
-/// `LOST_SHARE_LIMIT` of the misfit decrease they predicted (#678), or `None`.
+/// their limit of the misfit decrease they predicted (#678), or `None`.
 /// `groups` holds the label and the cycles of every group that did, out of
 /// `total` cleaned separately; the worst one is named.
 fn lost_share_warning(

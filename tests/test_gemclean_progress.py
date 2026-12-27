@@ -207,7 +207,10 @@ def test_a_cycle_that_loses_its_gain_is_warned_about(tmp_path, options, place):
     if runs == [None]:
         runs = [c["run"] for c in report["channels"]]
     lost = [[c["lost_share"] or 0 for c in run["cycles"]] for run in runs]
-    over = [sum(x > 0.1 for x in shares) for shares in lost]
+    over = [
+        sum(x > run["lost_share_limit"] for x in shares)
+        for run, shares in zip(runs, lost, strict=True)
+    ]
     assert [run["major_cycles_over_lost_share"] for run in runs] == over
     assert not any(run["ascending_major_cycles"] for run in runs)
     said = [t for t in done.stderr.splitlines() if t.startswith("warning: ")]
@@ -371,8 +374,13 @@ def test_a_lost_cycle_is_repeated_shallower(tmp_path, options):
         assert run["rejected"]["components"] == sum(c["components"] for c in rejected)
         assert run["major_cycles"] == len(kept)
         assert run["resyncs"]["total"] == sum(c["resyncs"]["total"] for c in kept)
-        assert all(c["lost_share"] > 0.1 for c in rejected)
-        assert all((c["lost_share"] or 0) <= 0.1 for c in kept)
+        # The loops over a subset, the default with -mgain, have their own
+        # limit with an automatic mask.
+        fast_masked = "-multiscale" not in options and "-abs-auto-mask" in options
+        limit = 0.06 if fast_masked else 0.1
+        assert run["lost_share_limit"] == limit
+        assert all(c["lost_share"] > limit for c in rejected)
+        assert all((c["lost_share"] or 0) <= limit for c in kept)
         assert sum(c["components"] for c in kept) == run["components"]
         assert run["stop"] == "Threshold" and run["major_cycles_over_lost_share"] == 0
     # The same run without it goes wrong.

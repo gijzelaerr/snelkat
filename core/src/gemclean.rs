@@ -1319,9 +1319,23 @@ pub struct Settings {
     /// For comparisons; off by default.
     pub radler_residual: bool,
     /// `-repeat-lost-cycles` (issue #678): take back a major cycle that lost
-    /// more than [`LOST_SHARE_LIMIT`] of its predicted misfit decrease and
+    /// more than [`Settings::lost_share_limit`] of its predicted misfit decrease and
     /// repeat it half as deep ([`Repeats`]). Off by default.
     pub repeat_lost: bool,
+}
+
+impl Settings {
+    /// The lost share of a major cycle above which gemclean warns, and with
+    /// `repeat_lost` takes the cycle back: [`LOST_SHARE_LIMIT_FAST_MASKED`] in
+    /// the loops over a subset with an automatic mask, else
+    /// [`LOST_SHARE_LIMIT`].
+    pub fn lost_share_limit(&self, masking: Option<&mask::Masking>) -> f64 {
+        if self.subminor_set && masking.is_some_and(|m| m.auto.is_some()) {
+            LOST_SHARE_LIMIT_FAST_MASKED
+        } else {
+            LOST_SHARE_LIMIT
+        }
+    }
 }
 
 impl Default for Settings {
@@ -1375,7 +1389,7 @@ pub(crate) enum Verdict {
 /// part of its first peak that it cleans away, `1 - lowest / first`. The error
 /// of the phase-centre beam adds up over a cycle, so a shallower one loses
 /// less. A repeat goes half as deep. The limit stays for the next cycles; after
-/// one that lost under a quarter of [`LOST_SHARE_LIMIT`] it moves halfway to
+/// one that lost under a quarter of the limit it moves halfway to
 /// the depth that failed last, because going straight back there fails again.
 /// A cycle whose peak hardly falls, or runs away, has no depth to halve: a
 /// repeat also takes at most half the components, a limit that doubles with
@@ -1383,6 +1397,8 @@ pub(crate) enum Verdict {
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct Repeats {
     on: bool,
+    /// The lost share that is too much.
+    limit: f64,
     depth: Option<f64>,
     failed: f64,
     components: Option<usize>,
@@ -1390,9 +1406,10 @@ pub(crate) struct Repeats {
 }
 
 impl Repeats {
-    pub(crate) fn new(on: bool) -> Repeats {
+    pub(crate) fn new(on: bool, limit: f64) -> Repeats {
         Repeats {
             on,
+            limit,
             ..Repeats::default()
         }
     }
@@ -1428,7 +1445,7 @@ impl Repeats {
             return Verdict::Keep;
         }
         let share = share.unwrap_or(0.0).max(if ran_away { 1.0 } else { 0.0 });
-        if share > LOST_SHARE_LIMIT {
+        if share > self.limit {
             if self.tries < MAX_REPEATS && components > 1 {
                 let reached = (1.0 - lowest.abs() / first_peak.abs()).clamp(0.0, 1.0);
                 let depth = reached.min(self.depth.unwrap_or(1.0));
@@ -1446,7 +1463,7 @@ impl Repeats {
         }
         self.tries = 0;
         self.components = self.components.map(|c| c.saturating_mul(2));
-        if share < 0.25 * LOST_SHARE_LIMIT {
+        if share < 0.25 * self.limit {
             self.depth = self.depth.map(|d| 0.5 * (d + self.failed));
         }
         Verdict::Keep
@@ -1775,6 +1792,8 @@ pub struct Outcome {
     /// taken back too: it checks the arithmetic, not the model.
     pub audit_max_error: Option<f64>,
     pub level: Level,
+    /// [`Settings::lost_share_limit`] of the run.
+    pub lost_share_limit: f64,
 }
 
 /// The lost share of a major cycle's predicted misfit decrease above which
@@ -1783,8 +1802,13 @@ pub struct Outcome {
 /// off, with 19 false alarms among 124 good images.
 pub const LOST_SHARE_LIMIT: f64 = 0.1;
 
-/// The major cycles in the model that lost more than [`LOST_SHARE_LIMIT`] of
-/// the misfit decrease their minor loop predicted.
+/// The same with the sub-minor loops over a subset (`-fast-subminor`) and an
+/// automatic mask. They take fewer components in a cycle, so the same flux
+/// error shows as about 0.6 of the share. Without a mask 10 % still finds
+/// every bad image. Counts in research/repeat-lost-678.md, section 1.
+pub const LOST_SHARE_LIMIT_FAST_MASKED: f64 = 0.06;
+
+/// The major cycles in the model that lost more than the run's limit of the misfit decrease their minor loop predicted.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct LostShare {
     /// The largest share, above 1 when the misfit rose.
@@ -1811,17 +1835,18 @@ impl Cycle {
         (self.dq_predicted < 0.0).then_some(share)
     }
 
-    /// Whether the cycle lost more than [`LOST_SHARE_LIMIT`].
-    pub fn over_lost_share(&self) -> bool {
-        self.lost_share().is_some_and(|x| x > LOST_SHARE_LIMIT)
+    /// Whether the cycle lost more than `limit`.
+    pub fn over_lost_share(&self, limit: f64) -> bool {
+        self.lost_share().is_some_and(|x| x > limit)
     }
 }
 
 impl Outcome {
-    /// The cycles above [`LOST_SHARE_LIMIT`], or `None` when there are none.
+    /// The cycles above the run's limit, or `None` when there are none.
     pub fn lost_share(&self) -> Option<LostShare> {
         let mut found: Option<LostShare> = None;
-        for c in self.cycles.iter().filter(|c| c.over_lost_share()) {
+        let limit = self.lost_share_limit;
+        for c in self.cycles.iter().filter(|c| c.over_lost_share(limit)) {
             let worst = c.lost_share().unwrap_or(f64::INFINITY);
             let over = found.map_or(0, |f| f.over) + 1;
             if found.is_none_or(|f| worst > f.worst) {
@@ -1936,6 +1961,7 @@ impl Outcome {
     pub fn to_json(&self, q_floor: Option<f64>) -> String {
         use json::*;
         let reducible = |q: f64| q_floor.map(|f| (q - f) / (self.q0 - f));
+        let limit = self.lost_share_limit;
         let records = |cycles: &[Cycle]| -> Vec<String> {
             cycles
                 .iter()
@@ -1955,7 +1981,7 @@ impl Outcome {
                         ("gap", num(c.gap)),
                         ("gap_relative", num(c.gap_relative)),
                         ("lost_share", opt(c.lost_share())),
-                        ("over_lost_share", c.over_lost_share().to_string()),
+                        ("over_lost_share", c.over_lost_share(limit).to_string()),
                         ("ascending", c.ascending.to_string()),
                         ("abs_flux", num(c.abs_flux)),
                         ("stale_linf", num(c.stale_linf)),
@@ -2007,6 +2033,7 @@ impl Outcome {
                     .count()
                     .to_string(),
             ),
+            ("lost_share_limit", num(self.lost_share_limit)),
             (
                 "major_cycles_over_lost_share",
                 self.lost_share().map_or(0, |l| l.over).to_string(),
@@ -2271,7 +2298,8 @@ pub fn run_masked<M: Measurement>(
         _ => None,
     };
     let mut target_threshold;
-    let mut repeats = Repeats::new(s.repeat_lost);
+    let lost_limit = s.lost_share_limit(masking);
+    let mut repeats = Repeats::new(s.repeat_lost, lost_limit);
     let mut rejected = s.repeat_lost.then(Rejected::default);
     let mut carried = Carried::new(auto, initial, s.major_fraction);
     // Every major cycle counts against `max_major`, taken back or not.
@@ -2719,6 +2747,7 @@ pub fn run_masked<M: Measurement>(
         work: carried.work,
         audit_max_error: audit_max,
         level,
+        lost_share_limit: lost_limit,
     };
     Ok((outcome, carried.auto))
 }
@@ -4076,6 +4105,7 @@ mod tests {
             // The misfit alone does not show it.
             assert!(deep.cycles.iter().all(|c| !c.ascending));
             let l = deep.lost_share().unwrap();
+            assert_eq!(deep.lost_share_limit, LOST_SHARE_LIMIT);
             assert!(l.worst > 0.5, "{l:?}");
             let shares: Vec<f64> = deep.cycles.iter().filter_map(Cycle::lost_share).collect();
             assert_eq!(l.worst, shares.iter().copied().fold(0.0, f64::max));
@@ -4101,10 +4131,10 @@ mod tests {
 
     #[test]
     fn a_lost_cycle_is_repeated_half_as_deep() {
-        let mut off = Repeats::new(false);
+        let mut off = Repeats::new(false, LOST_SHARE_LIMIT);
         assert_eq!(off.judge(Some(9.0), true, 1.0, 0.1, 9), Verdict::Keep);
         assert!(!off.runaway(f64::NAN, 1.0) && off.level(1.0) == 0.0);
-        let mut r = Repeats::new(true);
+        let mut r = Repeats::new(true, LOST_SHARE_LIMIT);
         assert_eq!(r.judge(Some(0.1), false, 1.0, 0.2, 300), Verdict::Keep);
         assert_eq!(r.level(1.0), 0.0);
         // It cleaned 0.8 of its peak: the next try cleans 0.4 of it.
@@ -4122,7 +4152,7 @@ mod tests {
         }
         assert_eq!(r.components(), 800);
         // Its peak never fell: only the number of components can shrink.
-        let mut stuck = Repeats::new(true);
+        let mut stuck = Repeats::new(true, LOST_SHARE_LIMIT);
         assert_eq!(stuck.judge(Some(2.0), true, 1.0, 1.0, 5), Verdict::Repeat);
         assert_eq!((stuck.level(1.0), stuck.components()), (0.0, 2));
         assert_eq!(stuck.judge(Some(2.0), true, 1.0, 1.0, 2), Verdict::Repeat);
@@ -4134,7 +4164,7 @@ mod tests {
             (1.5, false, Verdict::Stop),
             (0.0, true, Verdict::Stop),
         ] {
-            let mut r = Repeats::new(true);
+            let mut r = Repeats::new(true, LOST_SHARE_LIMIT);
             for _ in 0..MAX_REPEATS {
                 let v = r.judge(Some(share), ran_away, 1.0, 0.1, 9);
                 assert_eq!(v, Verdict::Repeat);
@@ -4145,6 +4175,54 @@ mod tests {
             }
         }
         assert!(r.runaway(4.1, 1.0) && r.runaway(f64::NAN, 1.0) && !r.runaway(3.9, 1.0));
+    }
+
+    /// The masked loops over a subset have a lower limit, for the warning, the repeat
+    /// and the depth that a good cycle gives back.
+    #[test]
+    fn the_masked_fast_loops_have_their_own_limit() {
+        let auto = mask::Masking {
+            auto: Some(mask::AutoMask {
+                sigma: Some(5.0),
+                absolute: None,
+                nmiter: 12,
+                single: false,
+            }),
+            ..mask::Masking::default()
+        };
+        let fits = mask::Masking {
+            fits: Some(vec![true]),
+            ..mask::Masking::default()
+        };
+        let of = |subminor_set, masking| {
+            Settings {
+                subminor_set,
+                ..Settings::default()
+            }
+            .lost_share_limit(masking)
+        };
+        for masking in [None, Some(&fits)] {
+            assert_eq!((of(false, masking), of(true, masking)), (0.1, 0.1));
+        }
+        assert_eq!((of(false, Some(&auto)), of(true, Some(&auto))), (0.1, 0.06));
+        let limit = |fast| of(fast, Some(&auto));
+        for (fast, share, verdict) in [
+            (false, 0.1, Verdict::Keep),
+            (false, 0.101, Verdict::Repeat),
+            (true, 0.06, Verdict::Keep),
+            (true, 0.061, Verdict::Repeat),
+        ] {
+            let mut r = Repeats::new(true, limit(fast));
+            assert_eq!(r.judge(Some(share), false, 1.0, 0.2, 300), verdict);
+        }
+        // Back from 0.4 deep towards the 0.8 that failed, or not.
+        for (fast, level) in [(false, 0.4), (true, 0.6)] {
+            let mut r = Repeats::new(true, limit(fast));
+            r.judge(Some(0.3), false, 1.0, 0.2, 300);
+            // 2 % is a good cycle under 10 %, not under 6 %.
+            r.judge(Some(0.02), false, 1.0, 0.6, 50);
+            assert!((r.level(1.0) - level).abs() < 1e-12);
+        }
     }
 
     /// Issue #678: taking back the cycles that fit the beam error ends with

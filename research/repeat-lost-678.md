@@ -12,13 +12,56 @@ The error of one component is small, but a cycle adds it up over everything it
 cleans. A deep cycle on the strong sidelobes of a snapshot then cleans the
 error itself. The major cycle after it is exact, so the damage shows in the
 misfit: the cycle lowers it by less than its own steps predicted. The share it
-lost is `gap / |dq_predicted|` (`lost_share` in the report). Above 10 %
-gemclean warns; that limit comes from 155 simulated images (31 of 31 bad ones
+lost is `gap / |dq_predicted|` (`lost_share` in the report). Above a limit
+gemclean warns: 10 %, or 6 % with both the fast sub-minor loops
+(`-fast-subminor`, the default for Högbom loops with `-mgain`) and an automatic
+mask. The 10 % comes from 155 simulated images without them (31 of 31 bad ones
 found, 19 false alarms in 124 good ones).
+
+**Why the masked fast loops have their own limit.** They became the default
+after the 10 % was chosen, and with it two of 14 masked images were no longer
+caught. On the same data a fast loop takes fewer components in a cycle (158
+against 205 in case 16, 130 against 172 in case 1004), so it cleans less of the
+beam error and the share is about 0.6 of that of the full search (median of the
+19 snapshots where the full search lost over 3 %). The flux error is nearly the
+same. The mask budget of 12 has no part in it: 2 gives the same figures in both
+cases. All runs below are with the option off; an image is bad when one of the
+three brightest sources is over 5 % off in the model.
+
+| fast loops, snapshots | bad | found at 6 % | at 10 % | false alarms at 6 % | at 10 % |
+|---|---|---|---|---|---|
+| masked, mgain 0.9, the 52 known | 10 | 9 | 7 | 4 of 42 | 1 of 42 |
+| masked, 48 new | 15 | 15 | 14 | 7 of 33 | 3 of 33 |
+| 2 joined channels, masked, 33 of these | 2 | 2 | 2 | 6 of 31 | 3 of 31 |
+| no mask, mgain 0.9, all 100 | 31 | 31 | 31 | 27 of 69 | 12 of 69 |
+
+Without a mask a fast loop cleans deep enough to show the error, and 6 % would
+only add false alarms, so 10 % stays there. It also stays for a run with only a
+FITS mask, which was not measured, and for multiscale. The joined rows hold
+only two bad images; they follow the masked limit because the loop is the same.
+
+The 6 % was fixed after the first row and before the 48 new snapshots were
+simulated. A false alarm costs a repeat, not an image: the repeated cycle is
+right too, only shallower. With 6 % and the option on, 65 masked snapshots (the
+48 new ones and 17 of the known) were run. All 24 bad images that it finds come
+back, the brightest source within 2.2 %. What is left:
+
+- *Case 12* is missed. Its brightest two sources are 4 and 5 % too bright at a
+  lost share of 0.4 %, so no limit on that share finds it. The cause is not
+  known.
+- *Case 3022*: the third source stays 8 % low after the repeat (25 % without).
+
+Without a mask, 10 % finds every bad image, but the repeat at 10 % does not cure
+each one fully. On the 31 bad ones the brightest source ends within 2 % in 26
+and 2.0 to 5.9 % low in five (cases 23, 37, 1010, 3016 and 3019). Cases 24 and 3022 keep
+a third source 6 and 10 % low. All still have kept cycles that lost 7 to 10 %.
+A lower limit may cure more of them at more repeats; that was not tested. The 31
+runs took 0.37 of the wall time of those without the option, because the latter
+often run on to the component limit.
 
 ## 2. Rule
 
-When a major cycle loses more than 10 %:
+When a major cycle loses more than its limit (section 1):
 
 1. everything the cycle changed goes back: model, residual, masks, scale state,
    the forcing fraction, the measured stale level and the run's counts;
@@ -28,13 +71,13 @@ When a major cycle loses more than 10 %:
    kept, with the warning. If not, the run ends as `Diverged` with the model of
    the last good cycle.
 
-The depth limit stays for the next cycles. After a cycle that lost less than
-2.5 % it moves halfway back to the depth that failed last. Going straight back
-failed again at every second cycle (10 of 20 on one snapshot). The component
-limit doubles with each cycle that is kept. It is needed because a peak that
-does not fall has no depth to halve: on fields of 3 to 8.5° in a tiny array the
-same cycle was repeated unchanged. A minor loop whose peak passes four times its
-first value is cut off and counted as lost.
+The depth limit stays for the next cycles. After a cycle that lost less than a
+quarter of the limit it moves halfway back to the depth that failed last. Going
+straight back failed again at every second cycle (10 of 20 on one snapshot).
+The component limit doubles with each cycle that is kept. It is needed because
+a peak that does not fall has no depth to halve: on fields of 3 to 8.5° in a
+tiny array the same cycle was repeated unchanged. A minor loop whose peak
+passes four times its first value is cut off and counted as lost.
 
 A cycle that is taken back counts for `-nmiter`. `-auto-mask-nmiter` limits the
 *complete* cycles inside the mask. A cycle is complete when it began inside the
@@ -43,13 +86,13 @@ run's budget of components or loops. That holds too when a limit of the repeat
 was met at the same step. Not complete are a cycle that only such a limit
 ended, a cycle that was taken back, and the cycle that finished the mask,
 whether its continued loop was cut or not. A cycle that a limit cut short never
-ends the run. The component limit covers the whole cycle, with the
-loop that continues in the mask. The rule works in the plain, fast, joined and
-multiscale loops. It holds a second copy of the residuals, plus the models in
-multiscale, and a second set of the automatic masks. `-memory-limit` counts
-them for multiscale with several channels. Its other estimate, one image
-without a mask, holds nothing more with the option. For joined channels without
-multiscale and for masked single images there is no estimate, as before.
+ends the run. The component limit covers the whole cycle, with the loop that
+continues in the mask. The rule works in the plain, fast, joined and multiscale
+loops. It holds a second copy of the residuals, plus the models in multiscale,
+and a second set of the automatic masks. `-memory-limit` counts them for
+multiscale with several channels. Its other estimate, one image without a mask,
+holds nothing more with the option. For joined channels without multiscale and
+for masked single images there is no estimate, as before.
 
 How a cycle can end, and what happens when a limit of the repeat (depth or
 components) is met at the same step. "Högbom" is the plain and the joined
@@ -181,13 +224,24 @@ with every baseline's w set to 0, and with shallower cycles.
   are the same as those of the build without the option.
 - All of the runs above were made again after a review changed what a cycle taken
   back restores and when a repeat may end the run: the fluxes, stops, cycles and
-  components are the same in all 49. The 23 masked and multiscale runs were
+  components were the same in all 49. The 23 masked and multiscale runs were
   made once more after the definition of a complete cycle in section 2, again
   with the same results.
+- The tables above are from before the fast loops became the default. On main
+  7acd5f63 with the limits of section 1 the 49 runs were made again. The 14 with
+  a mask now take the fast loops, and the brightest source of each is within
+  2 %. The other 35 gave the same figures.
+- On that build, option off: images, masks and reports are the same as main's in
+  18 kinds of run, apart from the new report keys and the warning.
 - Option on, eleven images that are right today (UHF and L band, 8 s to 8 h, 2.0° and
-  3.4°, one channel or 8 to 32): no cycle loses over 10 % (worst 0.095), none is
-  taken back, and all five FITS arrays of each are byte-identical to the option
-  off. Two images ran at a time, so their times are not a speed test.
+  3.4°, one channel or 8 to 32), made on that build. At the default route no cycle
+  loses over 10 % (worst 0.095), none is taken back, and all five FITS arrays of
+  each are byte-identical to the option off. With `-mgain 0.9 -auto-mask 5` the
+  same holds for ten. The eleventh (UHF, 15 min, 32 channels, 2.0°) loses 0.17 and
+  0.42 in its last two deep cycles, below 1 mJy, so either limit repeats it: 1 cycle taken
+  back, worst share kept 0.002. Its five brightest sources do not change: each is within
+  0.4 % of the option off in the model, and the restored peaks agree to 0.1 %. Two images
+  ran at a time, so their times are not a speed test.
 - Not done: real data, Windows, more than 4 cores, memory at full size.
 
 ## 4. Nash runs that decide the default (frozen 2026-12-26, before any of them)
@@ -287,3 +341,24 @@ not a pass.
 
 Estimate from glacier for the whole plan: 9 to 10 h alone on nash, about 5 h of it
 for B, and 250 GB at peak. Steps 1 to 3 are a part of that.
+
+### Amendment 2 (2026-12-27, before any run)
+
+**The limit.** The fast sub-minor loops became the default after the 10 % was
+chosen. In them, with an automatic mask, the same flux error shows as about 0.6 of the lost share, and
+10 % missed bad masked images. The limit is now 6 % there and 10 %
+elsewhere (section 1), for the warning and the repeat. Counts, masked: on the 52
+known snapshots 6 % finds 9 of 10 bad ones with 4 false alarms in 42 (10 %: 7,
+with 1); on 48 new ones, simulated after the 6 % was fixed, 15 of 15 with 7 false
+alarms in 33 (10 %: 14, with 3).
+
+**What it changes here.** Where the plan says "over 10 %", read "over the run's
+limit", which the report gives as `lost_share_limit`. That is 6 % for the fast
+route of A, if its command has an automatic mask, and for the arm added below. It
+is 10 % for everything else: the unmasked fast arm of B, where 10 % found all 31
+bad ones of 100 simulated snapshots, and the reference included.
+
+**One arm more in B.** The mask arm has `-no-fast-subminor`, so the masked fast
+route, for which the limit was changed and which users get by default, was not
+in B. It is added: `-mgain 0.9 -auto-mask 5`, `off` and `on`, under the same
+rules. The pass limits of A, B and C are as above.
