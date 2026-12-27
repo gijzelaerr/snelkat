@@ -156,6 +156,11 @@ result depends on `--batch`, as it did before this change.
 frequency. A cube of Stokes planes with as many planes as channels was
 accepted at first. A mask axis that is named otherwise than FREQ, or whose
 frequency descends, is now refused; an unnamed one is taken by its order.
+`CDELT` alone does not give the direction: a negative `PC3_3` or `CD3_3`, a
+`CROTA3` or a coordinate table (`FREQ-TAB`) can reverse the axis, so gemclean
+refuses those too. `line image` turns the planes round itself, now also by
+`PC3_3` and `CD3_3`, and refuses what it cannot tell. The other non-linear
+forms (`FREQ-LOG`, from wavelength) go the way of `CDELT`.
 
 **With `-repeat-lost-cycles`** each channel repeats its own cycles inside its
 own plane, equal to the run on that channel alone (test).

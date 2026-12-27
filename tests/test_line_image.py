@@ -132,6 +132,52 @@ def test_a_stokes_cube_is_no_channel_mask(tmp_path):
     assert "STOKES" in done.stderr and "ascending frequency" in done.stderr
 
 
+@pytest.mark.parametrize(
+    ("cards", "flipped"),
+    [
+        ({"CTYPE3": "FREQ", "CDELT3": 1e5}, False),
+        ({"CTYPE3": "FREQ", "CDELT3": -1e5}, True),
+        ({"CTYPE3": "FREQ", "CDELT3": 1e5, "PC3_3": -1.0}, True),
+        ({"CTYPE3": "FREQ", "CDELT3": -1e5, "PC3_3": -1.0}, False),
+        ({"CTYPE3": "FREQ", "CD3_3": -1e5}, True),
+        ({"CTYPE3": "VRAD", "CD3_3": 5e3}, True),
+        ({"CTYPE3": "FREQ", "CDELT3": 1e5, "PC3_1": 0.1}, None),
+        ({"CTYPE3": "FREQ", "CDELT3": 1e5, "CROTA3": 180.0}, None),
+        ({"CTYPE3": "FREQ-TAB", "CDELT3": 1e5}, None),
+    ],
+)
+def test_the_mask_axis_direction_from_every_card(tmp_path, cards, flipped):
+    """The planes gemclean gets ascend in frequency, whichever card turns the
+    axis; the written cube says so and nothing else (review of PR 706)."""
+    planes = np.arange(3, dtype=np.float32)[:, None, None] * np.ones((1, 4, 4), "f4")
+    path = tmp_path / "m.fits"
+    fits.PrimaryHDU(planes, fits.Header(cards)).writeto(path)
+    if flipped is None:
+        with pytest.raises(line_image.LineImageError, match="direction"):
+            line_image._mask_planes(path, 3)
+        return
+    header, got = line_image._mask_planes(path, 3)
+    assert list(got[:, 0, 0]) == ([2, 1, 0] if flipped else [0, 1, 2])
+    line_image._write_planes(header, got, tmp_path / "w.fits")
+    h = fits.getheader(tmp_path / "w.fits")
+    assert h["CTYPE3"] == "FREQ"
+    assert not {"CDELT3", "PC3_3", "CD3_3", "CROTA3"} & set(h)
+
+
+def test_one_channel_takes_a_mask_with_stokes_before_frequency(tmp_path):
+    ms = g8.tiny_ms(tmp_path / "x.ms")
+    h = fits.Header({"CTYPE3": "STOKES", "CTYPE4": "FREQ"})
+    mask = np.zeros((1, 1, 64, 64), np.float32)
+    mask[..., 30:34, 30:34] = 1
+    fits.PrimaryHDU(mask, h).writeto(tmp_path / "m.fits")
+    out = line_image.run(
+        ms, tmp_path / "c", OPTS, channels=(2, 3), mask=tmp_path / "m.fits"
+    )
+    assert out["planes"] == 1
+    model = np.squeeze(fits.getdata(tmp_path / "c-0000-model.fits"))
+    assert np.any(model) and not np.any(model[mask[0, 0] == 0])
+
+
 @pytest.mark.parametrize("empty", [0, 1])
 @pytest.mark.parametrize("extra", [["-multiscale"], ["-auto-mask", "4"]])
 def test_gemclean_takes_a_mask_plane_per_output_channel(tmp_path, extra, empty):

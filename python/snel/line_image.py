@@ -47,6 +47,12 @@ OWNED = ("-name", "-channel-range", "-channels-out", "-fits-mask", "-join-channe
 # default without -join-channels); the last one given counts.
 MF_WEIGHTING = ("-mf-weighting", "-no-mf-weighting")
 
+# The coordinate cards of a mask's axes 3 and 4.
+_AXIS_3_4 = re.compile(
+    r"(CTYPE|CRVAL|CDELT|CRPIX|CUNIT|CROTA)[34]"
+    r"|(PC|CD)(\d_[34]|[34]_\d|00\d00[34]|00[34]00\d)|P[VS][34]_\d+"
+)
+
 
 class LineImageError(Exception):
     """Refused or failed: the message says why."""
@@ -171,6 +177,11 @@ def _gemclean(args, log, plane=0, count=1):
 def _is_descending_frequency(header):
     ctype = str(header.get("CTYPE3", "")).strip().upper()
     cdelt = float(header.get("CDELT3", 0.0) or 0.0)
+    # A matrix can turn the axis: PC multiplies CDELT, CD replaces it.
+    for key in ("PC3_3", "PC003003"):
+        cdelt *= float(header.get(key, 1.0))
+    for key in ("CD3_3", "CD003003"):
+        cdelt = float(header.get(key, cdelt))
     if ctype.startswith("FREQ"):
         return cdelt < 0.0
     if ctype.startswith(("VRAD", "VELO", "VOPT")):
@@ -183,8 +194,6 @@ def _mask_planes(mask, count):
 
     with fits.open(mask, memmap=False) as hdul:
         header, data = hdul[0].header, np.asarray(hdul[0].data)
-    if str(header.get("CTYPE3", "")).strip().upper().startswith("STOKES"):
-        raise LineImageError(f"{mask}: its third axis is STOKES, not the channels")
     if data.ndim == 4:
         if data.shape[0] != 1:
             raise LineImageError(f"{mask}: one Stokes plane expected")
@@ -193,6 +202,22 @@ def _mask_planes(mask, count):
         raise LineImageError(
             f"{mask}: {data.shape[0] if data.ndim == 3 else 1} planes, "
             f"{count} channels selected; give one mask plane per channel"
+        )
+    if count == 1:  # one plane, whatever its axes are called
+        return header, data
+    if str(header.get("CTYPE3", "")).strip().upper().startswith("STOKES"):
+        raise LineImageError(f"{mask}: its third axis is STOKES, not the channels")
+    mixed = [
+        key
+        for a, b in [(3, j) for j in (1, 2, 4)] + [(j, 3) for j in (1, 2, 4)]
+        for key in (f"PC{a}_{b}", f"PC{a:03}{b:03}", f"CD{a}_{b}", f"CD{a:03}{b:03}")
+    ]
+    turned = [key for key in [*mixed, "CROTA3"] if float(header.get(key, 0.0))]
+    if turned or str(header.get("CTYPE3", "")).strip().upper().endswith("-TAB"):
+        raise LineImageError(
+            f"{mask}: the direction of its channel axis is not known "
+            f"({turned[0] if turned else header['CTYPE3']}); give planes along a "
+            "plain FREQ axis"
         )
     if _is_descending_frequency(header):
         data = data[::-1]
@@ -211,8 +236,8 @@ def _write_planes(header, planes, path):
         h.remove(key, ignore_missing=True, remove_all=True)
     # The planes are in ascending frequency whatever the cube's own axis was;
     # gemclean goes by their order and finds the axis by its name.
-    for key in [k for k in h if k[:5] in ("CTYPE", "CRVAL", "CDELT", "CRPIX", "CUNIT")]:
-        if key[5:] in ("3", "4"):
+    for key in list(h):
+        if _AXIS_3_4.fullmatch(key):
             h.remove(key)
     h["CTYPE3"], h["CTYPE4"] = "FREQ", "STOKES"
     data = np.asarray(planes)[None]

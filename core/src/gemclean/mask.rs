@@ -745,9 +745,30 @@ pub fn read_fits_mask(
         }
         // Plane k goes to output channel k, and those ascend in frequency. An
         // axis that says it is another one (Stokes, a velocity) or runs the
-        // other way would put the planes on the wrong channels.
+        // other way would put the planes on the wrong channels. CDELT gives
+        // the direction only without a matrix that turns the axis (PC, CD, in
+        // both spellings, or CROTA) and without a table of coordinates (-TAB).
         let name = get(&format!("CTYPE{k}")).unwrap_or_default();
-        if !(name.is_empty() || is_freq(k)) || num(&format!("CDELT{k}"), 1.0)? < 0.0 {
+        let mut ascending = (name.is_empty() || is_freq(k))
+            && !name.trim_end().ends_with("-TAB")
+            && num(&format!("CROTA{k}"), 0.0)? == 0.0;
+        let mut step = num(&format!("CDELT{k}"), 1.0)?;
+        for j in 1..=naxis.max(4) {
+            for (a, b) in [(k, j), (j, k)] {
+                let same = if a == b { 1.0 } else { 0.0 };
+                for key in [format!("PC{a}_{b}"), format!("PC{a:03}{b:03}")] {
+                    ascending &= num(&key, same)? == same;
+                }
+                for key in [format!("CD{a}_{b}"), format!("CD{a:03}{b:03}")] {
+                    if a == b {
+                        step = num(&key, step)?; // stands in for CDELT
+                    } else {
+                        ascending &= num(&key, 0.0)? == 0.0;
+                    }
+                }
+            }
+        }
+        if !ascending || step < 0.0 {
             return Err(format!(
                 "{}: axis {k} of the mask ({}, {len} planes) is not in ascending frequency: \
                  give one plane per output channel along a FREQ axis",
@@ -1048,6 +1069,8 @@ mod tests {
         // As many planes as output channels, but not along ascending frequency.
         for (name, step, ok) in [
             ("'FREQ    '", "1000.0", true),
+            ("'FREQ-LSR'", "1000.0", true),
+            ("'FREQ-TAB'", "1000.0", false),
             ("'        '", "1000.0", true),
             ("'STOKES  '", "1.0", false),
             ("'VRAD    '", "1000.0", false),
@@ -1062,6 +1085,37 @@ mod tests {
             match read_fits_mask(&cube, n, 3) {
                 Ok(planes) => assert!(ok && planes.len() == 3, "{name} {step}"),
                 Err(e) => assert!(!ok && e.contains("ascending frequency"), "{e}"),
+            }
+        }
+        // Nor where another card turns the axis: CDELT3 is positive here. The
+        // card takes the place of one the reader does not use.
+        for (key, value, ok) in [
+            ("PC3_3", "1.0", true),
+            ("PC1_2", "0.5", true),
+            ("CD3_3", "1000.0", true),
+            ("CROTA2", "30.0", true),
+            ("PC3_3", "-1.0", false),
+            ("PC003003", "-1.0", false),
+            ("PC3_1", "0.5", false),
+            ("PC2_3", "0.5", false),
+            ("CD3_3", "-1000.0", false),
+            ("CD003003", "-1000.0", false),
+            ("CD3_4", "1.0", false),
+            ("CROTA3", "180.0", false),
+        ] {
+            let mut bytes = three.clone();
+            set(&mut bytes, "NAXIS", "3");
+            set(&mut bytes, "NAXIS3", "3");
+            set(&mut bytes, "CDELT3", "1000.0");
+            let at = (0..data / 80)
+                .map(|c| c * 80)
+                .find(|&o| bytes[o..o + 8].starts_with(b"ORIGIN"))
+                .unwrap();
+            bytes[at..at + 80].copy_from_slice(format!("{key:<8}= {value:<70}").as_bytes());
+            std::fs::write(&cube, &bytes).unwrap();
+            match read_fits_mask(&cube, n, 3) {
+                Ok(_) => assert!(ok, "{key} {value}"),
+                Err(e) => assert!(!ok && e.contains("ascending frequency"), "{key}: {e}"),
             }
         }
         // A non-ASCII byte at a card's value indicator.

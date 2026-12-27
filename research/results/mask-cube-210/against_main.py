@@ -106,7 +106,9 @@ def _header(path):
 
 def compare(a, b):
     a, b = Path(a) / "w", Path(b) / "w"
-    files = {str(p.relative_to(r)) for r in (a, b) for p in r.rglob("*") if p.is_file()}
+    files = {
+        p.relative_to(r).as_posix() for r in (a, b) for p in r.rglob("*") if p.is_file()
+    }
     keep = [f for f in files if f.endswith(".fits") or ".ms.mst/" in f]
     out = {"identical": [], "missing": [], "different": {}}
     for f in sorted(keep):
