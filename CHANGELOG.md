@@ -170,7 +170,9 @@ the release notes are the section of this file for that version.
   `-nmiter` 20, five had a higher residual rms than without the option, up to 2.37 times, though the bright sources
   were closer to the truth in all 22. Such a run warns. A larger `-nmiter` does not always help: with 40, one of the
   three worst came below the rms without the option and two stayed 1.6 and 1.8 times above it. It works with every CLEAN route, holds the residuals twice, and is
-  off by default until it has been measured on real data. Off, and in runs without such a cycle, images are
+  off by default. On single-channel snapshots of two real MeerKAT observations it brought the brightest source within 3 %
+  of a slower CLEAN in all 42 images without a mask, which were 9 % low to completely wrong before. Five of 42 masked
+  images missed the frozen limit, so it did not become the default (`research/repeat-lost-678.md`). Off, and in runs without such a cycle, images are
   byte-identical. With the option the report lists the cycles taken back, and the work spent on them, under
   `rejected`; its other counts leave them out.
 - GeMClean now reports `Diverged` when the multiscale loop detects divergence (#681).

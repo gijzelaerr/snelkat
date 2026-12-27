@@ -1,8 +1,8 @@
 # Repeating the major cycles that fit the beam error (issue #678)
 
-2026-12-26, cloud. Simulated data measured here; the nash runs of section 4 are
-frozen and not yet done. `-repeat-lost-cycles` is **off** by default until they
-pass.
+2026-12-26, cloud. Simulated data measured here. The real-data runs of section 4
+(nash, 2026-12-27) are read at its end: **B failed, C passed, A was not run**. So
+`-repeat-lost-cycles` stays **off** by default.
 
 ## 1. Cause
 
@@ -517,3 +517,337 @@ too. Check it in each recorded final command before the run:
 residual rms of `on` and `off`. These are not gated.
 
 The pass limits of A, B and C are as above.
+
+### Amendment 4 (2026-12-27, before any run)
+
+The harness of steps 1 to 3
+([results/repeat-lost-678/nash](results/repeat-lost-678/nash/README.md)) showed
+that the plan could not run as written, and left seven words open. This settles
+both, before any snapshot of either field exists. The pass limits of A, B and C
+and the counts for "tested" are as above.
+
+**The three times.** "The first scan that starts after" a mark assumed many scans.
+The UHF data are one scan of 30 minutes, so no scan starts after any mark. The L
+data are three scans, and the last one starts before 5/6 of the track. A cut now
+begins at the **first integration that begins at or after the mark**, whatever the
+scan. Where the mark is in a gap that is the start of the next scan, as before.
+B needs snapshots at three separate times, and nothing in it depends on the start
+of a scan. By the archive's listing the L marks fall in scans 19, 23 and 33, so the
+cuts now come from all three scans; the old rule would have taken only the last
+two. The second time keeps its two minutes: the integrations of that scan that
+begin less than 120 s after the first one. The scan must last at least that long
+after the cut begins. By the listing it does in both bands (about 8 s to spare in
+L). The harness checks this on the copy, before the selfcal, and stops otherwise.
+
+**Held-out channels.** They are flagged before the selfcal, as in both recorded
+arms, with the same script (`selfcal-caracal-65/prep.py`: channel c is flagged
+where c mod 8 is 3, 4, 5 or 6). A rests on those two arms being right, and they
+had these flags. The cuts of B avoid the channels by the 50 % rule.
+
+**One build.** `3ad97fdc` for everything, the selfcals included. This replaces
+amendment 1's "main commit that this patch is rebased on". Section 4 asked for one
+build, and the selfcals do not use the option. The harness's own commit is
+recorded beside it.
+
+**Seven definitions**, for both bands and for every later step:
+
+| switch | value | why |
+|---|---|---|
+| `--track` | `edges` | the track is the time in which data were taken, and does not depend on the integration length |
+| `--scope` | `cut` | the 50 % rule is there so that the image has data; only the cut's own rows are imaged |
+| `--flag` | `stokes-i` | gemclean gives Stokes I no weight when either parallel hand is flagged |
+| `--grid` | `index` | the marks are then channels, not the edge between two |
+| `--tie` | `lower` | arbitrary, and fixed here |
+| `--rms` | `mad` | gemclean's own noise estimate (1.4826 MAD) for `-auto-threshold`; sources and sidelobes left in the residual hardly raise it, so they cannot loosen the flux rule |
+| `--connectivity` | `8` | pixels that touch at a corner are one source; with 4, a narrow slanted beam could count as several of the five |
+
+"Residual rms" in the flux rule and in "nowhere worse" is this `mad` too, of the
+reference's residual, and the five brightest islands are those of the count. The
+number is the one that gemclean wrote: `residual_mad_sigma` under `run` in the
+image's report. It is there for every image of A and B, and in A's joined images it
+is that of the integrated residual. It is not computed again: `snel.qa` averages
+the two middle values where gemclean takes the upper one.
+
+**A second reference.** A cut is dropped when its reference has a cycle over the
+limit. A rehearsal of the harness on simulated data showed that this can drop
+good references. All four snapshots of a simulated UHF field (2°, 30 s, one
+channel) had one or more cycles over 10 % in the reference (worst 0.11 to 0.26).
+In the two of them that were compared with the truth, the five brightest sources
+were within 1 % at 3 arcsec. So were they in case 15 of section 3, dropped for one
+cycle at 0.115. With `-mgain 0.15` all five references stay under the limit (worst
+0.06 to 0.10), with those sources within 1.1 % of the truth. Six other
+cases of up to 2° pass with 0.3. One, a 2° L field, has eight cycles over it
+and ends on `-niter`; it was not tried with 0.15.
+
+So a cut whose reference (`-mgain 0.3`) has a cycle over the limit is imaged once
+more with `-mgain 0.15`, all else the same, and that image is then its reference.
+The cut is dropped only if that one has a cycle over the limit too. This is
+decided on the references alone. Without it B could end as "not tested" for want
+of a reference.
+
+B's results are reported for all cuts, and also apart for the cuts with a
+reference at 0.3 and at 0.15: the cuts, the images over their limit, the flux
+errors and the verdicts. The second reference and the repeat both make cycles
+shallower, so their flux errors may be alike, and agreement with a 0.15 reference
+may be weaker evidence. The pass rule uses all cuts together, as before.
+
+**Less time on nash, with the same images judged.**
+
+- *Four images of B at once*, with 4 threads each, instead of one with 16. B's
+  rules read pixels and reports, not time.
+- *The reference first.* The `off` arms, and later the `on` arms, are run only for
+  the cuts that their reference keeps. The others could not count.
+- *Stop as soon as B cannot be tested.* With fewer than four UHF cuts kept, no
+  `off` arm is run and the L band is not calibrated. The same holds for the L `off`
+  arms with fewer than four L cuts, or twelve in all. The answer is "not tested"
+  either way.
+- *One UHF selfcal instead of two*, where there is room: its MS stays for A if the
+  L band's 260 GB still fit beside it in the quota's 9,500 G, and is deleted
+  otherwise. Then two large MSs are on disk, about 300 GB. After the count both
+  stay if B is "tested". If it is "not tested", both are deleted, unless evidence is
+  missing, because then the count can still change.
+- *C in the same four lanes.* The `off` and `on` run of one cut and arm follow each
+  other in one lane. Which one is first alternates from cut to cut within each arm
+  and band, starting with `off` in the first and third arm and with `on` in the
+  others, so that each arm and band has as many of one as of the other, or one more. C stays the summed wall
+  time of `on` over that of `off`, now at 4 threads. Every `off` image must be
+  byte-identical to the one of steps 1 and 2.
+
+The quota is checked against what is still to come, not only what is used: 300 GB
+at the start, 75 before the UHF copy and 260 before the L copy must fit in 9,500 G.
+Images that the rules leave out are listed as skipped, apart from missing ones.
+
+A stays as it is, one image at a time on 16 cores, because its rule is on wall
+time.
+
+### First run (2026-12-27): B not tested
+
+Steps 1 to 3 ran on nash by amendment 4. UHF kept 9 of 12 cuts and L band 3 of 12,
+one short of the four that amendment 1 asks for. By the frozen rule the option
+stays off by default. A, C and every `on` arm did not run. In UHF, 24 of the 36
+`off` images had a cycle over their limit: default 9 of 9, `-fast-subminor -mgain
+0.95` 9 of 9, masked 2 of 9, masked fast 4 of 9.
+
+**Why the references failed.** They cleaned the noise. A snapshot of one
+integration has about 1,000 to 2,000 unflagged visibilities and an image of 3 to 6
+million pixels, so CLEAN can fit any noise if it is allowed to go on.
+`-auto-threshold 3` allows it: it is 3 times the noise *of the residual*, measured
+again in every major cycle. As noise is cleaned the residual falls, and the
+stopping level falls with it. By the radiometer equation, with a system noise
+assumed here (426 Jy per dish in L band, 550 Jy in UHF), the noise of an L cut of
+one integration is 2.6 to 3.6 mJy. The reference of L 1132 MHz stopped on
+`Threshold` with a residual of 0.006 mJy, some 500 times less, after 14,791
+components, and "found" 1,913 islands at `-mgain 0.15`. With `-mgain 0.15` six of
+the twelve L references ended below a tenth of that noise.
+
+The budget and the depth of a cycle are only how it shows. The component budget was
+spent on noise. At `-mgain 0.15`, most cycles over the limit started from a peak
+under 5 times the expected noise, where only noise is left. L band is worse than UHF
+because it has more beams in the 2° field, half its rows flagged at 1132 and 1611 MHz,
+and fainter sources: at 1611 MHz and one integration no peak passes 7 times the noise.
+
+**Simulated**, with a sky like it (L band, one integration of 4 s, half the baselines
+flagged, `-mgain 0.3`), the residual ended at 0.04 to 0.18 of the noise, and the
+sources came out too faint, because the fitted noise takes their flux:
+
+| channel | brightest source over truth, `-auto-threshold 3` | with a floor of 3 times the Stokes Q noise |
+|---|---|---|
+| 963 MHz | 0.98 | 1.03 |
+| 1177 MHz | 0.98 | 1.06 |
+| 1391 MHz | 0.87 | 0.96 |
+| 1605 MHz | 0.79 | 0.88 |
+
+One noise realization each; one unit of noise is about 0.02 to 0.04 in these ratios. With
+the floor, cleaning took 5 to 7 cycles and 400 to 550 components instead of 22 to 32
+and 3,000 to 5,500. So a reference of the first run could be wrong even where no cycle
+was over the limit, and a deeper or a shallower one would not have helped.
+
+### Amendment 5 (2026-12-27, before any run of it)
+
+No image with the option on exists for real data, from the first run or any other.
+This was written after seeing which references failed, the reports of the `off`
+images and simulated pairs, but no flux of a real image. So the rule below is **post
+hoc**, and `b5.json` and `b5.txt` carry that label.
+
+**Data.** The 24 cuts of the first run, which are still on nash. No selfcal is
+needed for B and C. Build: `3ad97fdc`, the same wheel. The harness is
+[snapshots.py](results/repeat-lost-678/nash/snapshots.py).
+
+**A floor under every image.** Per cut, one dirty image of Stokes Q (`-pol Q -niter
+0`), with the cut's own weights and flags. Sources are almost unpolarized, so its
+`residual_mad_sigma` is the noise, known before any cleaning. Every image of that cut,
+the reference, `off` and `on`, gets `-threshold` at 3 times that number beside
+`-auto-threshold 3`; gemclean stops at the higher of the two. Leakage can only make
+the floor too high, which ends an image sooner.
+
+*Why it cannot favour the option:* it comes from the data alone, and `off` and `on` get
+the same number. It changes no cycle that ends above it. The first run's reports show
+that all nine default and all nine fast UHF images have a cycle over the limit well
+above it. That was read from cycles of runs *without* the floor. How many images are
+over the limit *with* it is not verified; the run counts them, and B is "not tested"
+below three.
+
+*What it hides:* a cycle that would have failed below the floor. B no longer asks
+whether the option copes with cleaning noise, and a pass says nothing about runs with
+`-auto-threshold` alone that go below 3 times the noise. That such runs clean noise on
+short snapshots is a fault with the option and without it, and has to be solved there.
+
+**The reference.** `-mgain 0.3`, then 0.15, and now 0.075 for a cut that is still over
+the limit. The first of them with no cycle over it is used; a cut without one is
+dropped. The other rules on dropping cuts, and 12 cuts with 4 per band, are as
+before.
+
+**The flux rule applies where the option acts.** It was asked of every `on` image. In
+simulation it fails for pairs in which `on` is byte-identical to `off`: the masked arms clean
+less deep than the reference, and are up to 5 % from it for the three brightest sources.
+No repeat could change that, so B could not have passed. Now, as in A:
+
+- *`off` has no cycle over its limit:* every FITS array of `on` must have the shape,
+  type and bytes of `off`. This is stricter for the option.
+- *`off` has one:* the flux rule and "nowhere worse" as frozen, with the same limits.
+
+This does make a pass possible that was not possible before. It removes only failures
+that `off` has in the same bytes, but it also says less: a pass no longer means that
+every `on` image is within 3 % of its reference. So each pair is also judged by the
+rule as it was, and `failed_old_rule` lists those failures beside the new ones. They
+decide nothing. No `on` may end as `Diverged`, at least three
+`off` images must be over the limit, and one failed pair fails B, as before.
+
+**Measured how.** The five brightest islands are those of the reference (above 10 times
+its `residual_mad_sigma`, 8-connected). A peak is the highest pixel of an image inside
+the reference's island.
+
+**The reference is itself a little low.** CLEAN without a mask down to 3 times the noise
+takes flux from every source, whatever its brightness (the known CLEAN bias). Against a
+masked image of the same data, two simulated L snapshots with this reference lost 0.9 to
+2.2 times the noise per source. Masked arms do not lose it, so they read 2 to 8 % above
+the reference in simulation. The limit of 3 times the reference's residual, about 2 times
+the noise, only just allows for that. A masked pair can therefore fail by the reference
+alone. That works against the option, and the rule stays as it is.
+
+**C** is taken from the same pairs: `off` and `on` one after the other in one lane, in
+the balanced order of amendment 4. The `off` arms are not run twice.
+
+**What the warning means to users.** The script also reads the 36 `off` images of the
+first run, made as users make them, against the new references: the five errors of each,
+with its cycles over the limit. An image whose cut has no good reference now is listed
+with the reason. This is post hoc too; it is reported and gates nothing.
+
+**Order and cost.**
+
+1. Noise images, references, count of the cuts, and the reading of the first run's
+   images. If fewer than 12 cuts or 4 in a band are left, stop there.
+2. The pairs, B and C. Steps 1 and 2 take 16 cores, 5 GB of memory and up to 25 GB
+   of disk. From the first run's times: 30 to 60 minutes.
+3. Only if B and C pass: A as in amendments 1 and 4. The two selfcals took 22 and 56
+   minutes and a final image 5 and 7.5 minutes, so A takes 3.5 to 5 hours, with
+   multiscale as the unknown.
+
+So one night settles it. If B or C fails, the answer is there in about an hour, and the
+option stays opt-in without A. If B is "not tested" again, there is no third round:
+the warning and the optional repeat are what these data support.
+
+**What simulation predicts.** Six simulated snapshots with the same floor (2°, half the baselines
+flagged, L band 120 s at three channels, UHF 8 s at three), 20 pairs; the masked arm
+without the fast loop was simulated on three of the six, and UHF default at the third
+channel was not finished. In 14 pairs `off` was over its limit. With the option, 12 pass:
+errors of `off` from 4 % to a factor of 40 fall within 3 % or 3 times the noise. Two
+**fail**, both `-fast-subminor -mgain 0.95` without a mask in L band, by a little: -4.1 %
+on the fourth source (0.1 mJy over the limit) and -3.4 % on the brightest. In the other
+six `on` is identical to `off`.
+
+One failed pair fails B, and nash has up to 24 pairs of that arm. **So B is more likely
+to fail than to pass**, on that arm. The 3 % stays where it was frozen: moving it now,
+knowing this, would favour the option. The run is still worth the hour, for the errors of
+real images with the warning, and with the option.
+
+### Result of amendment 5 (2026-12-27, nash, post hoc): B fails, C passes
+
+Run on `73091e02` with build `3ad97fdc`. Kept: 12 UHF and 9 L-band cuts. Dropped: two L cuts
+with fewer than five islands and one whose reference stayed over the limit. Receipts:
+[b5.txt](results/repeat-lost-678/nash/receipts/b5.txt) and
+[b5.json](results/repeat-lost-678/nash/receipts/b5.json).
+
+By the frozen rule the option stays off by default. A is not run, and there is no third round.
+
+| Arm | Pairs | `off` over its limit | Failed | `on` with all five sources within 3 % |
+| --- | ---: | ---: | ---: | ---: |
+| default route, no mask | 21 | 21 | 0 | 18 |
+| `-fast-subminor -mgain 0.95`, no mask | 21 | 21 | 0 | 17 |
+| `-mgain 0.9 -auto-mask 5`, no fast loop | 21 | 9 | 2 | 2 |
+| `-mgain 0.9 -auto-mask 5` | 21 | 13 | 3 | 4 |
+
+- **C:** the summed wall time of `on` is 0.84 of that of `off`.
+- In the 20 pairs with `off` within its limit, `on` has the bytes of `off`. No `on` ended as `Diverged`.
+- Under the rule from before amendment 5, 14 pairs fail, all of them masked.
+
+**Without a mask the option repaired every image.** All 42 `off` images were over the limit. In 18 a
+source was wrong by more than its own flux, up to a factor of 10⁹; these ended on the component limit. In
+the other 24 the brightest source was 9 to 44 % low and the worst of the five 16 to 52 % off; these
+ended as `Threshold`, like a good image. With the option the brightest source is within 3 % of the
+reference in all 42. All five are in 35. The worst source is 11 % low (l/t1-c5,
+`-fast-subminor`), at 9 times the noise.
+
+**What this does not show.** The reference is also CLEAN without a mask, with the same stopping level. It
+shares the CLEAN bias (#724), so agreement with it is not agreement with the true flux. And every image
+here had the floor of 3 times the Stokes Q noise, which users do not have. **The option without that floor
+was not run on real data.** In simulation unmasked CLEAN then loses 3 to 4 times the noise per source.
+
+**The five failures are all masked.** The table gives the sources over the limit.
+
+| Pair | Error of `on` | Limit | Excess in units of the noise |
+| --- | --- | --- | --- |
+| uhf/t3-c7 mask | +4.4 % | 4.4 % | under 0.1 |
+| l/t3-c3 masked-fast | +3.5, +4.6 % | 3.0, 4.4 % | 0.4, 0.1 |
+| l/t5-c1 masked-fast | +8.7 % | 8.5 % | 0.1 |
+| l/t3-c1 mask | +3.9, +3.9, +6.5 % | 3.0 % | 1.4, 1.0, 3.7 |
+| l/t3-c1 masked-fast | +3.7, +6.1 % | 3.0 % | 1.1, 3.3 |
+
+Three are at the edge of the limit. The two of l/t3-c1 are not. Its fast one is also further
+from the reference with the option than without (6.1 against 3.0 %) and so breaks "nowhere worse". l/t5-c5 masked-fast
+is further too (7.9 against 4.8 %), within the limits.
+
+**Why masked images read high: likely causes, not proven.** They do so without the option too. In
+units of the noise (a third of the floor) the median offset of a masked `on` image is +0.3 (normal loop) and
++0.9 (fast) in UHF, and +1.4 and +1.6 in L band.
+
+1. *The reference is low.* The loss is about the same for every source in units of the noise, so it is a large
+   share of a faint one. Simulation gave 0.9 to 2.2 times the noise for this reference. This is enough for the L-band
+   median, and for l/t1-c5: its +3 to +28 % is 1.0 to 3.2 times the noise, on sources at 29 to 9 times
+   the noise. That image was never over its limit, so the option did not touch it.
+2. *A masked image is noisier.* It leaves what is outside the mask uncleaned. Its residual is 1.1 to 5.4 times
+   the noise, against 0.7 to 2.7 without a mask. That moves peaks both ways: errors go from -9 to +7
+   times the noise. The peak of an island is its highest pixel, which favours high values.
+
+These data have no true flux, so they cannot separate the two, and cannot say whether the masked or the
+unmasked image is right. The offsets of l/t3-c1 (3 to 7 times the noise on every source) are more than the first
+cause gives in simulation. Their cause is not known.
+
+**What the warning is worth on real images.** Among the 84 `off` images:
+
+| | Images | Brightest source more than 5 % off | Any of the five more than 10 % off |
+| --- | ---: | ---: | ---: |
+| no mask, warned | 42 | 42 | 42 |
+| no mask, silent | 0 | | |
+| mask, warned | 22 | 14 | 13 |
+| mask, silent | 20 | 0 | 10 |
+
+The ten silent ones have a faint source high or low against a reference that is itself low, so they are not
+known to be wrong. With a mask the option brought the worst error down in 20 of the 22 warned images.
+
+The first run's images, made without a floor as users make them, agree (UHF, nine cuts). All 18
+without a mask were warned. In 15 the brightest source was 9 to 46 % low, in 3 it was more than six times too
+bright. With a mask the brightest source was within 5 % in the 12 silent images, and 4 to 10 % low in the 6
+warned ones.
+
+**An idea these data suggest, and do not support yet.** Turning the option on by default only when no mask is
+active would have passed B. That rule was chosen after seeing the result, on the same images, with a floor that
+users do not have. It would need its own frozen test:
+
+- *New snapshots:* 12 cuts at other channels and times (6 per band), the two unmasked arms, `off` and `on`,
+  **without** the floor, against a reference with it. Same limits; one failure fails.
+- *Normal images:* the full-band UHF and L images without a mask, both arms, `off` and `on`. Where no
+  cycle of `off` is over its limit, `on` must have the same bytes; elsewhere the flux rule applies.
+
+Estimated from the times above: 1.3 h for the two selfcals, since the calibrated data were deleted, and 1 to 1.5 h
+of images. The cuts come from the same two fields, so a pass would still say nothing about other fields.
