@@ -53,3 +53,51 @@ Reported beside: the shares per scale, the same shares for r_u <= 4 and r_u <= 6
 
 The computed `U_k` must equal the change that the run itself made to its maps in one checked loop per arm with a
 scale above 0, to 1e-4 of its peak. If not, nothing is read.
+
+---
+
+# Result (2026-12-27, cloud container)
+
+**The rule passes, barely: 51 % in arm N and 54 % in arm F.** By the rule the real MeerKAT case is next. A check over a
+wider band, added after the result, fails with 43 %.
+
+Share of the computed loops within the error ([N](results/low-rank-624/summary-N.json),
+[F](results/low-rank-624/summary-F.json), [W](results/low-rank-624/summary-W.json)):
+
+| Arm | Loops | r_b r_c <= 4 at **0.01 T** | at 0.1 T | at 0.001 T | r_u <= 4 at 0.01 T | r_u <= 6 at 0.01 T |
+| --- | --- | --- | --- | --- | --- | --- |
+| N | 86 | **0.512** | 0.895 | 0.174 | 0.558 | 0.581 |
+| F | 90 | **0.544** | 0.978 | 0.189 | 0.656 | 0.711 |
+| W (not in the rule) | 44 | 0.432 | 0.773 | 0.023 | 0.568 | 0.682 |
+
+Per scale, r_b r_c <= 4 at 0.01 T, as passing share (loops); W's scales are about a tenth smaller:
+
+| Arm | 0 | 11 px | 22 px | 45 px | 89 px | 179 px | 357 px |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| N | 0 (33) | 0.12 (8) | 0.78 (9) | 1 (10) | 1 (13) | 1 (7) | 1 (6) |
+| F | 0.04 (23) | 0.19 (16) | 0.57 (14) | 1 (13) | 1 (14) | 1 (4) | 1 (6) |
+| W | 0 (13) | 0.50 (2) | 0 (2) | 0.30 (10) | 0.89 (9) | 0.67 (3) | 1 (5) |
+
+- **Validity:** the computed maps equal the run's own change to 2.9e-7, 3.7e-7 and 2.9e-7 of the peak.
+- **Arm W**, chosen after seeing N and F: the same sky and settings as N, 8 channels of 95 MHz from 0.95 GHz (the full L band),
+  every eighth loop. It was added because the rule's cut has a band of only 11 %, which favours the idea.
+- **Why it splits by scale:** a large scale's kernel removes the long baselines, where the channels' beams differ most. At
+  scale 0 nothing is removed, and the beams stretch with wavelength, so few patterns do not describe them.
+
+## What it could save
+
+At most half of the transforms on about half of the loops: 16 transforms become 8 (4 forward, 4 inverse) when the product is
+4, and no scheme knows beforehand which loops qualify. That is about a quarter of a phase that takes 41 % of the container cut and
+16 % of the run on D: at best about 10 % and 4 % of those runs, before the cost of finding the patterns. It is an estimate from
+transform counts, not a timing, and holds only for joined multiscale runs, which are not a default.
+
+## Real case (rule frozen before the run)
+
+[`nash.sh`](results/low-rank-624/nash.sh): ESO 137-006, 4096 x 4096 of 1.5 arcsec, 8 joined channels over the full band,
+`-fit-spectral-pol 2`, about 80 loops. It is not timed, so it does not need the host alone. It builds gemclean with
+[`trace.patch`](results/low-rank-624/trace.patch), which only writes files.
+
+- **Go on** (write a design): the share with r_b r_c <= 4 at 0.01 T is above 0.5, and the validity check holds.
+- **Close as null:** otherwise.
+
+Arm W has the same width of band, so the expected outcome is null.
