@@ -837,7 +837,10 @@ def test_the_loss_is_that_of_the_tables_as_normalised():
     assert record["i"] == pytest.approx(abs(1 / own**2 - 1), abs=1e-5)
     assert record["i"] == pytest.approx(0.0225, abs=1e-3)
     assert record["unchecked"] == 2 and record["scans_without_phase"] == 4
-    assert "loses amplitude" in cal_amplitude.warning(record, "Gpol")
+    text = cal_amplitude.warning(record, "Gpol")  # the phases are identical here
+    assert "either it loses amplitude because the gain phases differ" in text
+    assert "or some antennas have a solution in one of the two only" in text
+    assert "2 solutions could not be compared" in text
     small = {**record, "i": 0.0, "i_to_q": 0.0}
     assert "could not be measured" in cal_amplitude.warning(small, "Gpol")
     assert cal_amplitude.warning({**small, "unchecked": 0}, "Gpol") is None
