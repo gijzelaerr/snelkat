@@ -204,19 +204,134 @@ def test_a_vizier_file_with_several_tables(tmp_path):
     assert np.allclose(cat.flux, [0.010, 0.020])
 
 
-@pytest.mark.parametrize("width", [2.0, 3.0])
-@pytest.mark.parametrize("snr", [6.0, 10.0, 100.0])
-def test_the_flux_counts_the_wings_below_the_island(tmp_path, snr, width):
-    """A Gaussian of any width cut at 3 sigma: the bare island sum read
-    1 - 3 / snr of the flux (50 % at 6 sigma)."""
+@pytest.mark.parametrize("second, unit", [(20.0, "mJy"), (0.02, "Jy")])
+def test_each_vizier_table_keeps_its_own_units(tmp_path, second, unit):
+    """Joined tables were all read in the first one's unit: 1 Jy as 1 mJy."""
+    path = tmp_path / "racs.tsv"
+    path.write_text(
+        "#Table\ta:\nRAJ2000\tDEJ2000\tFtot\te_Ftot\ndeg\tdeg\tmJy\tmJy\n"
+        "---\t---\t---\t---\n150.0\t-30.0\t10.0\t1.0\n"
+        f'#Table\tb:\nRAJ2000\tDEJ2000\tFtot\te_Ftot\n"h:m:s"\t"d:m:s"\t{unit}\t{unit}\n'
+        f"---\t---\t---\t---\n10:04:00\t-31:00:00\t{second}\t{second / 10}\n",
+        encoding="utf-8",
+    )
+    cat = qa.read_catalogue(path, "racs")
+    assert np.allclose(cat.ra, [150.0, 151.0]) and np.allclose(cat.dec, [-30, -31])
+    assert np.allclose(cat.flux, [0.010, 0.020])
+    assert np.allclose(cat.flux_err, [0.001, 0.002])
+
+
+def test_a_flux_unit_in_some_tables_only_is_refused(tmp_path):
+    names, rule = "RAJ2000\tDEJ2000\tFtot\n", "---\t---\t---\n"
+    path = tmp_path / "racs.tsv"
+    path.write_text(
+        f"#Table\ta:\n{names}deg\tdeg\tJy\n{rule}150.0\t-30.0\t1.0\n"
+        f"#Table\tb:\n{names}deg\tdeg\t\n{rule}151.0\t-31.0\t1.0\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="Ftot has a unit in some"):
+        qa.read_catalogue(path, "racs")
+
+
+def gaussians(tmp_path, sources, fwhm=4.0, noise=0.0, seed=394):
+    """An image, in units of its rms, of (x, y, peak, width in beams) sources;
+    the noise has the beam's correlation."""
     from astropy.io import fits
 
     path = make_image(tmp_path / "a-image.fits", noise=0.0)
     with fits.open(path, mode="update") as hdus:
-        yy, xx = np.indices(hdus[0].data.shape[-2:])
-        sigma = width * BEAM_ARCSEC / PIX_ARCSEC / (2 * np.sqrt(2 * np.log(2)))
-        r2 = (xx - 128) ** 2 + (yy - 128) ** 2
-        hdus[0].data[0, 0] = snr * np.exp(-r2 / (2 * sigma**2))
-    src = qa.find_sources(qa.read_image(path), 1.0)
+        n = hdus[0].data.shape[-1]
+        yy, xx = np.indices((n, n))
+        beam = fwhm / (2 * np.sqrt(2 * np.log(2)))
+        img = np.zeros((n, n))
+        for x, y, peak, width in sources:
+            r2 = (xx - x) ** 2 + (yy - y) ** 2
+            img += peak * np.exp(-r2 / (2 * (beam * width) ** 2))
+        if noise:
+            u, v = np.fft.rfftfreq(n), np.fft.fftfreq(n)[:, None]
+            white = np.random.default_rng(seed).normal(size=(n, n))
+            kernel = np.exp(-2 * np.pi**2 * beam**2 * (u**2 + v**2))
+            corr = np.fft.irfft2(np.fft.rfft2(white) * kernel, s=(n, n))
+            img += noise * corr / corr.std()
+        hdus[0].data[0, 0] = img
+        for key in ("BMAJ", "BMIN"):
+            hdus[0].header[key] = fwhm * PIX_ARCSEC / 3600
+    return qa.read_image(path)
+
+
+@pytest.mark.parametrize("thresh_isl", [2.0, 3.0, 4.0])
+@pytest.mark.parametrize("width", [1.0, 2.0, 3.0])
+@pytest.mark.parametrize("snr", [6.0, 10.0, 100.0])
+def test_the_flux_counts_the_wings_below_the_island(tmp_path, snr, width, thresh_isl):
+    """A Gaussian of any width, unresolved ones too, cut at any level and
+    centred anywhere in a pixel: the bare island sum read 1 - 3 / snr of the
+    flux at the default 3 sigma (50 % at 6 sigma)."""
+    for dx, dy in ((0.0, 0.0), (0.5, 0.0), (0.5, 0.5), (0.2, 0.35)):
+        img = gaussians(tmp_path, [(128 + dx, 128 + dy, snr, width)])
+        (tmp_path / "a-image.fits").unlink()
+        src = qa.find_sources(img, 1.0, thresh_isl=thresh_isl)
+        assert len(src) == 1
+        if snr == 6.0 and thresh_isl == 4.0:  # the noise on P alone is a third
+            assert np.isnan(src.flux[0])
+        else:
+            assert src.flux[0] == pytest.approx(snr * width**2, rel=0.25)
+
+
+def test_no_flux_where_the_peak_is_at_the_island_threshold(tmp_path):
+    """At 5.01 sigma with both thresholds at 5 one pixel is left, and the
+    correction gave 27.6 times the flux. The source stays, without a flux."""
+    img = gaussians(tmp_path, [(128, 128, 5.01, 1.0), (60, 60, 50.0, 1.0)])
+    src = qa.find_sources(img, 1.0, thresh_isl=5.0, thresh_pix=5.0)
+    faint = np.argmin(src.peak)
+    assert list(src.npix[[faint]]) == [1] and np.isnan(src.flux[faint])
+    assert src.flux[1 - faint] == pytest.approx(50.0, rel=0.05)
+    # At the default threshold the same source has one.
+    src = qa.find_sources(img, 1.0)
+    assert src.flux[np.argmin(src.peak)] == pytest.approx(5.01, rel=0.2)
+
+
+def test_a_source_without_a_flux_is_matched_and_reported(tmp_path, capsys):
+    img = gaussians(tmp_path, [(128, 128, 5.2, 1.0)], noise=1.0, seed=1)
+    peak = img.data[126:131, 126:131].max()
+    ra, dec = img.wcs.pixel_to_world_values(128, 128)
+    cat = tmp_path / "racs.csv"
+    cat.write_text(f"RA,Dec,Total_flux\n{ra},{dec},5200\n", encoding="utf-8")
+    level = str(0.98 * peak / qa.robust_rms(img.data))
+    out = tmp_path / "qa.json"
+    core_cli.main(["qa", img.path, "--racs", str(cat), "--out", str(out),
+                   "--thresh-isl", level, "--thresh-pix", level])  # fmt: skip
+    text = out.read_text(encoding="utf-8")
+    assert "NaN" not in text
+    rec = json.loads(text)
+    assert rec["sources"]["flux_not_measured"] == rec["sources"]["count"] >= 1
+    match = rec["catalogues"][0]["matches"][0]
+    assert match["flux_jy"] is None and match["flux_ratio"] is None
+    assert rec["catalogues"][0]["flux_ratio"] is None
+    said = capsys.readouterr().out
+    assert "no flux ratio" in said and "sources have no flux" in said
+
+
+@pytest.mark.parametrize("thresh", [(3.0, 5.0), (4.0, 5.0), (5.0, 5.0)])
+def test_noisy_sources_have_the_right_flux_on_average(tmp_path, thresh):
+    """64 unresolved sources of 12 sigma at random sub-pixel centres in
+    correlated noise. The correction reads about 5 % high there
+    (research/qa-oracle-394.md); the bare sum reads 25-42 % low."""
+    rng = np.random.default_rng(3)
+    grid = 16 + 32 * np.stack(np.meshgrid(range(8), range(8)), -1).reshape(-1, 2)
+    xy = grid + rng.uniform(-0.5, 0.5, grid.shape)
+    img = gaussians(tmp_path, [(x, y, 12.0, 1.0) for x, y in xy], noise=1.0)
+    src = qa.find_sources(img, 1.0, *thresh)
+    flux = src.flux[src.peak > 8]
+    assert len(flux) == 64 and np.isfinite(flux).all()
+    assert np.median(flux) == pytest.approx(12.0, rel=0.1)
+    assert flux.min() > 6 and flux.max() < 24
+
+
+@pytest.mark.parametrize("peaks", [(20.0, 20.0), (50.0, 10.0)])
+def test_a_blend_has_about_the_sum_of_its_fluxes(tmp_path, peaks):
+    """Two sources 1.5 beams apart are one island: the correction, for one
+    Gaussian, is only approximate there."""
+    img = gaussians(tmp_path, [(125, 128, peaks[0], 1.0), (131.3, 128, peaks[1], 1.0)])
+    src = qa.find_sources(img, 1.0)
     assert len(src) == 1
-    assert src.flux[0] == pytest.approx(snr * width**2, rel=0.12)
+    assert src.flux[0] == pytest.approx(sum(peaks), rel=0.15)

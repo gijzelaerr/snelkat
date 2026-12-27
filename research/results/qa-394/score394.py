@@ -9,7 +9,7 @@ against PyBDSF's source list, on the same image and reference catalogue.
 CATALOGUE is a file `snel qa` reads, or `sim` for each IMAGE's own .csv
 (sim394.py). Each IMAGE needs IMAGE.srl.fits (bdsf394.py), or
 IMAGE.ISL-PIX.srl.fits with `--thresh` (amendment 1: gate Q3 is then reported
-only, and Q4 is added). JSON on stdout; exit 1 when a gate fails.
+only, and Q4, for simulated images, is added). JSON on stdout; exit 1 when a gate fails.
 """
 
 import argparse
@@ -78,8 +78,9 @@ def main():
             "Q2_flux": abs(own["ratio"] - ref["ratio"]) <= LIMITS["flux_ratio"],
             "Q3_faint": abs(own["faint_ratio"] - ref["faint_ratio"])
             <= LIMITS["faint_flux_ratio"],
-            "Q4_largest": own["largest_ratio_unblended"] <= LARGEST,
         }
+        if a.catalogue == "sim":
+            gates["Q4_largest"] = own["largest_ratio_unblended"] <= LARGEST
         if not default:
             del gates["Q3_faint"]
         ok &= all(gates.values())

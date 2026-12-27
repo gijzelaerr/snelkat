@@ -2,7 +2,7 @@
 # `snel qa` against PyBDSF and aimfast (issue #394)
 
 Status: **limits frozen 2026-12-27** before the held-out images were made;
-**simulated part measured the same day: passes.** The real-image part has not
+**simulated part measured the same day: passes**, with amendment 1 (a guard, after a review) too. The real-image part has not
 run. Results go under "Measured result"; nothing above it changes except by a dated,
 labelled amendment. A correctness check of a tool, not a scientific claim.
 
@@ -107,10 +107,36 @@ a source near 5 sigma is found more often when noise lifts it. aimfast's
 medians on PyBDSF's list equal `snel qa --sources`' to 0.001" and 0.001, with
 the same number of matches.
 
+### With amendment 1's guard
+
+2026-12-27, same container; `score-guard-*.json`. Every gate passes on seeds
+21-24 at all three threshold pairs. Median flux ratio, `snel qa` / PyBDSF, with
+the number of matches left without a flux:
+
+| Seed | (3, 5) | (4, 5) | (5, 5) | below 10 sigma, (3, 5) |
+| --- | --- | --- | --- | --- |
+| 21 | 0.932 / 0.930, 0 | 0.932 / 0.930, 5 | 0.931 / 0.930, 14 | 0.98 / 0.97 |
+| 22 | 0.933 / 0.932, 0 | 0.933 / 0.931, 9 | 0.932 / 0.931, 22 | 1.10 / 1.06 |
+| 23 | 0.932 / 0.931, 0 | 0.932 / 0.931, 4 | 0.932 / 0.930, 15 | 1.00 / 0.97 |
+| 24 | 0.933 / 0.931, 0 | 0.933 / 0.931, 7 | 0.933 / 0.931, 13 | 0.98 / 0.97 |
+
+The largest unblended ratio is 2.33 (PyBDSF's 2.27, the same image). On seeds
+11-14 the guard removes nothing at the default thresholds, and every number in
+the table above is unchanged to the last digit.
+
+**A small high bias is left** (observation, after the measurement). 768
+unresolved sources in correlated noise, thresholds (3, 5), read 8 % high at 8
+sigma, 4 % at 12, 2 % at 30 and 0.7 % at 100. Part of it is the peak: the
+brightest pixel lies below a source's true peak when the source is not on a
+pixel's centre, so the correction is slightly too large. The rest was not traced.
+PyBDSF's faint fluxes read high as well, 0 to 4 % less so on these images.
+
 **Found on the way.** `qa.read_catalogue` failed on a VizieR export of a whole
 catalogue (the form of the repository's own `racs-low.tsv`), which holds the
 sources and then their Gaussian components: the second table's header was read
-as a row. It now takes the first table and others with the same columns.
+as a row. It now takes the first table and others with the same columns,
+each read in its own units (the review found that they were all read in the
+first one's).
 
 **Not shown.** Real images: artefacts, extended emission, position-dependent
 beams. That run is part C of [real-data-checks.md](real-data-checks.md).
