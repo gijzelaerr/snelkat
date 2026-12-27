@@ -1,128 +1,64 @@
-seed 1: 20502 fluxes reported, 17448 islands without one
-beam 1.5-2 px: 2193, worst 0.331, 99th percentile 0.223
-beam 2-3 px: 3379, worst 0.319, 99th percentile 0.201
-beam 3-4 px: 2807, worst 0.309, 99th percentile 0.139
-beam 4-6 px: 4500, worst 0.288, 99th percentile 0.122
-beam 6-10 px: 4663, worst 0.265, 99th percentile 0.074
-beam 10-14 px: 2960, worst 0.081, 99th percentile 0.035
-largest error 0.3311, limit 0.3333
-seed 2: 20154 fluxes reported, 16368 islands without one
-beam 1.5-2 px: 1920, worst 0.320, 99th percentile 0.210
-beam 2-3 px: 3531, worst 0.332, 99th percentile 0.222
-beam 3-4 px: 2961, worst 0.321, 99th percentile 0.145
-beam 4-6 px: 3669, worst 0.320, 99th percentile 0.138
-beam 6-10 px: 4861, worst 0.221, 99th percentile 0.074
-beam 10-14 px: 3212, worst 0.150, 99th percentile 0.037
-largest error 0.3323, limit 0.3333
-seed 3: 20427 fluxes reported, 17457 islands without one
-beam 1.5-2 px: 2386, worst 0.332, 99th percentile 0.237
-beam 2-3 px: 3801, worst 0.332, 99th percentile 0.201
-beam 3-4 px: 2737, worst 0.321, 99th percentile 0.164
-beam 4-6 px: 4486, worst 0.327, 99th percentile 0.144
-beam 6-10 px: 4717, worst 0.186, 99th percentile 0.077
-beam 10-14 px: 2300, worst 0.083, 99th percentile 0.033
-largest error 0.3324, limit 0.3333
-seed 4: 20662 fluxes reported, 16713 islands without one
-beam 1.5-2 px: 2112, worst 0.322, 99th percentile 0.212
-beam 2-3 px: 3074, worst 0.321, 99th percentile 0.205
-beam 3-4 px: 2785, worst 0.315, 99th percentile 0.153
-beam 4-6 px: 4051, worst 0.298, 99th percentile 0.130
-beam 6-10 px: 5668, worst 0.243, 99th percentile 0.079
-beam 10-14 px: 2972, worst 0.092, 99th percentile 0.037
-largest error 0.3222, limit 0.3333
-seed 5: 20624 fluxes reported, 17288 islands without one
-beam 1.5-2 px: 2328, worst 0.322, 99th percentile 0.225
-beam 2-3 px: 3743, worst 0.326, 99th percentile 0.192
-beam 3-4 px: 2369, worst 0.283, 99th percentile 0.137
-beam 4-6 px: 3267, worst 0.295, 99th percentile 0.133
-beam 6-10 px: 5309, worst 0.174, 99th percentile 0.067
-beam 10-14 px: 3608, worst 0.096, 99th percentile 0.039
-largest error 0.3261, limit 0.3333
-seed 6: 20598 fluxes reported, 16802 islands without one
-beam 1.5-2 px: 2096, worst 0.328, 99th percentile 0.225
-beam 2-3 px: 3661, worst 0.324, 99th percentile 0.198
-beam 3-4 px: 2197, worst 0.331, 99th percentile 0.190
-beam 4-6 px: 4279, worst 0.296, 99th percentile 0.144
-beam 6-10 px: 5019, worst 0.234, 99th percentile 0.076
-beam 10-14 px: 3346, worst 0.092, 99th percentile 0.037
-largest error 0.3315, limit 0.3333
-seed 7: 20653 fluxes reported, 17309 islands without one
-beam 1.5-2 px: 1892, worst 0.320, 99th percentile 0.229
-beam 2-3 px: 2706, worst 0.328, 99th percentile 0.184
-beam 3-4 px: 2374, worst 0.325, 99th percentile 0.155
-beam 4-6 px: 4212, worst 0.305, 99th percentile 0.151
-beam 6-10 px: 5609, worst 0.205, 99th percentile 0.075
-beam 10-14 px: 3860, worst 0.097, 99th percentile 0.035
-largest error 0.3283, limit 0.3333
-seed 8: 20724 fluxes reported, 16990 islands without one
-beam 1.5-2 px: 1617, worst 0.306, 99th percentile 0.237
-beam 2-3 px: 3214, worst 0.330, 99th percentile 0.199
-beam 3-4 px: 2873, worst 0.310, 99th percentile 0.151
-beam 4-6 px: 4124, worst 0.309, 99th percentile 0.133
-beam 6-10 px: 4985, worst 0.236, 99th percentile 0.068
-beam 10-14 px: 3911, worst 0.126, 99th percentile 0.041
-largest error 0.3298, limit 0.3333
-seed 9: 20376 fluxes reported, 18097 islands without one
-beam 1.5-2 px: 2378, worst 0.333, 99th percentile 0.212
-beam 2-3 px: 3309, worst 0.308, 99th percentile 0.215
-beam 3-4 px: 2604, worst 0.329, 99th percentile 0.188
-beam 4-6 px: 4013, worst 0.332, 99th percentile 0.141
-beam 6-10 px: 4483, worst 0.269, 99th percentile 0.071
-beam 10-14 px: 3589, worst 0.112, 99th percentile 0.037
-largest error 0.3328, limit 0.3333
-seed 10: 20795 fluxes reported, 18315 islands without one
-beam 1.5-2 px: 1947, worst 0.330, 99th percentile 0.225
-beam 2-3 px: 3494, worst 0.324, 99th percentile 0.199
-beam 3-4 px: 2654, worst 0.307, 99th percentile 0.154
-beam 4-6 px: 3370, worst 0.321, 99th percentile 0.138
-beam 6-10 px: 6001, worst 0.233, 99th percentile 0.074
-beam 10-14 px: 3329, worst 0.085, 99th percentile 0.038
-largest error 0.3304, limit 0.3333
-seed 11: 20323 fluxes reported, 17738 islands without one
-beam 1.5-2 px: 1883, worst 0.322, 99th percentile 0.213
-beam 2-3 px: 3380, worst 0.328, 99th percentile 0.199
-beam 3-4 px: 2772, worst 0.319, 99th percentile 0.141
-beam 4-6 px: 4428, worst 0.325, 99th percentile 0.140
-beam 6-10 px: 5086, worst 0.139, 99th percentile 0.066
-beam 10-14 px: 2774, worst 0.071, 99th percentile 0.035
-largest error 0.3284, limit 0.3333
-seed 12: 20407 fluxes reported, 16658 islands without one
-beam 1.5-2 px: 1793, worst 0.332, 99th percentile 0.203
-beam 2-3 px: 3607, worst 0.331, 99th percentile 0.191
-beam 3-4 px: 2644, worst 0.313, 99th percentile 0.136
-beam 4-6 px: 4109, worst 0.283, 99th percentile 0.126
-beam 6-10 px: 4914, worst 0.205, 99th percentile 0.076
-beam 10-14 px: 3340, worst 0.087, 99th percentile 0.035
-largest error 0.3317, limit 0.3333
-seed 13: 20464 fluxes reported, 16327 islands without one
-beam 1.5-2 px: 2063, worst 0.332, 99th percentile 0.213
-beam 2-3 px: 3491, worst 0.317, 99th percentile 0.199
-beam 3-4 px: 2788, worst 0.315, 99th percentile 0.176
-beam 4-6 px: 3510, worst 0.284, 99th percentile 0.108
-beam 6-10 px: 5160, worst 0.220, 99th percentile 0.080
-beam 10-14 px: 3452, worst 0.107, 99th percentile 0.040
-largest error 0.3319, limit 0.3333
-seed 14: 20380 fluxes reported, 16648 islands without one
-beam 1.5-2 px: 1716, worst 0.332, 99th percentile 0.251
-beam 2-3 px: 3281, worst 0.327, 99th percentile 0.195
-beam 3-4 px: 2947, worst 0.317, 99th percentile 0.165
-beam 4-6 px: 4172, worst 0.255, 99th percentile 0.133
-beam 6-10 px: 5197, worst 0.213, 99th percentile 0.078
-beam 10-14 px: 3067, worst 0.126, 99th percentile 0.041
-largest error 0.3321, limit 0.3333
-seed 15: 20583 fluxes reported, 17111 islands without one
-beam 1.5-2 px: 2345, worst 0.330, 99th percentile 0.226
-beam 2-3 px: 3495, worst 0.327, 99th percentile 0.192
-beam 3-4 px: 2334, worst 0.327, 99th percentile 0.156
-beam 4-6 px: 3995, worst 0.310, 99th percentile 0.133
-beam 6-10 px: 5288, worst 0.198, 99th percentile 0.075
-beam 10-14 px: 3126, worst 0.149, 99th percentile 0.042
-largest error 0.3300, limit 0.3333
-seed 16: 20558 fluxes reported, 18072 islands without one
-beam 1.5-2 px: 2230, worst 0.325, 99th percentile 0.202
-beam 2-3 px: 3268, worst 0.303, 99th percentile 0.189
-beam 3-4 px: 2580, worst 0.322, 99th percentile 0.157
-beam 4-6 px: 3602, worst 0.283, 99th percentile 0.148
-beam 6-10 px: 5352, worst 0.210, 99th percentile 0.079
-beam 10-14 px: 3526, worst 0.092, 99th percentile 0.039
-largest error 0.3249, limit 0.3333
+seed 1: 21171 fluxes reported, 17353 islands without one
+error: median 0.0033, 99th percentile 0.120, largest 0.325; 0 over a third
+uncorrected: median 0.1487, 99th percentile 0.704, largest 0.792
+uncorrected closer to the truth: 34 (0.16%), by over 0.1 of the flux: 4, at most 0.171
+seed 2: 21304 fluxes reported, 17878 islands without one
+error: median 0.0032, 99th percentile 0.122, largest 0.333; 0 over a third
+uncorrected: median 0.1444, 99th percentile 0.699, largest 0.821
+uncorrected closer to the truth: 43 (0.20%), by over 0.1 of the flux: 7, at most 0.148
+seed 3: 21083 fluxes reported, 17718 islands without one
+error: median 0.0032, 99th percentile 0.116, largest 0.332; 0 over a third
+uncorrected: median 0.1459, 99th percentile 0.700, largest 0.794
+uncorrected closer to the truth: 38 (0.18%), by over 0.1 of the flux: 1, at most 0.117
+seed 4: 21426 fluxes reported, 18721 islands without one
+error: median 0.0030, 99th percentile 0.112, largest 0.325; 0 over a third
+uncorrected: median 0.1440, 99th percentile 0.704, largest 0.790
+uncorrected closer to the truth: 38 (0.18%), by over 0.1 of the flux: 3, at most 0.141
+seed 5: 21012 fluxes reported, 18058 islands without one
+error: median 0.0030, 99th percentile 0.123, largest 0.333; 0 over a third
+uncorrected: median 0.1464, 99th percentile 0.693, largest 0.792
+uncorrected closer to the truth: 60 (0.29%), by over 0.1 of the flux: 11, at most 0.183
+seed 6: 21067 fluxes reported, 17869 islands without one
+error: median 0.0033, 99th percentile 0.125, largest 0.331; 0 over a third
+uncorrected: median 0.1511, 99th percentile 0.713, largest 0.782
+uncorrected closer to the truth: 41 (0.19%), by over 0.1 of the flux: 6, at most 0.181
+seed 7: 21513 fluxes reported, 17566 islands without one
+error: median 0.0032, 99th percentile 0.121, largest 0.319; 0 over a third
+uncorrected: median 0.1531, 99th percentile 0.703, largest 0.791
+uncorrected closer to the truth: 27 (0.13%), by over 0.1 of the flux: 4, at most 0.166
+seed 8: 21368 fluxes reported, 17950 islands without one
+error: median 0.0035, 99th percentile 0.126, largest 0.327; 0 over a third
+uncorrected: median 0.1490, 99th percentile 0.703, largest 0.792
+uncorrected closer to the truth: 57 (0.27%), by over 0.1 of the flux: 2, at most 0.172
+seed 9: 21217 fluxes reported, 18077 islands without one
+error: median 0.0034, 99th percentile 0.124, largest 0.331; 0 over a third
+uncorrected: median 0.1455, 99th percentile 0.706, largest 0.776
+uncorrected closer to the truth: 54 (0.25%), by over 0.1 of the flux: 6, at most 0.178
+seed 10: 21091 fluxes reported, 18406 islands without one
+error: median 0.0031, 99th percentile 0.109, largest 0.370; 2 over a third
+uncorrected: median 0.1459, 99th percentile 0.693, largest 0.817
+uncorrected closer to the truth: 30 (0.14%), by over 0.1 of the flux: 4, at most 0.164
+seed 11: 21063 fluxes reported, 17854 islands without one
+error: median 0.0033, 99th percentile 0.125, largest 0.332; 0 over a third
+uncorrected: median 0.1441, 99th percentile 0.699, largest 0.795
+uncorrected closer to the truth: 34 (0.16%), by over 0.1 of the flux: 5, at most 0.191
+seed 12: 21401 fluxes reported, 17192 islands without one
+error: median 0.0033, 99th percentile 0.121, largest 0.332; 0 over a third
+uncorrected: median 0.1454, 99th percentile 0.691, largest 0.783
+uncorrected closer to the truth: 47 (0.22%), by over 0.1 of the flux: 9, at most 0.184
+seed 13: 21311 fluxes reported, 18122 islands without one
+error: median 0.0031, 99th percentile 0.128, largest 0.333; 0 over a third
+uncorrected: median 0.1467, 99th percentile 0.705, largest 0.804
+uncorrected closer to the truth: 45 (0.21%), by over 0.1 of the flux: 7, at most 0.183
+seed 14: 21021 fluxes reported, 17764 islands without one
+error: median 0.0030, 99th percentile 0.120, largest 0.347; 1 over a third
+uncorrected: median 0.1448, 99th percentile 0.693, largest 0.780
+uncorrected closer to the truth: 49 (0.23%), by over 0.1 of the flux: 7, at most 0.162
+seed 15: 21073 fluxes reported, 18830 islands without one
+error: median 0.0029, 99th percentile 0.113, largest 0.331; 0 over a third
+uncorrected: median 0.1458, 99th percentile 0.702, largest 0.798
+uncorrected closer to the truth: 42 (0.20%), by over 0.1 of the flux: 1, at most 0.102
+seed 16: 21374 fluxes reported, 17483 islands without one
+error: median 0.0030, 99th percentile 0.118, largest 0.327; 0 over a third
+uncorrected: median 0.1453, 99th percentile 0.691, largest 0.790
+uncorrected closer to the truth: 42 (0.20%), by over 0.1 of the flux: 7, at most 0.194

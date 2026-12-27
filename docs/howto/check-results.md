@@ -164,10 +164,12 @@ The FITS files carry WSClean's names, axes and beam cards (`BMAJ`, `BMIN`,
   - **Sources.** snelkat finds them itself: islands above 3 rms that peak above 5 rms, PyBDSF's defaults. The
     position is the flux-weighted centroid. The flux is the island's sum over the beam area, corrected for the
     part of a Gaussian that lies below 3 rms; for extended or blended sources that is only approximate.
-    A source that peaks too close to the island threshold gets no flux (`null`), because pixel sampling or noise
-    could take the corrected flux more than a third from the truth. It still counts for the offsets, and the command
-    prints how many there are. At the default thresholds this is rare when the beam spans 4 pixels or more; at 3
-    pixels a flux needs a peak above 6.3 rms. A lower `--thresh-isl` measures more of them.
+    A source gets no flux (`null`) when the image's edge or masked pixels cut it, when the beam is under 2 pixels
+    wide, or when it peaks so close to the island threshold that the corrected flux is estimated to be off by more
+    than a third. That third is an estimate: a flux that is given can be further off, above all for blends and for
+    single faint sources. Sources without a flux still count for the offsets, and the command prints how many there
+    are. At the default thresholds few are lost when the beam spans 4 pixels or more; at 3 pixels a flux needs a peak
+    above 6.3 rms. A lower `--thresh-isl` measures more of them.
     Alternatively, `--sources` reads a PyBDSF source list.
   - **Catalogue files.** Give each survey's catalogue as a file: a VizieR export (TSV, CSV, FITS or VOTable;
     NVSS VIII/65, SUMSS VIII/81B) or a CASDA one (RACS). snelkat does not fetch them.

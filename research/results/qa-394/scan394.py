@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""Issue #394 (research/qa-oracle-394.md, amendment 2): every flux that
-`qa.find_sources` reports for a noiseless Gaussian, against the truth.
+"""Issue #394 (research/qa-oracle-394.md, amendment 3): the fluxes that
+`qa.find_sources` reports for noiseless Gaussians, against the truth and
+against the uncorrected island sum of 0.7.0.
 
     python scan394.py [SEED]
 
-Random beams (FWHM 1.5-14 pixels, axis ratio up to 2, any angle), widths (the
+Random beams (FWHM 2-14 pixels, axis ratio up to 2, any angle), widths (the
 beam's size to 4 times it), peaks (1.001 to 40 times the island threshold),
-sub-pixel positions and threshold pairs, 100 sources to an image. Half of the
-positions are the symmetric ones (a pixel's centre, edge or corner), where many
-pixels cross the edge at once. Prints the worst reported error per beam size
-and the worst cases; exit 1 if any is above MAX_FLUX_ERROR.
+sub-pixel positions and threshold pairs, 100 sources to an image. A quarter of
+the positions are the symmetric ones (a pixel's centre, edge or corner), where
+many pixels cross the edge at once. A random scan: it can miss worse cases.
 """
 
 import sys
@@ -27,7 +27,7 @@ def main(seed=1):
     rng = np.random.default_rng(int(seed))
     rows, kept, refused = [], 0, 0
     for _ in range(IMAGES):
-        fmin = 1.5 * (14 / 1.5) ** rng.random()
+        fmin = 2.0 * (14 / 2.0) ** rng.random()
         fmaj = min(fmin * rng.choice([1.0, rng.uniform(1, 2)]), 14.0)
         pa = rng.choice([0.0, 45.0, 90.0, rng.uniform(0, 180)])
         wide = rng.choice([1.0, 1.0, rng.uniform(1, 4)])
@@ -41,7 +41,7 @@ def main(seed=1):
         head = {"BMAJ": fmaj / 3600, "BMIN": fmin / 3600, "BPA": pa}
         k = SIDE * SIDE
         off = rng.uniform(-0.5, 0.5, (k, 2))
-        off[: k // 2] = rng.choice([0.0, 0.5], (k // 2, 2))
+        off[: k // 4] = rng.choice([0.0, 0.5], (k // 4, 2))
         amp = t_isl * (1 + np.geomspace(1e-3, 39, 4096)[rng.integers(0, 4096, k)])
         # x grows to the west; position angles run from north to east
         a = np.radians(pa)
@@ -62,23 +62,33 @@ def main(seed=1):
         x, y = w.world_to_pixel_values(src.ra, src.dec)
         i = (y // cell).astype(int) * SIDE + (x // cell).astype(int)
         ratio = src.flux / (amp[i] * wide**2)
+        plain = ratio * (1 - t_isl / src.peak)
         ok = np.isfinite(ratio)
         kept, refused = kept + ok.sum(), refused + (~ok).sum()
         for j in np.flatnonzero(ok):
             rows.append((abs(ratio[j] - 1), ratio[j], fmin, fmaj, pa, wide, t_isl,
-                         src.peak[j] / t_isl, amp[i[j]] / t_isl, *off[i[j]], src.npix[j]))  # fmt: skip
+                         src.peak[j] / t_isl, amp[i[j]] / t_isl, *off[i[j]], src.npix[j], plain[j]))  # fmt: skip
     rows = np.array(rows)
     print(f"seed {seed}: {kept} fluxes reported, {refused} islands without one")
-    for lo, hi in ((1.5, 2), (2, 3), (3, 4), (4, 6), (6, 10), (10, 14.01)):
-        e = rows[(rows[:, 2] >= lo) & (rows[:, 2] < hi), 0]
-        print(f"beam {lo}-{hi:.0f} px: {len(e)}, worst {e.max():.3f}, "
-              f"99th percentile {np.percentile(e, 99):.3f}")  # fmt: skip
-    print(f"largest error {rows[:, 0].max():.4f}, limit {qa.MAX_FLUX_ERROR:.4f}")
-    print("error flux/truth FWHMmin FWHMmaj PA width t_isl P/t true_P/t dx dy npix")
-    for r in rows[np.argsort(-rows[:, 0])[:8]]:
+    if not kept:
+        return rows
+    error, plain = rows[:, 0], np.abs(rows[:, -1] - 1)
+    third = (error > qa.MAX_FLUX_ERROR).sum()
+    print(f"error: median {np.median(error):.4f}, 99th percentile "
+          f"{np.percentile(error, 99):.3f}, largest {error.max():.3f}; {third} over a third")  # fmt: skip
+    print(f"uncorrected: median {np.median(plain):.4f}, 99th percentile "
+          f"{np.percentile(plain, 99):.3f}, largest {plain.max():.3f}")  # fmt: skip
+    worse = error - plain
+    print(f"uncorrected closer to the truth: {(worse > 0).sum()} "
+          f"({(worse > 0).mean():.2%}), by over 0.1 of the flux: {(worse > 0.1).sum()}, "
+          f"at most {worse.max():.3f}")  # fmt: skip
+    print(
+        "error flux/truth FWHMmin FWHMmaj PA width t_isl P/t true_P/t dx dy npix plain"
+    )
+    for r in (rows[error.argmax()], rows[worse.argmax()]):
         print(" ".join(f"{x:.3f}" for x in r))
-    return int(rows[:, 0].max() > qa.MAX_FLUX_ERROR)
+    return rows
 
 
 if __name__ == "__main__":
-    raise SystemExit(main(*sys.argv[1:]))
+    main(*sys.argv[1:])

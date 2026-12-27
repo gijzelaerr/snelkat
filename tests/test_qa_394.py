@@ -298,17 +298,92 @@ def test_no_flux_from_one_pixel_of_a_narrow_beam(tmp_path):
     assert list(src.npix) == [1] and np.isnan(src.flux[0])
 
 
-def test_no_reported_flux_is_beyond_the_promised_error(monkeypatch, capsys):
+def test_the_correction_beats_the_bare_sum_on_a_random_scan(capsys):
     """A short run of the note's scan: beams, angles, widths, peaks, positions
-    and thresholds of noiseless Gaussians. Exit 1 for an error over a third."""
+    and thresholds of noiseless Gaussians. It records errors, it proves none."""
     import importlib.util
 
     where = Path(__file__).parents[1] / "research/results/qa-394/scan394.py"
     spec = importlib.util.spec_from_file_location("scan394", where)
     scan = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(scan)
-    monkeypatch.setattr(scan, "IMAGES", 60)
-    assert scan.main(101) == 0, capsys.readouterr().out
+    scan.IMAGES = 60
+    rows = scan.main(101)
+    corrected, bare = rows[:, 0], np.abs(rows[:, -1] - 1)
+    assert len(rows) > 1000
+    assert np.median(corrected) < 0.01 and np.median(bare) > 0.1
+    assert (bare < corrected).mean() < 0.01
+
+
+def one_source(beam, pa, offset, peak, width=None, at=(128, 128), masked=False):
+    """A noiseless Gaussian in an image of rms 1; `width`: its FWHM (pixels)
+    when it is not the beam's; `masked`: NaN from the column before it down."""
+    from astropy.wcs import WCS
+
+    w = WCS(naxis=2)
+    w.wcs.ctype, w.wcs.crval = ["RA---SIN", "DEC--SIN"], [150.0, -30.0]
+    w.wcs.cdelt, w.wcs.crpix = [-1 / 3600, 1 / 3600], [128, 128]
+    a = np.radians(pa)
+    yy, xx = np.indices((256, 256), float)
+    dx, dy = xx - at[0] - offset[0], yy - at[1] - offset[1]
+    # x grows to the west; position angles run from north to east
+    u = (-dx * np.sin(a) + dy * np.cos(a)) / (width or beam[0])
+    v = (dx * np.cos(a) + dy * np.sin(a)) / (width or beam[1])
+    data = peak * np.exp(-4 * np.log(2) * (u**2 + v**2))
+    if masked:
+        data[:, : at[0]] = np.nan
+    head = {"BMAJ": beam[0] / 3600, "BMIN": beam[1] / 3600, "BPA": pa}
+    return qa.Image(data, w, head, FREQ, "one")
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        {"beam": (4.0, 4.0), "offset": (0, 0), "peak": 10.0, "at": (0, 128)},
+        {"beam": (4.0, 4.0), "offset": (0, 0), "peak": 10.0, "at": (128, 255)},
+        {"beam": (4.0, 4.0), "offset": (0, 0), "peak": 10.0, "masked": True},
+        {"beam": (2.4, 1.6), "pa": 30.0, "offset": (0, -0.15), "peak": 6.9},
+        {"beam": (0.8, 0.8), "offset": (0.5, 0.5), "peak": 160000.0},
+    ],
+    ids=["first-column", "last-row", "masked", "narrow-minor-axis", "narrow"],
+)
+def test_no_flux_for_clipped_masked_or_undersampled_sources(case):
+    """The third review's cases: read 0.63-0.67 of the truth before."""
+    src = qa.find_sources(one_source(**{"pa": 0.0, **case}), 1.0)
+    assert len(src) >= 1 and np.isnan(src.flux).all()
+
+
+def test_a_masked_pixel_elsewhere_changes_nothing():
+    img = one_source((4.0, 4.0), 0.0, (0, 0), 10.0)
+    want = qa.find_sources(img, 1.0).flux
+    img.data[:, :100] = np.nan
+    assert np.isfinite(want).all() and np.array_equal(
+        qa.find_sources(img, 1.0).flux, want
+    )
+
+
+@pytest.mark.parametrize(
+    "case, true, reads",
+    [
+        ({"beam": (4.0, 2.0), "pa": 30.0, "offset": (0.15, -0.35), "peak": 5.5}, 5.5, 7.43),
+        ({"beam": (2.0, 2.0), "pa": 0.0, "offset": (0.5, 0.5), "peak": 10.2, "width": 2.4}, 14.69, 19.94),
+    ],
+    ids=["between-the-positions", "wider-than-the-beam"],
+)  # fmt: skip
+def test_errors_the_estimate_misses_are_on_record(case, true, reads):
+    """The third review's cases that keep a flux, 35 and 36 % high: the limit
+    of a third is an estimate. No bound is claimed; the values are recorded."""
+    src = qa.find_sources(one_source(**case), 1.0)
+    assert src.flux[0] == pytest.approx(reads, abs=0.01)
+    assert reads > true * (1 + qa.MAX_FLUX_ERROR)
+
+
+def test_a_faint_blend_reads_high_on_record():
+    """Two 4.9 sigma sources 4 pixels apart, beam 4 pixels: 54 % high."""
+    img = one_source((4.0, 4.0), 0.0, (0.5, 0.5), 4.9)
+    img.data += one_source((4.0, 4.0), 0.0, (4.5, 0.5), 4.9).data
+    src = qa.find_sources(img, 1.0)
+    assert len(src) == 1 and src.flux[0] == pytest.approx(1.54 * 9.8, rel=0.02)
 
 
 def test_missing_fluxes_of_a_source_list_are_the_lists(tmp_path, capsys):

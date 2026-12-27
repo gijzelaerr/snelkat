@@ -33,8 +33,12 @@ import numpy as np
 
 MAD_TO_SIGMA = 1.4826
 FWHM_AREA = math.pi / (4.0 * math.log(2.0))  # Gaussian beam area / (BMAJ BMIN)
-# A flux with a larger relative error, from the pixels or the noise, is not given.
+# A flux whose estimated relative error, from the pixels or the noise, is larger
+# is not given. An estimate, not a bound on the error of the fluxes given.
 MAX_FLUX_ERROR = 1.0 / 3.0
+# The narrowest beam, FWHM in pixels, whose image is sampled: two pixels to a
+# beam (Nyquist). Below it the pixels do not hold a source's flux.
+MIN_BEAM_PIXELS = 2.0
 
 
 @dataclass(frozen=True)
@@ -409,16 +413,17 @@ def _beam_shape(image):
 
 def highest_edge(shape, beam_pix, limit, steps=11, lowest=1.0 / 30.0):
     """The highest island edge, as a part of the island's brightest pixel, up
-    to which the pixels cannot take the corrected flux of a source of the
-    beam's size further than `limit` (relative) from the truth, wherever the
-    source lies in its pixel. That error holds both what the edge does (whole
-    pixels in or out of the sum) and the true peak lying above the brightest
-    pixel. A wider source is sampled better.
+    to which the pixels are estimated to take the corrected flux of a source of
+    the beam's size no further than `limit` (relative) from the truth. The
+    estimate is the worst of `steps` x `steps` positions of the source in its
+    pixel, so a position between them, or another shape, can be somewhat worse.
+    It holds both what the edge does (whole pixels in or out of the sum) and
+    the true peak lying above the brightest pixel.
 
     The islands are those of `find_sources`: edge-connected pixels above the
     edge. Their sum changes only where a pixel joins, and between two such
     levels the flux c / (1 - edge) crosses the limit at a known edge, so no
-    grid of edges is needed that could miss the worst case. Edges below
+    grid of edges is needed. Edges below
     `lowest` are not looked at; the error only falls there. A beam wider than
     10 pixels is taken as one of 10, which is sampled worse, to bound the work."""
     widest = 4.0 * math.log(2.0) / np.linalg.eigvalsh(shape)[-1] / 10.0**2
@@ -476,15 +481,21 @@ def find_sources(image, rms, thresh_isl=3.0, thresh_pix=5.0):
     sum misses the wings (40 % left at 5 sigma, 97 % at 100 sigma), which
     read as a low flux scale (issue #394, research/qa-oracle-394.md).
 
-    The flux is NaN where the division would not be a measurement: with the
-    peak P close to the edge t it multiplies the island's errors by
-    P / (P - t). Two are known beforehand, and each must stay within a third of
-    the flux (`MAX_FLUX_ERROR`): what the pixels can do to a source of the
-    beam's size (`highest_edge`, the worst case over its position), and one
-    rms of noise on the peak, rms t / (P (P - t)). Both follow from P, t, the
-    noise and the beam. The rule therefore acts as a higher peak limit for
-    fluxes, and as with any such limit, sources that the noise lifts over it
-    are kept more often than those it lowers."""
+    The flux is NaN where that model does not apply or the division would not
+    be a measurement:
+
+    - the island touches the image's edge or a masked (non-finite) pixel, so
+      part of the source is missing;
+    - the beam is narrower than `MIN_BEAM_PIXELS`, for every source;
+    - the peak P is so close to the edge t that the division, which multiplies
+      the island's errors by P / (P - t), is estimated to be off by more than
+      `MAX_FLUX_ERROR`: from the pixels (`highest_edge`, for a source of the
+      beam's size) or from one rms of noise on the peak, rms t / (P (P - t)).
+
+    The last acts as a higher peak limit for fluxes, and as with any such limit,
+    sources that the noise lifts over it are kept more often than those it
+    lowers. A flux that is given has no guaranteed error: blends and sources that
+    are not Gaussian can be further off."""
     from . import mask
 
     beam = image.beam_deg
@@ -519,11 +530,20 @@ def find_sources(image, rms, thresh_isl=3.0, thresh_pix=5.0):
     keep = np.arange(n)[1:][peak[1:] > thresh_pix * rms]
     edge = thresh_isl * rms
     flux = total[keep] / beam_pix / (1.0 - edge / peak[keep])
-    if edge > 0 and len(keep):
+    shape = _beam_shape(image)
+    narrowest = math.sqrt(4.0 * math.log(2.0) / np.linalg.eigvalsh(shape)[-1])
+    if narrowest < MIN_BEAM_PIXELS * (1.0 - 1e-6):
+        flux[:] = np.nan
+    elif edge > 0 and len(keep):
         part = edge / peak[keep]
-        highest = highest_edge(_beam_shape(image), beam_pix, MAX_FLUX_ERROR)
+        highest = highest_edge(shape, beam_pix, MAX_FLUX_ERROR)
         noise = rms / peak[keep] * part / (1.0 - part)
         flux[(part >= highest) | (noise > MAX_FLUX_ERROR)] = np.nan
+    missing = np.pad(~np.isfinite(image.data), 1, constant_values=True)
+    beside = (
+        missing[2:, 1:-1] | missing[:-2, 1:-1] | missing[1:-1, 2:] | missing[1:-1, :-2]
+    )
+    flux[np.isin(keep, labels[beside])] = np.nan
     y = wr[keep] / total[keep]
     x = wc[keep] / total[keep]
     world = image.wcs.pixel_to_world(x, y)
@@ -821,8 +841,9 @@ def main(argv=None, options=None, pinned=None):
             print(f"{line} in {args.sources}")
         else:
             print(
-                f"{line}: they peak too close to the island threshold "
-                "(a lower --thresh-isl measures more of them)"
+                f"{line}: too close to the island threshold (a lower "
+                "--thresh-isl measures more of them), cut by the image's edge or "
+                "masked pixels, or a beam under 2 pixels"
             )
     print(f"wrote {out}")
     return 0

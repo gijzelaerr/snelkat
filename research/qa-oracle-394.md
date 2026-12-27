@@ -2,7 +2,7 @@
 # `snel qa` against PyBDSF and aimfast (issue #394)
 
 Status: **limits frozen 2026-12-27** before the held-out images were made;
-**simulated part measured the same day: passes**, with the guard of amendments 1 and 2 (after two reviews) too. The real-image part has not
+**simulated part measured the same day: passes**, with the guard of amendments 1-3 (after three reviews) too. The real-image part has not
 run. Results go under "Measured result"; nothing above it changes except by a dated,
 labelled amendment. A correctness check of a tool, not a scientific claim.
 
@@ -92,6 +92,8 @@ source within 16" (two beams). All must pass, or the correction does not go in.
 
 ### Amendment 2 (2026-12-27, after the second review, before its images were made)
 
+*Its promise of a largest error is withdrawn by amendment 3.*
+
 **What the review found.** Amendment 1's pixel term compared one edge pixel
 with the integral of the continuous Gaussian, not with the sum the pixels give.
 A centred source of the beam's size (FWHM 2.4 pixels, peak 8 sigma, both
@@ -123,11 +125,46 @@ at 2.4, 6.8 at 2.
 **Scan** (`scan394.py`, seeds 1-16, development): noiseless Gaussians, beams
 1.5-14 pixels, axis ratio to 2, any angle, 1-4 beams wide, peaks 1.001-40 times
 the threshold, any position with half on the symmetric ones, ten threshold
-pairs. Of 603,571 islands, 328,230 got a flux. **Largest error 0.333 (0.3328),
-limit 0.3333; none beyond it.**
+pairs. Of 603,571 islands, 328,230 got a flux; the largest error it met was 0.3328.
 
 **Limits (frozen).** As amendment 1 (Q1, Q2, Q4 at three threshold pairs, Q3 at
 the default), on new images, seeds 31-34.
+
+### Amendment 3 (2026-12-27, after the third review)
+
+**Withdrawn: the promise.** Amendment 2 said that no reported flux of a noiseless
+Gaussian is more than a third off. The third review found cases that are, and
+the scan was random: it had missed them. A third is an **estimate** of the
+expected error at which a flux is refused, not a limit on the errors of the
+fluxes given. This is a quality check, and the claim is what section "Measured
+result" shows: better than the uncorrected sum, and in line with PyBDSF.
+
+**No flux where the model does not apply** (new):
+
+- an island that touches the image's edge or a masked (NaN) pixel, because part
+  of the source is missing;
+- any island when the beam's narrowest FWHM is under 2 pixels. Two pixels to a
+  beam is the Nyquist criterion for imaging: below it the samples do not hold
+  the image, so no sum over them gives the flux.
+
+**The 121 positions stay.** The simpler rule, one edge pixel against the
+island's sum, was tried on 19,324 noiseless islands (beams of 2-14 pixels).
+Set to refuse as many (4 %), it lets through 8 errors over a third, the largest
+0.47; the 121 positions let through none there.
+
+**The review's cases** (rms 1, thresholds 3 and 5), now tests:
+
+| Case | True | Uncorrected | Before | Now |
+| --- | --- | --- | --- | --- |
+| 4 x 2 px beam, PA 30, offset (0.15, -0.35), peak 5.5 | 5.5 | 3.27 | 7.43 | 7.43 |
+| 2 px beam, source 2.4 px wide, offset (0.5, 0.5), peak 10.2 | 14.69 | 12.48 | 19.94 | 19.94 |
+| 2.4 x 1.6 px beam, PA 30, offset (0, -0.15), peak 6.9 | 6.9 | | 4.59 | none |
+| 4 px beam, peak 10, on the first image column | 10 | | 6.40 | none |
+| the same source, half of it masked | 10 | | 6.40 | none |
+| 0.8 px beam, offset (0.5, 0.5), peak 160,000 | 160,000 | | 101,213 | none |
+
+**Blends** are outside the model. Two 4.9 sigma sources 4 pixels apart with a
+4 pixel beam are found as one source, read up to 54 % high.
 
 ## Measured result
 
@@ -180,6 +217,36 @@ The earlier held-out images, run again at the default thresholds, still pass:
 seeds 11-14 give the same numbers, and on seeds 21-24 one source (seed 24) loses
 its flux. Over all twelve the median is within 0.003 of PyBDSF's and the faint
 median within 0.04.
+
+### Against the uncorrected sum (amendment 3)
+
+How often is 0.7.0's bare island sum closer to the truth?
+
+*Noiseless scan* (`scan394.py`, seeds 1-16, beams of 2-14 pixels, `scan.txt`):
+339,495 fluxes. Largest corrected error 0.37 (3 over a third); the uncorrected
+sum's largest is 0.82, and its median 0.15 against 0.003. The
+uncorrected sum is closer in 681 (0.2 %), by at most 0.19 of the flux.
+
+*Images with noise* (`plain394.py`, `plain.txt`): unblended sources of the
+twelve images at the default thresholds, error as a part of the true flux.
+
+| Peak, sigma | Sources | Median: corrected, uncorrected, PyBDSF | 95th percentile | Largest | Uncorrected closer |
+| --- | --- | --- | --- | --- | --- |
+| below 7 | 185 | 0.173, 0.464, 0.181 | 0.904, 0.652, 0.835 | 1.44, 0.71, 1.89 | 22.7%, by at most 1.37 |
+| 7-10 | 233 | 0.144, 0.310, 0.135 | 0.618, 0.507, 0.618 | 1.52, 0.58, 1.49 | 30.9%, by at most 1.00 |
+| 10-30 | 616 | 0.070, 0.144, 0.068 | 0.292, 0.343, 0.273 | 0.61, 0.44, 0.62 | 30.0%, by at most 0.45 |
+| above 30 | 2292 | 0.007, 0.011, 0.005 | 0.072, 0.096, 0.054 | 1.08, 1.07, 0.33 | 34.5%, by at most 0.11 |
+| all | 3326 | 0.015, 0.025, 0.012 | 0.271, 0.422, 0.247 | 1.52, 1.07, 1.89 | 32.8%, by at most 1.37 |
+
+So the correction is not better for every source. In about a third of them the
+noise happened to lift the flux and the low bias of the uncorrected sum cancels
+it, at worst by 1.37 of the flux for one source below 7 sigma. PyBDSF shows the
+same: the uncorrected sum is closer than PyBDSF for about a quarter, by up to
+1.68. Below 10 sigma the largest errors are therefore larger than before, and
+about as large as PyBDSF's. The typical error is 1.6 to 2.7 times smaller and the
+low bias is gone, which is what a median flux ratio needs. (Above 30 sigma one
+source is 1.08 off, 1.07 uncorrected, where PyBDSF's largest is 0.33. Its cause
+was not looked at.)
 
 **A small high bias is left** (observation, after the measurement). 768
 unresolved sources in correlated noise, thresholds (3, 5), read 8 % high at 8
