@@ -75,6 +75,10 @@ the release notes are the section of this file for that version.
 
 ### Fixed
 
+- Two GeMClean jobs with the same file name in `-name` and the same `-temp-dir` no longer share temporary files (in 0.7.0
+  too). In joined imaging of several polarisations, the dirty images and each cycle's residuals went to files named after
+  `-name` only. In pairs of simulated IQUV jobs one always failed, and the other could finish with exit status 0 and wrong
+  dirty images, models and restored images. Each job now creates files that did not exist before, and removes only those.
 - GeMClean now marks the model column in MAIN before the first write and clears the mark after the last, both for
   `-predict` and for the model update after imaging (#682). After an interruption, snelkat refuses to read the marked
   column until the same command finishes. With the original inputs, the rerun writes a model column byte-identical

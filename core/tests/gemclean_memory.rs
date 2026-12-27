@@ -678,3 +678,80 @@ fn reorder_with_a_grid_of_every_polarisation_keeps_the_bytes() {
     }
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+/// Two jobs that clean at the same moment with one file name in `-name` and
+/// one `-temp-dir` write what each writes alone. Before, the dirty images and
+/// each cycle's residuals went to files named after `-name` only: one job
+/// stopped with an error, and the other could finish with the wrong models.
+#[test]
+fn two_jobs_share_a_temp_dir_without_sharing_files() {
+    let dir = fresh_dir("gemclean-two-jobs");
+    let ms = dir.join("case.ms");
+    write_case(&ms, NANT, DUMPS, NCHAN);
+    let side = SIDE.to_string();
+    let start = |out: &str, robust: &str, tmp: &str, extra: &[&str]| {
+        let (out, tmp) = (dir.join(out), dir.join(tmp));
+        std::fs::create_dir_all(&out).unwrap();
+        std::fs::create_dir_all(&tmp).unwrap();
+        Command::new(env!("CARGO_BIN_EXE_gemclean"))
+            .args(["-name", out.join("g").to_str().unwrap()])
+            .args(["-size", &side, &side, "-scale", "4asec"])
+            .args(["-weight", "briggs", robust, "-niter", "2000"])
+            .args(["-mgain", "0.8", "-auto-threshold", "3"])
+            .args(["-pol", "IQUV", "-join-polarizations"])
+            .args(["-channels-out", "2", "-join-channels"])
+            .args(["-data-column", "DATA", "-no-update-model-required"])
+            .args(["-j", "2", "-temp-dir", tmp.to_str().unwrap()])
+            .args(extra)
+            .arg(&ms)
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped())
+            .spawn()
+            .unwrap()
+    };
+    let finish = |job: std::process::Child, out: &str| -> Vec<(String, Vec<u8>)> {
+        let done = job.wait_with_output().unwrap();
+        assert!(
+            done.status.success(),
+            "{out}: {}{}",
+            String::from_utf8_lossy(&done.stdout),
+            String::from_utf8_lossy(&done.stderr)
+        );
+        let mut files: Vec<(String, Vec<u8>)> = std::fs::read_dir(dir.join(out))
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            .filter(|p| p.extension().is_some_and(|x| x == "fits"))
+            .map(|p| {
+                (
+                    p.file_name().unwrap().to_string_lossy().into_owned(),
+                    std::fs::read(&p).unwrap(),
+                )
+            })
+            .collect();
+        files.sort();
+        files
+    };
+    for (mode, extra) in [
+        ("reorder", &["-reorder"][..]),
+        ("memory", &["-no-reorder"][..]),
+    ] {
+        let name = |job: &str| format!("{mode}-{job}");
+        let alone = [("a0", "0"), ("b0", "1")]
+            .map(|(job, robust)| finish(start(&name(job), robust, &name(job), extra), &name(job)));
+        assert!(alone[0].len() >= 40, "{} FITS files", alone[0].len());
+        let shared = name("tmp");
+        let a = start(&name("a"), "0", &shared, extra);
+        let b = start(&name("b"), "1", &shared, extra);
+        for (job, out, want) in [(a, name("a"), &alone[0]), (b, name("b"), &alone[1])] {
+            let got = finish(job, &out);
+            assert_eq!(got.len(), want.len(), "{out}");
+            for ((n, x), (m, y)) in got.iter().zip(want) {
+                assert_eq!(n, m);
+                assert!(x == y, "{out}: {n} is not what the job writes alone");
+            }
+        }
+        let left: Vec<_> = std::fs::read_dir(dir.join(&shared)).unwrap().collect();
+        assert!(left.is_empty(), "{mode} left temporary files: {left:?}");
+    }
+    std::fs::remove_dir_all(&dir).unwrap();
+}
