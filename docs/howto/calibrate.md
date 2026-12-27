@@ -217,16 +217,28 @@ measured spectrum of the calibrator in that band.
 
 An error in the flux scale cannot be seen in the corrected data of the flux
 calibrator itself. When `apply.targets` also corrects 3C 286 or 3C 138 with
-tables from another flux calibrator, `snel apply` compares their corrected
-Stokes I with Perley and Butler (2017) in eight parts of the band. It writes the
-ratios to `flux_scale` in the apply summary and warns when one is off by more
-than 10 %: look at the flux calibrator's scans for RFI and saturated gains, and
-at its model. The source is recognised by its phase centre, within 1 arcmin.
-Without 3C 286 or 3C 138 among the corrected fields there is no check.
+tables that carry another field's flux scale, `snel apply` compares their
+corrected Stokes I with Perley and Butler (2017) in eight parts of the band. It
+writes the ratios to `flux_scale` in the apply summary and warns when one is off
+by more than 10 %: look at the flux calibrator's scans for RFI and saturated
+gains, and at its model.
+
+- The source is recognised by its phase centre, within 1 arcmin. The visibilities
+  are phased to the catalogue position and their amplitudes are used, so a phase
+  centre that is a little off, or phases left by the transfer, do not count as
+  a flux error.
+- `not_compared` in the summary gives the reason when there is no comparison: the
+  tables do not carry the scale (for example only K), a table has no solution for
+  the window, the band is outside the model, or the field has no phase centre.
+- A part of the band has a ratio only when at least a tenth of the rows have half
+  of its channels unflagged.
+- 3C 138 varies, so a warning on it can come from the source. 3C 286 is stable.
+- Without 3C 286 or 3C 138 among the corrected fields there is no check.
 
 At the bottom of UHF a scale from PKS 1934-638 was found about 9 % above Perley
-and Butler on 3C 286, for a cause not yet known (issue #615),
-so a ratio a little below the limit there is not proof of a good scale.
+and Butler on 3C 286, for a cause not yet known (issue #615). With a little
+scatter that alone can cross the limit, and a ratio a little below the limit is
+not proof of a good scale.
 
 ## Full polarisation
 

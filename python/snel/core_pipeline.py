@@ -4064,8 +4064,8 @@ def stage_apply(ctx):
             "receptor_angle": None if angle is None else float(np.deg2rad(angle)),
             "parang_flags": cfg["parang_flags"],
         }
-    # Issue #615: 3C286 and 3C138 against their model, when a CASA table's
-    # flux scale comes from another field.
+    # Issue #615: 3C286 and 3C138 against their model, when CASA tables carry
+    # the flux scale of another field to them.
     block = config["calibrate"]["primary"]
     primary = {
         f
@@ -4074,13 +4074,17 @@ def stage_apply(ctx):
             term["field"] or block["field"], config, info, "calibrate.primary"
         )
     }
-    transferred = {
-        int(f)
-        for fields, names, _ in targets
+    scale = flux_check.FluxCheck(
+        ms,
+        sorted({int(f) for fields, _, _ in targets for f in fields} - primary),
+        scans,
+    )
+    unscaled = [
+        flux_check.unscaled(config["calibrate"], names)
         if all(made[n].get("format") == "casa" for n in names)
-        for f in fields
-    }
-    scale = flux_check.FluxCheck(ms, sorted(transferred - primary), scans)
+        else flux_check.NO_TRANSFER
+        for _, names, _ in targets
+    ]
     with (
         core_tasks.executor(config) as ex,
         writeback_session(ctx, "apply", weight_version) as (w, written),
@@ -4123,24 +4127,24 @@ def stage_apply(ctx):
         ):
             # Issue #441: every target group in one pass over the MS, the
             # bytes and summaries of one call per group.
-            one_pass = iter(
-                applycal.applycal_groups(ms, groups, tap=scale.tap(), **shared)
-            )
+            tap = scale.tap([(t[0], why) for t, why in zip(targets, unscaled)])
+            one_pass = iter(applycal.applycal_groups(ms, groups, tap=tap, **shared))
         for i, (fields, names, target) in enumerate(targets):
             if groups[i] is not None:
                 kinds = [made[n]["type"] for n in names]
                 if one_pass is not None:
                     result = next(one_pass)
                 else:
-                    result = applycal.applycal(
-                        ms, **groups[i], tap=scale.tap(fields), **shared
-                    )
+                    tap = scale.tap([(fields, unscaled[i])])
+                    result = applycal.applycal(ms, **groups[i], tap=tap, **shared)
+                scale.uncovered(fields, result["uncovered"])
                 result["tables_applied"] = names
                 if cal_chain.k_alone(kinds):
                     result["warning"] = cal_chain.K_ALONE
                     warnings.append(f"apply.targets[{i}]: {cal_chain.K_ALONE}")
                 applied.append(result)
                 continue
+            scale.tap([(fields, unscaled[i])])
             for k, name in enumerate(names):
                 table = made[name]
                 result = applycal.apply_complex(
