@@ -177,8 +177,8 @@ def a1_small(tmp_path_factory):
     return out / "a1-small.ms"
 
 
-def _calibrated(config, source, where):
-    """(median |XX| of the gain calibrator, its relative spread over antennas)."""
+def _corrected(config, source, where):
+    """(CORRECTED_DATA XX of the gain calibrator, NaN where flagged, its antennas)."""
     where.mkdir()
     ms = where / "x.ms"
     shutil.copytree(source, ms)
@@ -191,9 +191,15 @@ def _calibrated(config, source, where):
     with core_ms.open_table(ms) as t:
         a, b = t.getcol("ANTENNA1"), t.getcol("ANTENNA2")
         keep = (t.getcol("FIELD_ID") == field) & (a != b)
-        x = np.abs(t.getcol("CORRECTED_DATA")[keep][..., 0])
+        x = t.getcol("CORRECTED_DATA")[keep][..., 0]
         x[t.getcol("FLAG")[keep][..., 0]] = np.nan
-    a, b = a[keep], b[keep]
+    return x, a[keep], b[keep]
+
+
+def _calibrated(config, source, where):
+    """(median |XX| of the gain calibrator, its relative spread over antennas)."""
+    x, a, b = _corrected(config, source, where)
+    x = np.abs(x)
     each = [np.nanmedian(x[(a == k) | (b == k)]) for k in np.unique([a, b])]
     return np.nanmedian(x), np.std(each) / np.mean(each)
 
@@ -204,3 +210,49 @@ def test_the_flux_scale_with_and_without_the_double_correction(a1_small, tmp_pat
     twice, uneven = _calibrated(_double(), a1_small, tmp_path / "twice")
     assert same == good and once == even < 0.01  # whatever CARACal's apply says
     assert uneven > 0.1 and abs(twice / good - 1) > 0.1
+
+
+def test_two_primary_fields_leave_no_phase_on_the_gain_calibrator(a1_small, tmp_path):
+    """Before: K and B of the nearest field, beside gains solved behind those of both."""
+    raw = _caracal("KB", order="G", calmode=["ap"] * 2, primary="KB")
+    raw["obsconf"]["fcal"].append("3C286-SIM")
+    raw["crosscal"]["set_model"] = {"enable": False}
+    config = caracal_config.convert(raw).config
+    before = copy.deepcopy(config)
+    before["apply"]["targets"][0]["gainfield"] = ["nearest", "nearest", "SIM-GCAL"]
+    phases = []
+    for name, case in (("now", config), ("before", before)):
+        x = _corrected(case, a1_small, tmp_path / name)[0]
+        x = np.nanmean(x[~np.isnan(x).all(axis=1)], axis=1)
+        phases.append(np.percentile(np.abs(np.angle(x, deg=True)), 95))
+    assert phases[0] < 2 and phases[1] > 45  # measured: 0.8 and 90 degrees
+
+
+@pytest.mark.parametrize("primary", ["KGB", "GB", "KG"])
+def test_phases_only_in_the_place_of_the_antennas_amplitudes_are_refused(primary):
+    raw = _caracal("B", order="G", calmode=AMPLITUDES, primary=primary)
+    raw["crosscal"]["secondary"]["calmode"] = ["p"]
+    raw["crosscal"]["primary"]["calmode"] = ["ap"] * len(primary)
+    with pytest.raises(caracal_config.CaracalError, match="calmode ap"):
+        caracal_config.convert(raw)
+    raw["crosscal"]["secondary"]["calmode"] = ["ap"]
+    assert caracal_config.convert(raw)
+    raw["crosscal"]["secondary"]["calmode"] = ["p"]
+    raw["crosscal"]["primary"]["calmode"] = ["p"] * len(primary)
+    assert caracal_config.convert(raw)
+
+
+def test_the_advice_on_the_flux_scale_can_be_followed():
+    """F needs the primary's G."""
+    notes = _convert("KB", order="G", calmode=["ap"] * 2, primary="KB")[3]
+    assert any("order and G in crosscal.primary.order" in n for n in notes)
+    with pytest.raises(caracal_config.CaracalError, match="Put G in it"):
+        _convert("KB", order="F", calmode=["ap"] * 2, primary="KB")
+    config = _convert("KB", order="GF", primary="KGB")[0]
+    core_config.validate(config, config["run"]["stages"])
+
+
+def test_a_k_that_nobody_solves_is_not_called_the_primarys():
+    notes = _convert("B", order="KG", calmode=["ap"], primary="B")[3]
+    assert any("the primary has no K either" in n for n in notes)
+    assert not any("pre-applies the primary's K" in n for n in notes)

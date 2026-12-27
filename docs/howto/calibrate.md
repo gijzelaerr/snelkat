@@ -22,7 +22,12 @@ below and `apply.targets`, and `selfcal` into `image` and `selfcal`. The file
 starts with comments naming the choices it made and every CARACal key it did
 not map, with the reason (the same list goes to stderr). The targets always
 get the primary's delays and bandpass, and the gains are solved behind them. CARACal
-leaves out what `crosscal.secondary.apply` does not name; a note then says so. CARACal's three
+leaves out what `crosscal.secondary.apply` does not name; a note then says so. With
+several primary fields, the gain calibrator and the targets get K and B interpolated in
+time between those fields, as the gains were solved, and each primary field gets its own.
+An order or a set of fields for which the tables cannot be applied as they were solved is
+refused with what to change (for example gains with phases only in the place of a G
+that holds the amplitudes). CARACal's three
 polarisation strategies that use a polarised calibrator (`pol_calib: xcal`) are
 translated; without one the file is refused. On the three gates'
 paired configurations it gives the hand-written calibration apart from listed

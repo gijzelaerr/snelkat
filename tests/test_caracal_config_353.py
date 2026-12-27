@@ -259,7 +259,7 @@ def test_leakages_from_the_polarised_calibrator(known):
 
 def test_several_primary_fields_are_pooled_as_before_and_said():
     """Issue #714: written out, because the solve now refuses to do it
-    without a word. Apply is as before."""
+    without a word. Each field gets what it was solved behind (issue #720)."""
     raw = yaml.safe_load((RESULTS / PAIRS[0][0]).read_text(encoding="utf-8"))
     raw["obsconf"]["fcal"] = ["J1939-6342", "J0408-6545"]
     converted = caracal_config.convert(raw)
@@ -271,20 +271,21 @@ def test_several_primary_fields_are_pooled_as_before_and_said():
             continue
         assert t["preapply"][:3] == ["K", "G", "B"]
         assert t["gainfield"] == ["", "all", *[""] * (len(t["preapply"]) - 2)]
-    assert "gainfield" not in config["apply"]["targets"][1]
+    targets = {tuple(t["field"]): t for t in config["apply"]["targets"]}
+    assert targets["fcal", "bpcal"]["gainfield"][:3] == ["nearest"] * 3
+    assert "Gpol" not in targets["fcal", "bpcal"]["tables"]
+    (own,) = [t for t in targets.values() if "Gpol" in t["tables"]]
+    assert own["tables"][:3] == ["K", "G", "B"] and "gainfield" not in own
     assert any("gainfield: all" in n for n in converted.notes)
-    # 0.7.0's translation, without the entry, hashes as it did there; the entry is an
+    # 0.7.0's calibrate, without the entry, hashes as it did there; the entry is an
     # edit, because a fresh solve without it is refused.
     resolved, _ = core_config.resolve(config)
     without = copy.deepcopy(resolved)
     for term in without["calibrate"]["polcal"]["terms"]:
         term["gainfield"] = []
-    for stage, digest in {
-        "calibrate": "fc9ab29e3397cbeffd4d5675102215dc22526d6b84552ed27065d42915a07442",
-        "apply": "dba54aa2b3a63f0e7110d5c85f3cb14097b1a4fb61e6c36b4e70c4898f4e06d2",
-    }.items():
-        assert not core_config.stage_hash_matches(resolved, stage, digest, "0.7.0")
-        assert core_config.stage_hash_matches(without, stage, digest, "0.7.0")
+    digest = "fc9ab29e3397cbeffd4d5675102215dc22526d6b84552ed27065d42915a07442"
+    assert not core_config.stage_hash_matches(resolved, "calibrate", digest, "0.7.0")
+    assert core_config.stage_hash_matches(without, "calibrate", digest, "0.7.0")
 
 
 @pytest.mark.parametrize(

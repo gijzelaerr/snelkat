@@ -106,7 +106,13 @@ the release notes are the section of this file for that version.
   gain solves but never applied; it is left out of them, as in CARACal. (3) With no G in `crosscal.primary.order`, the gain
   calibrator's gains were solved and never applied, silently. They are applied now, as in CARACal. (4) With no gains solved on
   the gain calibrator, the primary's G was left out; it is applied now. Notes name each of these, and a secondary order with G
-  but no F, which sets no flux scale. CARACal's default (`KGB`, `KGAF`, `apply: B`) is translated as before. Configurations written by an
+  but no F, which sets no flux scale. (5) With several primary fields, the gains were solved behind K and B interpolated in time
+  between them, but applied beside those of the nearest one: up to 90 degrees of phase left on the gain calibrator in a
+  simulation. Both now use all the fields; each primary field gets its own tables, and no longer the polarised calibrator's gains.
+  (6) Several polarised calibrators get their own gains each. (7) Refused now, with what to change: gains with phases only in the
+  place of a G that holds the amplitudes, which nothing corrected; F without a G in the primary order; and, with several primary
+  fields, sets of fields that no `gainfield` applies as they were solved. (8) Calibrators given by number are written as text, so the
+  file is accepted. CARACal's default (`KGB`, `KGAF`, `apply: B`) is translated as before. Configurations written by an
   earlier version have to be translated again. `snel config check` and `snel run` now warn when an `apply.targets` entry has two
   tables that each hold the antennas' whole amplitudes, in any configuration.
   Licence mark: CARACal's rule comes **from GPL source: `caracal/workers/crosscal_worker.py`** (CARACal 1.2.2), read to

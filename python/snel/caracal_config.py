@@ -477,6 +477,12 @@ def convert(caracal, ms=None):
                         f"fields.{role}: CARACal's {v!r} needs the MS's scan "
                         "intents; pass --ms MS, or name the fields"
                     )
+                    if role == "fcal" and v.lower() == "all":
+                        out.notes.append(
+                            "fields.fcal: with more than one primary field, name them "
+                            "in obsconf.fcal or pass --ms MS and translate again: the "
+                            "calibration tables are applied differently then (issue #720)"
+                        )
                     continue
                 picked += [n for n in detected[role][v.lower()] if n not in picked]
             else:
@@ -617,6 +623,7 @@ def convert(caracal, ms=None):
         )
         primary = _primary(cc["primary"], out, r)
         secondary = _secondary(cc["secondary"], primary, out, r)
+        _check_fields(fields, primary, secondary, out)
         cal["primary"] = {"field": ["fcal"], "terms": primary}
         cal["secondary"] = {"field": ["gcal"], "terms": secondary}
         polterms = []
@@ -748,6 +755,12 @@ def _secondary(block, primary, out, r):
     # What CARACal does was read from GPL source (CARACal 1.2.2,
     # workers/crosscal_worker.py); nothing was copied from it.
     solved = {row["type"] for row in rows}
+    if "F" in solved and "G" not in have:
+        raise CaracalError(
+            "crosscal.secondary.order: F takes the flux scale from the primary's G, and "
+            "crosscal.primary.order has no G. Put G in it, with its entries in calmode, "
+            "solint and combine, or take F out (issue #720)"
+        )
     for name in pre:
         if name not in apply and name not in solved:
             out.notes.append(
@@ -768,6 +781,7 @@ def _secondary(block, primary, out, r):
             "targets, which CARACal does only with G in crosscal.secondary.apply "
             "(issue #720)"
         )
+    also = "" if "G" in have else " and G in crosscal.primary.order"
     if "F" not in solved and any(
         row["type"] == "G" and "a" in (row["calmode"] or "ap") for row in rows
     ):
@@ -775,7 +789,7 @@ def _secondary(block, primary, out, r):
             f"calibrate.secondary: CARACal's order {block['order']!r} has G but no F, so "
             "nothing carries the flux scale over: the targets' fluxes are in units of "
             "the gain calibrator's, as in CARACal. For Jy, put F in "
-            "crosscal.secondary.order and translate again (issue #720)"
+            f"crosscal.secondary.order{also} and translate again (issue #720)"
         )
     terms, seen_a = [], False
     for row in rows:
@@ -783,7 +797,13 @@ def _secondary(block, primary, out, r):
         if t == "K":
             out.notes.append(
                 "calibrate.secondary: CARACal's K on the gain calibrator is not "
-                "solved; snelkat pre-applies the primary's K"
+                "solved; "
+                + (
+                    "snelkat pre-applies the primary's K"
+                    if "K" in have
+                    else "the primary has no K either, so no delays are solved. Put K "
+                    "in crosscal.primary.order for them (issue #720)"
+                )
             )
             continue
         if t == "G":
@@ -810,7 +830,77 @@ def _secondary(block, primary, out, r):
             term["preapply"] = list(pre)
             term["interp"] = ["linear"] * len(pre)
         terms.append(term)
+    _check_amplitudes(primary, terms)
     return terms
+
+
+def _gains(secondary):
+    """The secondary's term whose gains are applied: F, else G, else None."""
+    terms = {t["type"]: t for t in secondary}
+    return terms.get("F") or terms.get("G")
+
+
+def _check_amplitudes(primary, secondary):
+    """Issue #720: refuse gains with phases only in the place of a G that holds the
+    antennas' amplitudes, which nothing would correct then."""
+    gains = _gains(secondary)
+    if not gains or "a" in gains["calmode"]:
+        return
+    for term in primary:
+        if term["type"] == "B":
+            return  # the first of G and B holds the amplitudes
+        if term["type"] == "G" and "a" in term.get("calmode", "ap"):
+            break
+    else:
+        gsec = next((t for t in secondary if t["type"] == "G"), gains)
+        if "a" not in gsec["calmode"]:
+            return
+    raise CaracalError(
+        f"crosscal.secondary.calmode: {gains['type']} solves phases only, and its gains "
+        "replace a G that was solved for the antennas' amplitudes, so nothing would "
+        f"correct those. Give {gains['type']} calmode ap; or, for a secondary with "
+        "phases only, give every G calmode p, with B in crosscal.primary.order for the "
+        "amplitudes (issue #720)"
+    )
+
+
+def _named(fields, role):
+    """The different fields named for `role`."""
+    return list(dict.fromkeys(fields.get(role) or []))
+
+
+def _check_fields(fields, primary, secondary, out):
+    """Issue #720: with several primary fields, refuse what no choice of
+    `gainfield` applies as it was solved. A solve pre-applies a table's rows of the
+    field that it solves, or of every field, in time, when the table has none."""
+    fcal, gcal = _named(fields, "fcal"), _named(fields, "gcal")
+    gains = _gains(secondary)
+    front = any(t["name"] != "G" for t in primary)  # K or B
+    if len(fcal) < 2 or not gains or not front:
+        return
+
+    def refuse(text):
+        raise CaracalError(f"obsconf: with several primary fields, {text} (issue #720)")
+
+    if len({type(f) for f in (*fcal, *gcal, *_named(fields, "xcal"))}) > 1:
+        refuse("give every calibrator by name or every one by number, not some of each")
+    if len(gcal) > 1 and set(gcal) & set(fcal):
+        refuse(
+            "a primary field that is also one of several gain calibrators has gains "
+            "solved on its own K and B and the others on those of all the fields, "
+            "which the targets cannot both get. Name one fcal or one gcal"
+        )
+    if len(gcal) > 1 and gains["type"] == "F":
+        refuse(
+            "the F table also holds their gains, which a target near one of them would "
+            "take, with the K and B of all the fields. Name one fcal or one gcal"
+        )
+    if not set(gcal) & set(fcal):
+        out.notes.append(
+            "apply.targets: with several primary fields, their K and B are interpolated "
+            "in time between the fields for the gain calibrator and the targets, as "
+            "the gains were solved. For those of one field, name one fcal (issue #720)"
+        )
 
 
 def _polcal(pol, fields, primary, secondary, out, r):
@@ -864,6 +954,15 @@ def _polcal(pol, fields, primary, secondary, out, r):
     g = _solint(pol["gain_solint"])
     t = _solint(pol["time_solint"])
     if own:
+        if _pooled(fields, secondary) and set(_named(fields, "fcal")) & set(
+            _named(fields, "xcal")
+        ):
+            raise CaracalError(
+                "obsconf: with several primary fields and one of them as xcal, its own K "
+                "and B are used for its solves and those of all the fields for the "
+                "gains. Name one fcal, or an xcal that is not a primary field "
+                "(issue #720)"
+            )
         base, gainfield, lin = _target_tables(fields, primary, secondary)
         terms = _from_xcal(known, base, lin, g, t, out)
     else:
@@ -877,9 +976,9 @@ def _polcal(pol, fields, primary, secondary, out, r):
             out.notes.append(
                 "calibrate.polcal: with several primary fields, gainfield: all "
                 "interpolates their gains in time between the fields for the "
-                "polarised calibrator, and apply does the same for the "
-                "calibrators. Where the phases of the fields differ, put nearest or "
-                "a field's name there, in both places (issue #714)"
+                "polarised calibrator, in its solves and in apply. Where the "
+                "phases of the fields differ, put nearest or a field's name there, in "
+                "both places (issue #714)"
             )
         lin = ["linear"] * len(base)
         terms = _angle_and_leakage(base, lin, g, t)
@@ -970,21 +1069,34 @@ def _cal_uvrange(r):
 
 
 def _one_field(fields, role):
-    """The field of `role` when it has one, else `nearest`."""
-    one = [f for f in fields.get(role, []) if isinstance(f, (str, int))]
-    return one[0] if len(one) == 1 else "nearest"
+    """The field of `role` as a `gainfield`: its name or number, else `nearest`."""
+    one = _named(fields, role)
+    return str(one[0]) if len(one) == 1 else "nearest"
+
+
+def _pooled(fields, secondary):
+    """Whether the gains were solved behind K and B of several primary fields, pooled."""
+    fcal = _named(fields, "fcal")
+    own = set(fcal) & set(_named(fields, "gcal"))
+    return bool(len(fcal) > 1 and _gains(secondary) and not own)
 
 
 def _target_tables(fields, primary, secondary):
     """The crosscal tables for every field but the primary: `(tables, gainfield,
     interp)`. All the primary's, with the secondary's gains in the place of its G,
-    or last if it has none (issue #720)."""
-    snames = {t["type"]: t["name"] for t in secondary if t["type"] in "GF"}
-    gains = snames.get("F") or snames.get("G")
+    or last if it has none, and the primary fields whose K and B those gains were
+    solved behind (issue #720)."""
+    gains = (_gains(secondary) or {}).get("name")
     tables = [gains if gains and t["name"] == "G" else t["name"] for t in primary]
     if gains and gains not in tables:
         tables.append(gains)
-    gainfield = [_one_field(fields, "gcal" if n == gains else "fcal") for n in tables]
+    if _pooled(fields, secondary):
+        front = ""  # every field's, in time
+    elif gains and len(_named(fields, "fcal")) > 1:
+        front = _one_field(fields, "gcal")  # a primary field too: its own
+    else:
+        front = _one_field(fields, "fcal")
+    gainfield = [_one_field(fields, "gcal") if n == gains else front for n in tables]
     return tables, gainfield, ["linear"] * len(tables)
 
 
@@ -1003,10 +1115,15 @@ def _apply(fields, primary, secondary, polterms):
     pol = [t["name"] for t in polterms if t["type"] != "Gpol"]
     from_xcal = any(t.get("poltype") == "Dflls" for t in polterms)
 
+    # The gains of several xcal fields: to each its own (#720).
+    mine = "nearest" if len(_named(fields, "xcal")) > 1 else ""
+
     def add(target, first):
+        maps = [mine if n == own else "" for n in first] + [""] * len(pol)
+        if "gainfield" in target or any(maps):
+            target.setdefault("gainfield", [""] * len(target["tables"]))
+            target["gainfield"] += maps
         target["tables"] += [*first, *pol]
-        if "gainfield" in target:
-            target["gainfield"] += [""] * (len(first) + len(pol))
         target["interp"] += ["linear"] * len(first) + ["nearest"] * len(pol)
         return target
 
@@ -1017,12 +1134,23 @@ def _apply(fields, primary, secondary, polterms):
     if polterms and not from_xcal:
         calibrators.append("xcal")
     flux = {"tables": list(pnames), "interp": ["linear"] * len(pnames)}
-    add(flux, amp if from_xcal else [own] if own else [])
+    several = len(_named(fields, "fcal")) > 1
+    if several:
+        # Each primary field was solved behind its own tables, so it gets those, and
+        # not the gains of xcal, which was solved behind every field's (#720).
+        flux["gainfield"] = ["nearest"] * len(pnames)
+    add(flux, amp if from_xcal else [own] if own and not several else [])
     targets = [
         {"field": ["gcal", "target"], "tables": tables, "gainfield": gainfield,
          "interp": interp},
         {"field": calibrators, **flux},
     ]  # fmt: skip
+    if several and "xcal" in calibrators:
+        calibrators.remove("xcal")
+        others = [f for f in _named(fields, "xcal") if f not in _named(fields, "fcal")]
+        pooled = {"tables": list(pnames), "interp": ["linear"] * len(pnames)}
+        if others:
+            targets.append({"field": others, **add(pooled, [own])})
     if from_xcal:
         targets.append({"field": ["xcal"], **add(base, [own])})
     section = {"calwt": False}

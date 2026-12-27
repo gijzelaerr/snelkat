@@ -1665,7 +1665,8 @@ def gain_warnings(config, stages):
                 "amplitudes, as none was solved with another in front, so applying "
                 "them together corrects the amplitudes twice and changes the flux "
                 f"scale. Put {twice[0]} in the preapply of {' and of '.join(twice[1:])}, "
-                "or apply one of them (issue #720)"
+                "and its mode in interp where that is a list, or apply one of them "
+                "(issue #720)"
             )
     return out
 
