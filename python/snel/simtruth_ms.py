@@ -569,6 +569,8 @@ def main(argv=None):
         "holdout128",
         "poldx",
         "polholdout",
+        "poltargetharsh",
+        "poltargetcalm",
         "w3",
     ]
     g.add_argument("version", choices=versions)
