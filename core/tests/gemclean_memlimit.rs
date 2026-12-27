@@ -33,10 +33,23 @@ const HEAP_IMAGES: [(f64, f64); 5] = [
 ];
 
 fn write_case(path: &Path, nant: usize, dumps: usize, nchan: usize) {
+    write_case_at(path, nant, dumps, nchan, (1.3e9, 2.0e6), 0.0);
+}
+
+/// `write_case` with channels from `first`, `step` apart, in Hz, and a round
+/// Gaussian source of standard deviation `sigma` arcsec.
+fn write_case_at(
+    path: &Path,
+    nant: usize,
+    dumps: usize,
+    nchan: usize,
+    (first, step): (f64, f64),
+    sigma: f64,
+) {
     let itrf: Vec<[f64; 3]> = antennas().into_iter().take(nant).collect();
     let (positions, lat) = enu(&itrf);
     let dec = (-30.0f64).to_radians();
-    let freq: Vec<f64> = (0..nchan).map(|c| 1.3e9 + 2.0e6 * c as f64).collect();
+    let freq: Vec<f64> = (0..nchan).map(|c| first + step * c as f64).collect();
     let (mut uvw, mut ant1, mut ant2, mut time) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
     for t in 0..dumps {
         let h = ((t as f64 + 0.5) / dumps as f64 - 0.5) * 4.0 * std::f64::consts::PI / 12.0;
@@ -70,12 +83,15 @@ fn write_case(path: &Path, nant: usize, dumps: usize, nchan: usize) {
         for (c, f) in freq.iter().enumerate() {
             let cell = (row * nchan + c) * 4;
             let phase = 2.0 * std::f64::consts::PI * uvw[3 * row] * f / 299_792_458.0 * l;
+            let q = (uvw[3 * row].powi(2) + uvw[3 * row + 1].powi(2)).sqrt() * f / 299_792_458.0;
+            let width = std::f64::consts::PI * (sigma / 3600.0).to_radians() * q;
+            let seen = (-2.0 * width * width).exp();
             let on = next() >= 0.7;
             for corr in 0..4 {
                 let (mut re, mut im) = (0.05 * (next() - 0.5), 0.05 * (next() - 0.5));
                 if corr == 0 || corr == 3 {
-                    re += phase.cos();
-                    im += phase.sin();
+                    re += seen * phase.cos();
+                    im += seen * phase.sin();
                 }
                 data[2 * (cell + corr)] = re as f32;
                 data[2 * (cell + corr) + 1] = im as f32;
@@ -392,5 +408,92 @@ fn multiscale_channels_refuse_before_any_image() {
     assert!(log.contains("the estimated peak memory, "), "{log}");
     assert!(log.contains("is above -memory-limit 0.01 GiB"), "{log}");
     assert!(fits(&d.join("g")).is_empty(), "an image was written");
+    std::fs::remove_dir_all(&d).unwrap();
+}
+
+/// Channels cleaned separately take their scales from their own theoretic
+/// beam, as WSClean's do, so each equals its one-channel run also over a wide
+/// band, where the beams differ; `-memory-limit` then plans for the largest of
+/// the lists. Joined channels share the smallest beam.
+#[test]
+fn separate_multiscale_channels_equal_their_own_runs() {
+    let d = dir("own-beam");
+    let ms = d.join("case.ms");
+    write_case_at(&ms, 16, 20, 4, (0.9e9, 0.2e9), 150.0);
+    // The FITS data unit of a 256 x 256 f32 image, padded to 2880-byte blocks.
+    let data = |tag: &str, file: String| {
+        let bytes = std::fs::read(d.join(tag).join(file)).unwrap();
+        bytes[bytes.len() - (256 * 256 * 4usize).next_multiple_of(2880)..].to_vec()
+    };
+    let run = |tag: &str, extra: &[&str]| {
+        std::fs::create_dir_all(d.join(tag)).unwrap();
+        // 8 arcsec pixels: beams of 11 to 19 pixels, so the lists differ.
+        let mut options = vec!["-scale", "8asec", "-multiscale", "-auto-mask", "5"];
+        options.extend(["-nmiter", "3"]);
+        options.extend(extra);
+        let r = gemclean(&d.join(tag).join("g"), &ms, &options);
+        assert!(r.status.success(), "{}", text(&r));
+        std::fs::read_to_string(d.join(tag).join("g-report.json")).unwrap()
+    };
+    let every = |report: &str, key: &str| -> Vec<String> {
+        report
+            .match_indices(&format!("\"{key}\":"))
+            .map(|(i, key)| {
+                let rest = &report[i + key.len()..];
+                rest[..rest.find([',', '}']).unwrap()].trim().to_string()
+            })
+            .collect()
+    };
+    let beams = |report: &str| every(report, "theoretic_beam_rad");
+    let chosen = |k: usize| {
+        let report = std::fs::read_to_string(d.join(format!("lists-{k}"))).unwrap();
+        (
+            every(&report, "scale_pixels"),
+            every(&report, "bias_factor"),
+            every(&report, "flux"),
+        )
+    };
+    for scales in [&[][..], &["-multiscale-scales", "0,40,80"]] {
+        let with = |extra: &[&'static str]| [scales, extra].concat();
+        let all = beams(&run("cube", &with(&["-channels-out", "4"])));
+        run(
+            "limit",
+            &with(&["-channels-out", "4", "-memory-limit", "1000"]),
+        );
+        assert_eq!(all.len(), 4);
+        for (k, range) in [["0", "1"], ["1", "2"], ["2", "3"], ["3", "4"]]
+            .iter()
+            .enumerate()
+        {
+            let alone = beams(&run(
+                "alone",
+                &with(&["-channel-range", range[0], range[1]]),
+            ));
+            assert_eq!(alone, [all[k].clone()], "channel {k}: its beam");
+            std::fs::copy(d.join("alone/g-report.json"), d.join(format!("lists-{k}"))).unwrap();
+            for kind in ["psf", "dirty", "model", "residual", "image"] {
+                let own = data("alone", format!("g-{kind}.fits"));
+                for tag in ["cube", "limit"] {
+                    assert!(
+                        data(tag, format!("g-{k:04}-{kind}.fits")) == own,
+                        "{scales:?} {tag}: channel {k}'s {kind} is not its one-channel run's"
+                    );
+                }
+            }
+        }
+        let joined = beams(&run(
+            "joined",
+            &with(&["-channels-out", "4", "-join-channels"]),
+        ));
+        assert_eq!(joined, [all[3].clone()], "joined: the smallest beam");
+        assert_ne!(all[0], all[3]);
+        // The beams matter: other scales or, when these are given, other bias
+        // factors, and components on a scale above 0.
+        let (low, high) = (chosen(0), chosen(3));
+        assert!(low.0.len() > 1 && high.0.len() > 1);
+        assert_eq!(low.0 == high.0, !scales.is_empty());
+        assert_ne!(low.1, high.1);
+        assert!(low.2[1..].iter().any(|f| f.parse::<f64>().unwrap() != 0.0));
+    }
     std::fs::remove_dir_all(&d).unwrap();
 }

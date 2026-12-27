@@ -3650,6 +3650,25 @@ def _fast_subminor(img):
     )
 
 
+def _separate_multiscale(img, channels_out=1):
+    """Multiscale CLEAN of channels not joined: each takes its scales from its
+    own beam since 0.8.0, before from the smallest of the run."""
+    extra = img.get("extra_args", ())
+    values = dict(itertools.pairwise(extra))
+    channels = values.get("-channels-out", img.get("channels_out", channels_out))
+    return (
+        bool(img.get("multiscale") or "-multiscale" in extra)
+        # -doppler-grid sets the count of channels itself, 2 or more.
+        and (str(channels).lstrip("+0") != "1" or "-doppler-grid" in extra)
+        and not (img.get("join_channels") or "-join-channels" in extra)
+        and "-predict" not in extra
+        and all(
+            str(values.get(f"-{key}", img.get(key))).lstrip("+0")
+            for key in ("niter", "nmiter")
+        )
+    )
+
+
 def _selfcal_masked_clean(config):
     # Each round has its own mask and cutoff, as does the final image.
     return any(
@@ -3667,6 +3686,8 @@ def _line_changed_080(config):
         line["imcontsub"]["enable"]
         or _absolute_masked_clean(cube)
         or _fast_subminor(cube)
+        # One gemclean run images `batch` channels, not joined.
+        or (cube.get("nchans") != 1 and _separate_multiscale(cube, cube.get("batch")))
     )
 
 
@@ -3677,14 +3698,20 @@ BEHAVIOUR_CHANGES_IF = {
         # `nearest` with an unwritten PHASE_DIR (#671).
         "apply": _applies_nearest,
         # Automatic masks without an automatic threshold (#675) and
-        # explicit or default fast Högbom (#674, #541).
+        # explicit or default fast Högbom (#674, #541), and multiscale with
+        # channels cleaned separately (`_separate_multiscale`).
         "image": lambda config: (
-            _absolute_masked_clean(config["image"]) or _fast_subminor(config["image"])
+            _absolute_masked_clean(config["image"])
+            or _fast_subminor(config["image"])
+            or _separate_multiscale(config["image"])
         ),
         "selfcal": lambda config: (
-            _selfcal_masked_clean(config) or _fast_subminor(config["image"])
+            _selfcal_masked_clean(config)
+            or _fast_subminor(config["image"])
+            or _separate_multiscale(config["image"])
         ),
-        # imcontsub (#646) or the cube's own CLEAN settings (#674, #675, #541).
+        # imcontsub (#646) or the cube's own CLEAN settings (#674, #675, #541,
+        # `_separate_multiscale`).
         "line": _line_changed_080,
     },
 }
