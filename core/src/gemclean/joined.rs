@@ -387,8 +387,8 @@ fn spill_write(path: &std::path::Path, images: &[Image]) -> Result<(), String> {
 }
 
 /// The `count` images of `len` pixels that [`run_joined_spill_kept`] left
-/// in `path`, as they went (each at its own width again); the file is
-/// removed.
+/// in `path`, as they went (each at its own width again). The file is the
+/// caller's to remove.
 pub(crate) fn spill_read(
     path: &std::path::Path,
     count: usize,
@@ -412,8 +412,6 @@ pub(crate) fn spill_read(
                 .collect(),
         ));
     }
-    drop(input);
-    std::fs::remove_file(path).map_err(|e| format!("{}: {e}", path.display()))?;
     Ok(images)
 }
 
@@ -1486,7 +1484,9 @@ mod tests {
         let wide = run_joined_spilling(&pairs, 2, &[1.0], 1.0, None, &s, None, Some(&sa)).unwrap();
         let held =
             run_joined_spilling_compact(&pairs, 2, &[1.0], 1.0, None, &s, None, Some(&sb)).unwrap();
-        assert!(!sa.exists() && !sb.exists());
+        for path in [&sa, &sb] {
+            std::fs::remove_file(path).unwrap();
+        }
         let bits = |v: &[f64]| v.iter().map(|x| x.to_bits()).collect::<Vec<_>>();
         for (w, h) in [
             (&wide.dirty, &held.dirty),

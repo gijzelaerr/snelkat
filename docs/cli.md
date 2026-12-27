@@ -1953,7 +1953,7 @@ gemclean: usage: gemclean [options] <ms> [<ms> ...]
                             leaves them (<name>-*.tmp, *.spill)
   -no-reorder               keep all of that in memory, also with -join-polarizations
   -temp-dir <dir>           where -reorder's files and the joined runs' dirty-image spill files
-                            (<name>-dirty-<n>.spill) go (default: the directory of -name)
+                            (<name>-dirty-*.spill) go (default: the directory of -name)
   -beam-no-w                the 2n beam without the w-term (the major cycle keeps it)
   -beam-band                resyncs use the beam's spectrum only as far as the longest baseline and
                             the w-term reach; what is left out is logged

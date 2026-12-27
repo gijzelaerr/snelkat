@@ -200,7 +200,8 @@ fn read_exact_at(file: &File, mut buf: &mut [u8], mut offset: u64) -> std::io::R
 }
 
 impl TempFile {
-    /// Create (truncate) `path`.
+    /// Create (truncate) `path`. For a path that is this job's already; a
+    /// run's own files come from [`TempFile::create_owned`].
     pub fn create(path: PathBuf) -> Result<TempFile, String> {
         let file = std::fs::OpenOptions::new()
             .read(true)
@@ -209,12 +210,27 @@ impl TempFile {
             .truncate(true)
             .open(&path)
             .map_err(|e| format!("{}: {e}", path.display()))?;
-        Ok(TempFile {
+        Ok(TempFile::of(path, file))
+    }
+
+    /// A new file no other job has (`claim`): `temp_dir` and `name` as
+    /// `-temp-dir` and `-name`, `what` it holds.
+    pub fn create_owned(
+        temp_dir: Option<&Path>,
+        name: &str,
+        what: &str,
+    ) -> Result<TempFile, String> {
+        let (path, file) = claim(temp_dir, name, what, "tmp")?;
+        Ok(TempFile::of(path, file))
+    }
+
+    fn of(path: PathBuf, file: File) -> TempFile {
+        TempFile {
             path,
             file: Mutex::new(Some(file)),
             written: Mutex::new(0),
             readers: (0..READERS).map(|_| OnceLock::new()).collect(),
-        })
+        }
     }
 
     pub fn path(&self) -> &Path {
@@ -413,6 +429,64 @@ impl Drop for TempFile {
         self.readers.clear();
         let _ = std::fs::remove_file(&self.path);
     }
+}
+
+/// A path this job made and that goes when this is dropped, also after an
+/// error: nothing else removes it, so it is never another job's by then.
+pub struct OwnedPath(PathBuf);
+
+impl OwnedPath {
+    pub fn create(
+        temp_dir: Option<&Path>,
+        name: &str,
+        what: &str,
+        extension: &str,
+    ) -> Result<OwnedPath, String> {
+        Ok(OwnedPath(claim(temp_dir, name, what, extension)?.0))
+    }
+
+    pub fn path(&self) -> &Path {
+        &self.0
+    }
+}
+
+impl Drop for OwnedPath {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
+}
+
+/// Make a file that did not exist: the path of [`temp_path`], with a number
+/// when that one is taken. The process id alone does not tell two jobs apart
+/// (two hosts or containers can share `-temp-dir`), and one job writing into
+/// another's file mixes their images, so the file system decides.
+fn claim(
+    temp_dir: Option<&Path>,
+    name: &str,
+    what: &str,
+    extension: &str,
+) -> Result<(PathBuf, File), String> {
+    let first = temp_path(temp_dir, name, what);
+    let stem = first.with_extension("");
+    for n in 0u32.. {
+        let mut path = stem.clone().into_os_string();
+        if n > 0 {
+            path.push(format!("-{n}"));
+        }
+        path.push(format!(".{extension}"));
+        let path = PathBuf::from(path);
+        let made = std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create_new(true)
+            .open(&path);
+        match made {
+            Ok(file) => return Ok((path, file)),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(e) => return Err(format!("{}: {e}", path.display())),
+        }
+    }
+    Err(format!("{}: every name is taken", first.display()))
 }
 
 /// The path of a temporary file `<dir>/<stem of name>-<what>-<pid>.tmp`:
