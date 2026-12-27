@@ -3878,6 +3878,38 @@ def _hashed_part(config, stage):
     return part
 
 
+def stage_part(config, stage):
+    """What `stage_hash` hashes of the resolved `config`, as state.json keeps
+    it (issue #705)."""
+    return json.loads(json.dumps(_hashed_part(config, stage), default=str))
+
+
+def edits(old, new, path=""):
+    """The settings that differ between two nested ones, as dotted names
+    (issue #705)."""
+    if old == new:
+        return []
+    if any(isinstance(v, dict) for v in (old, new)):
+        if not all(isinstance(v, dict) for v in (old or {}, new or {})):
+            return [path]
+        a, b = old or {}, new or {}
+        items = [
+            (f"{path}.{key}" if path else str(key), a.get(key), b.get(key))
+            for key in dict.fromkeys([*a, *b])
+        ]
+    elif all(
+        isinstance(v, list) and all(isinstance(item, dict) for item in v)
+        for v in (old, new)
+    ):
+        items = [
+            (f"{path}[{i}]", a, b)
+            for i, (a, b) in enumerate(itertools.zip_longest(old, new))
+        ]
+    else:
+        return [path]
+    return [name for key, a, b in items for name in edits(a, b, key)] or [path]
+
+
 # -- the defaults, written down ----------------------------------------------------
 
 
