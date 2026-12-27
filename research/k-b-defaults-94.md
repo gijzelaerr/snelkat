@@ -1,0 +1,69 @@
+# Defaults of `k_zero_start` and `bandpass_model_divided` (issue #94): protocol
+
+2026-12-27, cloud. Frozen before the script is written; later changes are dated and labelled.
+
+## 1. What is known
+
+- **`calibrate.k_zero_start`** ([calchain-floor.md](calchain-floor.md) 12-15). The K solve starts
+  from an FFT on the baselines to the reference antenna only. Where an interval keeps few cells
+  there, the start can land on a sidelobe and the solve stays on it, unflagged. On E2-A that is one
+  solution: 2,335 ns, against 0.11 ns in every other interval. The key also solves from zero and
+  keeps, per interval, the run with the lower residual. On a real subset it moved that solution to
+  0.121 ns and no other by more than 1e-3 ns. On nine DL4s blocks it changed nothing
+  ([k-ambiguity.md](k-ambiguity.md)).
+- **`calibrate.bandpass_model_divided`** ([e2a-3b-diag.md](e2a-3b-diag.md) 9-12). With
+  `calibrate.average_time`, B averages the data and the model separately. If the pre-applied K or G
+  varies inside the B interval, that is not the least-squares solve. The key divides by the model
+  first, as CASA does. It does nothing without `average_time`, which is off by default.
+- **Missing:** how either behaves over a range of noise, sparsity and delay. The full-chain E2-A
+  arms (zs, zsd) were stopped and their run root is lost.
+
+## 2. Simulations (arrays, no MS)
+
+64 MeerKAT antennas are too slow for many draws, so: **32 antennas** (the first 32 of
+`data/meerkat.itrf.txt` only name the count; the solves do not use positions), 856-1712 MHz, unit
+point-source model on the parallel hands, unit weights, reference antenna 0.
+Noise is complex Gaussian per cell, with S/N = amplitude over the rms of the complex noise.
+
+**K cut.** 256 channels, 8 intervals of 8 dumps a seed, seeds 9401-9405. Kernel
+`delay_and_offset`, `casa_rules` on, as calibrate runs it. Per antenna, hand and interval: delays
+U(±D) ns and phases U(±180°). In odd intervals 3 non-reference antennas are sparse: they keep n
+channel-dump cells on the reference baseline and 6 n on every other baseline, at random.
+
+- D: 0.5 (K1, after a first pass) and 10 (K0).
+- n: 2, 8 and 32. Even intervals are the full-data control.
+- S/N per cell: 0.5, 3 and 100 (E2-A's 14 Jy calibrator is about 100).
+- Arms: `zero_start` off and on.
+
+**B cut.** 64 channels, one B interval of 48 dumps, seeds 9411-9415. True B: amplitude 1 ± 0.2 and
+phase ±30° per antenna, channel and hand. True G: a phase random walk per antenna and hand whose
+rms over the interval is 0, 5, 20 or 60°. G is pre-applied exactly, so only the averaging is
+tested. S/N per cell 0.5, 3 and 100. Arms: averaged as now, averaged and divided, and unaveraged
+(the reference solve).
+
+## 3. Scores
+
+- **K:** delay error against truth, relative to antenna 0. An **outlier** is an unflagged solution
+  off by more than 1 ns. Reported: outliers per arm among sparse and other solutions, and the
+  largest |error on| - |error off| over solutions that are not outliers in either arm.
+- **B:** rms over antennas, channels and hands of |B_solved / B_true - 1|, after removing the
+  common phase of each channel and hand (referenced to antenna 0).
+
+## 4. Frozen rule
+
+**`k_zero_start`: the evidence supports "on"** if, over every case of the K cut:
+1. outliers with the key on are never more than with it off;
+2. at D = 0.5 and S/N 100, sparse outliers fall by at least 90 % in total, and there are some to
+   remove;
+3. no solution that is right (not an outlier) with the key off is an outlier with it on.
+
+**`bandpass_model_divided`: the evidence supports "on"** if, in every case, the divided arm's rms
+error is at most 1.02 times the undivided arm's, and in at least one it is at most 0.90 times.
+
+If a part misses, the evidence does not support the change, and the note says which part. Neither
+outcome changes a default: that is the owner's decision.
+
+## 5. Not covered
+
+Real data, the full chain, A0's flags between the passes, `wt|M|^2` with a resolved model, and
+speed. The key runs the K solve twice, and its cost has to be timed on nash.
