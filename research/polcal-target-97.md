@@ -5,8 +5,10 @@ Issue #97, v0.8.0. On main `1887024e` with part A ([polcal-chain-97.md](polcal-c
 
 ## 1. What CARACal does
 
-`polcal_worker.py` at 8f7bb363, for strategies 2 and 3. The polarised calibrator (xcal) gets its own gains, `Gpol2`. All
-other fields get the gain calibrator's gains from the crosscal worker, and on top of them `Gxyamp`, solved on xcal:
+`polcal_worker.py` at 8f7bb363. In strategies 2 and 3 the polarised calibrator (xcal) gets its own gains, and all other
+fields the gain calibrator's gains from the crosscal worker. Strategy 3 (unknown model) adds one table for those other
+fields, `Gxyamp`, solved on xcal. Strategy 2 (known model) has no such table. (The first version of this note said that
+both have it.)
 
 `gaincal(gaintype='G', calmode='a', solnorm=True, solint='inf', combine='scan,obs', smodel=S2, parang=True)`
 
@@ -41,8 +43,44 @@ observation):
 | The same call with a phase-only Gpol per scan pre-applied | 0.04 % (0.02 %) | 0.03 % |
 
 "Error" is against the mean over the scans of `Gpol2`'s own amplitudes, whose X/Y ratio scatters by 0.04 %. All of this is
-CASA's own output, so the effect is not snelkat's. For small phases the loss grows with their square: about 1.5 % for 10 deg
-rms per baseline. It has not been measured on real data.
+CASA's own output, so the effect is not snelkat's. For small phases the loss grows with their square. **It has not been
+measured on real data.**
+
+**The cause is the scan phases, and nothing else.** From the complex gains per scan (`Gpol2`) and the weights alone, the
+average over scans can be worked out per baseline and solved for amplitudes. That predicts CASA's `Gxyamp` with an X/Y error
+of 4.2e-4 at most and an amplitude error of 6.5e-4, against effects of 5.3e-2 and 9.0e-2. The weights matter: they differ by a factor 8
+between baselines, and with equal weights the prediction is off by up to 4.7 %.
+
+### Is it a fault of CARACal in practice?
+
+1. **Version and call.** `caracal/workers/polcal_worker.py`, function `xcal_from_pa_xcal_leak`, step
+   `norm_gain_for_target`. The file is identical in 1.2.2, 1.2.3 and the main branch on 2026-12-27. The call is the one of
+   section 1. It runs when the leakage and angle calibrator are the same source and
+   `set_model_pol` is off, which is strategy 3 only.
+2. **Do earlier steps remove these phases?** Read from the source, not run in CARACal. Not when xcal is a source of its own:
+   the crosscal worker's callib gives every field but the flux calibrator the gain calibrator's gains (interpolated in
+   time), and `Gpol2`, which holds what is left on xcal, is not in the list of tables pre-applied to `Gxyamp`. They are
+   removed when xcal is itself the gain calibrator, because those gains were solved on it.
+3. **What do real MeerKAT phases give?** Not known. The South African Radio Astronomy Observatory's calibration page says
+   that the L-band phase is stable "to within 1% level over time-spans exceeding 1 hour". It does not say 1 % of what; read
+   as a turn, that is 3.6 deg. It also concerns one direction, while here the difference between two is what counts. No
+   published number was found for that. For 64 antennas, 4 scans and random phases:
+
+| Phase left per scan, X and Y together / between X and Y (deg rms) | X/Y ratio: median, largest | Amplitude: largest |
+|---|---|---|
+| 3.6 / 1 | 0.03 %, 0.14 % | 0.5 % |
+| 5 / 2 | 0.08 %, 0.44 % | 0.9 % |
+| 10 / 2 | 0.15 %, 0.76 % | 3.2 % |
+| 20 / 2 | 0.31 %, 1.6 % | 14 % |
+| 31 / 5 | 1.2 %, 6.8 % | 32 % |
+
+   (Calculation, exploratory.) A phase that X and Y share costs both the same amplitude, so the X/Y ratio suffers far less
+   than the amplitudes. On stable data the X/Y ratio is then probably good enough, and it is the amplitudes, which CARACal
+   does not mean to change, that move first. `97b-design/scan_phases.py` measures this on real data from existing tables. It
+   needs the archive host.
+
+So far this is a weakness of the method, shown on a simulation with harsh phases. It is not shown to be a fault in
+practice.
 
 ## 3. What is proposed
 
@@ -54,17 +92,21 @@ All optional. A configuration without the new values resolves and hashes as befo
    stays within the chunk budget, as the averages are accumulated per chunk.
 2. **`solnorm: true` on Gpol**, with `calmode: a` or `ap`: the one number of section 2, over the unflagged solutions. The
    summary records it.
-3. **A warning when the average loses amplitude.** The solve also averages per scan, and compares the amplitude of the
-   average with the average of the per-scan amplitudes, per antenna and hand. Above 1 % it warns, names the worst antenna
-   and points to item 4. The summary has the number.
-   A warning and not a refusal, so that CARACal's own call can still be run and compared.
+3. **A warning on the amplitude the average loses**, worked out from the scan phases as in section 2. The solve also keeps
+   the average per scan. It solves each for one gain per antenna and hand, turns the scans by those phases, averages again
+   and solves for amplitudes. The difference between the two tables is the loss, with the data's own weights. The summary
+   records the largest error of the X/Y ratio and of the amplitude. It warns, with the size and the worst antenna, when
+   the X/Y ratio of any antenna is off by more than 2e-3. That level is not a free choice: it is the limit of section 4,
+   where it puts 1e-3 of Stokes I into Q. A warning and not a refusal, so that CARACal's own call can still be run and
+   compared.
 4. **The recipe in the documentation pre-applies a phase-only Gpol** (`calmode: p`, one solution per scan, `qu_from` the
    Xfparang term) to the `calmode: a` term. This is the cure of section 2, with terms that exist.
 5. **`scan_from: <Gpol term>` on KCROSS**: CARACal's rule for the scan. The summary records the ratio of every scan and the
    choice. Two differences from CARACal: flagged solutions do not count, and the first scan wins a tie.
-6. **`snel config from-caracal` translates strategies 2 and 3**, with the crosscal tables that CARACal applies to xcal (K, B
-   and the flux-scaled gains), `Gpol2` applied to xcal only and the X/Y table to the other fields. It still refuses a polcal
-   worker without `pol_calib`. Notes in the output for what has no counterpart: CARACal's tfcrop pass over the Xfparang
+6. **`snel config from-caracal` translates strategies 2 and 3** to the chain of item 4, with a note in the output that says
+   how it differs from CARACal and why (coordinator, 2026-12-27). Strategy 2 gets no X/Y table, as in CARACal. It uses the crosscal tables that CARACal applies to xcal (K, B
+   and the flux-scaled gains), xcal's own gains applied to xcal only and, for strategy 3, the X/Y table to the other fields. It still refuses a polcal
+   worker without `pol_calib`. More notes in the output for what has no counterpart: CARACal's tfcrop pass over the Xfparang
    table, and `calwt` on the two gain tables. It also refuses what gets past part A's refusal today: a polcal worker with a
    suffix (`polcal__2`), and polcal with crosscal disabled.
 
@@ -84,6 +126,7 @@ both tools with the same calls: **C**, CARACal's call; **P**, with the phase-onl
 | Target, C and P | corrected data of the target after each side's own apply | median <= 7e-4, p95 <= 3e-3; flags equal | C6 4.2 |
 | X/Y against the truth, P | X/Y amplitude ratio of the table over that of the gains left on xcal | <= 2e-3 for every antenna | below |
 | Warning | C warns on `poldx`, P does not | all | item 3 |
+| Predicted loss | the recorded X/Y error of C against the measured one, C's table over P's | <= 1e-3 for every antenna | twice section 2's 4.2e-4 |
 | Part A's rows | unchanged | as there | - |
 
 An error `e` in the X/Y ratio turns `e / 2` of Stokes I into Q on the target. 2e-3 keeps that at 1e-3, a tenth of the
@@ -91,16 +134,18 @@ leakages themselves.
 
 Reported, not gated: C's X/Y error against the truth, and the target's Q over I with and without the X/Y table.
 
-**Held out.** `polholdout`, chains C and P, once, after the code and every other row are final. Part A has used it for its
-own rows. No row above has been read on it, but it is not a fresh simulation for the terms before the X/Y table.
+**Held out.** Two fresh simulations with new seeds and new calibrator polarisation, generated after the code and every other
+row are final, and read once. They differ only in the phases between scans: `poltarget-harsh` has the 25 deg (X and Y
+together) and 5 deg (between them) per scan of `poldx`, `poltarget-calm` 5 deg and 1 deg. All rows apply to both, except
+that C need not warn on the calm one: there the warning has to agree with the measured X/Y error, above or below 2e-3.
+`polholdout` is not used, because part A has read it.
 
 **What this cannot show.** The simulation's gain calibrator is unpolarised, so the correct X/Y table is 1 everywhere: the
 rows show that the table does no harm and equals CASA's, not that it helps. With a polarised gain calibrator the X/Y error
 of its gains follows its parallactic angle, and one constant table can only correct the mean.
 
-## 5. Questions for the review
+## 5. Settled since the first version
 
-1. **What should a translated CARACal file do?** Proposed: chain P, with a note that this differs from CARACal and why. The
-   alternative is chain C, equal to CARACal with its amplitude loss, which then warns.
-2. Is 1 % the right level for the warning? It is a choice, not derived.
-3. Is a second, fresh simulation needed instead of `polholdout`?
+The first version asked three questions. The coordinator answered on 2026-12-27: translated files use the corrected chain
+with a note; the warning level should be derived if possible (item 3 does); the held-out case is a fresh simulation with
+realistic and harsh phases.
