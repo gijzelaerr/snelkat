@@ -55,7 +55,12 @@ with fast loops and an automatic mask it found 24 of the 25 bad ones.
 Try a smaller `-mgain`, such as 0.8 or 0.5, or `-repeat-lost-cycles`,
 which repeats such a cycle half as deep (0.8.0; tested on simulated data only).
 The repeats count for `-nmiter`, so the option needs `-nmiter` 9 or more (the
-default is 20); raise it when gemclean warns that it ended there.
+default is 20). Without a mask they can also cost depth: of 22 snapshots that
+ended on `-nmiter` 20, five had a higher residual rms than without the option,
+up to 2.37 times, although their bright sources were closer to the truth.
+gemclean warns when a run ends there. A larger `-nmiter` can help but did not
+always: with 40, two of the three worst stayed 1.6 and 1.8 times above. If no cycle lowers
+the misfit, the model is empty and the run ends as `Diverged`, with a warning.
 
 ## Scope
 

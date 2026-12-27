@@ -79,8 +79,11 @@ the release notes are the section of this file for that version.
   taken back and repeated half as deep, up to eight times. A cycle that raises the misfit even then ends the run as
   `Diverged` with the model of the last good cycle. Cycles taken back count for `-nmiter`, and shallower cycles need
   more of them. So a cycle that lowered the misfit is kept, with the warning, when fewer than 8 are left, and with
-  `-nmiter` 8 or less the option does nothing. A run that ends on `-nmiter` after a repeat says so and advises a larger
-  value. It works with every CLEAN route, holds the residuals twice, and is
+  `-nmiter` 8 or less the option does nothing. If no cycle lowers the misfit the model is empty, and the run ends as
+  `Diverged` with a warning. The repeats can cost depth: of the 22 unmasked snapshots that ended on the default
+  `-nmiter` 20, five had a higher residual rms than without the option, up to 2.37 times, though the bright sources
+  were closer to the truth in all 22. Such a run warns. A larger `-nmiter` does not always help: with 40, one of the
+  three worst came below the rms without the option and two stayed 1.6 and 1.8 times above it. It works with every CLEAN route, holds the residuals twice, and is
   off by default until it has been measured on real data. Off, and in runs without such a cycle, images are
   byte-identical. With the option the report lists the cycles taken back, and the work spent on them, under
   `rejected`; its other counts leave them out.

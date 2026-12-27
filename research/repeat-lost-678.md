@@ -157,7 +157,13 @@ The price of the rule is that with a mask it leaves images uncured at
 
 ## 2. Rule
 
-When a major cycle loses more than its limit (section 1):
+First: with `-nmiter` 8 or less the option does nothing (`Repeats::new` turns
+all of it off). No cycle is taken back, no runaway loop is cut off, no copies are
+held or counted by `-memory-limit`, and the images, the run's report and its warnings are
+those of the option off. The warning of a lost cycle adds that the option
+needs `-nmiter` 9. The code asks one function for this, `gemclean::repeats_lost`.
+
+With 9 or more, when a major cycle loses more than its limit (section 1):
 
 1. everything the cycle changed goes back: model, residual, masks, scale state,
    the forcing fraction, the measured stale level and the run's counts;
@@ -179,11 +185,18 @@ A cycle that is taken back counts for `-nmiter`. One that lowered the misfit is
 taken back only while at least 8 cycles are left (section 1), and is kept with
 the warning when fewer are. One that raised the misfit is never kept, so it is
 repeated while any cycle is left, and as the last one it ends the run with the
-model before it. With `-nmiter` 8 or less the option does nothing, the cut-off
-of a runaway loop included: every image is byte-identical to the option off, and
-the warning says that the option needs `-nmiter` 9. A run that ends on
-`-nmiter` with a cycle taken back warns that the image can be cleaned less
+model before it. The warning then says whether it was repeated at all.
+
+If no cycle lowers the misfit, the first included, none is kept and the model
+is empty: every try made the fit worse, so there is nothing right to give. With
+`-nmiter 9` that is nine tries, and the shallowest can still hold more than one
+component. The run ends as `Diverged`, never as `Threshold` or `MajorCycles`, and
+the warning says that nothing was cleaned. The exit status is 0, as for every
+diverged run (#681). No simulated snapshot did this; a unit test forces it.
+
+A run that ends on `-nmiter` with a cycle taken back warns that the image can be cleaned less
 deeply, and that a larger `-nmiter` can help.
+
 `-auto-mask-nmiter` limits the
 *complete* cycles inside the mask. A cycle is complete when it began inside the
 finished mask and an ordinary rule ended it: peak fraction, threshold, or the
@@ -345,7 +358,7 @@ with every baseline's w set to 0, and with shallower cycles.
 - On the build with that rule, option off: images, masks and reports are the same as main's in
   18 kinds of run, apart from the new report keys and the warning.
 - Option on, eleven images that are right today (UHF and L band, 8 s to 8 h, 2.0° and
-  3.4°, one channel or 8 to 32), made before that rule. At the default route no cycle
+  3.4°, one channel or 8 to 32), made on the final build. At the default route no cycle
   loses over 10 % (worst 0.095), none is taken back, and all five FITS arrays of
   each are byte-identical to the option off. With `-mgain 0.9 -auto-mask 5` the
   same holds for ten. The eleventh (UHF, 15 min, 32 channels, 2.0°) loses 0.17 and
@@ -492,8 +505,8 @@ too. Check it in each recorded final command before the run:
 - *`-nmiter` of 8 or less:* the recorded row is still run and every FITS data
   array of `on` must be byte-identical to `off`, whatever `off` reports, because
   the option does nothing there. It is no test of the repeat, so the same command
-  with `-nmiter 20` is added, one pair, and is judged by A's rules. If either
-  fails, A fails.
+  with `-nmiter 20` is added, three interleaved pairs, and is judged by A's
+  rules, the median wall ratio of the three included. If either fails, A fails.
 
 **What to report.** Per `on` run also: whether it ended on `-nmiter`, and the
 residual rms of `on` and `off`. These are not gated.

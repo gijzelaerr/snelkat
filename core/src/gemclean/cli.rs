@@ -1749,6 +1749,11 @@ fn budget_log(o: &gemclean::Outcome) -> String {
 }
 
 impl Args {
+    /// Whether this run can take a major cycle back.
+    fn repeats(&self) -> bool {
+        gemclean::repeats_lost(self.repeat_lost, self.nmiter)
+    }
+
     /// Whether a smaller `-mgain` makes every cycle shallower. The other rules
     /// do not read it, and `-stale-rule` does so in the first cycle only.
     fn mgain_helps(&self) -> bool {
@@ -1807,18 +1812,14 @@ fn warn(line: &str) {
 
 /// The warning of a run that `-repeat-lost-cycles` had to stop.
 fn warn_taken_back(label: &str, o: &gemclean::Outcome) {
-    if o.stop == StopReason::Diverged
-        && let Some(c) = o.rejected.as_ref().and_then(|r| r.cycles.last())
-    {
+    if let Some((cycle, why)) = o.stopped_repeating() {
         let place = if label.is_empty() {
             String::new()
         } else {
             format!(", {label}")
         };
         warn(&format!(
-            "warning: gemclean Diverged in report cycle {}{place}: repeating it shallower did not \
-             help, so the model is that of the last good cycle (#678)",
-            c.index
+            "warning: gemclean Diverged in report cycle {cycle}{place}: {why} (#678)"
         ));
     }
 }
@@ -1843,7 +1844,7 @@ impl LostCycles {
 
     fn warn(&self, args: &Args) {
         if let Some(mut w) = lost_share_warning(args.mgain_helps(), &self.lost, self.total) {
-            if args.repeat_lost && args.nmiter <= gemclean::MIN_CYCLES_LEFT {
+            if args.repeat_lost && !args.repeats() {
                 w += &format!(
                     ". -repeat-lost-cycles needs -nmiter {} or more",
                     gemclean::MIN_CYCLES_LEFT + 1
@@ -1960,7 +1961,7 @@ fn report_masking(
 fn print_multiscale(out: &multiscale::Multiscale, theoretic: Option<f64>, group: usize) {
     let run = &out.joined.integrated;
     if run.stop == StopReason::Diverged
-        && run.rejected.is_none()
+        && run.stopped_repeating().is_none()
         && let Some(c) = run.cycles.last()
     {
         warn(&format!(
@@ -2833,7 +2834,7 @@ fn check_memory_multiscale(
             0
         },
         fits_mask: args.masking.fits.is_some(),
-        repeat: args.repeat_lost,
+        repeat: args.repeats(),
         shapes: sides.iter().map(|s| s * s * 8).sum(),
         reach: widest / 2,
         resident,

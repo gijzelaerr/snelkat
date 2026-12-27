@@ -1321,10 +1321,24 @@ pub struct Settings {
     /// `-repeat-lost-cycles` (issue #678): take back a major cycle that lost
     /// more than [`Settings::lost_share_limit`] of its predicted misfit decrease and
     /// repeat it half as deep ([`Repeats`]). Off by default.
+    /// Read it through [`Settings::repeats`]: a short run does not repeat.
     pub repeat_lost: bool,
 }
 
+/// Whether a run that asks for `-repeat-lost-cycles` can take a cycle back:
+/// only with more than [`MIN_CYCLES_LEFT`] major cycles allowed. Everything
+/// that depends on the option asks this, not the flag; without it a run is
+/// the same as one with the option off.
+pub fn repeats_lost(asked: bool, max_major: usize) -> bool {
+    asked && max_major > MIN_CYCLES_LEFT
+}
+
 impl Settings {
+    /// [`repeats_lost`] of these settings.
+    pub fn repeats(&self) -> bool {
+        repeats_lost(self.repeat_lost, self.max_major)
+    }
+
     /// The lost share of a major cycle above which gemclean warns, and with
     /// `repeat_lost` takes the cycle back: [`LOST_SHARE_LIMIT_FAST_MASKED`] in
     /// the loops over a subset with an automatic mask, else
@@ -1415,7 +1429,7 @@ pub(crate) struct Repeats {
 impl Repeats {
     pub(crate) fn new(s: &Settings, limit: f64) -> Repeats {
         Repeats {
-            on: s.repeat_lost && s.max_major > MIN_CYCLES_LEFT,
+            on: s.repeats(),
             limit,
             ..Repeats::default()
         }
@@ -1785,7 +1799,8 @@ pub struct Outcome {
     /// The weak-greedy certificate of every component.
     pub taus: Vec<f64>,
     pub cycles: Vec<Cycle>,
-    /// What `repeat_lost` took back; `None` without it.
+    /// What `repeat_lost` took back; `None` when it is not active
+    /// ([`Settings::repeats`]).
     pub rejected: Option<Rejected>,
     pub stop: StopReason,
     /// The CLEAN target at the stop, distinct from the mask-building level.
@@ -1853,6 +1868,31 @@ impl Cycle {
 }
 
 impl Outcome {
+    /// Why a run that takes cycles back ended as `Diverged`, and the index of
+    /// the cycle it could not make: that one did not lower the misfit, and no
+    /// shallower one followed. `None` for every other end.
+    pub fn stopped_repeating(&self) -> Option<(usize, String)> {
+        if self.stop != StopReason::Diverged {
+            return None;
+        }
+        let tried = &self.rejected.as_ref()?.cycles;
+        let last = tried.last()?;
+        let why = if tried.iter().filter(|c| c.index == last.index).count() > 1 {
+            "repeating it shallower did not help"
+        } else if last.components <= 1 {
+            "it did not lower the misfit and cannot be made shallower"
+        } else {
+            "it did not lower the misfit and no major cycle was left to repeat it"
+        };
+        let model = if self.cycles.is_empty() {
+            "no major cycle lowered the misfit, so nothing was cleaned and the model holds no \
+             component of this run"
+        } else {
+            "the model is that of the last good cycle"
+        };
+        Some((last.index, format!("{why}; {model}")))
+    }
+
     /// The cycles above the run's limit, or `None` when there are none.
     pub fn lost_share(&self) -> Option<LostShare> {
         let mut found: Option<LostShare> = None;
@@ -2311,7 +2351,7 @@ pub fn run_masked<M: Measurement>(
     let mut target_threshold;
     let lost_limit = s.lost_share_limit(masking);
     let mut repeats = Repeats::new(s, lost_limit);
-    let mut rejected = s.repeat_lost.then(Rejected::default);
+    let mut rejected = s.repeats().then(Rejected::default);
     let mut carried = Carried::new(auto, initial, s.major_fraction);
     // Every major cycle counts against `max_major`, taken back or not.
     let mut attempts = 0;
@@ -4371,6 +4411,8 @@ mod tests {
                 let last = o.rejected.as_ref().unwrap().cycles.last().unwrap();
                 assert_eq!(last.components, 1);
                 assert_eq!(o.lost_share(), None);
+                let why = "did not help; the model is that of the last good cycle";
+                assert!(o.stopped_repeating().unwrap().1.ends_with(why));
                 let kept: usize = o.cycles.iter().map(|c| c.components).sum();
                 assert_eq!(o.steps.len(), kept);
                 let held: f64 = model.iter().map(|x| x.abs()).sum();
@@ -4443,6 +4485,60 @@ mod tests {
         }
         fn gram_apply(&self, x: &[f64]) -> Result<Vec<f64>, String> {
             self.m.gram_apply(x)
+        }
+    }
+
+    /// Where every cycle raises the misfit, the first included, none is kept:
+    /// the run ends as `Diverged` with an empty model, never as a success
+    /// (issue #678).
+    #[test]
+    fn a_run_without_a_good_cycle_is_empty_and_diverged() {
+        let (m, _, _, _) = strong_w_field(&[(14, 20, 1.0), (110, 30, 0.7)]);
+        let beam = Beam::from_double(128, &m.psf_image(256).unwrap(), 16).unwrap();
+        let small = m.psf_image(128).unwrap();
+        let cliff = Cliff { m: &m, most: 0.0 };
+        for (max_major, subminor_set) in [
+            (MIN_CYCLES_LEFT + 1, false),
+            (MIN_CYCLES_LEFT + 1, true),
+            (100, false),
+        ] {
+            let settings = Settings {
+                threshold: 2e-3,
+                max_major,
+                cycle_stop: CycleStop::PeakFraction(0.5),
+                subminor_set,
+                repeat_lost: true,
+                ..Settings::default()
+            };
+            let check = |o: &Outcome, models: &[&[f64]]| {
+                assert_eq!(o.stop, StopReason::Diverged);
+                assert!(o.cycles.is_empty() && o.steps.is_empty());
+                assert!(models.iter().all(|m| m.iter().all(|&x| x == 0.0)));
+                assert_eq!(o.q_final, o.q0);
+                assert_eq!(o.residual, o.dirty);
+                let tries = &o.rejected.as_ref().unwrap().cycles;
+                assert!(tries.len() > 1 && tries.len() <= max_major);
+                assert!(tries.iter().all(|c| c.index == 0));
+                let (cycle, why) = o.stopped_repeating().unwrap();
+                assert_eq!(cycle, 0);
+                assert!(why.contains("nothing was cleaned"), "{why}");
+            };
+            let o = run(&cliff, &beam, &settings, None).unwrap();
+            check(&o, &[&o.model]);
+            let two = [(&cliff, &beam), (&cliff, &beam)];
+            let j = joined::run_joined(&two, &[1.0, 1.0], None, &settings).unwrap();
+            check(&j.integrated, &[&j.model[0], &j.model[1]]);
+            if !subminor_set {
+                let ms = multiscale::MultiscaleSettings {
+                    scales: vec![0.0, 6.0],
+                    ..Default::default()
+                };
+                let one = [(&cliff, &beam, &small[..])];
+                let j = multiscale::run_multiscale(&one, &[1.0], None, &settings, &ms, 1.0)
+                    .unwrap()
+                    .joined;
+                check(&j.integrated, &[&j.model[0]]);
+            }
         }
     }
 
@@ -4691,12 +4787,11 @@ mod tests {
                     };
                     let (off, on) = (run(false), run(true));
                     let what = format!("{which:?} {} {max_major}", auto.is_some());
-                    let taken_back = on.rejected.as_ref().unwrap().cycles.len();
                     if max_major > MIN_CYCLES_LEFT {
-                        assert_eq!(taken_back, 1, "{what}");
+                        assert_eq!(on.rejected.unwrap().cycles.len(), 1, "{what}");
                         continue;
                     }
-                    assert_eq!(taken_back, 0, "{what}");
+                    assert!(on.rejected.is_none(), "{what}");
                     assert!(on.model.iter().any(|&v| v != 0.0), "{what}");
                     assert_eq!(bits(&on.model), bits(&off.model), "{what}");
                     assert_eq!(bits(&on.residual), bits(&off.residual), "{what}");
