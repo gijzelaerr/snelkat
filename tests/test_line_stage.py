@@ -292,3 +292,45 @@ def test_the_stage_regrids_onto_the_auto_rms_grid(tmp_path):
     assert before["MODEL_DATA"].tobytes() == after["MODEL_DATA"].tobytes()
     assert before["DATA"].tobytes() == after["DATA"].tobytes()
     assert ("CORRECTED_DATA" in before) == ("CORRECTED_DATA" in after)
+
+
+@pytest.mark.skipif(
+    not core_ms_write.has_creator(), reason="extension built without the table writer"
+)
+@pytest.mark.parametrize(
+    ("doppler", "cube", "text"),
+    [
+        ("true", "", "depend on the batch"),
+        ("false", "", "depend on the batch"),
+        ("false", "batch: 64, ", "channel 30 has no weighted"),
+    ],
+)
+def test_mf_weighting_is_refused_before_the_ms_changes(
+    tmp_path, capsys, doppler, cube, text
+):
+    """Issue #709: with `nchans: 0` only the MS gives the number of channels;
+    the stage asks before it subtracts anything."""
+    ms, _ = lr._chain_ms(tmp_path / "in.ms", True)
+    with core_ms_write.open_table(ms, readonly=False) as t:
+        flag = t.getcol("FLAG")
+        flag[:, 30] = True
+        t.putcol("FLAG", flag)
+    before = lr._main_columns(ms)
+    config = tmp_path / "config.yaml"
+    config.write_text(
+        "version: 1\n"
+        "fields: {target: [COSMOS]}\n"
+        "run: {stages: [line]}\n"
+        "line:\n"
+        "  uvlin: {fitspw: '0~20;40~63'}\n"
+        f"  doppler: {{enable: {doppler}}}\n"
+        f"  cube: {{{cube}extra_args: [-mf-weighting]}}\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(SystemExit) as failed:
+        core_cli.dispatch(["--no-receipt", "run", str(config), str(ms)])
+    assert text in str(failed.value) + "".join(capsys.readouterr())
+    after = lr._main_columns(ms)
+    assert before.keys() == after.keys()
+    for name in before:
+        assert np.array_equal(before[name], after[name]), name

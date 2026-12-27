@@ -311,6 +311,36 @@ def _check_recorded_subtractions(ms, cfg, tm_sig, line):
     return sub_state, fit_state
 
 
+def _doppler_grid(ms, field, dop, line_regrid):
+    """(nchan, start, width) of the regrid that `line.doppler` asks for."""
+    if dop["changrid"] in ("auto", "auto-rms"):
+        align = "rms" if dop["changrid"] == "auto-rms" else "extreme"
+        return line_regrid.common_grid(ms, dop["frame"].upper(), [field], align)
+    parts = [p.strip() for p in dop["changrid"].split(",")]
+    if len(parts) != 3:
+        raise LineStageError(
+            "line.doppler.changrid: auto, auto-rms or 'nchan,start,width'"
+        )
+    return parts
+
+
+def _check_mf_weighting(ms, field, cfg, line_image, line_regrid):
+    """Refuse a cube with `-mf-weighting` that needs several runs (#709). The
+    flags say which channels are empty only where no regrid follows."""
+    cube, dop = cfg["cube"], cfg["doppler"]
+    if dop["enable"]:
+        nchan = int(_doppler_grid(ms, field, dop, line_regrid)[0])
+    else:
+        nchan = line_image.ms_channels(ms)
+    channels = _channels(cube, nchan)
+    count, batch = channels[1] - channels[0], int(cube["batch"])
+    if count > batch:
+        text = line_image.MF_REFUSAL.format(count=count, batch=batch)
+        raise line_image.LineImageError(text)
+    if not dop["enable"]:
+        line_image.check_flagged(ms, field, channels)
+
+
 def stage_line(ctx):
     from . import (
         core_pipeline,
@@ -345,6 +375,17 @@ def stage_line(ctx):
             line_regrid.check_even_channels(*line_regrid._spw(ms)[1:3])
         except line_regrid.RegridError as exc:
             raise core_pipeline.StageFailed(f"line.doppler.changrid: {exc}") from exc
+    if cfg["cube"]["enable"] and line_image.mf_weighting(cfg["cube"]["extra_args"]):
+        # Before the steps change the MS, not after them (#709).
+        try:
+            _check_mf_weighting(ms, field, cfg, line_image, line_regrid)
+        except (
+            LineStageError,
+            line_image.LineImageError,
+            line_regrid.RegridError,
+            ValueError,
+        ) as exc:
+            raise core_pipeline.StageFailed(f"line.cube: {exc}") from exc
     summary = {"field_id": field, "steps": []}
 
     def step(name, record):
@@ -435,16 +476,7 @@ def stage_line(ctx):
         image_ms = ms
         if dop["enable"]:
             frame = dop["frame"].upper()
-            if dop["changrid"] in ("auto", "auto-rms"):
-                align = "rms" if dop["changrid"] == "auto-rms" else "extreme"
-                nchan, start, width = line_regrid.common_grid(ms, frame, [field], align)
-            else:
-                parts = [p.strip() for p in dop["changrid"].split(",")]
-                if len(parts) != 3:
-                    raise LineStageError(
-                        "line.doppler.changrid: auto, auto-rms or 'nchan,start,width'"
-                    )
-                nchan, start, width = parts
+            nchan, start, width = _doppler_grid(ms, field, dop, line_regrid)
             image_ms = out_dir / (ms.name + ".mst")
             step(
                 "doppler",

@@ -140,6 +140,46 @@ def test_mf_weighting_and_an_empty_channel(tmp_path):
         line_image.run(ms, tmp_path / "c", opts, channels=(2, 6), batch=4)
 
 
+def _empty_channels(ms, channels):
+    with core_ms_write.open_table(ms, readonly=False) as t:
+        flag = t.getcol("FLAG")
+        flag[:, channels] = True
+        t.putcol("FLAG", flag)
+
+
+@pytest.mark.parametrize("gone", [[3, 4, 5], [1, 2, 3], [1, 4, 5]])
+def test_mf_weighting_and_several_empty_end_channels(tmp_path, gone):
+    """Empty channels next to each other at an end of the cube split nothing:
+    the images are those of a run on the channels with weight (#709)."""
+    ms = g8.tiny_ms(tmp_path / "x.ms")
+    _empty_channels(ms, gone)
+    good = [c for c in range(1, 6) if c not in gone]
+    opts = [*OPTS, "-mf-weighting"]
+    out = line_image.run(ms, tmp_path / "a", opts, channels=(1, 6), batch=5)
+    assert out["empty"] == [c - 1 for c in gone]
+    part = (good[0], good[-1] + 1)
+    line_image.run(ms, tmp_path / "b", opts, channels=part, batch=5)
+    for k, c in enumerate(good):
+        a = fits.getdata(tmp_path / f"a-{c - 1:04d}-image.fits")
+        assert a.tobytes() == fits.getdata(tmp_path / f"b-{k:04d}-image.fits").tobytes()
+
+
+def test_mf_weighting_is_refused_before_the_ms_changes(tmp_path):
+    """An empty channel between others is found before any run writes
+    MODEL_DATA (#709); the flags alone say so too."""
+    ms = g8.tiny_ms(tmp_path / "x.ms")
+    _empty_channels(ms, [3])
+    opts = [*OPTS, "-niter", "20", "-update-model-required", "-mf-weighting"]
+    with pytest.raises(line_image.LineImageError, match="channel 3 has no weighted"):
+        line_image.run(ms, tmp_path / "c", opts, channels=(1, 6), batch=5)
+    with core_ms_write.open_table(ms) as t:
+        assert "MODEL_DATA" not in t.colnames()
+    with pytest.raises(line_image.LineImageError, match="channel 3 has no weighted"):
+        line_image.check_flagged(ms, 0, (1, 6))
+    for channels in [(3, 6), (0, 4), (4, 6)]:
+        line_image.check_flagged(ms, 0, channels)
+
+
 def test_a_stokes_cube_is_no_channel_mask(tmp_path):
     """Four Stokes planes for four channels: refused, by both commands."""
     ms = g8.tiny_ms(tmp_path / "x.ms")

@@ -3688,6 +3688,8 @@ def _selfcal_masked_clean(config):
 
 
 def _line_changed_080(config):
+    from . import line_image
+
     line = config["line"]
     cube = line["cube"]
     # The first cube has its own auto-mask. The current cube schema always
@@ -3698,6 +3700,12 @@ def _line_changed_080(config):
         or _fast_subminor(cube)
         # One gemclean run images `batch` channels, not joined.
         or (cube.get("nchans") != 1 and _separate_multiscale(cube, cube.get("batch")))
+        # Each run of a cube had its own -mf-weighting grid (#709): each batch,
+        # each channel of a masked iteration, each side of an empty channel.
+        or (
+            cube.get("nchans") != 1
+            and line_image.mf_weighting(cube.get("extra_args", ()))
+        )
     )
 
 
@@ -3720,8 +3728,8 @@ BEHAVIOUR_CHANGES_IF = {
             or _fast_subminor(config["image"])
             or _separate_multiscale(config["image"])
         ),
-        # imcontsub (#646) or the cube's own CLEAN settings (#674, #675, #541,
-        # `_separate_multiscale`).
+        # imcontsub (#646), the cube's own CLEAN settings (#674, #675, #541,
+        # `_separate_multiscale`) or -mf-weighting (#709).
         "line": _line_changed_080,
     },
 }

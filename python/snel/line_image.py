@@ -30,7 +30,9 @@ channel at its own frequency, no restoring beam and the visibility counts
 gemclean run, where WSClean makes one of all channels it images. With the
 channels in more than one run each run would have its own grid, and a
 channel's image would depend on `batch` (#709), so `run` takes the option
-only when one run holds every channel, and refuses it otherwise.
+only when one run holds every channel with weight, and refuses it otherwise,
+before any run that could write the MS. Empty channels at either end are left
+out of that run; one between others is refused.
 """
 
 import json
@@ -61,12 +63,40 @@ MF_REFUSAL = (
     "would depend on the batch. Give a batch of {count} or more (it holds them "
     "all in memory), or leave the option out for weights per channel"
 )
+MF_EMPTY = (
+    "-mf-weighting: channel {channel} has no weighted visibilities and lies between "
+    "channels that have; gemclean would image them in two runs with a weight "
+    "grid each. Leave the option out, or image the channels on one side of it"
+)
 
 
 def mf_weighting(gemclean_args):
     """Whether these options turn on one weight grid for all channels."""
     given = [str(a) for a in gemclean_args if str(a) in MF_WEIGHTING]
     return given[-1:] == [MF_WEIGHTING[0]]
+
+
+def check_flagged(ms, field, channels):
+    """Refuse `-mf-weighting` on `channels` ((start, stop), ascending frequency
+    as gemclean counts them) when the flags of `field` already empty a channel
+    between others. It reads FLAG only, so that a caller can ask before it
+    changes the MS; `run` finds the channels empty for another reason."""
+    from . import core_ms
+
+    with core_ms.open_table(Path(ms) / "SPECTRAL_WINDOW") as sw:
+        freq = np.asarray(sw.getcol("CHAN_FREQ")[0], float)
+    seen = np.zeros(len(freq), bool)
+    with core_ms.open_table(ms) as t:
+        for lo in range(0, t.nrows, 65536):
+            n = min(65536, t.nrows - lo)
+            rows = np.asarray(t.getcol("FIELD_ID", lo, n)) == field
+            if rows.any():
+                seen |= ~np.asarray(t.getcol("FLAG", lo, n))[rows].all(axis=(0, 2))
+    seen = seen[np.argsort(freq)][slice(*channels)]
+    good = np.flatnonzero(seen)
+    if len(good) and not seen[good[0] : good[-1]].all():
+        k = good[0] + int(np.argmin(seen[good[0] :]))
+        raise LineImageError(MF_EMPTY.format(channel=channels[0] + k))
 
 
 class LineImageError(Exception):
@@ -290,6 +320,17 @@ def run(
     shared = mf_weighting(gemclean_args)
     if shared and count > batch:
         raise LineImageError(MF_REFUSAL.format(count=count, batch=batch))
+
+    def weighted(tmp, lo, hi):
+        """Whether channels lo..hi - 1 hold any weight: a dirty image of all of
+        them, which writes nothing to the MS."""
+        args = ["-name", tmp / f"w{lo:05d}", "-channel-range", lo, hi, *gemclean_args]
+        try:
+            _gemclean([*args, "-niter", 0, "-no-update-model-required", ms], say)
+        except EmptyChannel:
+            return False
+        return True
+
     name = Path(name)
     name.parent.mkdir(parents=True, exist_ok=True)
     files = {}
@@ -324,11 +365,15 @@ def run(
                 say(f"line image: channel {c} has no weighted visibilities: empty")
                 empty.append(c)
                 if shared and lo < c < hi - 1:
-                    raise LineImageError(
-                        f"-mf-weighting: channel {c} has no weighted visibilities "
-                        "and splits the others into two runs with a weight grid "
-                        "each; leave the option out"
-                    ) from None
+                    # One grid only if a whole side is empty; ask before a run
+                    # that could write the MS.
+                    sides = [(lo, c), (c + 1, hi)]
+                    held = [r for r in sides if weighted(tmp, *r)]
+                    if len(held) == 2:
+                        raise LineImageError(MF_EMPTY.format(channel=c)) from None
+                    empty += [i for r in sides if r not in held for i in range(*r)]
+                    todo[:0] = held
+                    continue
                 todo[:0] = [r for r in ((lo, c), (c + 1, hi)) if r[0] < r[1]]
                 continue
             for k in range(hi - lo):
