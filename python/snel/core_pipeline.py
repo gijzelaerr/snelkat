@@ -1621,19 +1621,23 @@ def per_scan_warnings(config, info, stages):
     return out
 
 
-def _holds_amplitudes(term, terms):
-    """Whether the K, G, B, F or polcal gain `term` holds the antennas' whole
-    amplitudes: it is solved for them, not normalised, and with no other such
-    table in front. `terms`: {name: term}, each solved after its `preapply`."""
-    kind = term["type"]
-    if kind not in ("G", "B", "F", "Gpol") or term.get("solnorm"):
-        return False
-    if kind != "B" and "a" not in (term.get("calmode") or "ap"):
-        return False
-    return not any(
-        name in terms and _holds_amplitudes(terms[name], terms)
-        for name in term.get("preapply") or ()
-    )
+def _amplitude_tables(terms):
+    """The names in `terms` (in solving order) whose tables hold the antennas'
+    whole amplitudes: solved for them, not normalised, and with no other such
+    table in front."""
+    out = []
+    for term in terms:
+        kind = term["type"]
+        # The defaults of calmode: p for Gpol, ap for G and F.
+        mode = term.get("calmode") or ("p" if kind == "Gpol" else "ap")
+        if (
+            kind in ("G", "B", "F", "Gpol")
+            and not term.get("solnorm")
+            and (kind == "B" or "a" in mode)
+            and not set(term.get("preapply") or ()) & set(out)
+        ):
+            out.append(term["name"])
+    return out
 
 
 def gain_warnings(config, stages):
@@ -1643,27 +1647,24 @@ def gain_warnings(config, stages):
     tables may be meant so."""
     if not {"calibrate", "apply"} & set(stages):
         return []
-    cal = config["calibrate"]
-    terms = {
-        term["name"]: term
-        for section in core_config.CALIBRATE_SECTIONS
-        for term in cal[section]["terms"]
-        if term.get("name")
-    }
+    holds = _amplitude_tables(
+        [
+            term
+            for section in core_config.CALIBRATE_SECTIONS
+            for term in config["calibrate"][section]["terms"]
+            if term.get("name")
+        ]
+    )
     out = []
     for i, target in enumerate(config["apply"]["targets"]):
-        twice = [
-            name
-            for name in dict.fromkeys(target["tables"])
-            if name in terms and _holds_amplitudes(terms[name], terms)
-        ]
+        twice = [name for name in holds if name in target["tables"]]
         if len(twice) > 1:
             out.append(
                 f"apply.targets[{i}]: {' and '.join(twice)} each hold the antennas' "
                 "amplitudes, as none was solved with another in front, so applying "
                 "them together corrects the amplitudes twice and changes the flux "
-                "scale. Put the first in the preapply of the next, or apply one of "
-                "them (issue #720)"
+                f"scale. Put {twice[0]} in the preapply of {' and of '.join(twice[1:])}, "
+                "or apply one of them (issue #720)"
             )
     return out
 

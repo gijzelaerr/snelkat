@@ -17,15 +17,15 @@ PHASES = ["a", "p", "ap"]  # of KGB: G has phases only, so B holds the amplitude
 AMPLITUDES = ["a", "ap", "ap"]
 
 
-def _caracal(apply, order="F", calmode=PHASES):
-    n = len(order)
+def _caracal(apply, order="F", calmode=PHASES, primary="KGB"):
+    n, m = len(order), len(primary)
     return {
         "obsconf": {"fcal": ["J1939-6342"], "gcal": ["SIM-GCAL"],
                     "target": ["SIM-TARGET"], "refant": "0"},
         "crosscal": {
             "uvrange": ">0",
-            "primary": {"order": "KGB", "calmode": calmode, "solint": ["inf"] * 3,
-                        "combine": ["", "", "scan"]},
+            "primary": {"order": primary, "calmode": calmode, "solint": ["inf"] * m,
+                        "combine": [""] * (m - 1) + ["scan"]},
             "secondary": {"order": order, "apply": apply, "calmode": ["ap"] * n,
                           "solint": ["inf"] * n, "combine": [""] * n},
         },
@@ -47,32 +47,47 @@ def _warnings(config, stages=core_config.STAGES):
 
 
 @pytest.mark.parametrize("calmode", [PHASES, AMPLITUDES])
-@pytest.mark.parametrize("apply", ["K", "G", ""])
-def test_a_bandpass_that_caracal_leaves_out_is_left_out(apply, calmode):
-    """CARACal 1.2.2 applies the tables its secondary segment starts from and
-    those it solves (crosscal_worker.py, `solve` and `get_caltab_final`). The K
-    is always applied here, with a note where CARACal does not."""
-    config, front, target, notes = _convert(apply, calmode=calmode)
-    assert front == {"F": ["K"]}
-    assert target["tables"] == ["K", "F"]
-    assert target["gainfield"] == ["J1939-6342", "SIM-GCAL"]
-    assert target["interp"] == ["linear"] * 2
-    assert ("K" in apply) == (not any("applies no K" in n for n in notes))
-    (note,) = [n for n in notes if "applies no bandpass" in n]
-    assert ("flux scale" in note) == (calmode is PHASES)
+@pytest.mark.parametrize("order", ["F", "GF", "GAF"])
+@pytest.mark.parametrize("apply", ["B", "KB", "KGB", "K", "G", ""])
+def test_the_gains_are_solved_behind_what_is_applied_beside_them(apply, order, calmode):
+    """K and B of the primary are always applied, with a note where CARACal 1.2.2
+    leaves one out; its G never is, as the secondary's gains take its place."""
+    config, front, target, notes = _convert(apply, order=order, calmode=calmode)
+    assert set(map(tuple, front.values())) == {("K", "B")}
+    assert target["tables"] == ["K", "F", "B"]
+    assert target["gainfield"] == ["J1939-6342", "SIM-GCAL", "J1939-6342"]
+    assert target["interp"] == ["linear"] * 3
+    left_out = [name for name in "KB" if name not in apply]
+    assert len(notes) == len(left_out)
+    for name, note in zip(left_out, notes, strict=True):
+        assert f"CARACal then leaves {name} out" in note
     assert _warnings(config) == []
 
 
-@pytest.mark.parametrize("order", ["F", "GF", "GAF"])
-@pytest.mark.parametrize("apply", ["B", "KB", "KGB"])
-def test_the_primary_g_is_never_in_front_of_the_secondary_gains(apply, order):
-    """CARACal's `get_last_gain` drops it; with it in front, F held only the
-    difference from it, and nothing applied the primary's G."""
-    config, front, target, notes = _convert(apply, order=order)
-    assert set(map(tuple, front.values())) == {("K", "B")}
-    assert target["tables"] == ["K", "F", "B"]
-    assert len(notes) == (0 if "K" in apply else 1)
-    assert all("applies no K" in n for n in notes)
+@pytest.mark.parametrize(
+    "primary, apply, tables",
+    [("KB", "K", ["K", "B", "Gsec"]), ("KB", "KB", ["K", "B", "Gsec"]),
+     ("B", "", ["B", "Gsec"]), ("KGB", "KB", ["K", "Gsec", "B"])],
+)  # fmt: skip
+def test_the_secondary_gains_are_applied_also_without_a_primary_g(
+    primary, apply, tables
+):
+    config, front, target, notes = _convert(
+        apply, order="G", calmode=["ap"] * len(primary), primary=primary
+    )
+    assert front == {"Gsec": [n for n in primary if n != "G"]}
+    assert target["tables"] == tables
+    assert len(target["gainfield"]) == len(target["interp"]) == len(tables)
+    assert target["gainfield"][tables.index("Gsec")] == "SIM-GCAL"
+    assert any("units of the gain calibrator" in n for n in notes)
+    assert _warnings(config) == []
+
+
+def test_without_gains_on_the_gain_calibrator_the_primary_g_is_applied():
+    config, _, target, notes = _convert("KGB", order="A")
+    assert target["tables"] == ["K", "G", "B"]
+    assert target["gainfield"] == ["J1939-6342"] * 3
+    assert "the primary's G is applied" in notes[0]
     assert _warnings(config) == []
 
 
@@ -86,17 +101,18 @@ def test_a_bandpass_of_the_gain_calibrator_is_the_primary_one():
 
 def _double(calmode=PHASES):
     """The chain that the converter wrote before: B beside an F solved without it."""
-    config, _, target, _ = _convert("K", calmode=calmode)
-    target["tables"].append("B")
-    target["gainfield"].append("J1939-6342")
-    target["interp"].append("linear")
+    config = _convert("K", calmode=calmode)[0]
+    config["calibrate"]["secondary"]["terms"][0].update(
+        preapply=["K"], interp=["linear"]
+    )
     return config
 
 
 def test_a_hand_written_double_correction_is_a_warning(tmp_path, capsys):
     config = _double()
     (text,) = _warnings(config)
-    assert text.startswith("apply.targets[0]: F and B each hold")
+    assert text.startswith("apply.targets[0]: B and F each hold")
+    assert "Put B in the preapply of F" in text  # the order they are solved in
     assert _warnings(config, ["image"]) == []
     path = tmp_path / "c.yaml"
     path.write_text(yaml.safe_dump(config), encoding="utf-8")
@@ -113,6 +129,40 @@ def test_tables_that_share_no_amplitudes_are_no_warning():
     config = _double()
     config["calibrate"]["secondary"]["terms"][0]["calmode"] = "p"
     assert _warnings(config) == []
+
+
+def test_the_advice_of_the_warning_is_accepted_and_ends_it():
+    config = _double()
+    term = config["calibrate"]["secondary"]["terms"][0]
+    term.update(preapply=["K", "B"], interp=["linear"] * 2)
+    assert _warnings(config) == []
+
+
+@pytest.mark.parametrize("calmode, count", [(None, 0), ("p", 0), ("ap", 1)])
+def test_the_default_calmode_of_gpol_is_phases(calmode, count):
+    config = _convert("KB")[0]
+    term = {"type": "Gpol", "preapply": ["K"], "interp": ["linear"]}
+    config["calibrate"]["polcal"] = {
+        "field": ["SIM-GCAL"], "terms": [term | ({"calmode": calmode} if calmode else {})]
+    }  # fmt: skip
+    config["apply"]["targets"][1]["tables"].append("Gpol")
+    config["apply"]["targets"][1]["interp"].append("linear")
+    config["calibrate"]["primary"]["terms"][1]["calmode"] = "ap"
+    assert len(_warnings(config)) == count
+
+
+def test_a_circle_of_preapply_is_refused_not_a_crash(tmp_path, capsys):
+    config = _convert("KB")[0]
+    config["calibrate"]["primary"]["terms"][1].update(
+        preapply=["K", "B"], interp=["linear"] * 2
+    )
+    _warnings(config)  # stops by itself
+    path = tmp_path / "c.yaml"
+    path.write_text(yaml.safe_dump(config), encoding="utf-8")
+    with pytest.raises(SystemExit):
+        main(["config", "check", str(path)])
+    done = capsys.readouterr()
+    assert "'B' is not an earlier term" in done.out + done.err
 
 
 @pytest.fixture(scope="module")
@@ -150,7 +200,7 @@ def _calibrated(config, source, where):
 
 def test_the_flux_scale_with_and_without_the_double_correction(a1_small, tmp_path):
     good, even = _calibrated(_convert("KB")[0], a1_small, tmp_path / "good")
-    _, once = _calibrated(_convert("K")[0], a1_small, tmp_path / "once")
+    same, once = _calibrated(_convert("K")[0], a1_small, tmp_path / "once")
     twice, uneven = _calibrated(_double(), a1_small, tmp_path / "twice")
-    assert even < 0.01 and once < 0.03  # no bandpass, but the antennas agree
+    assert same == good and once == even < 0.01  # whatever CARACal's apply says
     assert uneven > 0.1 and abs(twice / good - 1) > 0.1
