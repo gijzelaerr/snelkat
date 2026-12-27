@@ -48,6 +48,7 @@ from .formats import caltable
 
 KINDS = ("delay_and_offset", "delay", "casa")  # casa: issue #100, snel.cal_kfft
 K_ERRORS = ("diagonal", "sandwich")  # issue #101
+SOLVER_STEPS = ("quartical", "least_squares")  # issue #534
 
 
 @dataclass
@@ -196,6 +197,7 @@ def solve(
     refantmode="flex",
     keep=None,
     k_error="diagonal",
+    solver_step="quartical",
 ):
     """Solve one delay term on arrays (rows, chans, 4 correlations).
 
@@ -264,13 +266,25 @@ def solve(
     kept, and the sandwich of the residuals, referenced to the interval's
     refant (error 0): matches the scatter of the delays over noise draws,
     also where a pre-applied bandpass left the weights wrong
-    (research/c2b-delay.md section 7)."""
+    (research/c2b-delay.md section 7).
+
+    `solver_step` (issue #534, research/sd-step-534.md; `delay_and_offset`
+    only): `"quartical"`, QuartiCal's step (the default, as before);
+    `"least_squares"`, the Gauss-Newton step of the weighted least-squares
+    problem (residual `d - v`, no `1/|rop|^2`), QuartiCal's halving of
+    every update kept. QuartiCal's step rescales the residual by `|v|/|d|`
+    and so shrinks with the per-visibility SNR (#533, #534)."""
     if kind not in KINDS:
         raise ValueError(f"kind must be one of {KINDS}")
     if k_error not in K_ERRORS:
         raise ValueError(f"k_error must be one of {K_ERRORS}")
     if k_error == "sandwich" and kind != "delay_and_offset":
         raise ValueError("k_error sandwich applies to delay_and_offset only")
+    if solver_step not in SOLVER_STEPS:
+        raise ValueError(f"solver_step must be one of {SOLVER_STEPS}")
+    if solver_step != "quartical" and kind != "delay_and_offset":
+        raise ValueError("solver_step least_squares applies to delay_and_offset only")
+    ls = solver_step == "least_squares"
     if keep is not None and (kind != "delay_and_offset" or zero_start):
         raise ValueError("keep applies to delay_and_offset without zero_start")
     if keep is not None and (keep == "record") != bool(trace):
@@ -293,7 +307,18 @@ def solve(
     freq = np.ascontiguousarray(chan_freq, np.float64)
     if freq.shape != (nchan,):
         raise ValueError("chan_freq must hold one frequency per channel")
-    model = np.ascontiguousarray(np.broadcast_to(model, data.shape), np.complex64)
+    if isinstance(model, cal_gain._StokesI):
+        if model.values.shape != (nrow, nchan) or data.shape != (nrow, nchan, 4):
+            raise ValueError("Stokes I must match the four-correlation data")
+        if (
+            kind != "delay_and_offset"
+            or start_phases is not None
+            or zero_start
+            or k_error != "diagonal"
+        ):
+            model = model.expanded()
+    else:
+        model = np.ascontiguousarray(np.broadcast_to(model, data.shape), np.complex64)
     start = None
     if start_phases is not None:
         if kind != "delay_and_offset" or initial_estimate or offset_at_zero:
@@ -322,6 +347,9 @@ def solve(
     data, model, weights, flag, nonfinite = cal_gain.finite_cells_counted(
         data, model, weights, flag, flag_row if flag_row.shape == (nrow,) else None
     )
+    compact = isinstance(model, cal_gain._StokesI)
+    if compact:
+        model = model.values
     time_bin = np.asarray(time_bin, np.int64)
     freq_bin = (
         np.zeros(nchan, np.int64)
@@ -366,7 +394,7 @@ def solve(
         at_zero = bool(offset_at_zero) and not estimate  # issue #535
         common = (
             nrow, nchan, ntime, nfreq, int(nant), cal_gain._floats(data), weights,
-            cal_gain._floats(model), flag, flag_row.astype(np.uint8), a1, a2,
+            model if compact else cal_gain._floats(model), flag, flag_row.astype(np.uint8), a1, a2,
             tb.astype(np.uint32), fb, freq, int(max_iterations), float(stop_criterion),
             float(stop_fraction), -1 if casa_rules else r0, r0 if estimate else -1,
         )  # fmt: skip
@@ -377,12 +405,12 @@ def solve(
             elif keep == "record":
                 states = _state_buffers(max_iterations, nparam, ngain)
                 n, error = ext.cal_delay_offset_trace_kept(
-                    *common, bool(offset_start), at_zero, counts, *states.values()
+                    *common, bool(offset_start), at_zero, ls, counts, *states.values()
                 )
                 return counts[: 2 * n].reshape(-1, 2), error, ngain, states
             else:
                 n, error = ext.cal_delay_offset_trace(
-                    *common, bool(offset_start), at_zero, counts
+                    *common, bool(offset_start), at_zero, ls, counts
                 )
             return counts[: 2 * n].reshape(-1, 2), error, ngain
         r = {
@@ -408,13 +436,13 @@ def solve(
             else:
                 raise ValueError(f"unknown keep {keep[0]!r}")
             it, fr = ext.cal_delay_offset_solve_kept(
-                *common, bool(offset_start), at_zero, r["delays"], r["offsets"], r["pflags"],
+                *common, bool(offset_start), at_zero, ls, r["delays"], r["offsets"], r["pflags"],
                 r["err"], r["gflags"], r["gains"], prior, prior_ngains, start_at,
                 *states.values(),
             )  # fmt: skip
         else:
             it, fr = ext.cal_delay_offset_solve(
-                *common, bool(offset_start), at_zero, r["delays"], r["offsets"], r["pflags"],
+                *common, bool(offset_start), at_zero, ls, r["delays"], r["offsets"], r["pflags"],
                 r["err"], r["gflags"], r["gains"],
             )  # fmt: skip
         r["iterations"], r["fraction"] = it, fr
@@ -547,6 +575,7 @@ def solve(
             "stop_fraction": float(stop_fraction),
             "zero_start": zero_start,
             **({"k_error": k_error} if k_error != "diagonal" else {}),
+            **({"solver_step": solver_step} if ls else {}),
             **extra,
             **({cal_gain.NONFINITE: nonfinite} if nonfinite else {}),
         },

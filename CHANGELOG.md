@@ -12,6 +12,11 @@ the release notes are the section of this file for that version.
 
 ### Behaviour changes (changes results)
 
+- **Bandpass solves with `calibrate.average_time` now divide the data by the model before averaging** (#94), as CASA does:
+  `calibrate.bandpass_model_divided` is on by default where `average_time` is. The bandpass no longer picks up the drift of
+  K and G inside its interval. In simulation its error fell to as little as 0.37 of the old default's and was never higher
+  (`research/k-b-defaults-94.md`; not measured on real data). `bandpass_model_divided: false` restores the old average. Runs
+  without `average_time`, which is off by default, do not change.
 - **GeMClean now uses fast Högbom sub-minor loops by default** when
   `-mgain` or `-minor-to-threshold` sets the stopping rule (#541). Each
   minor loop fixes its candidate pixels at the start, so even unmasked images
@@ -83,6 +88,10 @@ the release notes are the section of this file for that version.
 - `qu_from` used the first field's Q and U for every field when an `Xfparang+QU` term was solved on several calibrators.
   Each field now has its own, and a field without a fit is refused (#97). A chain whose terms all have `smodel` or `qu_from`
   no longer needs a model column (#710).
+- GeMClean now marks the model column in MAIN before the first write and clears the mark after the last, both for
+  `-predict` and for the model update after imaging (#682). After an interruption, snelkat refuses to read the marked
+  column until the same command finishes. With the original inputs, the rerun writes a model column byte-identical
+  to that of an uninterrupted run.
 - GeMClean warns when a major cycle loses more than 10 % of the misfit decrease its minor loop predicted, or more than
   6 % in a run with fast Högbom sub-minor loops and an automatic mask, also in its cycles before the mask is in use
   (#678). With w-gridding the minor loop uses the phase-centre PSF for every source, so a deep cycle on strong
@@ -170,6 +179,11 @@ the release notes are the section of this file for that version.
 
 ### Options (unmeasured at full size)
 
+- Self-calibration Sd terms take `solver_step: least_squares` (issue #534), as Sp terms already do; off by default. The
+  default step shrinks with the noise per visibility, so on noisy data the Sd solve stops unconverged at 50 iterations. In
+  simulations started from `start: phase` the new step converges in 25 to 42 iterations, with a phase error 0.56 to 0.87
+  times the default's. Use it with `start: phase`: from the zero start, large starting phases still end on a wrong delay
+  (#535). Not measured on real data.
 - `snel line imcontsub` warns when the continuum fitted under a mask is noisier than a single channel (issue #670). There the
   spline extrapolates, and the line flux can be far off. No pixel changes. `--blank-noise N` (`line.imcontsub.blank_noise`),
   off by default, makes such spectra NaN above `N` times the channel noise. Tested on synthetic spectra only.

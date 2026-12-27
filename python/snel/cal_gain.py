@@ -468,6 +468,28 @@ def solve_dd(
     )
 
 
+@dataclass(frozen=True)
+class _StokesI:
+    """One complex64 per (row, channel) for Sd. Both parallel hands
+    are identical and the two cross hands are positive complex zeros.
+    Tag this explicitly so ordinary broadcast models keep their meaning.
+    """
+
+    values: np.ndarray
+
+    def __getitem__(self, rows):
+        return _StokesI(self.values[rows])
+
+    def expanded(self, bad=None):
+        out = np.zeros((*self.values.shape, 4), np.complex64)
+        for hand in PARALLEL_HANDS:
+            if bad is None:
+                out[..., hand] = self.values
+            else:
+                np.copyto(out[..., hand], self.values, where=~bad[..., hand])
+        return out
+
+
 def _all_finite(data, model, weights):
     """Every value of the three arrays finite, by the core's parallel scan
     (`all_finite_f32`); None where the arrays are not C-contiguous
@@ -503,9 +525,18 @@ def finite_cells_counted(data, model, weights, flag, rows_off=None):
     flagged before, outside the rows `rows_off` (bool per row: FLAG_ROW and
     autocorrelations, which the kernels skip; None: none). 0 when every
     value is finite, with the arrays returned unchanged."""
-    if _all_finite(data, model, weights):
+    compact = isinstance(model, _StokesI)
+    if _all_finite(data, model.values if compact else model, weights):
         return data, model, weights, flag, 0
-    bad = ~(np.isfinite(data) & np.isfinite(model) & np.isfinite(weights))
+    if compact:
+        # A bad prediction affects both parallel hands, a bad datum or
+        # weight only its own. Expand just the cleaned model for the solve.
+        bad = ~(np.isfinite(data) & np.isfinite(weights))
+        invalid = ~np.isfinite(model.values)
+        for hand in PARALLEL_HANDS:
+            bad[..., hand] |= invalid
+    else:
+        bad = ~(np.isfinite(data) & np.isfinite(model) & np.isfinite(weights))
     if not bad.any():
         return data, model, weights, flag, 0
     new = bad & (np.broadcast_to(flag, bad.shape) == 0)
@@ -513,7 +544,9 @@ def finite_cells_counted(data, model, weights, flag, rows_off=None):
         new &= ~np.asarray(rows_off, bool).reshape((-1,) + (1,) * (bad.ndim - 1))
     return (
         np.where(bad, np.complex64(0), data).astype(np.complex64),
-        np.where(bad, np.complex64(0), model).astype(np.complex64),
+        model.expanded(bad)
+        if compact
+        else np.where(bad, np.complex64(0), model).astype(np.complex64),
         np.where(bad, np.float32(0), weights).astype(np.float32),
         np.ascontiguousarray(flag | bad.astype(np.uint8), np.uint8),
         int(np.count_nonzero(new)),

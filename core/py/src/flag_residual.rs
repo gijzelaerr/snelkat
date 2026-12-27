@@ -14,6 +14,7 @@
 //! corr, 2)` (complex64 viewed as float32 pairs); flags are uint8; antennas
 //! and dumps uint32. A bad argument raises ValueError.
 
+use crate::cal_delay_offset::ModelArg;
 use crate::{Ro, c_slice, detach};
 use numpy::{IntoPyArray, PyArray1};
 use pyo3::exceptions::PyValueError;
@@ -135,7 +136,7 @@ pub fn flag_residual_median_model<'py>(
 pub fn flag_residual_diag<'py>(
     py: Python<'py>,
     data: Ro<'py, f32>,
-    model: Ro<'py, f32>,
+    model: ModelArg<'py>,
     nrow: usize,
     nchan: usize,
     a1: Ro<'py, u32>,
@@ -148,7 +149,8 @@ pub fn flag_residual_diag<'py>(
     nfreq: usize,
     nant: usize,
 ) -> PyResult<(Bound<'py, PyArray1<f32>>, Bound<'py, PyArray1<u8>>)> {
-    let (data, model) = (c_slice(&data, "data")?, c_slice(&model, "model")?);
+    let data = c_slice(&data, "data")?;
+    let model = model.view(nrow, nchan)?;
     let (a1, a2) = (c_slice(&a1, "a1")?, c_slice(&a2, "a2")?);
     let (tb, fb) = (
         c_slice(&time_bin, "time_bin")?,
@@ -174,13 +176,14 @@ pub fn flag_residual_diag<'py>(
 pub fn flag_residual_excluded<'py>(
     py: Python<'py>,
     data: Ro<'py, f32>,
-    model: Ro<'py, f32>,
+    model: ModelArg<'py>,
     weights: Ro<'py, f32>,
     flag: Ro<'py, u8>,
     nrow: usize,
     nchan: usize,
 ) -> PyResult<Bound<'py, PyArray1<u8>>> {
-    let (data, model) = (c_slice(&data, "data")?, c_slice(&model, "model")?);
+    let data = c_slice(&data, "data")?;
+    let model = model.view(nrow, nchan)?;
     let (weights, flag) = (c_slice(&weights, "weights")?, c_slice(&flag, "flag")?);
     let out = detach(py, || {
         diag_excluded(data, model, weights, flag, nrow, nchan)

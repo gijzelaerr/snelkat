@@ -268,7 +268,9 @@ solution interval, or one channel of one, does not fit
 ({gh}`research/w3b-chainchunks.md`). Without pre-averaging, CARACal's solution
 intervals need 145–333 GiB at 4096 channels ({gh}`research/finish-plan.md`,
 item 33): `calibrate.average_time: true` (CASA's time
-pre-averaging, off by default) brings them within it, and
+pre-averaging, off by default) brings them within it (the bandpass then divides
+the data by the model before it averages, as CASA does, unless
+`calibrate.bandpass_model_divided: false`), and
 `calibrate.average_freq: true` adds CASA's frequency pre-averaging for G, F
 and Gpol. With it, `calibrate.casa_phase_weights: true` makes the
 phase-only solves (Gpol) weight as CASA does: data divided by the model per

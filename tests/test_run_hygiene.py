@@ -479,7 +479,9 @@ def test_a_default_that_a_release_changed_is_no_edit():
 def test_0_6_0_stage_hashes_hold_except_for_changed_defaults():
     """A new key at its default must leave the hash, or a finished 0.6.0
     stage is refused instead of kept. selfcal differs: the all-Sd default
-    changed (issue #436), and the table reruns it."""
+    changed (issue #436), and the table reruns it. calibrate, and apply, which
+    hashes it, differ too: this run averages in time, where the bandpass default
+    changed (issue #94). `stage_hash_matches` takes each as no edit (above)."""
     state = json.loads((RUN_060 / "state.json").read_text(encoding="utf-8"))
     config = core_config.validate(
         core_config.load(RUN_060 / "config.yaml"), list(state["stages"])
@@ -489,7 +491,7 @@ def test_0_6_0_stage_hashes_hold_except_for_changed_defaults():
         for s, e in state["stages"].items()
         if e["config_sha256"] != core_config.stage_hash(config, s)
     ]
-    assert differ == ["selfcal"]
+    assert sorted(differ) == ["apply", "calibrate", "selfcal"]
 
 
 def test_behaviour_changes_table():
@@ -747,6 +749,55 @@ def test_an_edited_fast_subminor_stage_still_needs_force(harness):
     with pytest.raises(pipe.Refused, match="different configuration.*--force image"):
         harness(["image"])
     assert harness(["image"], force=["image"])[0] == ["image"]
+
+
+@pytest.mark.parametrize("version", ["0.7.0", "0.8.0"])
+@pytest.mark.parametrize(
+    "first, then, edited",
+    [
+        (None, False, True),  # divided, then the opt-out
+        (False, None, True),
+        (True, False, True),
+        (None, True, False),  # the same solve, written out
+        (None, None, False),
+        (False, False, False),
+    ],
+)
+def test_an_averaged_bandpass_opt_out_is_an_edit(harness, version, first, then, edited):
+    """Issue #94: within one version, resuming with the other average is refused."""
+    cal = harness.config["calibrate"]
+    cal.update(average_time=True, bandpass_model_divided=first)
+    harness.code = dict(CODE, snelkat=version)
+    assert harness(["calibrate"])[0] == ["calibrate"]
+    cal["bandpass_model_divided"] = then
+    if edited:
+        with pytest.raises(pipe.Refused, match="different configuration.*--force cal"):
+            harness(["calibrate"])
+        assert harness(["calibrate"], force=["calibrate"])[0] == ["calibrate"]
+    assert harness(["calibrate"])[0] == []
+
+
+@pytest.mark.parametrize("key, edited", [(None, False), (False, False), (True, True)])
+def test_an_averaged_bandpass_from_before_the_default(harness, key, edited):
+    """Issue #94: a 0.7.0 stage left `false`, its default, out of the hash. It is no
+    edit to keep the default or to write `false` out; both run again in 0.8.0."""
+    cal = harness.config["calibrate"]
+    cal.update(average_time=True, bandpass_model_divided=None)
+    part = core_config._hashed_part(harness.config, "calibrate")
+    assert part["calibrate"].pop("bandpass_model_divided") is True
+    harness.code = dict(CODE, snelkat="0.7.0")
+    harness(["calibrate"])
+    state = json.loads(harness.state.read_text(encoding="utf-8"))
+    state["stages"]["calibrate"]["config_sha256"] = core_config._digest(part)
+    harness.state.write_text(json.dumps(state), encoding="utf-8")
+    harness.code = dict(CODE, snelkat="0.8.0")
+    cal["bandpass_model_divided"] = key
+    if edited:
+        with pytest.raises(pipe.Refused, match="different configuration"):
+            harness(["calibrate"])
+        return
+    ran, lines = harness(["calibrate"])
+    assert ran == ["calibrate"] and any(": stale: snelkat 0.8.0" in t for t in lines)
 
 
 def test_the_stage_hash_does_not_include_file_contents(harness):

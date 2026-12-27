@@ -57,6 +57,7 @@
 //! the result is `(row, chan)` bytes of new flags (cells to flag in every
 //! correlation).
 
+use crate::fused::Model;
 use rayon::prelude::*;
 
 /// Settings of [`flags_snel`].
@@ -788,9 +789,17 @@ pub fn median_model(
     Ok(out.into_iter().flatten().collect())
 }
 
+fn check_diag_model(model: Model, cells: usize) -> bool {
+    match model {
+        Model::Stored(m) => m.len() == cells * 8,
+        Model::StokesI(m) => m.len() == cells,
+        Model::Scalar(_) => false,
+    }
+}
+
 /// The residual of a diagonal gain term on the parallel hands (issue #58,
 /// `research/solver-flags.md` 3.1): `r = d - g_p m g_q^*` per hand, from
-/// `(row, chan, 4)` data and model (complex64 as f32 pairs), the gains
+/// `(row, chan, 4)` data and model (or one complex Stokes I per cell), the gains
 /// `(ntime, nfreq, nant, 2)` complex128 as f64 pairs, each row's interval
 /// `time_bin` and each channel's `freq_bin`. Returns the residual `(row,
 /// chan, 2)` complex64 as f32 pairs and a `(row, chan)` byte that is 1
@@ -799,7 +808,7 @@ pub fn median_model(
 #[allow(clippy::too_many_arguments)]
 pub fn diag_residual(
     data: &[f32],
-    model: &[f32],
+    model: Model,
     nrow: usize,
     nchan: usize,
     a1: &[u32],
@@ -813,8 +822,10 @@ pub fn diag_residual(
     nant: usize,
 ) -> Result<(Vec<f32>, Vec<u8>), String> {
     let cells = nrow * nchan;
-    if data.len() != cells * 8 || model.len() != cells * 8 {
-        return Err("data and model must be (row, chan, 4) complex".into());
+    if data.len() != cells * 8 || !check_diag_model(model, cells) {
+        return Err(
+            "expected four correlations of data and a four-correlation or Stokes I model".into(),
+        );
     }
     if a1.len() != nrow || a2.len() != nrow || time_bin.len() != nrow {
         return Err("antenna1, antenna2 and time_bin must have one entry per row".into());
@@ -847,6 +858,7 @@ pub fn diag_residual(
             for c in 0..nchan {
                 let f = freq_bin[c] as usize;
                 let base = (t * nfreq + f) * nant;
+                let m = model.parallel(r * nchan + c, c);
                 for (h, k) in [(0usize, 0usize), (1, 3)] {
                     let (ip, iq) = ((base + p) * 2 + h, (base + q) * 2 + h);
                     let gp = (gains[2 * ip], gains[2 * ip + 1]);
@@ -859,7 +871,7 @@ pub fn diag_residual(
                         brow[c] = 1;
                     }
                     let i = ((r * nchan + c) * 4 + k) * 2;
-                    let (mr, mi) = (model[i] as f64, model[i + 1] as f64);
+                    let (mr, mi) = (m[h].re, m[h].im);
                     // g_p m, then times conj(g_q).
                     let (ar, ai) = (gp.0 * mr - gp.1 * mi, gp.0 * mi + gp.1 * mr);
                     let (vr, vi) = (ar * gq.0 + ai * gq.1, ai * gq.0 - ar * gq.1);
@@ -877,18 +889,21 @@ pub fn diag_residual(
 /// FLAG_ROW and autocorrelation terms): flagged in any of the four
 /// correlations, or in a parallel hand (0 or 3) a data or model value with a
 /// non-finite part or equal to zero, or a zero weight. `data` and `model` are
-/// `(row, chan, 4)` complex as f32 pairs, `weights` and `flag` `(row, chan, 4)`.
+/// complex f32 with four correlations (or one Stokes I model per cell).
+/// `weights` and `flag` have shape `(row, chan, 4)`.
 pub fn diag_excluded(
     data: &[f32],
-    model: &[f32],
+    model: Model,
     weights: &[f32],
     flag: &[u8],
     nrow: usize,
     nchan: usize,
 ) -> Result<Vec<u8>, String> {
     let cells = nrow * nchan;
-    if data.len() != cells * 8 || model.len() != cells * 8 {
-        return Err("data and model must be (row, chan, 4) complex".into());
+    if data.len() != cells * 8 || !check_diag_model(model, cells) {
+        return Err(
+            "expected four correlations of data and a four-correlation or Stokes I model".into(),
+        );
     }
     if weights.len() != cells * 4 || flag.len() != cells * 4 {
         return Err("weights and flag must be (row, chan, 4)".into());
@@ -900,11 +915,11 @@ pub fn diag_excluded(
             for (c, o) in orow.iter_mut().enumerate() {
                 let i = r * nchan + c;
                 let mut x = flag[i * 4..i * 4 + 4].iter().any(|&f| f != 0);
-                for k in [0usize, 3] {
-                    for v in [data, model] {
-                        let (re, im) = (v[(i * 4 + k) * 2], v[(i * 4 + k) * 2 + 1]);
-                        x |= !(re.is_finite() && im.is_finite()) || (re == 0.0 && im == 0.0);
-                    }
+                for (k, m) in [0usize, 3].into_iter().zip(model.parallel(i, c)) {
+                    let j = (i * 4 + k) * 2;
+                    let (re, im) = (data[j], data[j + 1]);
+                    x |= !(re.is_finite() && im.is_finite()) || (re == 0.0 && im == 0.0);
+                    x |= !m.is_finite() || (m.re == 0.0 && m.im == 0.0);
                     x |= weights[i * 4 + k] == 0.0;
                 }
                 *o = u8::from(x);
@@ -1462,7 +1477,19 @@ mod tests {
         let mut gflags = vec![0u8; ntime * nfreq * nant * 2];
         gflags[((nfreq + 1) * nant + 2) * 2 + 1] = 1; // time 1, bin 1, antenna 2, y
         let (res, bad) = diag_residual(
-            &data, &model, nrow, nchan, &a1, &a2, &tb, &fb, &gains, &gflags, ntime, nfreq, nant,
+            &data,
+            Model::Stored(&model),
+            nrow,
+            nchan,
+            &a1,
+            &a2,
+            &tb,
+            &fb,
+            &gains,
+            &gflags,
+            ntime,
+            nfreq,
+            nant,
         )
         .unwrap();
         assert!(res.iter().all(|v| v.abs() < 1e-6));
