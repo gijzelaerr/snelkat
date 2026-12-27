@@ -424,8 +424,20 @@ class ModelRows:
         self.blocks_predicted += 1
 
     def __call__(self, pos):
+        return self._rows(pos, compact=False)
+
+    def _sd_rows(self, pos):
+        """Whole-band Sd can consume a single I on hands 0 and 3 (#637)."""
+        from .cal_gain import _StokesI
+
+        if self.complete and self.ncorr == 4 and {self.a, self.b} == {0, 3}:
+            return _StokesI(self._rows(pos, compact=True))
+        return self(pos)
+
+    def _rows(self, pos, *, compact):
         pos = np.asarray(pos, np.int64)
-        out = np.zeros((len(pos), self.nchan, self.ncorr), np.complex64)
+        shape = (len(pos), self.nchan)
+        out = np.zeros(shape if compact else (*shape, self.ncorr), np.complex64)
         k = self.index[pos]
         inside = np.flatnonzero(k >= 0)
         if not len(inside):
@@ -445,6 +457,17 @@ class ModelRows:
             ):
                 r = slice(int(r[0]), int(r[0]) + len(r))
                 j = slice(int(j[0]), int(j[0]) + len(j))
+                if (
+                    not compact
+                    and self.complete
+                    and self.ncorr == 4
+                    and self.a != self.b
+                ):
+                    self.native.expand_stokes_i(self.vis[j], out[r], self.a, self.b)
+                    continue
+            if compact:
+                out[r] = self.vis[j]
+                continue
             vis = self.vis[j]
             if self.complete:
                 out[r, :, self.a] = vis
