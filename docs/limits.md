@@ -78,7 +78,8 @@ empty, or the `-start-model` given. It then ends as `Diverged`, with a warning.
   snelkat's K, Xf and calibrator composites differ from CASA's by more than the
   tolerances, while its flags equal Tricolour's cell for cell. Every row of both
   tracks is read (H on 2026-12-04, issue #11); gate 4 waits for H's CARACal arm.
-  The missed rows without a known cause are issue #530.
+  What is known about the cause of each missed row, and what is not, is in
+  {gh}`research/uhf-sband-misses-530.md` (issue #530).
   S band runs and is not validated: both blocks, S0 and S1 (1750-2844 MHz),
   read B by {gh}`research/sband-gate.md` section 9, with three rows not met
   (3a, S0 460 of 4.33e9 cells and S1 46 of 2.18e9; 3c dirty L∞ 6.4e-4 and
@@ -197,8 +198,9 @@ learned stage that you can turn on:
   Tricolour's transform bit for bit (issue #185), and since issue #548 its
   residual modulus as NumPy's FMA kernel (Tricolour on an FMA CPU). The host
   read with #185 alone left 460 of 530 A1 cells and 228 of 506 S-band cells,
-  all traced to the modulus; the re-read with #548 is not done. Tricolour's
-  own flags differ on CPUs without FMA.
+  all traced to the modulus; with #548 both read 0
+  ({gh}`research/host-185-167.md` section 5). The default stays `float64`.
+  Tricolour's own flags differ on CPUs without FMA.
 
 ## Calibration
 
