@@ -69,6 +69,19 @@ always: with 40, two of the three worst stayed 1.6 and 1.8 times above. If no
 cycle that cleans anything is good, the run adds no component: the model is
 empty, or the `-start-model` given. It then ends as `Diverged`, with a warning.
 
+**Without a mask, CLEAN makes sources too faint on short data with few channels
+(issue #724).** This is the CLEAN bias of snapshot surveys, and WSClean 3.7 has
+it too. `-auto-threshold` follows the noise of the residual, which falls while
+CLEAN fits noise peaks, so CLEAN does not stop in time. In simulated MeerKAT
+L-band data of 4 s and one channel, every source lost about 3 to 4 times the
+image noise, whatever its flux: 15 % at 25 times the noise. One channel was affected up to 4 min, the
+longest tested. At 4 s and 107 MHz, sources near 20 times the noise were 8 to
+10 % too faint. Bright sources in full-band images were right within 3 %. The
+warning of #678 does not measure this, and a smaller `-mgain` alone does not
+cure it. Use a mask as well, such as `-mgain 0.8 -auto-mask 5`. With it, sources
+above 20 times the noise came within 5 % of the true flux at 4 s, and sources at
+10 to 20 times the noise were still about 10 % low.
+
 ## Scope
 
 - **Not a validated replacement for CARACal (issue #430,

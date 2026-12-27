@@ -144,6 +144,8 @@ the release notes are the section of this file for that version.
   automatic mask they have their own limit. On 100 simulated masked snapshots it flagged 24 of 25 bad images and gave
   11 false alarms; 10 % flagged 21 and gave 4. Silence does not mean the fluxes are right. Images, models and exit
   status are unchanged, and the warning does not cure the error.
+  Without a mask the warning also advises one for short data with few channels, because shallower cycles do not cure
+  the CLEAN bias there (#724, `docs/limits.md`).
 - **`snel apply` on its own no longer applies the tables of an older calibrate configuration without a word** (#705). It is
   refused when the `calibrate` section, the calibrator fields or the contents of an input file of calibrate changed since
   calibrate ran, until calibrate runs again. The same holds for `snel run` with apply but not calibrate in `run.stages`.
