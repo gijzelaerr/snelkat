@@ -231,7 +231,11 @@ gains, and at its model.
   tables do not carry the scale (for example only K), a table has no solution for
   the window, the band is outside the model, or the field has no phase centre.
 - A part of the band has a ratio only when at least a tenth of the rows have half
-  of its channels unflagged.
+  of its channels unflagged, and a signal-to-noise ratio of 10 or more per row.
+  Noise makes amplitudes too high, so a noisier part says so in `not_compared`.
+- An F term takes its scale from the primary's last G, whatever F's own `calmode`.
+  With `calmode: p` on that G, the scale is in B. A phase-only F also leaves the
+  antennas' own amplitudes in the data, so the ratio is then less exact.
 - 3C 138 varies, so a warning on it can come from the source. 3C 286 is stable.
 - Without 3C 286 or 3C 138 among the corrected fields there is no check.
 

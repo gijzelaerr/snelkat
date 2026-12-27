@@ -41,10 +41,15 @@ SLICE_ROWS = 512  # at a time, so the copies stay small beside apply's chunk
 # noise, so a tenth of them is enough.
 MIN_CHANNELS = 0.5
 MIN_ROWS = 0.1
+# The mean amplitude of a noisy visibility is too high by 1 / (2 snr^2): 0.5 % at
+# 10, and 10 %, the whole limit, near 2.3. `snr` is of one row and hand in one
+# part of the band, over the noise of the real or the imaginary part.
+MIN_SNR = 10.0
 
 NO_TRANSFER = "the tables applied to it do not carry the primary calibrator's scale"
 NO_COVER = "a table has no solution for this field and window"
 NO_CENTRE = "the field has no readable phase centre"
+LOW_SNR = f"signal-to-noise ratio of a row under {MIN_SNR:g}"
 NO_MODEL = f"outside the range of {STANDARD}"
 
 
@@ -63,34 +68,52 @@ def source_of(name, phase_dir):
 
 def unscaled(calibrate, names):
     """Why the CASA tables `names` of the `calibrate` section do not give data
-    on the primary calibrator's flux scale, or None when they do: that takes
-    an F term, or a primary G with amplitudes, or a primary B that is neither
-    normalised nor solved after such a G; and every term with amplitudes that it
-    was solved behind must be applied too (F after B without B is no scale)."""
+    on the primary calibrator's flux scale, or None when they do.
+
+    Each table's amplitudes hold a multiple of two unknowns: the raw scale of the
+    data (`raw`) and the flux density of the secondary, which is solved against
+    1 Jy (`own`). A solve takes what its pre-applied tables leave; a phase-only
+    or normalised one takes nothing. `fluxscale` gives an F table the mean
+    amplitude of the primary's last G, whatever F's own `calmode`: with a
+    phase-only G an F carries no scale. A phase-only F of a G with amplitudes does,
+    but not each antenna's own amplitude, so its ratio is as good as these are equal. The data are on the primary's scale when
+    the applied tables hold `raw` once and `own` not at all, and when the
+    amplitudes that an applied gain was solved behind are applied too (F after B
+    without B leaves the bandpass)."""
     primary = {t["name"]: t for t in calibrate["primary"]["terms"]}
     terms = {t["name"]: t for t in calibrate["secondary"]["terms"]} | primary
+    last_g = [t["name"] for t in primary.values() if t["type"] == "G"][-1:]
 
-    def amplitude(name):
-        term = terms.get(name, {})
+    def amplitude(term):
         if term.get("type") in ("G", "F"):
             return term.get("calmode") != "p"
         return term.get("type") == "B"
 
+    def level(name):
+        """(raw, own) of a table's amplitudes."""
+        term = terms.get(name, {})
+        if term.get("type") == "F":
+            return level(last_g[0]) if last_g else (0, 0)
+        if not amplitude(term) or (term["type"] == "B" and term.get("solnorm")):
+            return 0, 0
+        raw, own = total(term["preapply"])
+        return 1 - raw, (name not in primary) - own
+
+    def total(names):
+        levels = [level(name) for name in names]
+        return sum(x[0] for x in levels), sum(x[1] for x in levels)
+
     for name in names:
-        if not amplitude(name):
-            continue
-        term = terms[name]
-        behind = [p for p in term["preapply"] if amplitude(p)]
-        if any(p not in names for p in behind):
-            continue
-        if term["type"] == "F" or (term["type"] == "G" and name in primary):
-            return None
-        if term["type"] == "G":
-            continue
-        behind_g = any(terms[p]["type"] == "G" for p in behind)
-        if name in primary and not term.get("solnorm") and not behind_g:
-            return None
-    return NO_TRANSFER
+        if terms.get(name, {}).get("type") in ("G", "F"):
+            behind = [p for p in terms[name]["preapply"] if amplitude(terms.get(p, {}))]
+            if any(p not in names for p in behind):
+                return NO_TRANSFER
+            # An F with amplitudes must have been left as much as its G was, or
+            # the antennas' amplitudes come in twice (F beside B, not after it).
+            twice = 1 - total(behind)[0] != level(name)[0]
+            if terms[name]["type"] == "F" and amplitude(terms[name]) and twice:
+                return NO_TRANSFER
+    return None if total(names) == (1, 0) else NO_TRANSFER
 
 
 class FluxCheck:
@@ -157,6 +180,7 @@ class FluxCheck:
             "parts": parts,
             "model": standard.stokes_i(freq),
             "ratio": np.full((len(rows), len(parts)), np.nan, np.float32),
+            "noise": np.full((len(rows), len(parts)), np.nan, np.float32),
         }
 
     def tap(self, groups):
@@ -172,7 +196,7 @@ class FluxCheck:
                     del self.skipped[key]
                 if reason is not None:
                     self.skipped.setdefault(key, reason)
-                entry["ratio"][:] = np.nan
+                entry["ratio"][:] = entry["noise"][:] = np.nan
                 if key not in self.skipped:
                     mine.append(key)
         if not mine:
@@ -202,11 +226,18 @@ class FluxCheck:
         unit = np.where(good[..., None], hands, 0) * (turn / entry["model"])[..., None]
         for k, part in enumerate(entry["parts"]):
             count = good[:, part].sum(1)
-            total = np.abs(unit[:, part].sum(1)).mean(-1)  # Stokes I: both hands
-            entry["ratio"][at, k] = np.where(
-                count >= max(1, MIN_CHANNELS * len(part)), total / np.maximum(count, 1),
+            enough = count >= max(1, MIN_CHANNELS * len(part))
+            mean = np.abs(unit[:, part].sum(1)) / np.maximum(count, 1)[:, None]
+            # Stokes I: both hands
+            entry["ratio"][at, k] = np.where(enough, mean.mean(-1), np.nan)
+            # The scatter over the channels gives the noise of that mean.
+            power = (np.abs(unit[:, part]) ** 2).sum(1) / np.maximum(count, 1)[:, None]
+            scatter = np.maximum(power - mean**2, 0).mean(-1)
+            entry["noise"][at, k] = np.where(
+                enough & (count > 1),
+                np.sqrt(scatter / np.maximum(count - 1, 1) / 2),
                 np.nan,
-            )  # fmt: skip
+            )
 
     def uncovered(self, fields, entries):
         """`entries`: the `uncovered` of the summary of an apply on `fields`. Its
@@ -218,8 +249,8 @@ class FluxCheck:
 
     def result(self):
         """`(records, warnings)`: per field and window the measured over model
-        ratio in `BLOCKS` parts of the band (None without enough unflagged data),
-        or why it was not compared."""
+        ratio in `BLOCKS` parts of the band (None without enough unflagged data,
+        or with `not_compared` when these are too noisy), or why it was not compared."""
         records, warnings = [], []
         for (f, s), entry in self.sums.items():
             freq, source = self.freqs[s], self.sources[f]
@@ -234,15 +265,20 @@ class FluxCheck:
                 record["not_compared"] = self.skipped[f, s]
                 continue
             nrows, blocks = len(entry["rows"]), []
-            for part, ratio in zip(entry["parts"], entry["ratio"].T, strict=True):
-                known = ratio[np.isfinite(ratio)]
-                enough = len(known) >= max(1, MIN_ROWS * nrows)
-                blocks.append(
-                    {
-                        "frequency_hz": float(freq[part].mean()),
-                        "ratio": float(np.median(known)) if enough else None,
-                    }
-                )
+            for part, ratio, noise in zip(
+                entry["parts"], entry["ratio"].T, entry["noise"].T, strict=True
+            ):
+                known, noise = ratio[np.isfinite(ratio)], noise[np.isfinite(noise)]
+                block = {"frequency_hz": float(freq[part].mean()), "ratio": None}
+                blocks.append(block)
+                if len(known) < max(1, MIN_ROWS * nrows):
+                    continue
+                middle = float(np.median(known))
+                # A part of one channel has no scatter, so no estimate.
+                if len(noise) and middle < MIN_SNR * np.median(noise):
+                    block["not_compared"] = LOW_SNR
+                else:
+                    block["ratio"] = middle
             record.update(
                 rows_used=nrows,
                 limit=LIMIT,

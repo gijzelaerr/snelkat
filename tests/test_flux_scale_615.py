@@ -118,19 +118,116 @@ def test_which_tables_carry_the_scale(names, scaled):
     assert (flux_check.unscaled(terms(), names) is None) == scaled
 
 
-def test_phase_only_and_normalised_terms_carry_no_scale():
-    f, g, b = "type: F, name: F", "type: G, name: G", "type: B, name: B"
-    phase = CONFIG.replace(f, f + ", calmode: p").replace(g, g + ", calmode: p")
-    assert phase.count("calmode: p") == 2
-    assert flux_check.unscaled(terms(phase), ["K", "G"])
-    # B behind a phase-only G has the amplitudes, unless it is normalised.
-    assert flux_check.unscaled(terms(phase), ["K", "G", "B"]) is None
-    normal = phase.replace(b, b + ", solnorm: true")
-    assert flux_check.unscaled(terms(normal), ["K", "G", "B"])
-    # The gain calibrator's own G (unit model) is not on the primary's scale.
-    own = CONFIG.replace(f, "type: G, name: Gsec")
-    own = own.replace("tables: [K, F, B]", "tables: [K, Gsec, B]")
-    assert flux_check.unscaled(terms(own), ["K", "Gsec", "B"])
+PRIMARY_G = "type: G, name: G"
+PRIMARY_B = "{type: B, name: B, combine: scan, fillgaps: 2, preapply: [K, G]}"
+SECONDARY_F = "{type: F, name: F, preapply: [K, B], interp: [linear, linear]}"
+TARGET = "tables: [K, F, B], gainfield: [CAL, nearest, CAL]"
+
+
+def chain(g, second, bandpass):
+    """CONFIG with the primary's G of calmode `g`; the secondary's `second`: an F
+    of that calmode, `own` for its own G, or None for the primary's G alone; and
+    B `after` G, `before` it, or None. Returns the text and TGT's tables."""
+    text = CONFIG.replace("      - {type: A, name: A}\n", "")
+    text = text.replace(PRIMARY_G, f"{PRIMARY_G}, calmode: {g}")
+    lines = text.splitlines(keepends=True)
+    at = next(i for i, line in enumerate(lines) if PRIMARY_B in line)
+    if bandpass is None:
+        del lines[at]
+    elif bandpass == "before":
+        lines[at - 1 : at + 1] = [
+            lines[at].replace("[K, G]", "[K]"),
+            lines[at - 1].replace("[K], interp: [linear]", "[K, B]"),
+        ]
+    text = "".join(lines)
+    behind = "[K]" if bandpass is None else "[K, B]"
+    name, term = {
+        "own": ("Gs", f"{{type: G, name: Gs, preapply: {behind}}}"),
+        # `smodel` near 3C286's flux density, for a phase-only solve's S/N.
+        "ap": ("F", f"{{type: F, name: F, smodel: [14, 0, 0, 0], preapply: {behind}}}"),
+        None: ("G", "{type: K, name: K2}"),
+    }.get(second) or (
+        "F",
+        f"{{type: F, name: F, calmode: p, smodel: [14, 0, 0, 0], preapply: {behind}}}",
+    )
+    names = ["K", name] + ([] if bandpass is None else ["B"])
+    near = ["CAL", "CAL" if name == "G" else "nearest", "CAL"][: len(names)]
+    text = text.replace(SECONDARY_F, term).replace(
+        TARGET, f"tables: [{', '.join(names)}], gainfield: [{', '.join(near)}]"
+    )
+    if bandpass is None:
+        text = text.replace("tables: [K, G, B]", "tables: [K, G]")
+    return text, names
+
+
+@pytest.mark.parametrize("bandpass", ["after", "before", None])
+@pytest.mark.parametrize("second", ["ap", "p", "own", None])
+@pytest.mark.parametrize("g", ["ap", "p"])
+def test_every_solve_mode(tmp_path, g, second, bandpass):
+    """The primary's data 16 % too low against its model makes 3C286 come out at
+    1 / 0.84 wherever the scale is the primary's, and only there it is compared."""
+    ms = source_ms(tmp_path / "x.ms", lambda x: 1 + 0 * x)
+    with core_ms_write.open_table(ms, readonly=False) as t:
+        data = t.getcol("DATA") * np.float32(1.3)
+        data[t.getcol("FIELD_ID") == 0] *= np.float32(0.84)
+        t.putcol("DATA", data)
+    text, _ = chain(g, second, bandpass)
+    summary = apply_summary(tmp_path, ms, text)
+    (record,) = summary["flux_scale"]
+    warned = [w for w in summary["warnings"] if "3C286" in w]
+    # B solved behind a phase-only G has the amplitudes and so the scale.
+    if second == "own" or (g == "p" and bandpass is None):
+        assert record["not_compared"] == flux_check.NO_TRANSFER and not warned
+        return
+    ratio = np.median([b["ratio"] for b in record["measured_over_model"]])
+    # A phase-only F leaves the four antennas' own amplitudes in the data.
+    loose = g == "ap" and second == "p" and bandpass != "before"
+    assert ratio == pytest.approx(1 / 0.84, abs=0.12 if loose else 0.01)
+    assert record["over_limit"] is True or loose
+    assert len(warned) == record["over_limit"]
+
+
+def test_what_a_gain_was_solved_behind_counts():
+    # The gain calibrator's own G beside the primary's undoes the scale.
+    own = CONFIG.replace(SECONDARY_F, "{type: G, name: Gs, preapply: [K, G, B]}")
+    assert flux_check.unscaled(terms(own), ["K", "G", "B"]) is None
+    assert flux_check.unscaled(terms(own), ["K", "G", "Gs", "B"])
+    # G solved after B leaves B's amplitudes to B.
+    text, _ = chain("ap", "ap", "before")
+    assert flux_check.unscaled(terms(text), ["K", "F", "B"]) is None
+    assert flux_check.unscaled(terms(text), ["K", "F"])
+    # F solved beside B, with G phase only: B's antenna amplitudes come in twice.
+    text, _ = chain("p", "ap", "after")
+    beside = terms(text.replace("0], preapply: [K, B]", "0], preapply: [K]"))
+    assert beside["secondary"]["terms"][0]["preapply"] == ["K"]
+    assert flux_check.unscaled(beside, ["K", "F", "B"])
+    # A normalised B (not ported yet) takes no amplitude.
+    normal = terms(chain("p", "ap", "after")[0])
+    normal["primary"]["terms"][2]["solnorm"] = True
+    assert flux_check.unscaled(normal, ["K", "G", "B"])
+
+
+@pytest.mark.parametrize("snr, compared", [(5, False), (30, True)])
+def test_a_noisy_part_is_not_compared(tmp_path, snr, compared):
+    """The noise is per row, hand and part of the band, as `MIN_SNR` counts it."""
+    ms = ideal(tmp_path / "x.ms")
+    part = np.array_split(np.arange(filled(ms).freqs[0].size), flux_check.BLOCKS)[0]
+    rng = np.random.default_rng(5)
+
+    def noise(data, flag):
+        flux = np.abs(data).max()
+        size = (len(data), len(part), 4, 2)
+        z = rng.standard_normal(size) @ np.array([1, 1j])
+        data[:, part] += flux * np.sqrt(len(part)) / snr * z
+
+    records, warnings = filled(ms, noise).result()
+    first, *rest = records[0]["measured_over_model"]
+    assert not warnings and all(b["ratio"] is not None for b in rest)
+    if compared:
+        assert first["ratio"] == pytest.approx(1, abs=0.02)
+    else:
+        assert first["ratio"] is None
+        assert first["not_compared"] == flux_check.LOW_SNR
 
 
 def test_a_delay_only_apply_is_not_compared(tmp_path):
