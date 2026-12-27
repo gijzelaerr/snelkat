@@ -20,21 +20,32 @@ compared is the recipes.
 | **M** | model subtraction only | baseline |
 | **MU** | M, then `line uvcontsub --fitorder 1` | the first two steps of CARACal |
 | **MUI** | MU, then `line imcontsub --order 3` at 4,000 km/s | CARACal, MHONGOOSE |
-| **MF** | M, then per spectrum: clip at 2.3σ (five rounds), interpolate, 9-channel median, first-order Savitzky-Golay | MIGHTEE DR1 (arXiv:2409.17713, sections 3.2 and 3.6) |
+| **MF** | M, then per spectrum: clip at 2.3σ (five rounds), interpolate, median filter, first-order Savitzky-Golay | MIGHTEE DR1 (arXiv:2409.17713, sections 3.2 and 3.6) |
 
-MF is written in the test driver from the paper's text, not from code. The Savitzky-Golay width was not
-legible in the text we read. It must be checked in the paper's table 2 and added here before the run.
+MF is written in the script from the paper's text, not from code, with the numbers of table 2 of the published
+paper (MNRAS 534, 76). Per spectrum:
+
+1. five rounds of clipping at 2.3σ give a mask;
+2. **one binary erosion** (three channels wide) drops single-channel detections;
+3. **4 binary dilations** in L1 (104.5 kHz), **16** in L2 (26.1 kHz), widen what is left;
+4. linear interpolation over the mask;
+5. a running median, then a first-order Savitzky-Golay filter, both 9 channels wide in L1 and 31 in L2; the result is subtracted.
+
+The real cut takes the L1 values and the simulation the L2 values.
 
 ## 3. Data
 
 - **Real:** `cut.ms` of gate L-1 on nash (`~/rang-data/outputs/20261214-l1-oracle/in/`): ESO 137-006, one hour, 96
   channels of 1.67 MHz, self-calibrated, with bright extended galaxies. The brightest ten sources come from the
   continuum model, at least 10' apart.
+- **The model that decides has not seen the held-out channels.** The MS's MODEL_DATA comes from self-calibration on the whole band. So
+  a copy of the cut gets those channels flagged, `gemclean` cleans that copy, and its model is subtracted from the original cut.
+  The *gains* still come from the whole band, 512 channels of which the ten are 2 %. That is not removed; it is the same for all recipes.
 - **Its limit:** a channel is 353 km/s wide, as wide as a whole galaxy's line. It can show residual continuum. It
   cannot show what happens to a real line profile.
 - **Simulated, for the line:** 400 channels of 26 kHz, MeerKAT layout, ten sources with spectral slopes out to 1°,
   noise, and gain errors of 1 % and 1° that vary smoothly over frequency. Twenty Gaussian lines, 50 to 300 km/s
-  wide, peak 5 to 30σ, ten of them within 5' of a bright source. Frozen seed 224. MF uses 31 channels here, as MIGHTEE does.
+  wide, peak 5 to 30σ, ten of them within 5' of a bright source. Frozen seed 224.
 
 ## 4. Measures
 
@@ -44,16 +55,22 @@ legible in the text we read. It must be checked in the paper's table 2 and added
 - **Residual r:** robust rms within 5' of each source over the rms in ten empty discs of the same size, per channel,
   before primary-beam correction. The median over sources and held-out channels decides.
 - **Line flux:** recovered over injected, median over the twenty lines, and separately for the ten near sources.
-- Oracle: arm MUI is also made with CASA `uvcontsub` and contsub. Its r must agree within 1 %.
+- Oracle: arm MUI is also made with CASA `uvcontsub`, from MODEL_DATA, and compared with `snel`'s from MODEL_DATA. Its r must agree within 1 %. contsub and
+  our spline, on the same cube of the brightest source, must agree within 1 % in rms.
 
 ## 5. Reading (frozen)
 
-- A recipe **keeps the line** if both median flux ratios lie in 0.95 to 1.05.
-- A recipe is **at the noise** if r ≤ 1.10.
-- **Kill rule:** MU, MUI and MF are within 0.05 of each other in r: null. No recipe is better here, and #224 closes with that.
-- Otherwise the best recipe is the one with the lowest r among those that keep the line. The gap to the next must
-  exceed 0.05 and its bootstrap interval over the ten sources (95 %) must exclude zero; else "not decided", which closes too.
-- If none is at the noise, the size of the remainder goes to `docs/limits.md`.
+In this order:
+
+1. **Void** if a check of section 4 fails.
+2. A recipe **keeps the line** if both median flux ratios lie in 0.95 to 1.05. A line that the recipe blanks counts as zero flux. A recipe that does not keep the line is
+   **advised against**, whatever its r, and takes no further part. If none keeps it, that is the result.
+3. If the lowest r left is not at least 0.05 below M's: **null**, nothing is gained over subtracting the model.
+4. If the recipes left are within 0.05 of each other: **null** between them, and #224 closes with that.
+5. Otherwise the lowest r wins. The gap to the next must
+   exceed 0.05 and its bootstrap interval over the ten sources (95 %) must exclude zero; else "not decided", which closes too.
+
+Reported beside it: which recipes are **at the noise** (r ≤ 1.10). If none is, the size of the remainder goes to `docs/limits.md`.
 
 **Expected:** MU leaves residuals growing with distance from the phase centre, where a polynomial no longer follows
 the fringe. MUI and MF are close.
@@ -62,13 +79,12 @@ the fringe. MUI and MF are close.
 
 | Step | Host | Hold | Time | Disk |
 |---|---|---|---:|---:|
-| Four real cubes, 2048² × 94 | nash | shared, 8 slots, 9 GB | about 1 h | 30 GB, temporary |
-| CASA and contsub check | nash | shared, 4 slots | 0.4 h | in the above |
-| Simulation, four recipes | cloud | - | 2 to 3 h | 10 GB |
+| Copy the cut, clean it without the held-out channels | nash | shared, 8 slots | 0.5 h | one copy of the cut, temporary |
+| Two real runs, 4096² × 96, M and MU imaged together; once with the clean model, once with MODEL_DATA | nash | shared, 8 slots | about 2.5 h | small: only the discs are kept |
+| CASA run and contsub | nash | shared, 8 slots | 1.5 h | another copy, temporary |
+| Simulation, 400 channels of 2880² | cloud or nash | - | 2 to 3 h | small |
 
-No exclusive time. The nash times come from the gate's log (8 to 11 min for a cube, 2.5 min for a visibility fit, 3 to 9 min
-for an image filter); disk is an estimate. **To write:** the driver, with arm MF. Tools and data are on nash; confirm that
-`cut.ms` and the CASA environment are still there.
+No exclusive time. The times are estimates from the gate's log (8 to 11 min for a cube of 2048²), not measurements.
 
 ## 7. Good enough for v0.8.0
 
@@ -78,3 +94,39 @@ says which steps to use.
 **New work:** the same on real 32k-channel data (MIGHTEE COSMOS needs #194 and an archive restage of weeks), a
 per-spectrum median filter in `snel line`, and a visibility fit phased up on each bright source. The issue's
 comparison with LADUMA's recipe is also left out: its details were not verified.
+
+## 8. Commands
+
+```bash
+P=research/results/contsub-quality-224/recipes.py; G=~/rang-data/outputs/20261214-l1-oracle; S=research/results/l1-line-gate
+cp -a $G/in/cut.ms OUT/blind.ms; python $P hold-out OUT/blind.ms
+gemclean -size 4096 4096 -scale 1.5asec -weight briggs 0.5 -pol I -field 1 -data-column CORRECTED_DATA -channels-out 4 \
+  -niter 200000 -mgain 0.8 -auto-mask 5 -auto-threshold 1.5 -name OUT/blind OUT/blind.ms
+python $P real $G/in/cut.ms --model OUT/blind --channels-out 4 --out OUT/real                      # decides
+python $P real $G/in/cut.ms --out OUT/selfcal                                                    # for the checks
+python $S/casa_ops.py uvcontsub CUT-AFTER-SUBTRACT.ms OUT/casa.ms '0:0~36;46~59;70~95'             # CASA's python
+python $P casa $G/in/cut.ms OUT/casa.ms --out OUT/casa
+python $S/contsub_seeded.py OUT/selfcal/stamp.fits OUT/contsub 3 4000 0                            # contsub's container
+python $P contsub OUT/selfcal CONTSUB-LINE.fits
+python $P simulate --out OUT/sim
+python $P score OUT/real OUT/sim --selfcal OUT/selfcal --casa OUT/casa --contsub OUT/selfcal/contsub.json --out OUT/score
+```
+
+`CUT-AFTER-SUBTRACT.ms` is a copy of the cut after `snel line subtract`, as in the gate's step L5. The cut itself is only read. Exit status 2 is void.
+
+**As coded:** the simulation has 60 integrations over one hour and `imcontsub` segments of 1,000 km/s, since its band is only 2,200 km/s wide. MU fits all channels there,
+as CARACal does by default. MUI gets a mask on the lines; MUI without a mask is reported as well. The flux a recipe keeps is measured from the same data with and
+without the lines. Empty discs are where the model's image is weakest.
+
+Tested on simulated data (`tests/test_contsub_quality_224.py`): MF keeps a line and removes a slope; `real` gives the same r as `snel line`'s own steps; the held-out
+copy, a model cleaned from it, and the rule work. The real cut was not seen, CASA and contsub were not run, and the full simulation has not been run.
+
+## Amendment 1 (2026-12-27, before any run)
+
+The Savitzky-Golay width, open at first, was read from the published table 2.
+
+## Amendment 2 (2026-12-27, before any run, after Codex's review)
+
+1. The recipe MF left out the erosion and the dilations (4 or 16) of the paper. They are in section 2 now, and in the script.
+2. The held-out channels had been seen by self-calibration and by MODEL_DATA. The deciding run now uses a model cleaned without them. What the gains saw remains, as stated in section 3.
+3. The null rule compared r only, so a recipe that eats the line could end in "no difference". Line loss is now read first.
