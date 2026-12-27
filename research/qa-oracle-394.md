@@ -52,6 +52,44 @@ Gaussians there); `--sources` still takes a PyBDSF list.
   hold extended emission, for which section 2's assumption fails, and that part
   is reported, not tuned away. #394 closes when this has run.
 
+### Amendment 1 (2026-12-27, after a review by Codex, before its images were made)
+
+**What the review found.** With both thresholds at 5 sigma, a source peaking at
+5.01 sigma keeps one pixel, and the correction gave 27.6 times its flux.
+
+**Cause.** 1 - t/P is exact for the integral above the cut, not for a sum over
+pixels, and near the cut it multiplies every error by P / (P - t). Two errors
+are known beforehand, relative to the flux:
+
+- *pixels*: the edge falls between pixels, so about one pixel of value t is in
+  or out of the sum: t / (B (P - t)), with B the beam area in pixels (a source
+  of the beam's size, the worst case). For the review's case this gives 27.6.
+- *noise* on the peak: rms t / (P (P - t)).
+
+**Guard.** An island whose two errors, added in quadrature, exceed a third of
+the flux has **no flux** (`null`, counted as `flux_not_measured`; the command
+prints how many). A third is the usual 3 sigma for calling something measured.
+It keeps its position and its match, and is left out of the flux ratio. The
+peak is not used instead: it would read low for resolved sources, the kind of
+bias this note removes. The rule uses P, t, the noise and the beam, never the
+flux found, so it does not select high or low fluxes.
+
+At the default thresholds with a beam of 3 pixels or more it hardly ever
+applies: an island peaks above 5 sigma, where the expected error is at most
+0.33. It applies when `--thresh-isl` is close to `--thresh-pix`, or the beam is
+undersampled.
+
+**Development.** 57,600 single Gaussians (`guard394.py`; beams 2-6 pixels, 1-2 beams wide, any
+sub-pixel centre, four threshold pairs, with and without noise), and seeds 1-3
+again. Largest flux over truth without noise: 1,319 before the guard, 1.4 of
+those that keep a flux; with noise 2.8 (`guard.txt`).
+
+**Limits (frozen).** New images, seeds 21-24, each at thresholds (3, 5), (4, 5)
+and (5, 5), PyBDSF at the same ones. Q1 and Q2 as above at all three, Q3 at the
+default (at the others the faint sources are partly without flux; reported).
+Q4: no flux over 3 times the catalogue's for a source with no other catalogue
+source within 16" (two beams). All must pass, or the correction does not go in.
+
 ## Measured result
 
 2026-12-27, cloud container; `results/qa-394/score.json` and `aimfast.txt`.

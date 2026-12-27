@@ -33,6 +33,8 @@ import numpy as np
 
 MAD_TO_SIGMA = 1.4826
 FWHM_AREA = math.pi / (4.0 * math.log(2.0))  # Gaussian beam area / (BMAJ BMIN)
+# A flux whose expected relative error is larger than this is not reported.
+MAX_FLUX_ERROR = 1.0 / 3.0
 
 
 @dataclass(frozen=True)
@@ -96,13 +98,13 @@ class Catalogue:
 
 def _vizier_tsv(path):
     """A VizieR `asu-tsv` file: `#` comments, the column names, a units
-    line, a dashes line, then rows; returns (names, units, rows).
+    line, a dashes line, then rows; returns a (names, units, rows) per table.
 
     A query for a whole catalogue (`-source=J/other/PASA/38.58`) writes its
     tables one after the other, each from a `#Table` line: RACS's sources
-    first, then their Gaussian components. The rows are those of the first
-    table and of any other with the same columns (RACS-low's two sky regions);
-    the components would count each source twice."""
+    first, then their Gaussian components. Returned are the first table and any
+    other with the same columns (RACS-low's two sky regions); the components
+    would count each source twice. Each keeps its own units."""
     text = Path(path).read_text(encoding="utf-8").splitlines()
     blocks = [[]]
     for ln in text:
@@ -120,18 +122,18 @@ def _vizier_tsv(path):
     def dashes(line):
         return set(line.replace("\t", "").strip()) <= set("-")
 
-    names, units, rows = cells(blocks[0][0]), None, []
+    names, tables = cells(blocks[0][0]), []
     for block in blocks:
         if cells(block[0]) != names:
             continue
-        rest = block[1:]
+        rest, units = block[1:], [""] * len(names)
         if len(rest) > 1 and not dashes(rest[0]) and dashes(rest[1]):
-            units = units or cells(rest[0])
+            units = (cells(rest[0]) + units)[: len(names)]
             rest = rest[1:]
         if rest and dashes(rest[0]):
             rest = rest[1:]
-        rows += [cells(ln) for ln in rest]
-    return names, units or [""] * len(names), rows
+        tables.append((names, units, [cells(ln) for ln in rest]))
+    return tables
 
 
 def _srl(path):
@@ -149,27 +151,32 @@ def _srl(path):
     return {n: ([r[i] for r in rows], "") for i, n in enumerate(names)}
 
 
-def _table(path):
-    """Columns of a catalogue file as {name: (values, unit)}."""
+def _tables(path):
+    """The tables of a catalogue file, each as {name: (values, unit)}."""
     path = Path(path)
     if path.suffix.lower() == ".srl":
-        return _srl(path)
+        return [_srl(path)]
     text_like = path.suffix.lower() in (".tsv", ".txt", ".tab", "")
     if text_like and path.suffix.lower() != ".csv":
         head = path.read_text(encoding="utf-8", errors="replace")[:4096]
         if "\t" in head:
-            names, units, rows = _vizier_tsv(path)
-            cols = {}
-            for i, n in enumerate(names):
-                cols[n] = ([r[i] if i < len(r) else "" for r in rows], units[i])
-            return cols
+            return [
+                {
+                    n: ([r[i] if i < len(r) else "" for r in rows], units[i])
+                    for i, n in enumerate(names)
+                }
+                for names, units, rows in _vizier_tsv(path)
+            ]
     from astropy.table import Table
 
     fmt = {".csv": "ascii.csv"}.get(path.suffix.lower())
     t = Table.read(path, format=fmt) if fmt else Table.read(path)
-    return {
-        n: (list(t[n]), "" if t[n].unit is None else str(t[n].unit)) for n in t.colnames
-    }
+    return [
+        {
+            n: (list(t[n]), "" if t[n].unit is None else str(t[n].unit))
+            for n in t.colnames
+        }
+    ]
 
 
 def _pick(cols, names, what, path):
@@ -228,7 +235,21 @@ def read_catalogue(path, survey, freq_hz=None, flux_unit="mJy"):
     if key not in SURVEYS:
         raise ValueError(f"survey {survey!r}: one of {', '.join(SURVEYS)}")
     s = SURVEYS[key]
-    cols = _table(path)
+    tables = _tables(path)
+    f_n = _pick(tables[0], s.flux, "flux", path)
+    if len({not cols[f_n][1].strip() for cols in tables}) > 1:
+        raise ValueError(f"{path}: {f_n} has a unit in some of the tables only")
+    parts = [_survey_columns(cols, s, path, flux_unit) for cols in tables]
+    ra, dec, flux, err = (np.concatenate(c) for c in zip(*parts, strict=True))
+    keep = np.isfinite(ra) & np.isfinite(dec) & np.isfinite(flux)
+    return Catalogue(
+        s.name, float(freq_hz or s.freq_hz), ra[keep], dec[keep], flux[keep],
+        err[keep], str(path),
+    )  # fmt: skip
+
+
+def _survey_columns(cols, s, path, flux_unit):
+    """RA and Dec (deg), flux and flux error (Jy) of one table, by its units."""
     ra_n = _pick(cols, s.ra, "RA", path)
     dec_n = _pick(cols, s.dec, "Dec", path)
     f_n = _pick(cols, s.flux, "flux", path)
@@ -245,11 +266,7 @@ def read_catalogue(path, survey, freq_hz=None, flux_unit="mJy"):
         if e_n
         else np.full(len(flux), np.nan)
     )
-    keep = np.isfinite(ra) & np.isfinite(dec) & np.isfinite(flux)
-    return Catalogue(
-        s.name, float(freq_hz or s.freq_hz), ra[keep], dec[keep], flux[keep],
-        err[keep], str(path),
-    )  # fmt: skip
+    return ra, dec, flux, err
 
 
 PYBDSF = Survey(
@@ -264,7 +281,10 @@ PYBDSF = Survey(
 
 def read_pybdsf(path, freq_hz):
     """A PyBDSF source list (FITS, CSV or its ASCII `.srl`), fluxes in Jy."""
-    cols = _table(path)
+    tables = _tables(path)
+    if len(tables) > 1:
+        raise ValueError(f"{path}: {len(tables)} tables, expected one source list")
+    cols = tables[0]
     ra = _angles(*cols[_pick(cols, PYBDSF.ra, "RA", path)], hours=False)
     dec = _angles(*cols[_pick(cols, PYBDSF.dec, "DEC", path)], hours=False)
     f_n = _pick(cols, PYBDSF.flux, "Total_flux", path)
@@ -376,6 +396,15 @@ def robust_rms(values):
     return float(MAD_TO_SIGMA * mad)
 
 
+def expected_flux_error(peak, edge, rms, beam_pix):
+    """The relative error of an island's flux corrected by 1 - edge / peak:
+    one edge pixel in or out of the sum (for a source of the beam's size, the
+    worst case), and the noise on the peak."""
+    pixel = edge / (beam_pix * (peak - edge))
+    noise = rms * edge / (peak * (peak - edge))
+    return np.hypot(pixel, noise)
+
+
 def find_sources(image, rms, thresh_isl=3.0, thresh_pix=5.0):
     """Islands of pixels above `thresh_isl` rms whose peak is above
     `thresh_pix` rms (edge-connected, `snel.mask.label`). Per island: the
@@ -386,7 +415,15 @@ def find_sources(image, rms, thresh_isl=3.0, thresh_pix=5.0):
     Gaussian that lies above the island's edge: for a peak P cut at level t
     that part is 1 - t / P, whatever the Gaussian's size and shape. The bare
     sum misses the wings (40 % left at 5 sigma, 97 % at 100 sigma), which
-    read as a low flux scale (issue #394, research/qa-oracle-394.md)."""
+    read as a low flux scale (issue #394, research/qa-oracle-394.md).
+
+    The flux is NaN where the division would not be a measurement: with the
+    peak P close to the edge t it multiplies the island's errors by
+    P / (P - t). Two are known beforehand: the edge falls between pixels, so
+    the sum is uncertain by about one pixel of value t, and the noise moves
+    P. The flux needs an expected error below a third of itself (3 sigma);
+    `expected_flux_error` depends on P, t, the noise and the beam only, not
+    on the flux found, so leaving these out does not favour high or low ones."""
     from . import mask
 
     beam = image.beam_deg
@@ -419,6 +456,9 @@ def find_sources(image, rms, thresh_isl=3.0, thresh_pix=5.0):
     np.maximum.at(peak, idx, flat)
     npix = np.bincount(idx, minlength=n)
     keep = np.arange(n)[1:][peak[1:] > thresh_pix * rms]
+    edge = thresh_isl * rms
+    flux = total[keep] / beam_pix / (1.0 - edge / peak[keep])
+    flux[expected_flux_error(peak[keep], edge, rms, beam_pix) > MAX_FLUX_ERROR] = np.nan
     y = wr[keep] / total[keep]
     x = wc[keep] / total[keep]
     world = image.wcs.pixel_to_world(x, y)
@@ -426,8 +466,7 @@ def find_sources(image, rms, thresh_isl=3.0, thresh_pix=5.0):
     cat = Catalogue(
         "rang", float(image.freq_hz or 0.0), np.asarray(icrs.ra.deg, float),
         np.asarray(icrs.dec.deg, float),
-        total[keep] / beam_pix / (1.0 - thresh_isl * rms / peak[keep]),
-        np.full(len(keep), np.nan), image.path,
+        flux, np.full(len(keep), np.nan), image.path,
     )  # fmt: skip
     cat.peak = peak[keep]
     cat.npix = npix[keep]
@@ -491,6 +530,11 @@ def crossmatch(src, cat, radius_arcsec):
     return np.array(a), np.array(b), np.array(s)
 
 
+def _number(x):
+    """A float for JSON, which has no NaN: null."""
+    return float(x) if math.isfinite(x) else None
+
+
 def _summary(x):
     x = np.asarray(x, float)
     x = x[np.isfinite(x)]
@@ -520,14 +564,14 @@ def compare(src, cat, image_freq_hz, radius_arcsec=10.0, alpha=-0.7):
         {
             "ra_deg": float(src.ra[i]),
             "dec_deg": float(src.dec[i]),
-            "flux_jy": float(src.flux[i]),
+            "flux_jy": _number(src.flux[i]),
             "catalogue_ra_deg": float(cat.ra[j]),
             "catalogue_dec_deg": float(cat.dec[j]),
             "catalogue_flux_jy": float(cat.flux[j]),
             "separation_arcsec": float(s),
             "offset_ra_arcsec": float(x),
             "offset_dec_arcsec": float(y),
-            "flux_ratio": float(r),
+            "flux_ratio": _number(r),
         }
         for i, j, s, x, y, r in zip(a, b, sep, dra, ddec, ratio, strict=True)
     ]
@@ -584,7 +628,11 @@ def qa(
         "rms_from": str(rms_from),
         "peak_jy": peak,
         "dynamic_range": None if not rms or peak is None else peak / rms,
-        "sources": {**finder, "count": len(src)},
+        "sources": {
+            **finder,
+            "count": len(src),
+            "flux_not_measured": int(np.count_nonzero(~np.isfinite(src.flux))),
+        },
         "catalogues": [],
     }
     for survey, path in catalogues:
@@ -698,11 +746,15 @@ def main(argv=None, options=None, pinned=None):
         ra, dec, fr = c["offset_ra_arcsec"], c["offset_dec_arcsec"], c["flux_ratio"]
         line = f"{c['catalogue']}: {c['matched']} of {c['catalogue_sources_in_image']} matched"
         if c["matched"]:
-            line += (
-                f'; offset RA {ra["median"]:+.2f}" Dec {dec["median"]:+.2f}"; '
-                f"flux ratio {fr['median']:.3f}"
+            line += f'; offset RA {ra["median"]:+.2f}" Dec {dec["median"]:+.2f}"; ' + (
+                f"flux ratio {fr['median']:.3f}" if fr else "no flux ratio"
             )
         print(line)
+    if missing := rec["sources"]["flux_not_measured"]:
+        print(
+            f"{missing} of {rec['sources']['count']} sources have no flux: they peak "
+            "too close to the island threshold (a lower --thresh-isl measures them)"
+        )
     print(f"wrote {out}")
     return 0
 
