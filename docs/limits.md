@@ -78,8 +78,13 @@ empty, or the `-start-model` given. It then ends as `Diverged`, with a warning.
   snelkat's K, Xf and calibrator composites differ from CASA's by more than the
   tolerances, while its flags equal Tricolour's cell for cell. Every row of both
   tracks is read (H on 2026-12-04, issue #11); gate 4 waits for H's CARACal arm.
-  What is known about the cause of each missed row, and what is not, is in
-  {gh}`research/uhf-sband-misses-530.md` (issue #530).
+  The causes of the missed rows are in {gh}`research/uhf-sband-misses-530.md`
+  (issue #530). **Not explained:** up to 1.3 % of S0's flux excess on S band, rising
+  with frequency, after about 0.9 % for the atmosphere; about a third of the Q/U difference
+  from CASA on H's 3C 286 at 544-644 MHz (3.1e-4 of I in all); the median difference of H's
+  gain-calibrator gains from CASA's (6.3e-3); and one cell of 5.96e9 in H's applied data.
+  Inferred, not shown: H's target scatter (2.13 %) and its gain calibrator's flux at
+  944-1044 MHz (2.91 %) come from CASA's bandpass at the edge of the 925-962 MHz gap.
   S band runs and is not validated: both blocks, S0 and S1 (1750-2844 MHz),
   read B by {gh}`research/sband-gate.md` section 9, with three rows not met
   (3a, S0 460 of 4.33e9 cells and S1 46 of 2.18e9; 3c dirty L∞ 6.4e-4 and

@@ -1,7 +1,9 @@
 # The UHF and S-band gate misses without a cause (issue #530)
 
-2026-12-27. Desk work on the archived receipts and on notes written after the
-gates were read; nothing was rerun. **Post hoc throughout: every value was seen
+2026-12-27. Sections 1-9 are desk work on the archived receipts and on notes written
+after the gates were read. Then the two arms' saved UHF tables came from nash and were
+read by the rule of section 10; **section 11 has the result and overrides the earlier
+sections where they differ**. Nothing was rerun. **Post hoc throughout: every value was seen
 before this note, and no gate row is rescored.** Script and output:
 [results/uhf-sband-530/](results/uhf-sband-530/) (`misses.py`, `misses.json`).
 
@@ -16,13 +18,14 @@ read would settle it.
 | S band 3a, S0 460 and S1 46 cells | **shown** | two roundings at a flagging threshold (section 2) |
 | S0 flux transfer, +2.05 to +2.28 % | **partly explained** | no correction for the atmosphere between 22° and 48° elevation, about 0.9 % (section 3). The rest, up to 1.3 % and rising with frequency, is not explained |
 | H gate 1 | **shown** | the run was resumed after the disk quota ran out, so there are two receipts and the reader wants one ([uhf-gate.md](uhf-gate.md)). No data effect |
-| H 3b K | inferred from D | the two delay estimators differ by definition, and B absorbs it |
-| H 3b composites | inferred from D | B per scan against CASA's `combine='scan'`, and channels without a B solution |
+| H 3b K | **shown** (section 11) | the two delay estimators differ by definition, and B absorbs it |
+| H 3b composite, 1934-638 | **shown** (section 11) | B per scan against CASA's `combine='scan'`, and channels without a B solution |
+| H 3b composite, gain calibrator | p95 **shown**; median **not explained** | p95: channels without a B solution. The median is not the order of the scans, as section 4 had it |
 | H secondary, χ in four bins | **shown** (arithmetic) | the source is all but unpolarised there, so the χ limit asks for more than the other limits allow (section 5) |
-| H 3C 286, χ 0.769° in one bin | limit: shown; the difference itself: **not explained** | as above, at p 1.15 % (section 5) |
-| H secondary, I 2.91 % at 944-1044 MHz | inferred | that bin holds the end of the 925-962 MHz gap in B (section 4) |
-| H 3c compact scatter, 1.23 % | inferred | noise-like differences between two CLEANs (section 6) |
-| H target compact scatter, 2.13 % | **not explained** | section 6 |
+| H 3C 286, χ 0.769° in one bin | limit: shown; the difference itself: **partly explained** | limit as above, at p 1.15 % (section 5). About two thirds follows from the parallel-hand gains (section 11) |
+| H secondary, I 2.91 % at 944-1044 MHz | inferred, now with sign and size | CASA's gains lose coherence in the 925-962 MHz gap in B (section 11) |
+| H 3c compact scatter, 1.23 % | **shown** to be noise-like, narrowly | additive differences between two CLEANs (sections 6 and 11) |
+| H target compact scatter, 2.13 % | **located**: the oracle's 952-1020 MHz image; cause inferred | as the secondary's I (section 11) |
 | H 2b applycal, 1 cell of 5.96e9 at 11.44 eps | **not located** | section 7 |
 | H gate 4 (CARACal) | not a miss | reported only, never run (section 8) |
 
@@ -242,3 +245,108 @@ The 3c row is **shown** noise-like when its own list passes the test of step 1.
 can explain S0's excess, so that row is not tried and stays open.
 
 The work stops after these reads. Whatever they leave goes to `docs/limits.md`.
+
+## 11. What the tables say
+
+Scripts: `tables530.py` (part A), `reads530.py` (parts B and C), `target530.py` (B,
+step 3), with their JSON. Read 2026-12-27 on the cloud container, tables and source
+lists only. "Post hoc" marks what the rule did not foresee.
+
+### One fault of the oracle behind two rows
+
+B has no solution at 925-962 MHz, so both tools fill those channels from the edges.
+**At 961.6-962.5 MHz CASA's B is turned by 179.5° on every antenna that has a
+solution there; snelkat's continues the channels above within about 1°.** D has the same
+([uhf-3b-diag.md](uhf-3b-diag.md) section 3), consistent with CASA changing the reference antenna
+where m022 has no solution; not traced in its source. Each antenna is filled from its own
+edge, so in the gap the baselines no longer agree. If snelkat's gains are the right
+ones, CASA's data keep 47 % of a source's flux at 936-940 MHz and 7 % at 948-956 MHz
+(post hoc). Two rows of H carry the mark:
+
+- **Secondary, I +2.91 % at 944-1044 MHz.** By the rule: **not shown**. The rule takes CASA's
+  gains as the truth, and in the gap they are not. With snelkat's as the truth
+  the sign is right, and the size needs 3.5 % of the bin's unflagged cells in the gap.
+- **Target, compact scatter 2.13 %.** snelkat's image and WSClean's on snelkat's
+  calibration agree in every sub-band. The oracle differs from them in one: at 952-1020 MHz its
+  sources scatter by 47 µJy, against 8-19 µJy in the other seven, and its 34 sources above
+  100σ are 2.6 % too faint, while they are 0.3 % too faint to 0.9 % too bright in the others. That needs a gap
+  weight of 3.7 %, close to the secondary's. On D the same sub-band is normal
+  (10 µJy, 0.1 %).
+
+Left out of the ratio, that sub-band takes the scatter from 2.13 to 1.67 % (397
+sources), or from 1.97 to 1.49 % for the 358 sources that are in both lists. No other sub-band
+lowers it.
+
+**Why this is inferred and not shown.** The weights of 3.5 and 3.7 % are fitted: the flags of the data
+are not in the archive. The rule's test, source by source, fails: predicted and read
+errors do not correlate (rank correlation 0.01 in that sub-band). Interference in the unflagged
+gap cells would also differ between the arms and is not in the prediction. **Nothing here
+points at snelkat's calibration.**
+
+### Part B by the rule
+
+- **Kind: additive.** The paired scatter is 0.36-0.45σ in every S/N bin from 10 to 100, a
+  factor of 1.25. The 3c row's own list gives 0.22-0.34σ, a factor of 1.49 against the
+  limit of 1.5, so it passes narrowly.
+- **Size: consistent.** In the unit of the rule the paired scatter is about 0.29σ, against 0.31σ
+  expected from the oracle's extra noise.
+- **Cause: not explained by the tables source by source**, as above.
+- The mean offset (post hoc): the tables make the oracle's sources 0.95 % brighter in the lowest sub-band
+  and 0.94 % is read. Between 612 and 952 MHz they give 0.65-0.78 %, and 0.31-0.69 % is read.
+- One source of the oracle's list has 0.995 Jy at 952-1020 MHz, where the others say
+  0.09 mJy: a failed fit in the scorer. The robust scatter is not affected.
+
+### 3C 286 at 544-644 MHz
+
+In 1e-4 of I, (ΔQ, ΔU):
+
+| | H | D |
+| --- | --- | --- |
+| Read | (−3.07, −0.45) | (−0.12, −0.43) |
+| Predicted, all channels the tables leave | (+3.83, +1.17) | (−0.10, −3.48) |
+| Predicted, channels with a B solution | (−2.01, −1.11) | (−1.20, −1.42) |
+
+- **By the rule: not shown.** With all channels the prediction fails, and D's control is above
+  1e-4 either way. With a B solution only, 69 % of the read difference is covered (miss 40 %).
+- The first line of the prediction is unfair (post hoc): the data are flagged in most
+  gap channels (34 % of the bin is unflagged, against 98 % by the tables alone).
+- The part that is predicted comes from K, G, B and Gpol together (72 %; G alone 82 %).
+  Kcross with Xf, and Df, give nothing. So it is the X against Y amplitude, not the
+  polarisation solves.
+- The prediction changes from about 0 at 580-600 MHz to −4.5e-4 in Q at 608-635 MHz, so which
+  channels the data keep decides the rest. The polarisation assumed for 3C 286 does
+  not matter (0 to 9.8 % gives the same to 3e-6).
+- **The method works where the source is unpolarised.** On the secondary, with a B solution, it
+  gives the read ΔQU of H's first three bins within 8-9 %, and I within 0.01 points; in the
+  fourth it covers 63 % of ΔQU. The χ rows of section 5 are therefore the gain tables, **shown**
+  for three bins of four (post hoc).
+
+### Part C
+
+| | H | D | Rule |
+| --- | --- | --- | --- |
+| K, median difference | 0.0119 ns | 0.0129 ns | |
+| K plus the slope of B | 0.0006 ns | 0.0005 ns | ≤ 0.0025: **shown** |
+| fcal composite, median and p95 | 5.32e-3, 0.0913 | 6.00e-3, 0.0611 | gate on H 5.07e-3, 0.0929: reproduced to 4.9 % and 1.8 % |
+| same, channels with a B solution | 4.40e-3, 0.0149 | 4.93e-3, 0.0185 | p95 down by more than half: **shown** |
+| same, mean of B's two scans | 1.82e-3, 0.0108 | 1.89e-3, 0.0104 | median down by more than half: **shown** |
+| gcal composite, median, B solution | 5.08e-3 | 2.25e-3 | |
+| same, scans before 1934-638 over between | 4.5e-3 / 5.2e-3 | – | 0.9, needs 1.5: **refuted** |
+
+Section 4's reason for H's worse gain-calibrator median is wrong: the seven early scans
+are no worse, and averaging B changes little. The difference sits in F (post hoc):
+snelkat's gain power on the gain calibrator is 0.2-1.1 % above CASA's and changes from scan to scan,
+against 0.26 % on 1934-638; on D it is 0.0-0.3 %. The same lost coherence would do that, because F
+is averaged over the band, but no table can test it.
+
+### S0
+
+Not tried, as the rule says. Up to 1.3 % stays unexplained.
+
+### What stays open
+
+Nothing more can be had from the tables. Open: what makes the H target's errors source by
+source, about a third of 3C 286's Q/U difference on H, the median of H's gain-calibrator composite, the rest
+of S0's flux excess, and the one cell in 2b. The count of unflagged cells per channel on H would
+turn the two "inferred" rows into shown or refuted ones. No snelkat result depends on
+it. **Proposal: close #530**, with the open part in [limits.md](../docs/limits.md).
