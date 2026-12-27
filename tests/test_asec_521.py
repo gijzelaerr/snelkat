@@ -226,7 +226,9 @@ def a_step(ms, tables, how, *, fields=(0,), scan=None, chunk_rows=None, max_rows
             max_rows=max_rows, **ahead_kw,
         )  # fmt: skip
         if ahead.enabled:  # as `cal_chain.run`
-            apply_kw.update(pass_rows=ahead.chunk_rows, tap=ahead.tap)
+            apply_kw.update(
+                pass_rows=ahead.chunk_rows, tap=ahead.tap, order=ahead.order
+            )
             flag_kw["ahead"] = ahead
     try:
         applied = applycal.applycal(ms, tables, **apply_kw)
@@ -524,5 +526,108 @@ def test_the_chain_is_the_same_with_and_without_flag_ahead(src, tmp_path, monkey
     for arm in ("on-serial", "off-child", "on-child"):
         assert out[arm][1] == out["off-serial"][1], arm
         assert out[arm][2] == out["off-serial"][2] and out[arm][2], arm
-        assert out[arm][3] == out["off-serial"][3] > 0, arm
+        # FLAG writes: with the flagger ahead, one chunk of the A step is cut
+        # at three scans (issue #524); whether any was written is what counts
+        cut = 3 if arm.startswith("on") else 0
+        assert out[arm][3] == out["off-serial"][3] + cut > 0, arm
         same_ms(out["off-serial"][0], out[arm][0])
+
+
+def _chunks(nrows, step):
+    return [(s, min(step, nrows - s)) for s in range(0, nrows, step)]
+
+
+@pytest.mark.parametrize("fields, step", [((0,), 7), ((1,), 7), ((0, 1), 50), ((1,), 240)])  # fmt: skip
+def test_order_covers_every_row_once(src, fields, step):
+    """Issue #524: the same rows, the groups' own rows in their order, and a
+    chunk cut only where one group ends and the next begins."""
+    ahead = cal_chain.FlagAhead(src[0], fields, STRATEGIES, masks=[], chunk_rows=step)
+    try:
+        chunks = _chunks(240, step)
+        got = ahead.order(chunks)
+        assert sorted(r for s, n in got for r in range(s, s + n)) == list(range(240))
+        rows = [r for s, n in got for r in range(s, s + n) if ahead._group[r] >= 0]
+        assert rows == sorted(rows)
+        starts = {s for s, _ in chunks}
+        assert {s for s, _ in got} - starts <= set(range(0, 240, 30))
+    finally:
+        ahead.close()
+
+
+def test_order_puts_other_rows_behind_each_group(src):
+    """Field 1 (rows 120 to 239, four scans) in chunks of 15: scan 5 first,
+    then a quarter of field 0's chunks, and so on."""
+    ahead = cal_chain.FlagAhead(src[0], [1], STRATEGIES, masks=[], chunk_rows=15)
+    try:
+        starts = [s for s, _ in ahead.order(_chunks(240, 15))]
+    finally:
+        ahead.close()
+    assert starts == [120, 135, 0, 15, 150, 165, 30, 45, 180, 195, 60, 75, 210, 225, 90, 105]  # fmt: skip
+
+
+def test_order_keeps_the_chunks_without_a_group(src):
+    for kw in ({"scan": [77]}, {"max_rows": 13}):
+        ahead = cal_chain.FlagAhead(src[0], [0], STRATEGIES, masks=[], chunk_rows=7, **kw)  # fmt: skip
+        try:
+            assert ahead.order(_chunks(240, 7)) == _chunks(240, 7)
+        finally:
+            ahead.close()
+
+
+def test_order_does_not_cut_interleaved_groups(src, tmp_path):
+    """Scans whose rows alternate (as two windows' do) are not cut into
+    single rows, and the step still equals main's."""
+    ms0, tables = src
+    base = Path(shutil.copytree(ms0, tmp_path / "base" / "x.ms"))
+    with core_ms_write.open_table(base, readonly=False) as t:
+        scans = t.getcol("SCAN_NUMBER")
+        scans[:60] = 1 + np.arange(60) % 2
+        t.putcol("SCAN_NUMBER", scans)
+    ahead = cal_chain.FlagAhead(base, [0], STRATEGIES, masks=[], chunk_rows=7)
+    try:
+        assert len(ahead.order(_chunks(240, 7))) <= len(_chunks(240, 7)) + 2
+    finally:
+        ahead.close()
+    out = {}
+    for how in ("main", "ahead"):
+        ms = Path(shutil.copytree(base, tmp_path / how / "x.ms"))
+        applied, flagged, _ = a_step(ms, tables, how, chunk_rows=7)
+        out[how] = (ms, stable((applied, flagged), tmp_path / how))
+    assert out["ahead"][1] == out["main"][1]
+    same_ms(out["main"][0], out["ahead"][0])
+
+
+def test_the_apply_works_while_the_flagger_runs(src, tmp_path, monkeypatch):
+    """With memory for one group, rows of the other field are written while
+    each group is in the flagger, where main's order waited in `tap`."""
+    ms0, tables = src
+    ms = Path(shutil.copytree(ms0, tmp_path / "x.ms"))
+    kernel = core_flag.flag_rows_untimed
+    release, running, during = threading.Event(), threading.Event(), []
+
+    def slow(*args, **kwargs):
+        running.set()
+        assert release.wait(60)
+        release.clear()
+        running.clear()
+        return kernel(*args, **kwargs)
+
+    monkeypatch.setattr(core_flag, "flag_rows_untimed", slow)
+    wait = cal_chain._flag_wait
+
+    def let_go(future):
+        release.set()
+        return wait(future)
+
+    monkeypatch.setattr(cal_chain, "_flag_wait", let_go)
+    put = core_writeback.WriteBack.write
+
+    def write(self, name, start, values):
+        if name == "CORRECTED_DATA" and start < 120:
+            during.append(running.wait(60))
+        return put(self, name, start, values)
+
+    monkeypatch.setattr(core_writeback.WriteBack, "write", write)
+    _, _, ahead = a_step(ms, tables, "ahead", fields=(1,), chunk_rows=10, max_rows=60)
+    assert ahead.taken == 4
+    assert len(during) == 12 and all(during)

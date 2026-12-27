@@ -1017,6 +1017,7 @@ def applycal(
     executor=None,
     tap=None,
     pass_rows=None,
+    order=None,
 ):
     """Apply CASA calibration tables (paths or `CalTable`s) to `ms` as CASA
     `applycal` (module docstring). `session` lets a caller pass an open
@@ -1032,8 +1033,8 @@ def applycal(
     keeps the tables' flags (snelkat before task df-flag-rule). `executor` (a
     `snel.core_tasks.Executor`; default inline): with tables given as paths,
     the row chunks are `apply-casa` tasks run by it and written here in
-    plan order (research/chunk-task-api-1b.md 1.1). `tap` and `pass_rows`
-    as `applycal_groups`'s. Returns a summary."""
+    plan order (research/chunk-task-api-1b.md 1.1). `tap`, `pass_rows` and
+    `order` as `applycal_groups`'s. Returns a summary."""
     group = {
         "gaintable": gaintable,
         "interp": interp,
@@ -1059,6 +1060,7 @@ def applycal(
         executor=executor,
         tap=tap,
         pass_rows=pass_rows,
+        order=order,
     )[0]
 
 
@@ -1096,6 +1098,7 @@ def applycal_groups(
     executor=None,
     tap=None,
     pass_rows=None,
+    order=None,
 ):
     """`applycal` of several target groups in one pass over the MS (issue
     #441): `groups` is a list of dicts with `gaintable` and, optionally,
@@ -1110,7 +1113,10 @@ def applycal_groups(
     to be written (`flag` None for a chunk of a fresh column without a
     selected row); it must not change them and writes nothing. `pass_rows`
     (issue #521): the rows of each chunk of the pass when not `chunk_rows`,
-    which stays the session's (its flag backup is saved in those)."""
+    which stays the session's (its flag backup is saved in those). `order`
+    (issue #524): `order(chunks)` gives the pass's `(start, n)` chunks in the
+    order to read, correct and write them; it may split a chunk and must
+    cover the same rows once. Every output cell depends on its own row only."""
     from pathlib import Path
 
     from . import cal_pol
@@ -1282,6 +1288,8 @@ def applycal_groups(
             for _, tables, interp, maps, fields, weighted, _ in prepared
         ]
         chunks = list(w.chunks(pass_rows or chunk_rows))
+        if order is not None:
+            chunks = list(order(chunks))
         executor = executor or core_tasks.INLINE
         paths = (
             [[str(t) for t in p[0]] for p in prepared]
