@@ -28,6 +28,7 @@ QuartiCal's own `mad_flags` is one pass after its solve, without a re-solve.
 import numpy as np
 
 from . import core, core_chunks
+from .cal_gain import _StokesI
 
 # Field rows read per block for the residual (about 270 MB of cells at 1,024
 # channels); results do not depend on it.
@@ -77,16 +78,20 @@ def _excluded(arr, fld, pos):
     data and model, float32 weights and bool flags of the full shape, C
     order, in the core (`flag_residual_excluded`, issue #435, the same cells
     as the numpy form below, tested); otherwise in numpy."""
-    data, model = np.asarray(arr["data"]), np.asarray(arr["model"])
+    data = np.asarray(arr["data"])
+    compact = isinstance(arr["model"], _StokesI)
+    model = arr["model"].values if compact else np.asarray(arr["model"])
     weights, flags = np.asarray(arr["weights"]), np.asarray(arr["flag"])
     if (
         data.ndim == 3
         and data.shape[2] == 4
+        and model.shape == (data.shape[:2] if compact else data.shape)
+        and model.dtype == np.complex64
+        and model.flags.c_contiguous
         and all(
             x.shape == data.shape and x.dtype == t and x.flags.c_contiguous
             for x, t in (
                 (data, np.complex64),
-                (model, np.complex64),
                 (weights, np.float32),
                 (flags, np.bool_),
             )
@@ -95,7 +100,7 @@ def _excluded(arr, fld, pos):
         nrow, nchan = data.shape[:2]
         out = _ext().flag_residual_excluded(
             data.view(np.float32).reshape(-1),
-            model.view(np.float32).reshape(-1),
+            model if compact else model.view(np.float32).reshape(-1),
             weights.reshape(-1),
             flags.view(np.uint8).reshape(-1),
             nrow,
@@ -111,6 +116,10 @@ def _excluded_numpy(arr, fld, pos):
     flag = np.asarray(arr["flag"], bool).any(-1)
     flag |= (fld.flag_row[pos] | fld.auto[pos])[:, None]
     for key in ("data", "model"):
+        if isinstance(arr[key], _StokesI):
+            v = arr[key].values
+            flag |= ~np.isfinite(v) | (v == 0)
+            continue
         v = np.asarray(arr[key])[..., (0, 3)]
         flag |= ~np.isfinite(v).all(-1) | (v == 0).any(-1)
     w = np.asarray(arr["weights"])[..., (0, 3)]
@@ -123,12 +132,19 @@ def _residual_cells_with_bins(
 ):
     data = np.ascontiguousarray(arr["data"], np.complex64)
     nrow, nchan = data.shape[:2]
-    model = np.ascontiguousarray(
-        np.broadcast_to(arr["model"], data.shape), np.complex64
-    )
+    if isinstance(arr["model"], _StokesI):
+        model = arr["model"].values
+    else:
+        model = (
+            np.ascontiguousarray(
+                np.broadcast_to(arr["model"], data.shape), np.complex64
+            )
+            .view(np.float32)
+            .reshape(-1)
+        )
     res, bad = _ext().flag_residual_diag(
         data.view(np.float32).reshape(-1),
-        model.view(np.float32).reshape(-1),
+        model,
         nrow,
         nchan,
         np.ascontiguousarray(fld.meta["ANTENNA1"][pos], np.uint32),

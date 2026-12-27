@@ -10,18 +10,52 @@
 use crate::jones::{self, C64, Jones};
 use crate::robust;
 use rayon::prelude::*;
+use rustfft::num_complex::Complex32;
 use std::ops::Range;
 
 pub const SPLITS: usize = 3;
 pub const BLOCK: usize = 8;
 
-/// The model visibilities: a stored per-cell column or a scalar spectrum.
+/// The model visibilities in a visibility block.
 #[derive(Clone, Copy)]
 pub enum Model<'a> {
     /// `nrow * nchan * 8` interleaved complex64 values.
     Stored(&'a [f32]),
     /// `nchan` real fluxes; the model is `S(nu) I`.
     Scalar(&'a [f64]),
+    /// One complex prediction per cell, shared by hands 0 and 3. Cross hands are zero.
+    StokesI(&'a [Complex32]),
+}
+
+impl Model<'_> {
+    #[inline(always)]
+    pub(crate) fn at(self, cell: usize, chan: usize) -> Jones {
+        match self {
+            Self::Stored(m) => jones::from_f32(&m[8 * cell..8 * cell + 8]),
+            Self::Scalar(s) => jones::scalar(s[chan]),
+            Self::StokesI(m) => {
+                let v = m[cell];
+                let i = C64::new(f64::from(v.re), f64::from(v.im));
+                [i, C64::ZERO, C64::ZERO, i]
+            }
+        }
+    }
+
+    #[inline(always)]
+    pub(crate) fn parallel(self, cell: usize, chan: usize) -> [C64; 2] {
+        let [xx, _, _, yy] = self.at(cell, chan);
+        [xx, yy]
+    }
+
+    pub(crate) fn bounded(self) -> bool {
+        match self {
+            Self::Stored(m) => crate::solve::all_finite(m),
+            Self::Scalar(s) => s.iter().all(|x| x.abs() <= f64::from(f32::MAX)),
+            Self::StokesI(m) => m
+                .par_chunks(1 << 15)
+                .all(|c| c.iter().all(|v| v.is_finite())),
+        }
+    }
 }
 
 /// Borrowed views of one block of cells and the gains that predict it.
@@ -120,6 +154,9 @@ fn check(inputs: &Inputs, outputs: &Outputs) -> Result<(), Error> {
     match inputs.model {
         Model::Stored(m) if m.len() != 8 * cells => {
             return Err(Error::Shape("stored model length mismatch"));
+        }
+        Model::StokesI(m) if m.len() != cells => {
+            return Err(Error::Shape("Stokes I model length mismatch"));
         }
         Model::Scalar(s) if s.len() != inputs.nchan => {
             return Err(Error::Shape("scalar model length mismatch"));
@@ -223,10 +260,7 @@ fn predict(inputs: &Inputs, row: usize, chan: usize) -> Cell {
     let gq_index = (t * inputs.nfreq_bins + f) * na + q;
     let gp = jones::from_f64(&inputs.gains[8 * gp_index..8 * gp_index + 8]);
     let gq = jones::from_f64(&inputs.gains[8 * gq_index..8 * gq_index + 8]);
-    let model = match inputs.model {
-        Model::Stored(m) => jones::from_f32(&m[8 * cell..8 * cell + 8]),
-        Model::Scalar(s) => jones::scalar(s[chan]),
-    };
+    let model = inputs.model.at(cell, chan);
     let left = jones::mul(&gp, &model);
     let right = jones::mul(&model, &jones::adjoint(&gq));
     let predicted = jones::mul(&left, &jones::adjoint(&gq));
@@ -359,7 +393,9 @@ fn normals_interval(
 /// Run the fused pass. Returns per-split statistics in train, validation,
 /// test order. Normals use train cells whose prediction is valid.
 ///
-/// Every product is bit-identical to a serial sweep over the cells and
+/// Apart from the sign and payload of a NaN (which Rust leaves unspecified
+/// and inlining can change), every product is bit-identical to a serial sweep
+/// over the cells and
 /// independent of the thread count (rayon's global pool,
 /// `RAYON_NUM_THREADS`): residuals and amplitudes are per cell; split sums
 /// are one serial fold of the per-cell terms in cell order; per-baseline
@@ -722,6 +758,7 @@ mod tests {
                 let model = match inputs.model {
                     Model::Stored(m) => jones::from_f32(&m[8 * cell..8 * cell + 8]),
                     Model::Scalar(s) => jones::scalar(s[chan]),
+                    Model::StokesI(_) => unreachable!("reference uses expanded models"),
                 };
                 let left = jones::mul(&gp, &model);
                 let right = jones::mul(&model, &jones::adjoint(&gq));
@@ -842,12 +879,13 @@ mod tests {
         }
 
         fn bits(&self) -> Vec<u64> {
+            // A NaN residual (from a NaN gain) has an unspecified sign: compare
+            // it as NaN. Every other value, and every other product, bit for bit.
+            let rest = self.scores.iter().chain(&self.h).chain(&self.b);
             self.residuals
                 .iter()
-                .chain(&self.scores)
-                .chain(&self.h)
-                .chain(&self.b)
-                .map(|x| x.to_bits())
+                .map(|&x| (if x.is_nan() { f64::NAN } else { x }).to_bits())
+                .chain(rest.map(|x| x.to_bits()))
                 .chain(self.counts.iter().copied())
                 .collect()
         }
@@ -953,7 +991,7 @@ mod tests {
                 assert!(
                     residuals
                         .iter()
-                        .zip(&expected.residuals)
+                        .zip(&got.residuals)
                         .all(|(a, b)| a.to_bits() == b.to_bits())
                 );
             }

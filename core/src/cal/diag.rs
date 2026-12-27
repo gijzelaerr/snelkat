@@ -218,6 +218,7 @@ fn check(problem: &Problem, settings: &Settings) -> Result<(), Error> {
     }
     match problem.model {
         Model::Stored(m) if m.len() != 8 * cells => return Err(Error::Shape("model length")),
+        Model::StokesI(m) if m.len() != cells => return Err(Error::Shape("Stokes I model length")),
         Model::Scalar(s) if s.len() != problem.nchan => {
             return Err(Error::Shape("scalar model length"));
         }
@@ -257,10 +258,7 @@ fn check(problem: &Problem, settings: &Settings) -> Result<(), Error> {
 
 #[inline(always)]
 fn model_at(problem: &Problem, cell: usize, chan: usize) -> Jones {
-    match problem.model {
-        Model::Stored(m) => jones::from_f32(&m[8 * cell..8 * cell + 8]),
-        Model::Scalar(s) => jones::scalar(s[chan]),
-    }
+    problem.model.at(cell, chan)
 }
 
 /// What the solver keeps per gain (also driven by `diag_stream`).
@@ -443,10 +441,7 @@ fn elem_complex(rop: &Jones, w: &[f64; 4], res: &Jones, jhr: &mut [C64; 2], jhj:
 fn inputs_bounded(problem: &Problem) -> bool {
     crate::solve::all_finite(problem.data)
         && crate::solve::all_finite(problem.weights)
-        && match problem.model {
-            Model::Stored(m) => crate::solve::all_finite(m),
-            Model::Scalar(s) => s.iter().all(|x| x.abs() <= f64::from(f32::MAX)),
-        }
+        && problem.model.bounded()
 }
 
 /// A gain the parallel-hand kernels take (#414): both hands finite with
@@ -485,6 +480,7 @@ fn par_cell(problem: &Problem, kind: Kind, cell: usize, gp: &[C64; 2], gq: &[C64
                 C64::new(f64::from(m[6]), f64::from(m[7])),
             ]
         }
+        Model::StokesI(_) => problem.model.parallel(cell, 0),
         Model::Scalar(s) => {
             let s = s[cell % problem.nchan];
             [C64::new(s, 0.), C64::new(s, 0.)]
