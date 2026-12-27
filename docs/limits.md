@@ -295,8 +295,11 @@ learned stage that you can turn on:
   `converged_fraction` in the selfcal summary.
 - **Model absorption.** On simulated truth the loop does not meet its truth
   limits: the model absorbs part of the gain error, and masks do not lift it.
-  Accepted for 0.2.0 (issue #124; {gh}`research/c5-selfcal.md`,
-  {gh}`research/c5b-selfcal-masks.md`).
+  Accepted for 0.2.0 ({gh}`research/c5-selfcal.md`,
+  {gh}`research/c5b-selfcal-masks.md`). In the first round, at least 99.6 % of
+  the phase error comes from gain errors that the first CLEAN puts into the
+  model, on three simulations; a deeper CLEAN or leaving out short baselines
+  does not help (issue #124; {gh}`research/selfcal-absorption-124.md`).
   More rounds, longer first intervals and a phase-only first round do not
   meet the truth gate either ({gh}`research/selfcal-arms.md`).
 - Model writing, multiscale and self-calibration with Stokes Q, U or V are
