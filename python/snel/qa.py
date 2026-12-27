@@ -6,7 +6,7 @@ and is the oracle, not a source).
 - Sources: snelkat's own island finder (`find_sources`, PyBDSF's default
   thresholds: islands above 3 sigma that peak above 5 sigma; position the
   island's flux-weighted centroid, flux the island's sum over the beam
-  area), or a PyBDSF source list (`read_pybdsf`).
+  area, corrected for the wings below the island's edge), or a PyBDSF source list (`read_pybdsf`).
 - Catalogues: `read_catalogue(path, survey)` reads a VizieR export (TSV as
   `asu-tsv` writes it, CSV, FITS or VOTable) or a CASDA one, by the
   survey's column names (`SURVEYS`); positions in degrees or sexagesimal,
@@ -363,8 +363,14 @@ def robust_rms(values):
 def find_sources(image, rms, thresh_isl=3.0, thresh_pix=5.0):
     """Islands of pixels above `thresh_isl` rms whose peak is above
     `thresh_pix` rms (edge-connected, `snel.mask.label`). Per island: the
-    flux-weighted centroid (deg), the peak (Jy/beam), the sum over the beam
-    area (Jy; the image is in Jy/beam), the pixel count."""
+    flux-weighted centroid (deg), the peak (Jy/beam), the flux (Jy; the image
+    is in Jy/beam), the pixel count.
+
+    The flux is the island's sum over the beam area, divided by the part of a
+    Gaussian that lies above the island's edge: for a peak P cut at level t
+    that part is 1 - t / P, whatever the Gaussian's size and shape. The bare
+    sum misses the wings (40 % left at 5 sigma, 97 % at 100 sigma), which
+    read as a low flux scale (issue #394, research/qa-oracle-394.md)."""
     from . import mask
 
     beam = image.beam_deg
@@ -403,7 +409,8 @@ def find_sources(image, rms, thresh_isl=3.0, thresh_pix=5.0):
     icrs = world.icrs
     cat = Catalogue(
         "rang", float(image.freq_hz or 0.0), np.asarray(icrs.ra.deg, float),
-        np.asarray(icrs.dec.deg, float), total[keep] / beam_pix,
+        np.asarray(icrs.dec.deg, float),
+        total[keep] / beam_pix / (1.0 - thresh_isl * rms / peak[keep]),
         np.full(len(keep), np.nan), image.path,
     )  # fmt: skip
     cat.peak = peak[keep]
