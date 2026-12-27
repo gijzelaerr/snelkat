@@ -126,3 +126,9 @@ good data.
 - `k_zero_start` on, once nash has timed it. On a K solved from raw phases it gives nothing for its
   cost; choosing the start per antenna, or starting the second run from an estimated phase (#535's
   fix for Sd), might cure that. Neither was tried here.
+
+## 9. Owner's decision (Gijs, 2026-12-27)
+
+**`bandpass_model_divided` on by default.** Built as `null`, which is on where `average_time` is, so
+runs without it stay byte-identical. `false` restores the old average. Whether `k_zero_start`
+becomes the default waits for its timing on nash.

@@ -12,6 +12,11 @@ the release notes are the section of this file for that version.
 
 ### Behaviour changes (changes results)
 
+- **Bandpass solves with `calibrate.average_time` now divide the data by the model before averaging** (#94), as CASA does:
+  `calibrate.bandpass_model_divided` is on by default where `average_time` is. The bandpass no longer picks up the drift of
+  K and G inside its interval. In simulation its error fell to as little as 0.37 of the old default's and was never higher
+  (`research/k-b-defaults-94.md`; not measured on real data). `bandpass_model_divided: false` restores the old average. Runs
+  without `average_time`, which is off by default, do not change.
 - **GeMClean now uses fast Högbom sub-minor loops by default** when
   `-mgain` or `-minor-to-threshold` sets the stopping rule (#541). Each
   minor loop fixes its candidate pixels at the start, so even unmasked images

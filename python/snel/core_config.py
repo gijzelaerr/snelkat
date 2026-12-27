@@ -650,13 +650,14 @@ SCHEMA = {
             "calchain-floor.md section 12)",
         ),
         "bandpass_model_divided": _k(
-            False,
-            "bool",
+            None,
+            "bool?",
             "B solves divide the pre-applied data by the model (which the K and "
             "G pre-applies corrupt) before averaging, with weight w|M|^2 and "
             "model 1, as CASA's divideCorrByModel; matters with average_time "
-            "and K or G varying inside the B interval; false: data and model "
-            "averaged separately (task e2a-3b-diag, research/e2a-3b-diag.md)",
+            "and K or G varying inside the B interval; null: on with average_time; "
+            "false: data and model averaged separately, as before 0.8 "
+            "(research/e2a-3b-diag.md, research/k-b-defaults-94.md)",
         ),
         "primary": {
             "field": _k(["fcal"], "fields", "fields of the primary solves"),
@@ -3467,7 +3468,7 @@ HASH_DEFAULTS = {
         "average_freq": False,
         "casa_phase_weights": False,
         "phase_least_squares": False,
-        "bandpass_model_divided": False,
+        "bandpass_model_divided": None,
         "k_zero_start": False,
         "k_error": "diagonal",
         # Issue #458: on by default since 0.7.0; at the new default the key
@@ -3532,7 +3533,8 @@ BEHAVIOUR_CHANGES = {
     # UVW and weights (#381). selfcal: madmax for all-Sd terms (#436), an empty
     # model (#502), small weights (#427), averaging (#468), image's changes.
     "0.7.0": ("calibrate", "apply", "image", "selfcal"),
-    # calibrate: Stokes I of the nrao and pb2013 polarisation models (#615).
+    # calibrate: Stokes I of the nrao and pb2013 polarisation models (#615),
+    # bandpass_model_divided with average_time (#94).
     # The stages after it go stale when it has run again.
     "0.8.0": ("calibrate",),
 }
@@ -3695,30 +3697,36 @@ _KEYS_ADDED = {
 def stage_hash_matches(config, stage, digest, made_by):
     """Whether `digest` is the hash of the resolved `config` as the release
     `made_by`, which finished the stage, wrote it. A default that a release
-    changed is not an edit: for a stage from before 0.7.0 the hashes with the
+    changed is not an edit: for a stage from before 0.8.0 the hashes with the
     old defaults count as well, each over the whole configuration, so that any
     other difference still shows."""
     part = _hashed_part(config, stage)
     if _digest(part) == digest:
         return True
     version = _version_tuple(made_by)
-    if version is None or version >= (0, 7, 0):
+    if version is None or version >= (0, 8, 0):
         return False
+    before_070 = version < (0, 7, 0)
     # Each entry: the keys to change together, {(section, key): value or
     # _ABSENT}.
     old = [
         {k: _ABSENT}
         for k, default in _KEYS_ADDED.items()
-        if k[0] in part and part[k[0]].get(k[1], _ABSENT) == default
+        if before_070 and k[0] in part and part[k[0]].get(k[1], _ABSENT) == default
     ]
-    if "calibrate" in part:
+    if part.get("calibrate", {}).get("bandpass_model_divided") is False:
+        # #94: false was the default, and left the hash.
+        old.append({("calibrate", "bandpass_model_divided"): _ABSENT})
+    if before_070 and "calibrate" in part:
         # #458: xf_calwt was off, and left the hash when off; now when on.
         on = config["calibrate"]["xf_calwt"]
         old.append({("calibrate", "xf_calwt"): True if on else _ABSENT})
-    if "selfcal" in part and config["selfcal"]["solver_flags"] == {
-        **HASH_DEFAULTS["selfcal"]["solver_flags"],
-        "mode": "auto",
-    }:
+    if (
+        before_070
+        and "selfcal" in part
+        and config["selfcal"]["solver_flags"]
+        == {**HASH_DEFAULTS["selfcal"]["solver_flags"], "mode": "auto"}
+    ):
         # #436: no flag pass before 0.7.0, whose `auto` runs one after Sd.
         old.append({("selfcal", "solver_flags"): _ABSENT})
     for used in itertools.product((False, True), repeat=len(old)):
