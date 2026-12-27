@@ -477,6 +477,13 @@ def convert(caracal, ms=None):
                         f"fields.{role}: CARACal's {v!r} needs the MS's scan "
                         "intents; pass --ms MS, or name the fields"
                     )
+                    if role == "fcal" and v.lower() == "all":
+                        out.notes.append(
+                            "fields.fcal: translated as for one primary field. With "
+                            "more than one, name them in obsconf.fcal or pass --ms MS "
+                            "and translate again, for the warnings that apply then "
+                            "(issue #720)"
+                        )
                     continue
                 picked += [n for n in detected[role][v.lower()] if n not in picked]
             else:
@@ -616,7 +623,7 @@ def convert(caracal, ms=None):
             "pre-averaging, as CARACal's gaincal and bandpass"
         )
         primary = _primary(cc["primary"], out, r)
-        secondary = _secondary(cc["secondary"], primary, out, r)
+        secondary = _secondary(cc["secondary"], primary, fields, out, r)
         cal["primary"] = {"field": ["fcal"], "terms": primary}
         cal["secondary"] = {"field": ["gcal"], "terms": secondary}
         polterms = []
@@ -736,19 +743,52 @@ def _primary(block, out, r):
     return terms
 
 
-def _secondary(block, primary, out, r):
+def _secondary(block, primary, fields, out, r):
+    several = len(_named(fields, "fcal")) > 1
     _, rows = _terms_of(block, "secondary", r)
     r.use("crosscal.secondary.apply")
     have = [t["name"] for t in primary]
-    applied = [x for x in str(block.get("apply") or "") if x in have]
-    pre = ["K", *[x for x in applied if x != "K"]] if "K" in have else applied
+    apply = str(block.get("apply") or "")
+    solved = {row["type"] for row in rows}
+    if several:  # as before issue #720; `_several_warning` says what is wrong
+        applied = [x for x in apply if x in have]
+        pre = ["K", *[x for x in applied if x != "K"]] if "K" in have else applied
+    else:
+        # Issue #720: the gains are solved behind the tables applied beside them,
+        # the primary's K and B, so nothing is corrected twice. The primary's G is
+        # never in front: the gains solved here take its place.
+        pre = [name for name in have if name != "G"]
+        _one_primary_notes(block["order"], apply, have, solved, out)
+    if "F" in solved and "G" not in have:
+        out.notes.append(
+            "calibrate.secondary: F takes the flux scale from the primary's G, and "
+            "crosscal.primary.order has no G, so `snel config check` refuses this "
+            "configuration. Put G in it, with its entries in calmode, solint and "
+            "combine, or take F out (issue #720)"
+        )
+    if "F" not in solved and any(
+        row["type"] == "G" and "a" in (row["calmode"] or "ap") for row in rows
+    ):
+        also = "" if "G" in have else " and G in crosscal.primary.order"
+        out.notes.append(
+            f"calibrate.secondary: CARACal's order {block['order']!r} has G but no F, so "
+            "nothing carries the flux scale over: the targets' fluxes are in units of "
+            "the gain calibrator's, as in CARACal. For Jy, put F in "
+            f"crosscal.secondary.order{also} and translate again (issue #720)"
+        )
     terms, seen_a = [], False
     for row in rows:
         t = row["type"]
         if t == "K":
             out.notes.append(
                 "calibrate.secondary: CARACal's K on the gain calibrator is not "
-                "solved; snelkat pre-applies the primary's K"
+                "solved; "
+                + (
+                    "snelkat pre-applies the primary's K"
+                    if "K" in have
+                    else "the primary has no K either, so no delays are solved. Put K "
+                    "in crosscal.primary.order for them (issue #720)"
+                )
             )
             continue
         if t == "G":
@@ -775,7 +815,99 @@ def _secondary(block, primary, out, r):
             term["preapply"] = list(pre)
             term["interp"] = ["linear"] * len(pre)
         terms.append(term)
+    lost = _amplitudes_lost(primary, terms)
+    if several:
+        _several_warning(have, pre, terms, lost, fields, out)
+    elif lost:
+        raise CaracalError(
+            f"crosscal.secondary.calmode: {lost} solves phases only, and its gains "
+            "replace a G that was solved for the antennas' amplitudes, so nothing would "
+            f"correct those. Give {lost} calmode ap; or, for a secondary with phases "
+            "only, give the primary's G calmode p, with B after it for the amplitudes "
+            "(issue #720)"
+        )
     return terms
+
+
+def _one_primary_notes(order, apply, have, solved, out):
+    """Issue #720: where the translation differs from CARACal's own chain. What
+    CARACal does was read from GPL source (CARACal 1.2.2,
+    workers/crosscal_worker.py); nothing was copied from it."""
+    for name in have:
+        if name != "G" and name not in apply and name not in solved:
+            out.notes.append(
+                f"calibrate.secondary: crosscal.secondary.apply is {apply!r}, without "
+                f"the primary's {name}. CARACal then leaves {name} out for the gain "
+                f"calibrator and the targets; snelkat solves the gains behind {name} "
+                "and applies both (issue #720)"
+            )
+    if "B" in have and "B" in solved:
+        out.notes.append(
+            "calibrate.secondary: CARACal's B on the gain calibrator is not "
+            "solved; snelkat pre-applies the primary's B"
+        )
+    if "G" in have and not solved & {"G", "F"}:
+        out.notes.append(
+            f"calibrate.secondary: CARACal's order {order!r} solves no gains "
+            "on the gain calibrator; the primary's G is applied to it and to the "
+            "targets, which CARACal does only with G in crosscal.secondary.apply "
+            "(issue #720)"
+        )
+
+
+def _gains(secondary):
+    """The secondary's term whose gains are applied: F, else G, else None."""
+    terms = {t["type"]: t for t in secondary}
+    return terms.get("F") or terms.get("G")
+
+
+def _amplitudes_lost(primary, secondary):
+    """Issue #720: the type of the secondary's gains when they have phases only and
+    take the place of a G that holds the antennas' amplitudes, else None."""
+    gains = _gains(secondary)
+    if not gains or "a" in gains["calmode"]:
+        return None
+    for term in primary:
+        if term["type"] == "B":  # the first of G and B holds the amplitudes
+            return None
+        if term["type"] == "G" and "a" in term.get("calmode", "ap"):
+            return gains["type"]
+    return None
+
+
+def _several_warning(have, pre, secondary, lost, fields, out):
+    """With several primary fields the translation is that of 0.7.0. Say what is
+    known to be wrong with it (issue #720)."""
+    gains = _gains(secondary)
+    front = [name for name in have if name != "G"]
+    wrong = []
+    if gains and front:
+        own = set(_named(fields, "gcal")) <= set(_named(fields, "fcal"))
+        wrong.append(
+            f"the gains are solved behind the {' and '.join(front)} of "
+            + ("their own field" if own else "all those fields, interpolated in time")
+            + ", but the targets get those of the nearest primary field"
+        )
+    if gains and "G" not in have:
+        wrong.append("the gain calibrator's gains are solved and never applied")
+    elif gains:
+        wrong += [
+            f"the primary's {name} is applied beside gains that were solved without it"
+            for name in front
+            if name not in pre
+        ]
+        if "G" in pre:
+            wrong.append("the gains are solved behind the primary's G, not applied")
+    elif "G" in have:
+        wrong.append("the primary's G is not applied to the targets")
+    if lost:
+        wrong.append(f"{lost} solves phases only, so nothing corrects the amplitudes")
+    if wrong:
+        out.notes.append(
+            "WARNING, several primary fields: this calibration is not consistent and "
+            f"can give wrong phases or fluxes. {'; '.join(wrong)}. Name one field in "
+            "obsconf.fcal and translate again (issue #720)"
+        )
 
 
 def _polcal(pol, fields, primary, secondary, out, r):
@@ -935,14 +1067,22 @@ def _cal_uvrange(r):
 
 
 def _one_field(fields, role):
-    """The field of `role` when it has one, else `nearest`."""
-    one = [f for f in fields.get(role, []) if isinstance(f, (str, int))]
-    return one[0] if len(one) == 1 else "nearest"
+    """The field of `role` as a `gainfield`: its name or number, else `nearest`."""
+    one = _named(fields, role)
+    return str(one[0]) if len(one) == 1 else "nearest"
+
+
+def _named(fields, role):
+    """The different fields named for `role`."""
+    return list(dict.fromkeys(fields.get(role) or []))
 
 
 def _target_tables(fields, primary, secondary):
-    """The crosscal tables CARACal applies to every field but the primary, in
-    order: `(tables, gainfield, interp)`."""
+    """The crosscal tables for every field but the primary, in order: `(tables,
+    gainfield, interp)`. The secondary's gains take the place of the primary's G;
+    with one primary field (issue #720) they come last if it has none, and its G
+    stays if there are no gains."""
+    several = len(_named(fields, "fcal")) > 1
     snames = {t["type"]: t["name"] for t in secondary if t["type"] in "GF"}
     gain_tables = snames.get("F") or snames.get("G")
     tables, gainfield = [], []
@@ -953,6 +1093,12 @@ def _target_tables(fields, primary, secondary):
         elif gain_tables:
             tables.append(gain_tables)
             gainfield.append(_one_field(fields, "gcal"))
+        elif not several:
+            tables.append(name)
+            gainfield.append(_one_field(fields, "fcal"))
+    if gain_tables and gain_tables not in tables and not several:
+        tables.append(gain_tables)
+        gainfield.append(_one_field(fields, "gcal"))
     return tables, gainfield, ["linear"] * len(tables)
 
 

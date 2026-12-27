@@ -98,6 +98,21 @@ the release notes are the section of this file for that version.
   of them is the configuration of the run directory's last run (`config.resolved.json`), kept as `earlier_settings`; a
   difference gives a warning at each resume, not a refusal, because a later run may have written that file. An edit that
   an earlier version already resumed over cannot be seen.
+- **`snel config from-caracal`, with one primary field, applies every table as the gains beside it were solved** (#720).
+  (1) The gain calibrator's gains are solved behind the primary's K and B, which are applied beside them, whatever
+  `crosscal.secondary.apply` says. Without `B` in it, they were solved without the bandpass that was then applied all the
+  same. Where the primary's G has phases only, that corrected the antennas' amplitudes twice, silently: 14 % on the gain
+  calibrator's flux in a simulation. CARACal applies no bandpass to the targets there; snelkat still does, and a note says so.
+  With `G` in it, such as `KGB`, the primary's G was in front of the gain solves but never applied; it is left out of them.
+  (2) With no G in `crosscal.primary.order`, the gain calibrator's gains were solved and never applied; they are applied now.
+  With no gains solved on the gain calibrator, the primary's G is applied, which was left out. (3) Gains with phases only in
+  the place of a G that holds the antennas' amplitudes are refused, because nothing corrected those. (4) Calibrators given by
+  number are written as text, so the file is accepted. CARACal's default (`KGB`, `KGAF`, `apply: B`) is translated as before.
+  **With several primary fields the translation has not changed**, but a warning in the file now names what is known to be
+  wrong with it. Configurations written by an earlier version have to be translated again. `snel config check` and `snel run`
+  now warn when an `apply.targets` entry has two tables that each hold the antennas' whole amplitudes, in any configuration.
+  Licence mark: CARACal's rule comes **from GPL source: `caracal/workers/crosscal_worker.py`** (CARACal 1.2.2), read to
+  learn what it does. No code or structure of it was copied.
 - **CARACal's polcal strategies 2 and 3 run as whole chains** (#97), for a polarisation calibrator that also gives the
   leakages. The documented recipe stopped with `tuple.index(x): x not in tuple` in 0.7.0. New options, all off unless
   set: `calmode: ap` on Gpol, and `smodel` on Gpol, KCROSS and Xf with `poltype: Xfparang+QU`. `Dflls`,

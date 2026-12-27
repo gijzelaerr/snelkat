@@ -20,7 +20,12 @@ writes a configuration from a CARACal one: `obsconf` into `fields` (CARACal's
 Tricolour's strategy into `flag`, `crosscal` and `polcal` into the terms
 below and `apply.targets`, and `selfcal` into `image` and `selfcal`. The file
 starts with comments naming the choices it made and every CARACal key it did
-not map, with the reason (the same list goes to stderr). CARACal's three
+not map, with the reason (the same list goes to stderr). With one primary
+field, the targets get all the primary's tables, and the gains are solved behind its
+delays and bandpass. CARACal leaves out what `crosscal.secondary.apply` does not name; a
+note then says so. Gains with phases only in the place of a G that holds the antennas'
+amplitudes are refused. With several primary fields the calibration can be inconsistent;
+a `WARNING` in the file then names what is wrong. Name one field in `obsconf.fcal`. CARACal's three
 polarisation strategies that use a polarised calibrator (`pol_calib: xcal`) are
 translated; without one the file is refused. On the three gates'
 paired configurations it gives the hand-written calibration apart from listed
