@@ -424,8 +424,9 @@ def highest_edge(shape, beam_pix, limit, steps=11, lowest=1.0 / 30.0):
     edge. Their sum changes only where a pixel joins, and between two such
     levels the flux c / (1 - edge) crosses the limit at a known edge, so no
     grid of edges is needed. Edges below
-    `lowest` are not looked at; the error only falls there. A beam wider than
-    10 pixels is taken as one of 10, which is sampled worse, to bound the work."""
+    `lowest` are not looked at: the error is small there, though it does not
+    fall steadily (each pixel that joins is a small step). A beam wider than 10
+    pixels is taken as one of 10, to bound the work."""
     widest = 4.0 * math.log(2.0) / np.linalg.eigvalsh(shape)[-1] / 10.0**2
     shape, beam_pix = shape * max(widest, 1.0), beam_pix / max(widest, 1.0)
     reach = math.log(2.0 / lowest) * np.linalg.inv(shape).diagonal().max()
@@ -484,9 +485,11 @@ def find_sources(image, rms, thresh_isl=3.0, thresh_pix=5.0):
     The flux is NaN where that model does not apply or the division would not
     be a measurement:
 
-    - the island touches the image's edge or a masked (non-finite) pixel, so
-      part of the source is missing;
-    - the beam is narrower than `MIN_BEAM_PIXELS`, for every source;
+    - an island pixel lies on the image's edge, or a masked (non-finite) pixel
+      is one of its four direct neighbours, so the island itself is cut. Masked
+      pixels further out, in the wings below the edge, are not looked for;
+    - the beam is narrower than `MIN_BEAM_PIXELS`, for every source (less one
+      part in a million, for rounding in the header and the WCS);
     - the peak P is so close to the edge t that the division, which multiplies
       the island's errors by P / (P - t), is estimated to be off by more than
       `MAX_FLUX_ERROR`: from the pixels (`highest_edge`, for a source of the

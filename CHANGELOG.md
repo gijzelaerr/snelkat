@@ -64,7 +64,7 @@ the release notes are the section of this file for that version.
   corrected for the part of a Gaussian below that edge. On twelve simulated images the median flux ratio is within 0.003 of
   PyBDSF 1.14.1's, and within 0.04 for sources below 10 sigma. Before, on three others, those read 0.3 to 0.5 too low.
   The median is what improves: a single faint source can still be far off, as in PyBDSF. A source gets no flux (`null`,
-  counted in `sources.flux_not_measured`) when the image's edge or masked pixels cut it, when the beam is under 2 pixels
+  counted in `sources.flux_not_measured`) when the image's edge or a masked pixel beside it cuts its island, when the beam is under 2 pixels
   wide, or when it peaks too close to the island threshold; the last is rare with a beam of 4 pixels or more.
   Positions, and results from a PyBDSF list (`--sources`), are unchanged. Not yet compared on real images (`research/qa-oracle-394.md`).
 - `snel qa` reads a VizieR export that holds several tables, such as a query for all of RACS-low. It used to stop on the

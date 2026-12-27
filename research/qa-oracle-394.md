@@ -141,9 +141,11 @@ result" shows: better than the uncorrected sum, and in line with PyBDSF.
 
 **No flux where the model does not apply** (new):
 
-- an island that touches the image's edge or a masked (NaN) pixel, because part
-  of the source is missing;
-- any island when the beam's narrowest FWHM is under 2 pixels. Two pixels to a
+- an island with a pixel on the image's edge, or with a masked (NaN) pixel as one
+  of a pixel's four direct neighbours, because the island itself is cut. Masked
+  pixels further out, in the wings below the island's edge, are not looked for;
+- any island when the beam's narrowest FWHM is under 2 pixels (less one
+  part in a million, for rounding). Two pixels to a
   beam is the Nyquist criterion for imaging: below it the samples do not hold
   the image, so no sum over them gives the flux.
 
