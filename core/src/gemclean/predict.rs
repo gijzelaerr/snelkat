@@ -23,12 +23,15 @@
 use super::fits;
 use super::input::{self, Selection};
 use super::spectral;
-use crate::ms::DataType;
+use crate::ms::{DataType, Table};
+use crate::ms_pending::ModelMarks;
+use crate::ms_write::boundary;
 use crate::ms_write::{NewColumn, NewManager, TableWriter};
 use crate::wgridder::{self, Options, Real};
 use rayon::prelude::*;
 use rustfft::num_complex::Complex;
 use std::path::{Path, PathBuf};
+use std::time::Instant;
 
 /// Cells (rows × channels) predicted per gridder call.
 pub const BLOCK_CELLS: usize = 1 << 27;
@@ -585,6 +588,10 @@ pub struct Written {
     pub rows_total: u64,
     pub channels_predicted: usize,
     pub blocks: usize,
+    pub begin_seconds: f64,
+    pub mark_seconds: f64,
+    pub sync_seconds: f64,
+    pub finish_seconds: f64,
 }
 
 #[cfg(test)]
@@ -624,7 +631,11 @@ fn check_column(
     w: &mut TableWriter,
     name: &str,
     target: &Target,
+    initialize: bool,
 ) -> Result<Option<NewColumn>, String> {
+    if name == "DATA" {
+        return Err("DATA is never written".into());
+    }
     let (ncorr, nchan) = (target.band.correlations.len(), target.band.freq.len());
     let cell = ncorr * nchan;
     let shape = vec![ncorr as i64, nchan as i64];
@@ -634,24 +645,39 @@ fn check_column(
         if desc.dtype != DataType::Complex.code() || !desc.is_array() {
             return Err(format!("{name} exists but is not a complex array column"));
         }
-        let first = w.read_column(name, 0, 1).map_err(|e| {
+        // A variable cell may be resized by an unread full put. The manager
+        // checks each step below, including the shape of any bytes we keep.
+        let fixed = w.dat.bindings[index]
+            .shape
+            .as_ref()
+            .and_then(Option::as_deref)
+            .or(desc.shape.as_deref())
+            .unwrap_or_default();
+        let wrong_shape =
+            (desc.ndim > 0 && desc.ndim != 2) || (!fixed.is_empty() && fixed != shape);
+        let fixed = !fixed.is_empty();
+        let first = w.read_model_storage(name, 0, 1).map_err(|e| {
             format!("{name}: row 0 cannot be read ({e}); remove the column or write it first")
         })?;
-        if first.bytes.len() != cell * 8 {
+        if first.bytes.len() != cell * 8 || wrong_shape || (fixed && first.shape != shape) {
             return Err(format!(
                 "{name}: row 0 is not a cell of {ncorr} correlations × {nchan} channels; \
                  WSClean would reset it, gemclean refuses (research/g6-predict.md)"
             ));
         }
-        for block in target.rows.chunks(target.per_block) {
-            for s in target.steps(span(block), block, false) {
+        target.for_each_span(initialize, |range, block| {
+            for s in target.steps(range, block, initialize) {
                 w.check_put(name, s.at, s.count, &shape, s.read)
                     .map_err(|e| {
                         format!("{e}; the model has {ncorr} correlations × {nchan} channels")
                     })?;
             }
-        }
+            Ok(())
+        })?;
         w.check_room(name, &target.rows).map_err(ms_err)?;
+        if initialize || !target.rows.is_empty() {
+            w.check_column_sync(name).map_err(ms_err)?;
+        }
         return Ok(None);
     }
     let data = w.dat.column("DATA").map_err(ms_err)?;
@@ -754,6 +780,28 @@ fn span(block: &[u64]) -> (u64, u64) {
 }
 
 impl Target {
+    /// Preflight and execution use identical block boundaries. A retry
+    /// after column creation must also check the zero-filled gaps.
+    fn for_each_span(
+        &self,
+        initialize: bool,
+        mut visit: impl FnMut((u64, u64), &[u64]) -> Result<(), String>,
+    ) -> Result<(), String> {
+        let mut cursor = 0;
+        for block in self.rows.chunks(self.per_block) {
+            let (lo, hi) = span(block);
+            if initialize && cursor < lo {
+                visit((cursor, lo), &[])?;
+            }
+            visit((lo, hi), block)?;
+            cursor = hi;
+        }
+        if initialize && cursor < self.band.rows_total {
+            visit((cursor, self.band.rows_total), &[])?;
+        }
+        Ok(())
+    }
+
     /// The puts that write rows `from..to`, chunk by chunk, with the selected
     /// rows `block`; every row of a column `added` by this prediction.
     fn steps(&self, (from, to): (u64, u64), block: &[u64], added: bool) -> Vec<Step> {
@@ -787,17 +835,10 @@ impl Target {
     }
 }
 
-fn open_for(
-    ms: &Path,
-    open: fn(&Path, u32, std::time::Duration) -> crate::ms::Result<TableWriter>,
-) -> Result<TableWriter, String> {
-    open(ms, 10, std::time::Duration::from_secs(1)).map_err(ms_err)
-}
-
 /// What [`check_model_column`] found, for [`write_checked_column`]: the rows
 /// as runs `(first, count)`, few next to the rows.
 pub struct Checked {
-    target: Target,
+    sel: Selection,
     runs: Vec<(u64, u64)>,
 }
 
@@ -810,74 +851,34 @@ pub fn check_model_column(
     column: &str,
     pred: &Predictor,
 ) -> Result<Checked, String> {
-    let mut target = target(ms, sel, pred, &Layout::default())?;
-    let mut w = open_for(ms, |p, n, wait| TableWriter::open_to_check(p, n, wait))?;
-    let checked = check_column(&mut w, column, &target);
-    let closed = w.discard().map_err(ms_err);
-    checked.and(closed)?;
+    let (w, plan) = prepare_single(ms, sel, column, pred, &Layout::default())?;
+    w.discard().map_err(ms_err)?;
     let mut runs: Vec<(u64, u64)> = Vec::new();
-    for r in std::mem::take(&mut target.rows) {
+    for r in plan.target.rows {
         match runs.last_mut() {
             Some((first, n)) if *first + *n == r => *n += 1,
             _ => runs.push((r, 1)),
         }
     }
-    Ok(Checked { target, runs })
+    Ok(Checked {
+        sel: sel.clone(),
+        runs,
+    })
 }
 
-/// [`write_model_column`] with the arguments [`check_model_column`] was
-/// given: the selected rows are not looked for again, nor their UVW tried
-/// before the first write (each prediction still refuses its own).
+/// Check the same selection under the write lock before publishing a mark.
 pub fn write_checked_column(
     ms: &Path,
     column: &str,
     pred: &Predictor,
     checked: Checked,
 ) -> Result<Written, String> {
-    let Checked { mut target, runs } = checked;
-    target.rows = runs.iter().flat_map(|&(r, n)| r..r + n).collect();
-    write_target(ms, column, pred, &target).map(|(w, _)| w)
-}
-
-fn target(ms: &Path, sel: &Selection, pred: &Predictor, layout: &Layout) -> Result<Target, String> {
-    if input::is_source(ms) {
-        return Err(format!(
-            "{}: the model column is written into an MS only; a store is read, \
-             not written, by gemclean (research/msv4-image.md)",
-            ms.display()
-        ));
+    let (w, plan) = prepare_single(ms, &checked.sel, column, pred, &Layout::default())?;
+    let rows = checked.runs.iter().flat_map(|&(r, n)| r..r + n);
+    if plan.target.rows.iter().copied().ne(rows) {
+        return Err("model selection changed before write".into());
     }
-    let band = input::band(ms, sel)?;
-    pred.check_centre(band.phase_dir)?;
-    let hands = input::parallel_hand_indices(&band.correlations)?;
-    let nchan = band.freq.len();
-    let ncorr = band.correlations.len();
-    if pred.map.len() != nchan {
-        return Err(format!(
-            "the channel map has {} channels, the MS {nchan}",
-            pred.map.len()
-        ));
-    }
-    let rows = input::selected_rows(ms, sel)?;
-    let per_chunk = layout
-        .chunk_rows
-        .unwrap_or(chunk_rows(nchan * ncorr) as u64)
-        .max(1);
-    let per_block = layout.block_rows.unwrap_or(block_rows(nchan)).max(1);
-    // Every refusal comes before the table is opened for writing, so that it
-    // does not leave a column of zeros or half a prediction (issue #655).
-    pred.check(&[], &band.freq)?;
-    input::selected_uvw(ms, &rows, per_block, per_chunk, |uvw| {
-        pred.check(uvw, &band.freq)
-    })?;
-    Ok(Target {
-        band,
-        hands,
-        rows,
-        per_chunk,
-        per_block,
-        unread: pred.map.iter().all(Option::is_some) && !layout.read_first,
-    })
+    write_single(w, plan, pred, false).map(|(written, _)| written)
 }
 
 /// [`write_model_column`] with its layout given; also returns the first row
@@ -889,133 +890,901 @@ fn write_model_column_with(
     pred: &Predictor,
     layout: &Layout,
 ) -> Result<(Written, Vec<u64>), String> {
-    write_target(ms, column, pred, &target(ms, sel, pred, layout)?)
+    let (w, plan) = prepare_single(ms, sel, column, pred, layout)?;
+    write_single(w, plan, pred, false)
 }
 
-fn write_target(
+fn prepare_single(
     ms: &Path,
+    sel: &Selection,
     column: &str,
     pred: &Predictor,
-    target: &Target,
-) -> Result<(Written, Vec<u64>), String> {
-    let mut w = open_for(ms, |p, n, wait| TableWriter::open(p, n, wait))?;
-    if w.nrows != target.band.rows_total {
-        w.discard().map_err(ms_err)?;
-        return Err("the number of rows changed since they were checked".into());
-    }
-    let added = match check_column(&mut w, column, target) {
-        Ok(None) => false,
-        Ok(Some(new)) => {
-            w.add_column(&new).map_err(ms_err)?;
-            w.flush().map_err(ms_err)?;
-            true
-        }
-        Err(e) => {
-            w.discard().map_err(ms_err)?;
-            return Err(e);
-        }
-    };
-    let Target {
+    layout: &Layout,
+) -> Result<(TableWriter, Plan), String> {
+    let band = input::band(ms, sel)?;
+    let mut w = open_target(ms)?;
+    let plan = Plan::prepare(
+        &mut w,
         band,
-        hands: (a, b),
-        rows,
-        per_chunk,
-        per_block,
-        ..
-    } = target;
-    let (a, b, per_chunk, per_block) = (*a, *b, *per_chunk, *per_block);
-    let nchan = band.freq.len();
-    let ncorr = band.correlations.len();
-    let nrows = w.nrows;
-    let shape = [ncorr as i64, nchan as i64];
-    let mapped: Vec<usize> = (0..nchan).filter(|&c| pred.map[c].is_some()).collect();
-    let mut reads = Vec::new();
-    let corr_bytes = ncorr * 8;
-    let row_bytes = nchan * corr_bytes;
-    let mut scratch_bytes: Vec<u8> = Vec::new();
-    // Write rows `from..to`, the selected ones from `vis` (rows `first..` of
-    // the block's selection), the others zero (added) or as they are.
-    let mut write_span = |w: &mut TableWriter,
-                          from: u64,
-                          to: u64,
-                          block: &[u64],
-                          vis: &[Complex<f32>]|
-     -> Result<(), String> {
-        for step in target.steps((from, to), block, added) {
-            let (at, count) = (step.at, step.count);
-            let fresh_zero = !step.read;
-            let mut read_buf = if fresh_zero {
-                scratch_bytes.clear();
-                scratch_bytes.resize(count as usize * row_bytes, 0);
-                Vec::new()
-            } else {
-                reads.push(at);
-                w.read_column(column, at, count).map_err(ms_err)?.bytes
-            };
-            let bytes: &mut [u8] = if fresh_zero {
-                &mut scratch_bytes
-            } else {
-                &mut read_buf
-            };
-            for next in step.first..step.end {
-                let r = (block[next] - at) as usize;
-                let row = &mut bytes[r * row_bytes..(r + 1) * row_bytes];
-                for &c in &mapped {
-                    let v = vis[next * nchan + c];
-                    let cell = &mut row[c * corr_bytes..(c + 1) * corr_bytes];
-                    if !fresh_zero {
-                        cell.fill(0);
-                    }
-                    let re = v.re.to_ne_bytes();
-                    let im = v.im.to_ne_bytes();
-                    cell[a * 8..a * 8 + 4].copy_from_slice(&re);
-                    cell[a * 8 + 4..a * 8 + 8].copy_from_slice(&im);
-                    if b != a {
-                        cell[b * 8..b * 8 + 4].copy_from_slice(&re);
-                        cell[b * 8 + 4..b * 8 + 8].copy_from_slice(&im);
-                    }
-                }
-            }
-            w.put_column(column, at, count, &shape, bytes)
-                .map_err(ms_err)?;
-            w.flush().map_err(ms_err)?;
-        }
-        Ok(())
-    };
-    let mut cursor = 0u64;
-    let mut blocks = 0;
-    for block in rows.chunks(per_block) {
-        let (lo, hi) = span(block);
-        if added && cursor < lo {
-            write_span(&mut w, cursor, lo, &[], &[])?;
-        }
-        let uvw = input::uvw_of(block, per_chunk, |rows| {
-            w.read_rows("UVW", rows, None).map_err(ms_err)
-        })?;
-        let vis = pred.predict(&uvw, &band.freq)?;
-        drop(uvw);
-        write_span(&mut w, lo, hi, block, &vis)?;
-        cursor = hi;
-        blocks += 1;
-    }
-    if added && cursor < nrows {
-        write_span(&mut w, cursor, nrows, &[], &[])?;
-    }
+        sel,
+        column,
+        pred,
+        layout,
+        &attempt_id(),
+        &format!(
+            "gemclean -predict -field {} -model-column {column} {} (with original model images and options)",
+            sel.field,
+            ms.display()
+        ),
+    )?;
+    Ok((w, plan))
+}
+
+fn write_single(
+    mut w: TableWriter,
+    mut plan: Plan,
+    pred: &Predictor,
+    python: bool,
+) -> Result<(Written, Vec<u64>), String> {
+    plan.begin(&mut w)?;
+    let (mut written, reads) = plan.write(&mut w, pred, python)?;
+    plan.finish(&mut w, &mut written)?;
     w.close().map_err(ms_err)?;
-    let written = Written {
-        column: column.to_string(),
-        added,
-        rows_selected: rows.len() as u64,
-        rows_total: nrows,
-        channels_predicted: mapped.len(),
-        blocks,
-    };
     Ok((written, reads))
 }
 
+fn attempt_id() -> String {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default();
+    format!(
+        "{:x}-{:x}-{:x}",
+        now.as_nanos(),
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    )
+}
+
+fn open_target(ms: &Path) -> Result<TableWriter, String> {
+    if input::is_source(ms) {
+        return Err(format!(
+            "{}: the model column is written into an MS only",
+            ms.display()
+        ));
+    }
+    let mut w =
+        TableWriter::open_to_check(ms, 10, std::time::Duration::from_secs(1)).map_err(ms_err)?;
+    w.explicit_publication();
+    Ok(w)
+}
+
+/// All fallible selection and publication planning precedes every begin.
+struct Plan {
+    column: String,
+    spec: Option<NewColumn>,
+    target: Target,
+    mapped: Vec<usize>,
+    revision: i64,
+    marks: ModelMarks,
+    mark_seconds: f64,
+    begin_seconds: f64,
+}
+
+impl Plan {
+    #[allow(clippy::too_many_arguments)]
+    fn prepare(
+        w: &mut TableWriter,
+        band: input::Band,
+        sel: &Selection,
+        column: &str,
+        pred: &Predictor,
+        layout: &Layout,
+        id: &str,
+        command: &str,
+    ) -> Result<Self, String> {
+        w.explicit_publication();
+        let table = Table::open_with_rows(&w.dir, Some(w.nrows)).map_err(ms_err)?;
+        if band.rows_total != w.nrows {
+            return Err("row count changed before prediction".into());
+        }
+        pred.check_centre(band.phase_dir)?;
+        let (a, b) = input::parallel_hand_indices(&band.correlations)?;
+        let nchan = band.freq.len();
+        let ncorr = band.correlations.len();
+        if pred.map.len() != nchan {
+            return Err(format!(
+                "the channel map has {} channels, the MS {nchan}",
+                pred.map.len()
+            ));
+        }
+        let rows = input::selected_locked(&table, sel)?;
+        let per_chunk = layout
+            .chunk_rows
+            .unwrap_or(chunk_rows(nchan * ncorr) as u64)
+            .max(1);
+        #[cfg(test)]
+        let per_chunk = if std::env::var_os("MODEL_KILL_AT").is_some() {
+            32
+        } else {
+            per_chunk
+        };
+        let per_block = layout.block_rows.unwrap_or(block_rows(nchan)).max(1);
+        pred.check(&[], &band.freq)?;
+        input::check_locked_uvw(&table, &rows, per_block, per_chunk, |uvw| {
+            pred.check(uvw, &band.freq)
+        })?;
+        let revision = w.revision().map_err(ms_err)?;
+        let mapped: Vec<usize> = (0..nchan).filter(|&c| pred.map[c].is_some()).collect();
+        let start = Instant::now();
+        let marks = ModelMarks::prepare(
+            &table,
+            id,
+            command,
+            column,
+            [ncorr as i64, nchan as i64],
+            &rows,
+            &mapped,
+            w.dat.column(column).is_err(),
+        )
+        .map_err(ms_err)?;
+        let mark_seconds = start.elapsed().as_secs_f64();
+        let target = Target {
+            band,
+            hands: (a, b),
+            rows,
+            per_chunk,
+            per_block,
+            unread: mapped.len() == nchan && !layout.read_first,
+        };
+        let spec = check_column(w, column, &target, marks.initialize)?;
+        Ok(Self {
+            column: column.into(),
+            spec,
+            target,
+            mapped,
+            revision,
+            marks,
+            mark_seconds,
+            begin_seconds: 0.0,
+        })
+    }
+
+    fn begin(&mut self, w: &mut TableWriter) -> Result<(), String> {
+        let t = Instant::now();
+        w.publish(
+            "begin",
+            self.revision + 1,
+            Some(std::mem::take(&mut self.marks.begin)),
+        )
+        .map_err(ms_err)?;
+        self.begin_seconds = t.elapsed().as_secs_f64();
+        Ok(())
+    }
+
+    fn finish(&mut self, w: &mut TableWriter, written: &mut Written) -> Result<(), String> {
+        let t = Instant::now();
+        w.publish("finish", self.revision + 2, self.marks.finish.take())
+            .map_err(ms_err)?;
+        written.finish_seconds = t.elapsed().as_secs_f64();
+        Ok(())
+    }
+
+    fn write(
+        &self,
+        w: &mut TableWriter,
+        pred: &Predictor,
+        python: bool,
+    ) -> Result<(Written, Vec<u64>), String> {
+        let column = self.column.as_str();
+        let target = &self.target;
+        let (rows, band, mapped) = (&target.rows, &target.band, &self.mapped);
+        let (a, b) = target.hands;
+        let (ncorr, nchan) = (band.correlations.len(), band.freq.len());
+        let nrows = w.nrows;
+        let shape = [ncorr as i64, nchan as i64];
+        let added = self.spec.is_some();
+        if let Some(spec) = &self.spec {
+            boundary("add", "before");
+            w.add_column(spec).map_err(ms_err)?;
+            if python && column != "MODEL_DATA" {
+                let data = w.dat.column("DATA").map_err(ms_err)?;
+                let dest = w.dat.column(column).map_err(ms_err)?;
+                w.dat.columns[dest].keywords = w.dat.columns[data].keywords.clone();
+            }
+            boundary("add", "after");
+            boundary("schema", "before flush");
+            w.flush().map_err(ms_err)?;
+            boundary("schema", "after flush");
+        } else if !python && !rows.is_empty() {
+            w.enable_model_puts(column).map_err(ms_err)?;
+        }
+        let initializing = self.marks.initialize;
+        let mut covered = 0;
+        let mut initialized = 0;
+        let mut reads = Vec::new();
+        let corr_bytes = ncorr * 8;
+        let row_bytes = nchan * corr_bytes;
+        let mut scratch_bytes: Vec<u8> = Vec::new();
+        let mut blocks = 0;
+        target.for_each_span(initializing, |range, block| {
+            let vis = if block.is_empty() {
+                Vec::new()
+            } else {
+                let uvw = input::uvw_of(block, target.per_chunk, |rows| {
+                    w.read_rows("UVW", rows, None).map_err(ms_err)
+                })?;
+                blocks += 1;
+                pred.predict(&uvw, &band.freq)?
+            };
+            for step in target.steps(range, block, initializing) {
+                let (at, count) = (step.at, step.count);
+                let fresh_zero = !step.read;
+                let mut read_buf = if fresh_zero {
+                    scratch_bytes.clear();
+                    scratch_bytes.resize(count as usize * row_bytes, 0);
+                    Vec::new()
+                } else {
+                    reads.push(at);
+                    w.read_model_storage(column, at, count)
+                        .map_err(ms_err)?
+                        .bytes
+                };
+                let bytes: &mut [u8] = if fresh_zero {
+                    &mut scratch_bytes
+                } else {
+                    &mut read_buf
+                };
+                if bytes.len() != count as usize * row_bytes {
+                    return Err(format!("{column}: unexpected cell size at row {at}"));
+                }
+                if initializing {
+                    if at != initialized {
+                        return Err("gap in model initialization".into());
+                    }
+                    initialized += count;
+                }
+                for next in step.first..step.end {
+                    if rows.get(covered) != Some(&block[next]) {
+                        return Err("model row out of order".into());
+                    }
+                    covered += 1;
+                    let r = (block[next] - at) as usize;
+                    let row = &mut bytes[r * row_bytes..(r + 1) * row_bytes];
+                    for &c in mapped {
+                        let v = vis[next * nchan + c];
+                        let cell = &mut row[c * corr_bytes..(c + 1) * corr_bytes];
+                        if !fresh_zero {
+                            cell.fill(0);
+                        }
+                        let re = v.re.to_ne_bytes();
+                        let im = v.im.to_ne_bytes();
+                        cell[a * 8..a * 8 + 4].copy_from_slice(&re);
+                        cell[a * 8 + 4..a * 8 + 8].copy_from_slice(&im);
+                        if b != a {
+                            cell[b * 8..b * 8 + 4].copy_from_slice(&re);
+                            cell[b * 8 + 4..b * 8 + 8].copy_from_slice(&im);
+                        }
+                    }
+                }
+                boundary("put", "before");
+                w.put_column(column, at, count, &shape, bytes)
+                    .map_err(ms_err)?;
+                boundary("put", "after");
+                boundary("chunk", "before flush");
+                w.flush().map_err(ms_err)?;
+                boundary("chunk", "after flush");
+            }
+            Ok(())
+        })?;
+        if covered != rows.len() || (initializing && initialized != nrows) {
+            return Err("incomplete model coverage".into());
+        }
+        boundary("data", "before sync");
+        let t = Instant::now();
+        if initializing || !rows.is_empty() {
+            w.sync_column(column).map_err(ms_err)?;
+        }
+        let sync_seconds = t.elapsed().as_secs_f64();
+        boundary("data", "after sync");
+        let written = Written {
+            mark_seconds: self.mark_seconds,
+            begin_seconds: self.begin_seconds,
+            sync_seconds,
+            finish_seconds: 0.0,
+            column: column.to_string(),
+            added,
+            rows_selected: rows.len() as u64,
+            rows_total: nrows,
+            channels_predicted: mapped.len(),
+            blocks,
+        };
+        Ok((written, reads))
+    }
+}
+
+/// All joint members share the images and attempt ID, but each uses its
+/// own band, row indices and channel map. Hold the writers through all clears.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn write_joint(
+    paths: &[PathBuf],
+    sel: &Selection,
+    column: &str,
+    pred: &mut Predictor,
+    bands: Vec<input::Band>,
+    range: Option<(usize, usize)>,
+    average: usize,
+    command: &str,
+) -> Result<Vec<(Written, f64)>, String> {
+    let id = attempt_id();
+    let mut targets = Vec::new();
+    for (ms, band) in paths.iter().zip(bands) {
+        let t = Instant::now();
+        let named = |e: String| format!("{}: {e}", ms.display());
+        let mut w = open_target(ms).map_err(named)?;
+        pred.map = channel_map(&band.freq, range, average, pred.models.len()).map_err(named)?;
+        let plan = Plan::prepare(
+            &mut w,
+            band,
+            sel,
+            column,
+            pred,
+            &Layout::default(),
+            &id,
+            command,
+        )
+        .map_err(named)?;
+        targets.push((w, plan, pred.map.clone(), t.elapsed().as_secs_f64()));
+    }
+    for (w, plan, ..) in &mut targets {
+        plan.begin(w)?;
+    }
+    let mut out = Vec::new();
+    for (w, plan, map, elapsed) in &mut targets {
+        let t = Instant::now();
+        pred.map = std::mem::take(map);
+        let (written, _) = plan.write(w, pred, false)?;
+        let seconds = *elapsed + written.begin_seconds + t.elapsed().as_secs_f64();
+        out.push((written, seconds));
+    }
+    for ((w, plan, ..), (written, seconds)) in targets.iter_mut().zip(&mut out) {
+        plan.finish(w, written)?;
+        *seconds += written.finish_seconds;
+    }
+    for (w, ..) in targets {
+        w.close().map_err(ms_err)?;
+    }
+    Ok(out)
+}
+
+/// Write through Python's already locked WriteBack session. The predictor
+/// and selection were checked before its flag backup (#655). Check again
+/// under the lock. Return the merge reads for the #481 regression test.
+#[allow(clippy::too_many_arguments)]
+pub fn write_session(
+    mut w: TableWriter,
+    band: input::Band,
+    sel: &Selection,
+    column: &str,
+    pred: &Predictor,
+    rows: &[u64],
+    chunk_rows: u64,
+    block_rows: usize,
+    read_first: bool,
+    command: &str,
+) -> Result<Vec<u64>, String> {
+    let layout = Layout {
+        chunk_rows: Some(chunk_rows),
+        block_rows: Some(block_rows),
+        read_first,
+    };
+    let plan = Plan::prepare(
+        &mut w,
+        band,
+        sel,
+        column,
+        pred,
+        &layout,
+        &attempt_id(),
+        command,
+    )?;
+    if plan.target.rows != rows {
+        return Err("model selection changed before write".into());
+    }
+    write_single(w, plan, pred, true).map(|(_, reads)| reads)
+}
+
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
+    use std::io::{BufRead, Read, Write};
+    use std::process::{Child, Command, Stdio};
+
+    // A real subprocess, stopped before/after the actual operation. Only the
+    // test binary can pause. The parent either kills it or lets it continue.
+    pub(crate) fn boundary(phase: &str, event: &str) {
+        static HITS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        if let Ok(want) = std::env::var("MODEL_KILL_AT")
+            && want == format!("{phase} {event}")
+            && HITS.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1
+                == std::env::var("MODEL_HIT")
+                    .unwrap()
+                    .parse::<usize>()
+                    .unwrap()
+        {
+            println!("MODEL PAUSED");
+            std::io::stdout().flush().unwrap();
+            std::io::stdin().read_exact(&mut [0]).unwrap();
+        }
+    }
+
+    #[test]
+    fn interrupted_child() {
+        if let Ok(args) = std::env::var("MODEL_TEST_ARGS") {
+            let args: Vec<String> = serde_json::from_str(&args).unwrap();
+            std::process::exit(crate::gemclean::cli::main(&args));
+        }
+    }
+
+    fn child_command(args: &[String]) -> Command {
+        let mut cmd = Command::new(std::env::current_exe().unwrap());
+        cmd.args([
+            "--exact",
+            "gemclean::predict::tests::interrupted_child",
+            "--nocapture",
+        ])
+        .env("MODEL_TEST_ARGS", serde_json::to_string(args).unwrap());
+        cmd
+    }
+
+    fn paused(args: &[String], at: &str, hit: usize) -> Child {
+        let mut child = child_command(args)
+            .env("MODEL_KILL_AT", at)
+            .env("MODEL_HIT", hit.to_string())
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let mut log = String::new();
+        let mut reader = std::io::BufReader::new(child.stdout.as_mut().unwrap());
+        loop {
+            if reader.read_line(&mut log).unwrap() == 0 {
+                let output = child.wait_with_output().unwrap();
+                panic!(
+                    "missed {at} #{hit}: {log} {}",
+                    String::from_utf8_lossy(&output.stderr)
+                );
+            }
+            if log.ends_with("MODEL PAUSED\n") {
+                break;
+            }
+        }
+        child
+    }
+
+    fn args(dir: &Path, predict: bool, column: &str, joint: bool) -> Vec<String> {
+        let mut args = vec!["-name".into(), dir.join("sky").display().to_string()];
+        if predict {
+            args.push("-predict".into());
+        } else {
+            args.extend(
+                "-size 64 64 -scale 20asec -niter 2 -weight natural -data-column DATA"
+                    .split_whitespace()
+                    .map(String::from),
+            );
+        }
+        args.extend(
+            "-j 1 -field 0 -channel-range 1 4 -model-column"
+                .split_whitespace()
+                .map(String::from),
+        );
+        args.push(column.into());
+        args.push(dir.join("a.ms").display().to_string());
+        if joint {
+            args.push(dir.join("b.ms").display().to_string());
+        }
+        args
+    }
+
+    fn run(args: &[String]) {
+        assert_eq!(crate::gemclean::cli::main(args), 0, "{args:?}");
+    }
+
+    fn model(ms: &Path, column: &str) -> Vec<u8> {
+        Table::open(ms)
+            .unwrap()
+            .read_column(column, 0, 0)
+            .unwrap()
+            .bytes
+    }
+
+    fn setup(dir: &Path, existing: bool) -> Vec<String> {
+        let a = dir.join("a.ms");
+        write_run_case(&a, existing);
+        let mut image = args(dir, false, "MODEL_DATA", false);
+        image.insert(0, "-no-update-model-required".into());
+        run(&image);
+        args(dir, true, "MODEL_DATA", false)
+    }
+
+    fn blocked(ms: &Path, name: &str) {
+        let table = Table::open(ms).unwrap();
+        let cut =
+            |row, corr, chan| table.read_column_slice(name, row, 1, Some(&[(corr, 1), (chan, 1)]));
+        for corr in 0..4 {
+            let e = cut(2, corr, 1).unwrap_err().to_string();
+            assert!(
+                e.contains("SNEL_PENDING")
+                    && e.contains("rerun `gemclean -name")
+                    && e.contains("-channel-range 1 4"),
+                "{e}"
+            );
+        }
+        for outside in [cut(0, 0, 1), cut(2, 0, 0), cut(2, 0, 4)] {
+            assert!(outside.unwrap_err().to_string().contains("SNEL_PENDING"));
+        }
+        table.read_column("DATA", 0, 0).unwrap();
+    }
+
+    #[test]
+    fn kill_model_writes() {
+        for predict in [false, true] {
+            for existing in [false, true] {
+                let root = fresh_dir("model-kill");
+                let seed = root.join("seed");
+                setup(&seed, existing);
+                let dir = root.join("work");
+                let name = if existing { "MODEL_DATA" } else { "ALT_SKY" };
+                let cmd = args(&dir, predict, name, false);
+                copy_dir(&seed, &dir);
+                run(&cmd);
+                let ms = dir.join("a.ms");
+                let want = model(&ms, name);
+                // A leading and trailing default span on a fresh column,
+                // two 32-row chunks over the selected rows on either path.
+                let last = if existing { 2 } else { 4 };
+                let mut cuts = vec![
+                    ("begin before rename", 1),
+                    ("begin after rename", 1),
+                    ("data before sync", 1),
+                    ("data after sync", 1),
+                    ("finish before rename", 1),
+                    ("finish after rename", 1),
+                ];
+                if !existing {
+                    cuts.extend([
+                        ("add before", 1),
+                        ("add after", 1),
+                        ("schema before flush", 1),
+                        ("schema before rename", 1),
+                        ("schema after rename", 1),
+                        ("schema after flush", 1),
+                    ]);
+                }
+                for hit in [1, last] {
+                    for event in [
+                        "put before",
+                        "put after",
+                        "chunk before flush",
+                        "chunk after flush",
+                    ] {
+                        cuts.push((event, hit));
+                    }
+                }
+                for (at, hit) in cuts {
+                    std::fs::remove_dir_all(&dir).unwrap();
+                    copy_dir(&seed, &dir);
+                    let mut child = paused(&cmd, at, hit);
+                    child.kill().unwrap();
+                    assert!(!child.wait().unwrap().success());
+                    match at {
+                        "begin before rename" => {
+                            assert!(Table::open(&ms).unwrap().pending().is_none());
+                            if existing {
+                                assert_eq!(model(&ms, name), model(&seed.join("a.ms"), name));
+                            } else {
+                                assert!(Table::open(&ms).unwrap().column(name).is_err());
+                            }
+                        }
+                        "finish after rename" => assert_eq!(model(&ms, name), want),
+                        _ => blocked(&ms, name),
+                    }
+                    run(&cmd);
+                    assert!(Table::open(&ms).unwrap().pending().is_none());
+                    assert_eq!(model(&ms, name), want, "{at} #{hit}");
+                }
+                std::fs::remove_dir_all(root).unwrap();
+            }
+        }
+    }
+
+    fn implicit_corrected_args(root: &Path, joint: bool) -> Vec<String> {
+        let mut cmd = args(root, false, "CORRECTED_DATA", joint);
+        let i = cmd.iter().position(|s| s == "-data-column").unwrap();
+        cmd.drain(i..i + 2);
+        cmd
+    }
+
+    #[test]
+    fn implicit_data_survives_creation_of_corrected_data() {
+        let root = fresh_dir("model-implicit");
+        let seed = root.join("seed.ms");
+        let ms = root.join("a.ms");
+        write_run_case(&seed, false);
+        let name = "CORRECTED_DATA";
+        let cmd = implicit_corrected_args(&root, false);
+        copy_dir(&seed, &ms);
+        run(&cmd);
+        let want = model(&ms, name);
+        for at in ["begin after rename", "schema after flush"] {
+            std::fs::remove_dir_all(&ms).unwrap();
+            copy_dir(&seed, &ms);
+            let mut child = paused(&cmd, at, 1);
+            child.kill().unwrap();
+            child.wait().unwrap();
+            blocked(&ms, name);
+            run(&cmd);
+            assert_eq!(model(&ms, name), want);
+        }
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    // Only the second mark remains after the first clear. A joint command
+    // can reach this point with either an init or an update on that MS.
+    fn split_corrected_write(root: &Path, existing: bool) -> Vec<String> {
+        let a = root.join("a.ms");
+        let b = root.join("b.ms");
+        write_run_case(&a, false);
+        copy_dir(&a, &b);
+        if existing {
+            let mut seed = args(root, false, "CORRECTED_DATA", false);
+            *seed.last_mut().unwrap() = b.display().to_string();
+            run(&seed);
+        }
+        let cmd = implicit_corrected_args(root, true);
+        let mut child = paused(&cmd, "finish after rename", 1);
+        child.kill().unwrap();
+        child.wait().unwrap();
+        assert!(Table::open(&a).unwrap().pending().is_none());
+        let table = Table::open(&b).unwrap();
+        let attempt = table.pending().unwrap().attempt("CORRECTED_DATA").unwrap();
+        let kind = if existing {
+            "model update "
+        } else {
+            "model init "
+        };
+        assert!(attempt.operation.starts_with(kind));
+        blocked(&b, "CORRECTED_DATA");
+        cmd
+    }
+
+    #[test]
+    fn implicit_input_retries_corrected_data_init_after_first_clear() {
+        let root = fresh_dir("model-split-init");
+        let cmd = split_corrected_write(&root, false);
+        let name = "CORRECTED_DATA";
+        let want = model(&root.join("a.ms"), name);
+        run(&cmd);
+        for ms in ["a.ms", "b.ms"] {
+            assert_eq!(model(&root.join(ms), name), want);
+        }
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn implicit_input_refuses_corrected_data_update_after_first_clear() {
+        let root = fresh_dir("model-split-update");
+        let cmd = split_corrected_write(&root, true);
+        let before = files(&root);
+        let out = child_command(&cmd).output().unwrap();
+        let error = String::from_utf8_lossy(&out.stderr);
+        assert_eq!(out.status.code(), Some(2), "{error}");
+        assert!(
+            error.contains("SNEL_PENDING: model write to CORRECTED_DATA was interrupted"),
+            "{error}"
+        );
+        assert!(error.contains("give -data-column explicitly"), "{error}");
+        assert!(
+            error.contains("CORRECTED_DATA was partly overwritten"),
+            "{error}"
+        );
+        assert!(
+            error.contains("cannot reproduce the original implicit input"),
+            "{error}"
+        );
+        assert!(!error.contains("rerun `gemclean"), "{error}");
+        assert!(files(&root) == before);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn joint_marks_and_split_clear() {
+        let root = fresh_dir("model-joint");
+        setup(&root, true);
+        let a = root.join("a.ms");
+        let b = root.join("b.ms");
+        copy_dir(&a, &b);
+        let name = "MODEL_DATA";
+        let cmd = args(&root, true, name, true);
+        let old = model(&a, name);
+        let mut child = paused(&cmd, "begin after rename", 2);
+        child.kill().unwrap();
+        child.wait().unwrap();
+        let id = |path: &Path| {
+            Table::open(path).unwrap().pending().unwrap().attempts[0]
+                .id
+                .clone()
+        };
+        assert_eq!(id(&a), id(&b));
+        // A single-member rerun has the same local selection, but cannot
+        // finish a joint attempt.
+        assert_eq!(
+            crate::gemclean::cli::main(&args(&root, true, name, false)),
+            2
+        );
+        assert_eq!(id(&a), id(&b));
+        for path in [&a, &b] {
+            blocked(path, name);
+            assert_eq!(
+                Table::open(path)
+                    .unwrap()
+                    .read_storage(name, 0, 0, None)
+                    .unwrap()
+                    .bytes,
+                old
+            );
+        }
+        let mut child = paused(&cmd, "finish after rename", 1);
+        child.kill().unwrap();
+        child.wait().unwrap();
+        let first = model(&a, name);
+        blocked(&b, name);
+        assert_eq!(
+            Table::open(&b)
+                .unwrap()
+                .read_storage(name, 0, 0, None)
+                .unwrap()
+                .bytes,
+            first
+        );
+        run(&cmd);
+        assert_eq!(model(&a, name), first);
+        assert_eq!(model(&b, name), first);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn interrupted_initialization_requires_the_whole_rerun() {
+        let root = fresh_dir("model-defaults");
+        let cmd = setup(&root, false);
+        let ms = root.join("a.ms");
+        let seed = root.join("seed.ms");
+        copy_dir(&ms, &seed);
+        run(&cmd);
+        let want = model(&ms, "MODEL_DATA");
+        std::fs::remove_dir_all(&ms).unwrap();
+        copy_dir(&seed, &ms);
+        for (at, hit) in [("chunk after flush", 2), ("put before", 1)] {
+            let mut child = paused(&cmd, at, hit);
+            child.kill().unwrap();
+            child.wait().unwrap();
+            blocked(&ms, "MODEL_DATA");
+            let t = Table::open(&ms).unwrap();
+            assert_eq!(t.pending().unwrap().attempts.len(), 1);
+            assert!(
+                t.pending().unwrap().attempts[0]
+                    .operation
+                    .starts_with("model init ")
+            );
+        }
+        let mut partial = cmd.clone();
+        let i = partial.iter().position(|s| s == "-channel-range").unwrap();
+        partial[i + 2] = "2".into();
+        let before = files(&ms);
+        assert_eq!(crate::gemclean::cli::main(&partial), 2);
+        assert!(files(&ms) == before);
+        run(&cmd);
+        assert_eq!(model(&ms, "MODEL_DATA"), want);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn same_command_cannot_clear_after_uvw_selection_changes() {
+        let root = fresh_dir("model-uvw");
+        let mut cmd = setup(&root, true);
+        cmd.splice(2..2, ["-minuvw-m".into(), "1".into()]);
+        let ms = root.join("a.ms");
+        let mut child = paused(&cmd, "chunk after flush", 1);
+        child.kill().unwrap();
+        child.wait().unwrap();
+        // Remove row 2 from the cut, keeping all row identifiers.
+        let uvw = Table::open(&ms).unwrap().read_column("UVW", 0, 3).unwrap();
+        put(&ms, "UVW", 3, &[3], &[0.0; 9]);
+        let before = files(&ms);
+        assert_eq!(crate::gemclean::cli::main(&cmd), 2);
+        assert!(files(&ms) == before);
+        blocked(&ms, "MODEL_DATA");
+        let original: Vec<_> = uvw
+            .bytes
+            .as_chunks::<8>()
+            .0
+            .iter()
+            .copied()
+            .map(f64::from_ne_bytes)
+            .collect();
+        put(&ms, "UVW", 3, &[3], &original);
+        run(&cmd);
+        assert!(Table::open(&ms).unwrap().pending().is_none());
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn ms_joint_preflights_tiled_header_sync() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let root = fresh_dir("model-header-sync");
+        setup(&root, true);
+        let b = root.join("b.ms");
+        copy_dir(&root.join("a.ms"), &b);
+        let table = Table::open(&b).unwrap();
+        let seq = table.columns[table.column("MODEL_DATA").unwrap()].manager_seq;
+        let before = files(&root);
+        // Like mode 0444 in a writable Unix directory: allow replacement
+        // but deny the write open needed to sync an unchanged header.
+        let pin = std::fs::OpenOptions::new()
+            .read(true)
+            .share_mode(5) // FILE_SHARE_READ | FILE_SHARE_DELETE
+            .open(b.join(format!("table.f{seq}")))
+            .unwrap();
+        let cmd = args(&root, true, "MODEL_DATA", true);
+        assert_eq!(crate::gemclean::cli::main(&cmd), 2);
+        assert!(files(&root) == before);
+        drop(pin);
+        run(&cmd);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn pinned_headers() {
+        use std::os::windows::fs::OpenOptionsExt;
+        for at in ["begin before rename", "finish before rename"] {
+            for share in [3, 7] {
+                let root = fresh_dir("model-pinned");
+                let cmd = setup(&root, true);
+                let ms = root.join("a.ms");
+                let old = model(&ms, "MODEL_DATA");
+                let mut child = paused(&cmd, at, 1);
+                let pin = std::fs::OpenOptions::new()
+                    .read(true)
+                    .share_mode(share)
+                    .open(ms.join("table.dat"))
+                    .unwrap();
+                child.stdin.take().unwrap().write_all(b"x").unwrap();
+                let out = child.wait_with_output().unwrap();
+                drop(pin);
+                let error = String::from_utf8_lossy(&out.stderr);
+                if share == 3 {
+                    assert!(
+                        !out.status.success() && error.contains("Close readers of table.dat"),
+                        "{error}"
+                    );
+                    if at.starts_with("begin") {
+                        assert_eq!(model(&ms, "MODEL_DATA"), old);
+                    } else {
+                        blocked(&ms, "MODEL_DATA");
+                    }
+                    run(&cmd);
+                } else {
+                    assert!(out.status.success(), "{error}");
+                }
+                assert!(Table::open(&ms).unwrap().pending().is_none());
+                std::fs::remove_dir_all(root).unwrap();
+            }
+        }
+    }
 
     #[test]
     fn expansion_matches_both_strided_copies_bit_for_bit() {
