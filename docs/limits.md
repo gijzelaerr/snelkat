@@ -310,10 +310,10 @@ learned stage that you can turn on:
   Gpol, `gainfield` on K, G, B and F terms, `complex` terms mixed with K, G, B, A, F; complex gains
   are never transferred to a target (`snel config check --all CONFIG`
   refuses those the configuration sets, for every stage).
-- **SDP solutions (`sdp-cal`, `sdp.cal` K, B, G).** Validated against katdal
-  0.24 on a synthetic MVFv4 archive only, where they agree to 5e-6
-  relative at most. They are not yet checked on a real archive block. That
-  check moves to v0.8.0 (issue #395).
+- **SDP solutions (`sdp-cal`, `sdp.cal` K, B, G).** Checked against katdal 0.24 on
+  one real UHF block, where they agree to 1e-6 relative at most
+  ({gh}`research/real-data-checks.md`, part B), and on a synthetic archive. L band
+  is not checked on real data.
 
 ## Self-calibration
 

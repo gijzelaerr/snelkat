@@ -1,0 +1,24 @@
+{
+ "rdb": "1752418159_sdp_l0.full.rdb",
+ "ms": "/home/gijs/rang-data/outputs/uhf-gate-20261126/D/1752418159.ms",
+ "times": 15,
+ "products": [
+  "l1.K",
+  "l1.B",
+  "l1.G"
+ ],
+ "missing_inputs": [],
+ "parity": {
+  "cells": 479969280,
+  "compared": 419603676,
+  "snel_flagged": 0,
+  "katdal_invalid": 60365604,
+  "rel_error_p50_p99_p999_max": [
+   1.212740272649171e-07,
+   3.656657625583648e-07,
+   4.713062836003728e-07,
+   9.508116249890008e-07
+  ],
+  "above_1e-5": 0
+ }
+}

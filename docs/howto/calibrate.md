@@ -505,8 +505,8 @@ wrote sdp.G
   phase about a reference frequency and cannot hold katdal's absolute-frequency delay, so the delays sit in the
   bandpass table. `sdp.json` lists them in ns for comparison with snelkat's own K.
 - `sdp.G` holds SDP's gains, scaled by the pipeline's measured flux as katdal scales them.
-- Apply both with `interp: linear`. On a synthetic archive the result equals katdal's `applycal` to 5e-6
-  relative (`tests/test_sdp_cal_395.py`). Two differences remain. katdal flags channels where SDP's bandpass is
+- Apply both with `interp: linear`. On a real UHF block the result equals katdal's `applycal` to 1e-6
+  relative ({gh}`research/real-data-checks.md`). Two differences remain. katdal flags channels where SDP's bandpass is
   invalid, while a `linear` table bridges them; `sdp.json` lists those channels (`KB_flagged_channels`). And
   snelkat does not scale weights unless `calwt` is on.
 - The MS must keep the archive's channels: a channel range (`--channels`) is fine, `--chanbin` is refused.

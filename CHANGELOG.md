@@ -86,7 +86,8 @@ the release notes are the section of this file for that version.
   The median is what improves: a single faint source can still be far off, as in PyBDSF. A source gets no flux (`null`,
   counted in `sources.flux_not_measured`) when the image's edge or a masked pixel beside it cuts its island, when the beam is under 2 pixels
   wide, or when it peaks too close to the island threshold; the last is rare with a beam of 4 pixels or more.
-  Positions, and results from a PyBDSF list (`--sources`), are unchanged. Not yet compared on real images (`research/qa-oracle-394.md`).
+  Positions, and results from a PyBDSF list (`--sources`), are unchanged. On two real
+  MeerKAT images, isolated sources agree with PyBDSF's within 1.1 % in flux, in the median (`research/qa-oracle-394.md`).
 - `snel qa` reads a VizieR export that holds several tables, such as a query for all of RACS-low. It used to stop on the
   second table's header. It takes the sources, each table in its own units, and leaves out their Gaussian components (#394).
 - **Resuming a run sees edits that it missed** (#707). Some stages read a setting of another stage's section, and an edit of
