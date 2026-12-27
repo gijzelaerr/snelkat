@@ -437,6 +437,41 @@ def test_joined_channels_use_the_masked_limit_before_the_mask(tmp_path):
     assert auto["masked_picks"] > 0
 
 
+@pytest.mark.parametrize("options", ["", "-abs-auto-mask 0.1", "-channels-out 2"])
+def test_a_repeat_needs_enough_major_cycles(tmp_path, options):
+    """A cycle taken back counts for `-nmiter`. Up to 8 the option changes no
+    image, `-nmiter 1` included; from 9 on it warns when they run out (#678)."""
+    ms = g8.tiny_ms(tmp_path / "tiny.ms")
+    _offset_sky(ms, 20)
+    argv = [g8.script(), *WIDE, "-scale", "20asec", "-mgain", 0.95, *options.split()]
+
+    def run(name, nmiter, *more):
+        done = g8.run([*argv, "-name", tmp_path / name, "-nmiter", nmiter, *more, ms])
+        assert done.returncode == 0, done.stderr
+        images = {
+            path.name.removeprefix(name): fits.getdata(path)
+            for path in sorted(tmp_path.glob(f"{name}-*.fits"))
+        }
+        assert any("model" in key for key in images)
+        return done.stderr, images
+
+    needs = "-repeat-lost-cycles needs -nmiter 9 or more"
+    ended = "gemclean ended on -nmiter 9"
+    for nmiter in (1, 8):
+        said, off = run("off", nmiter)
+        assert "warning: gemclean" in said and "-repeat-lost" not in said
+        said, on = run("on", nmiter, "-repeat-lost-cycles")
+        assert needs in said and ended not in said
+        assert on.keys() == off.keys()
+        for key, image in on.items():
+            assert image.tobytes() == off[key].tobytes(), key
+            assert "model" not in key or image.any()
+    said, _ = run("on", 9, "-repeat-lost-cycles", "-threshold", 1e-9)
+    assert ended in said and needs not in said
+    groups = " in 2 of 2 groups" if "-channels-out" in options else ""
+    assert f"{ended}{groups} after taking back major cycles" in said
+
+
 def test_repeats_hold_on_a_field_far_too_wide(tmp_path):
     """Where the default overflows, and the peak hardly falls in a cycle."""
     ms = g8.tiny_ms(tmp_path / "tiny.ms")

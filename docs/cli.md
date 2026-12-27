@@ -1894,8 +1894,10 @@ gemclean: usage: gemclean [options] <ms> [<ms> ...]
   -repeat-lost-cycles       take back a major cycle that loses more than 10 % of the misfit decrease
                             it predicted (6 % with the fast sub-minor loops and an automatic mask), and
                             repeat it half as deep, up to 8 times (#678). If it still raises the misfit, the run stops as Diverged
-                            with the model of the last good cycle. Holds the residuals twice. Off by
-                            default (-no-repeat-lost-cycles)
+                            with the model of the last good cycle. A cycle taken back counts for
+                            -nmiter: one that lowered the misfit is kept when fewer than 8 are left, and
+                            with -nmiter 8 or less the option does nothing. Holds the residuals twice.
+                            Off by default (-no-repeat-lost-cycles)
   -stop-rule <rule>         certified: end a cycle at the proved rule, kappa |r_p| <= the bound on
                             the beam error at the pick (research/stop-rule-theorem.md); wins over
                             the other rules. The default is the rules above

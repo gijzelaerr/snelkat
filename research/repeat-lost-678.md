@@ -42,11 +42,8 @@ only two bad images; they follow the masked limit because the loop is the same.
 
 The 6 % was fixed after the first row and before the 48 new snapshots were
 simulated. A false alarm costs a repeat, and the repeated cycle is right too,
-only shallower. But it counts for `-nmiter`: with a small `-nmiter` the run
-stops before the shallower cycles are done, or with `-nmiter 1` before any is
-kept. On five false alarms the residual rms was 4 to 6 times that of the option
-off at `-nmiter 1`, 5 to 8 times at 2, 2.5 to 5.5 times at 3, 1.0 to 1.3 times
-at 4 and 0.8 to 0.9 times at 5 and 20. With 6 % and the option on, 65 masked
+only shallower; "How many cycles a repeat needs" below measures what that
+costs. With 6 % and the option on, 65 masked
 snapshots (the 48 new ones and 17 of the known) were run. All 24 bad images
 that it finds come back, the brightest source within 2.2 %. What is left:
 
@@ -57,10 +54,106 @@ that it finds come back, the brightest source within 2.2 %. What is left:
 Without a mask, 10 % finds every bad image, but the repeat at 10 % does not
 cure each one fully. On the 31 bad ones the brightest source ends within 2 % in
 26 and 2.0 to 5.9 % low in five (cases 23, 37, 1010, 3016 and 3019). Cases 24
-and 3022 keep a third source 6 and 10 % low. All still have kept cycles that
+and 3022 keep a third source 6 and 10 % low. The five have kept cycles that
 lost 7 to 10 %. A lower limit may cure more of them at more repeats; that was
-not tested. The 31 runs took 0.37 of the wall time of those without the option,
+not tested. In nine of the 31 (18, 24, 3015, 3021, 3024, 3041, 3046, 3047, 3048) a
+cycle over the limit came when fewer than 8 were left and was kept, with the
+warning; it lost 10 to 38 %, and the brightest source moved by at most 0.2 %
+against the build that repeated it.
+The 31 runs took 0.41 of the wall time of those without the option,
 because the latter often run on to the component limit.
+
+**Without a mask, 22 of the 31 bad images end on `-nmiter` 20.** Taking cycles back
+costs cycles, and some of these end with a higher misfit than without the option.
+Error: the largest of the three brightest sources in the restored image.
+Residual rms in mJy/beam over the whole image. Final build; off, on:
+
+| case | stop, off | error off, % | on, % | rms off | rms on | rms ratio | misfit ratio |
+|---|---|---|---|---|---|---|---|
+| 17 | Components | 10.8 | 0.4 | 8.07 | 0.234 | 0.03 | 0.01 |
+| 18 | MajorCycles | 8.6 | 1.9 | 0.0465 | 0.11 | 2.37 | 1.05 |
+| 19 | Components | 85.7 | 2.2 | 241 | 0.96 | 0.00 | 0.00 |
+| 22 | Components | 67.9 | 1.5 | 73 | 0.47 | 0.01 | 0.00 |
+| 23 | Components | 5.7 | 3.0 | 0.459 | 0.177 | 0.39 | 0.89 |
+| 24 | Components | 430.8 | 4.2 | 289 | 0.159 | 0.00 | 0.00 |
+| 3012 | Components | 6.8 | 0.4 | 17.1 | 0.183 | 0.01 | 0.01 |
+| 3014 | MajorCycles | 3.8 | 1.6 | 0.385 | 0.39 | 1.01 | 1.00 |
+| 3015 | Components | 37.3 | 0.7 | 32 | 0.202 | 0.01 | 0.00 |
+| 3016 | Threshold | 17.5 | 2.8 | 0.468 | 0.496 | 1.06 | 1.09 |
+| 3020 | MajorCycles | 12.3 | 0.6 | 0.154 | 0.317 | 2.06 | 1.23 |
+| 3021 | Components | 15.6 | 0.3 | 6.14 | 0.213 | 0.03 | 0.06 |
+| 3022 | Components | 90.4 | 9.3 | 31 | 0.314 | 0.01 | 0.00 |
+| 3023 | Components | 8.9 | 0.9 | 0.775 | 0.293 | 0.38 | 0.66 |
+| 3024 | Components | 16.5 | 3.2 | 2.9 | 0.143 | 0.05 | 0.11 |
+| 3036 | Components | 7.4 | 0.5 | 9.11 | 0.184 | 0.02 | 0.03 |
+| 3041 | Components | 8.8 | 1.6 | 0.0645 | 0.111 | 1.71 | 1.15 |
+| 3042 | Components | 46.8 | 0.7 | 14.1 | 0.128 | 0.01 | 0.01 |
+| 3045 | Components | 27.5 | 0.2 | 4.61 | 0.224 | 0.05 | 0.10 |
+| 3046 | Components | 71.8 | 0.9 | 103 | 0.347 | 0.00 | 0.00 |
+| 3047 | Components | 10.1 | 1.1 | 0.38 | 0.207 | 0.54 | 1.05 |
+| 3048 | Components | 15.9 | 4.5 | 0.466 | 0.0649 | 0.14 | 0.85 |
+
+The bright sources are closer to the truth in all 22. The rms is lower in 17,
+where most `off` images had run on to the component limit, and higher in five: 1.01 (3014),
+1.06 (3016), 1.7 (3041), 2.1 (3020) and 2.4 times (18). In the last three `on`
+is cleaned less deeply, while `off` has a source 9 to 12 % wrong. With `-nmiter 40`
+the ratio is 0.94 for case 3020, 1.6 for case 18 and still 1.8 for case 3041, and all
+three still end on `-nmiter`: more cycles do not always make up for it. So
+these three have better bright sources and a noisier residual, and the run says
+in a warning that it can be cleaned less deeply.
+
+**How many cycles a repeat needs.** A cycle that is taken back counts for
+`-nmiter`, and the shallower ones after it need more cycles for the same depth.
+Fast loops, `-mgain 0.9`; the table gives the residual rms with the option over
+that without it, when every cycle over the limit is taken back:
+
+| `-nmiter` | with a mask, 7 false alarms | with a mask, 7 bad | no mask, 8 images |
+|---|---|---|---|
+| 1 | 1.0 to 5.6 | 2.7 to 5.1 | |
+| 2 | 4.5 to 8.2 | 1.9 to 5.9 | 1.6 to 5.7 |
+| 3 | 1.8 to 5.5 | 1.0 to 2.8 | |
+| 4 | 1.0 to 1.3 | 0.8 to 1.1 | 1.7 to 2.5 |
+| 5 | 0.8 to 1.0 | 0.8 to 0.9 | |
+| 6 | | | 1.2 to 2.5 |
+| 8 | | | 1.0 to 2.7 |
+| 10 | | | 0.9 to 2.9 |
+| 14 | | | 0.8 to 2.3 |
+
+At `-nmiter 1` the only cycle was taken back and the model was empty. Without a
+mask no `-nmiter` up to 14 is enough, because a cycle taken back late leaves
+too few whatever the total is. So the rule counts the cycles that are left. On
+the 8 images at `-nmiter 10`:
+
+| taken back while at least ... are left | 1 | 4 | 6 or 8 | 12 (never, here) |
+|---|---|---|---|---|
+| largest rms ratio | 2.06 | 1.41 | 1.14 | 1 |
+| largest error of the three brightest (9.0 % without) | 3.8 % | 3.8 % | 4.2 % | 9.0 % |
+
+At `-nmiter 12`, 6 gives 1.22 and 8 or 10 give 1.07, so 8 was fixed. A limit on
+`-nmiter` alone would act as the first column. At the default of 20 the values
+from 1 to 8 give the same images, with a largest ratio of 1.24. The default route
+gains at `-nmiter 10` too: on 7 images the error falls from 4.4 to 22 % to at most
+2.8 %, and the rms to 0.27 to 0.89 of that without.
+
+Then 16 snapshots that had no part in the choice:
+
+| fast loops | `-nmiter` | repeated | error of the three brightest, off | on | rms ratio |
+|---|---|---|---|---|---|
+| with a mask | 9, 10 | 14 of 16 | 0.7 to 10.9 % | 0.7 to 2.9 % | 0.42 to 0.94 |
+| with a mask | 14 | 14 of 16 | 0.7 to 10.9 % | 0.3 to 2.6 % | 0.33 to 0.94 |
+| no mask | 9 | 9 of 16 | 6.1 to 46.8 % | 0.4 to 16.7 % | 0.01 to 1.00 |
+| no mask | 10 | 15 of 16 | 2.3 to 46.8 % | 0.5 to 6.0 % | 0.01 to 1.39 |
+
+The images without a repeat are the same as with the option off. In 65 of the
+66 runs with a repeat the bright sources are as close to the
+truth or closer. The exception is case 3048 at `-nmiter 9`, 16.7 % against 15.9 %: its last
+cycle raised the misfit, so the run ends as `Diverged` with the model before
+it. The largest rms ratio, 1.39 (case 3018), is higher than the 1.14 of the
+snapshots that fixed the rule; its three sources go from 2.5 to 0.6 % off. The very
+low ratios are images that run to the component limit without the option.
+
+The price of the rule is that with a mask it leaves images uncured at
+`-nmiter` 5 to 8, where a repeat would pay; the warning stays.
 
 ## 2. Rule
 
@@ -82,7 +175,16 @@ a peak that does not fall has no depth to halve: on fields of 3 to 8.5° in a
 tiny array the same cycle was repeated unchanged. A minor loop whose peak
 passes four times its first value is cut off and counted as lost.
 
-A cycle that is taken back counts for `-nmiter`. `-auto-mask-nmiter` limits the
+A cycle that is taken back counts for `-nmiter`. One that lowered the misfit is
+taken back only while at least 8 cycles are left (section 1), and is kept with
+the warning when fewer are. One that raised the misfit is never kept, so it is
+repeated while any cycle is left, and as the last one it ends the run with the
+model before it. With `-nmiter` 8 or less the option does nothing, the cut-off
+of a runaway loop included: every image is byte-identical to the option off, and
+the warning says that the option needs `-nmiter` 9. A run that ends on
+`-nmiter` with a cycle taken back warns that the image can be cleaned less
+deeply, and that a larger `-nmiter` can help.
+`-auto-mask-nmiter` limits the
 *complete* cycles inside the mask. A cycle is complete when it began inside the
 finished mask and an ordinary rule ended it: peak fraction, threshold, or the
 run's budget of components or loops. That holds too when a limit of the repeat
@@ -234,10 +336,16 @@ with every baseline's w set to 0, and with shallower cycles.
   7acd5f63 with the limits of section 1 the 49 runs were made again. The 14 with
   a mask now take the fast loops, and the brightest source of each is within
   2 %. The other 35 gave the same figures.
-- On that build, option off: images, masks and reports are the same as main's in
+- With the rule on the cycles left, all 49 runs and the 48 new masked snapshots were
+  made again. The fluxes, components and repeats are the same in all but
+  four without a mask: default cases 17, 18 and 24, and case 24 with a first cycle of 0.8.
+  These now keep a late cycle that lost 10.1 to 16 %, with the warning, so they no longer
+  meet "cured" above to the letter. None of their five sources moved by more than 0.5 %,
+  and the misfit is 3 to 12 % lower.
+- On the build with that rule, option off: images, masks and reports are the same as main's in
   18 kinds of run, apart from the new report keys and the warning.
 - Option on, eleven images that are right today (UHF and L band, 8 s to 8 h, 2.0° and
-  3.4°, one channel or 8 to 32), made on that build. At the default route no cycle
+  3.4°, one channel or 8 to 32), made before that rule. At the default route no cycle
   loses over 10 % (worst 0.095), none is taken back, and all five FITS arrays of
   each are byte-identical to the option off. With `-mgain 0.9 -auto-mask 5` the
   same holds for ten. The eleventh (UHF, 15 min, 32 channels, 2.0°) loses 0.17 and
@@ -369,3 +477,25 @@ bad ones of 100 simulated snapshots, and the reference included.
 route, for which the limit was changed and which users get by default, was not
 in B. It is added: `-mgain 0.9 -auto-mask 5`, `off` and `on`, under the same
 rules. The pass limits of A, B and C are as above.
+
+### Amendment 3 (2026-12-27, before any run)
+
+**The rule.** The build has the rule on the cycles left (sections 1 and 2): a
+cycle that lowered the misfit is taken back only while at least 8 of `-nmiter`
+are left, and with `-nmiter` 8 or less `on` cleans exactly as `off`.
+
+**What it changes here.** B and C keep gemclean's default of 20, and the
+reference 200. The two configurations of A set no `-nmiter`, so 20 holds there
+too. Check it in each recorded final command before the run:
+
+- *`-nmiter` of 9 or more:* run as recorded, and state the value with the row.
+- *`-nmiter` of 8 or less:* the recorded row is still run and every FITS data
+  array of `on` must be byte-identical to `off`, whatever `off` reports, because
+  the option does nothing there. It is no test of the repeat, so the same command
+  with `-nmiter 20` is added, one pair, and is judged by A's rules. If either
+  fails, A fails.
+
+**What to report.** Per `on` run also: whether it ended on `-nmiter`, and the
+residual rms of `on` and `off`. These are not gated.
+
+The pass limits of A, B and C are as above.

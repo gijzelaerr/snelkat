@@ -93,8 +93,10 @@ const USAGE: &str = "usage: gemclean [options] <ms> [<ms> ...]
   -repeat-lost-cycles       take back a major cycle that loses more than 10 % of the misfit decrease
                             it predicted (6 % with the fast sub-minor loops and an automatic mask), and
                             repeat it half as deep, up to 8 times (#678). If it still raises the misfit, the run stops as Diverged
-                            with the model of the last good cycle. Holds the residuals twice. Off by
-                            default (-no-repeat-lost-cycles)
+                            with the model of the last good cycle. A cycle taken back counts for
+                            -nmiter: one that lowered the misfit is kept when fewer than 8 are left, and
+                            with -nmiter 8 or less the option does nothing. Holds the residuals twice.
+                            Off by default (-no-repeat-lost-cycles)
   -stop-rule <rule>         certified: end a cycle at the proved rule, kappa |r_p| <= the bound on
                             the beam error at the pick (research/stop-rule-theorem.md); wins over
                             the other rules. The default is the rules above
@@ -1821,24 +1823,65 @@ fn warn_taken_back(label: &str, o: &gemclean::Outcome) {
     }
 }
 
-/// Print [`lost_share_warning`] for `runs`, the label and outcome of each group.
-fn warn_lost_share<'a>(
-    mgain: bool,
-    runs: impl IntoIterator<Item = (String, &'a gemclean::Outcome)>,
-) {
-    let mut total = 0;
-    let mut lost = Vec::new();
-    for (label, o) in runs {
-        total += 1;
+/// The warnings of #678 for the groups of a run that are cleaned separately.
+#[derive(Default)]
+struct LostCycles {
+    lost: Vec<(String, gemclean::LostShare)>,
+    total: usize,
+    /// Groups that ended on `-nmiter` with a cycle taken back.
+    used_up: usize,
+}
+
+impl LostCycles {
+    fn add(&mut self, label: String, o: &gemclean::Outcome) {
+        self.total += 1;
         warn_taken_back(&label, o);
-        // A diverged run has its own warning (#681).
-        if o.stop != StopReason::Diverged {
-            lost.extend(o.lost_share().map(|l| (label, l)));
+        let repeated = o.rejected.as_ref().is_some_and(|r| !r.cycles.is_empty());
+        self.used_up += usize::from(repeated && o.stop == StopReason::MajorCycles);
+        self.lost.extend(o.lost_share().map(|l| (label, l)));
+    }
+
+    fn warn(&self, args: &Args) {
+        if let Some(mut w) = lost_share_warning(args.mgain_helps(), &self.lost, self.total) {
+            if args.repeat_lost && args.nmiter <= gemclean::MIN_CYCLES_LEFT {
+                w += &format!(
+                    ". -repeat-lost-cycles needs -nmiter {} or more",
+                    gemclean::MIN_CYCLES_LEFT + 1
+                );
+            }
+            warn(&w);
+        }
+        if self.used_up > 0 {
+            let place = if self.total > 1 {
+                format!(" in {} of {} groups", self.used_up, self.total)
+            } else {
+                String::new()
+            };
+            warn(&format!(
+                "warning: gemclean ended on -nmiter {}{place} after taking back major cycles: the \
+                 image can be cleaned less deeply than without -repeat-lost-cycles. A larger \
+                 -nmiter can deepen it (#678)",
+                args.nmiter
+            ));
         }
     }
-    if let Some(w) = lost_share_warning(mgain, &lost, total) {
-        warn(&w);
+}
+
+/// Print the warnings of [`LostCycles`] for `runs`, the label and outcome of
+/// each group.
+fn warn_lost_share<'a>(
+    args: &Args,
+    runs: impl IntoIterator<Item = (String, &'a gemclean::Outcome)>,
+) {
+    let mut found = LostCycles::default();
+    for (label, o) in runs {
+        found.add(label, o);
+        // A diverged run has its own warning (#681).
+        if o.stop == StopReason::Diverged && o.lost_share().is_some() {
+            found.lost.pop();
+        }
     }
+    found.warn(args);
 }
 
 /// The masks of a run (task G4): one log line per auto-masked major cycle
@@ -2394,7 +2437,7 @@ fn run_parsed(mut args: Args, raw: &[String], wall: Instant) -> Result<(), Strin
         outcome.timings.major,
         budget_log(&outcome)
     );
-    warn_lost_share(args.mgain_helps(), [(String::new(), &outcome)]);
+    warn_lost_share(&args, [(String::new(), &outcome)]);
 
     let t = Instant::now();
     let mut base = fits::wcs_cards(phase_dir.0, phase_dir.1, n, args.scale, &freq);
@@ -3868,7 +3911,7 @@ fn run_replay(args: &Args, wall: Instant) -> Result<(), String> {
         o.stop,
         budget_log(o)
     );
-    warn_lost_share(args.mgain_helps(), [(String::new(), o)]);
+    warn_lost_share(args, [(String::new(), o)]);
     let mut fields = vec![
         ("dump", text(&args.ms.display().to_string())),
         ("channels", weights.len().to_string()),
@@ -4225,7 +4268,7 @@ fn run_channels(
             j.q_final / j.q0,
             budget_log(j)
         );
-        warn_lost_share(args.mgain_helps(), [(String::new(), j)]);
+        warn_lost_share(args, [(String::new(), j)]);
     } else {
         for (k, o) in out.separate.iter().enumerate() {
             println!(
@@ -4238,7 +4281,7 @@ fn run_channels(
             );
         }
         warn_lost_share(
-            args.mgain_helps(),
+            args,
             out.separate
                 .iter()
                 .enumerate()
@@ -4768,7 +4811,7 @@ fn deconvolve_pols<T: Real + Send + Sync>(
     // With -reorder the dirty images stay in their files until the
     // measurements and beams are dropped (research/gemclean-memory2.md).
     let mut kept_dirty: Vec<(RemoveOnDrop, Vec<usize>)> = Vec::new();
-    let mut lost = Vec::new();
+    let mut lost = LostCycles::default();
     for (members, gpol) in groups {
         let label = format!("polarization group {members:?}");
         let log_group = |o: &gemclean::Outcome| {
@@ -4787,8 +4830,7 @@ fn deconvolve_pols<T: Real + Send + Sync>(
             let (m, b) = pair(e);
             let o = gemclean::run(m, b, &settings, None)?;
             log_group(&o);
-            warn_taken_back(&label, &o);
-            lost.extend(o.lost_share().map(|l| (label, l)));
+            lost.add(label, &o);
             components[e] = o.steps.len();
             majors[e] = o.cycles.len();
             runs_json.push(o.to_json(None));
@@ -4861,8 +4903,7 @@ fn deconvolve_pols<T: Real + Send + Sync>(
                 reference_frequency = Some(f.reference);
             }
             log_group(&integrated);
-            warn_taken_back(&label, &integrated);
-            lost.extend(integrated.lost_share().map(|l| (label, l)));
+            lost.add(label, &integrated);
             runs_json.push(integrated.to_json(None));
             autos.extend(auto);
             let mut dirty_of = images.0.into_iter();
@@ -4877,9 +4918,7 @@ fn deconvolve_pols<T: Real + Send + Sync>(
         }
         memory::mark(&format!("group of {}: clean", runs_json.len()));
     }
-    if let Some(w) = lost_share_warning(args.mgain_helps(), &lost, runs_json.len()) {
-        warn(&w);
-    }
+    lost.warn(args);
     if !kept_dirty.is_empty() {
         drop(measurements);
         drop(beams);

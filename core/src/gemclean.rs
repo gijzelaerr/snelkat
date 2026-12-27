@@ -1371,6 +1371,10 @@ impl Default for Settings {
 /// How often one major cycle is repeated, each time half as deep.
 const MAX_REPEATS: usize = 8;
 
+/// How many major cycles a run must have left to take one back that lowered
+/// the misfit (measured in research/repeat-lost-678.md, section 1).
+pub const MIN_CYCLES_LEFT: usize = 8;
+
 /// With `repeat_lost`, a minor loop whose peak grows past this many times the
 /// cycle's first peak has run away and is not taken further.
 const RUNAWAY: f64 = 4.0;
@@ -1393,7 +1397,10 @@ pub(crate) enum Verdict {
 /// the depth that failed last, because going straight back there fails again.
 /// A cycle whose peak hardly falls, or runs away, has no depth to halve: a
 /// repeat also takes at most half the components, a limit that doubles with
-/// each cycle kept.
+/// each cycle kept. Shallower cycles need more of them, so a cycle that lowered
+/// the misfit is only taken back while [`MIN_CYCLES_LEFT`] are left of
+/// `max_major`; a run that may do no more than that cleans as if `repeat_lost`
+/// were off.
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct Repeats {
     on: bool,
@@ -1406,9 +1413,9 @@ pub(crate) struct Repeats {
 }
 
 impl Repeats {
-    pub(crate) fn new(on: bool, limit: f64) -> Repeats {
+    pub(crate) fn new(s: &Settings, limit: f64) -> Repeats {
         Repeats {
-            on,
+            on: s.repeat_lost && s.max_major > MIN_CYCLES_LEFT,
             limit,
             ..Repeats::default()
         }
@@ -1432,7 +1439,7 @@ impl Repeats {
 
     /// Judge a cycle by the share it lost, its first peak and the lowest one
     /// it reached, and the components it took; `ran_away` when its minor loop
-    /// did.
+    /// did. `left`: how many cycles the run may still start.
     pub(crate) fn judge(
         &mut self,
         share: Option<f64>,
@@ -1440,13 +1447,17 @@ impl Repeats {
         first_peak: f64,
         lowest: f64,
         components: usize,
+        left: usize,
     ) -> Verdict {
         if !self.on {
             return Verdict::Keep;
         }
         let share = share.unwrap_or(0.0).max(if ran_away { 1.0 } else { 0.0 });
         if share > self.limit {
-            if self.tries < MAX_REPEATS && components > 1 {
+            // A cycle that raises the misfit is not kept, so a shallower one is
+            // better however few are left.
+            let needed = if share >= 1.0 { 1 } else { MIN_CYCLES_LEFT };
+            if self.tries < MAX_REPEATS && components > 1 && left >= needed {
                 let reached = (1.0 - lowest.abs() / first_peak.abs()).clamp(0.0, 1.0);
                 let depth = reached.min(self.depth.unwrap_or(1.0));
                 self.tries += 1;
@@ -2299,7 +2310,7 @@ pub fn run_masked<M: Measurement>(
     };
     let mut target_threshold;
     let lost_limit = s.lost_share_limit(masking);
-    let mut repeats = Repeats::new(s.repeat_lost, lost_limit);
+    let mut repeats = Repeats::new(s, lost_limit);
     let mut rejected = s.repeat_lost.then(Rejected::default);
     let mut carried = Carried::new(auto, initial, s.major_fraction);
     // Every major cycle counts against `max_major`, taken back or not.
@@ -2307,8 +2318,8 @@ pub fn run_masked<M: Measurement>(
     let stop = loop {
         let mut auto_stop = None;
         let index = cycles.len() + 1;
-        let before = s
-            .repeat_lost
+        let before = repeats
+            .on
             .then(|| (carried.clone(), steps.len(), taus.len()));
         let mut gain = s.gain;
         let (mut threshold, stage_mask) = match carried.auto.as_mut() {
@@ -2702,7 +2713,15 @@ pub fn run_masked<M: Measurement>(
             }
         }
         let ran_away = minor_stop == MinorStop::Diverged;
-        let verdict = repeats.judge(cycle.lost_share(), ran_away, peak, lowest, cycle.components);
+        let left = s.max_major - attempts;
+        let verdict = repeats.judge(
+            cycle.lost_share(),
+            ran_away,
+            peak,
+            lowest,
+            cycle.components,
+            left,
+        );
         if let (Verdict::Repeat | Verdict::Stop, Some((was, picks, tau_count)), Some(rejected)) =
             (verdict, before, rejected.as_mut())
         {
@@ -2713,9 +2732,6 @@ pub fn run_masked<M: Measurement>(
             taus.truncate(tau_count);
             if verdict == Verdict::Stop {
                 break StopReason::Diverged;
-            }
-            if attempts >= s.max_major {
-                break StopReason::MajorCycles;
             }
             continue;
         }
@@ -4129,34 +4145,55 @@ mod tests {
         }
     }
 
+    /// The rule with the option on and enough major cycles.
+    fn repeats(limit: f64) -> Repeats {
+        let settings = Settings {
+            repeat_lost: true,
+            ..Settings::default()
+        };
+        Repeats::new(&settings, limit)
+    }
+
     #[test]
     fn a_lost_cycle_is_repeated_half_as_deep() {
-        let mut off = Repeats::new(false, LOST_SHARE_LIMIT);
-        assert_eq!(off.judge(Some(9.0), true, 1.0, 0.1, 9), Verdict::Keep);
+        let mut off = Repeats::new(&Settings::default(), LOST_SHARE_LIMIT);
+        assert_eq!(off.judge(Some(9.0), true, 1.0, 0.1, 9, 20), Verdict::Keep);
         assert!(!off.runaway(f64::NAN, 1.0) && off.level(1.0) == 0.0);
-        let mut r = Repeats::new(true, LOST_SHARE_LIMIT);
-        assert_eq!(r.judge(Some(0.1), false, 1.0, 0.2, 300), Verdict::Keep);
+        let mut r = repeats(LOST_SHARE_LIMIT);
+        assert_eq!(r.judge(Some(0.1), false, 1.0, 0.2, 300, 20), Verdict::Keep);
         assert_eq!(r.level(1.0), 0.0);
         // It cleaned 0.8 of its peak: the next try cleans 0.4 of it.
-        assert_eq!(r.judge(Some(0.3), false, 1.0, 0.2, 300), Verdict::Repeat);
+        assert_eq!(
+            r.judge(Some(0.3), false, 1.0, 0.2, 300, 20),
+            Verdict::Repeat
+        );
         assert!((r.level(2.0) - 1.2).abs() < 1e-12);
-        assert_eq!(r.judge(Some(0.2), false, 1.0, 0.6, 100), Verdict::Repeat);
+        assert_eq!(
+            r.judge(Some(0.2), false, 1.0, 0.6, 100, 20),
+            Verdict::Repeat
+        );
         assert!((r.level(1.0) - 0.8).abs() < 1e-12);
         // The limit stays after a middling cycle and moves halfway to the depth
         // that failed last, 0.4, after a good one.
-        assert_eq!(r.judge(Some(0.05), false, 1.0, 0.8, 50), Verdict::Keep);
+        assert_eq!(r.judge(Some(0.05), false, 1.0, 0.8, 50, 20), Verdict::Keep);
         assert!((r.level(1.0) - 0.8).abs() < 1e-12);
         for level in [0.7, 0.65, 0.625] {
-            assert_eq!(r.judge(Some(0.01), false, 1.0, 0.8, 50), Verdict::Keep);
+            assert_eq!(r.judge(Some(0.01), false, 1.0, 0.8, 50, 20), Verdict::Keep);
             assert!((r.level(1.0) - level).abs() < 1e-12);
         }
         assert_eq!(r.components(), 800);
         // Its peak never fell: only the number of components can shrink.
-        let mut stuck = Repeats::new(true, LOST_SHARE_LIMIT);
-        assert_eq!(stuck.judge(Some(2.0), true, 1.0, 1.0, 5), Verdict::Repeat);
+        let mut stuck = repeats(LOST_SHARE_LIMIT);
+        assert_eq!(
+            stuck.judge(Some(2.0), true, 1.0, 1.0, 5, 20),
+            Verdict::Repeat
+        );
         assert_eq!((stuck.level(1.0), stuck.components()), (0.0, 2));
-        assert_eq!(stuck.judge(Some(2.0), true, 1.0, 1.0, 2), Verdict::Repeat);
-        assert_eq!(stuck.judge(Some(2.0), true, 1.0, 1.0, 1), Verdict::Stop);
+        assert_eq!(
+            stuck.judge(Some(2.0), true, 1.0, 1.0, 2, 20),
+            Verdict::Repeat
+        );
+        assert_eq!(stuck.judge(Some(2.0), true, 1.0, 1.0, 1, 20), Verdict::Stop);
         // The tries end: a cycle that still lowers the misfit is kept, one
         // that raises it or ran away is not.
         for (share, ran_away, last) in [
@@ -4164,12 +4201,12 @@ mod tests {
             (1.5, false, Verdict::Stop),
             (0.0, true, Verdict::Stop),
         ] {
-            let mut r = Repeats::new(true, LOST_SHARE_LIMIT);
+            let mut r = repeats(LOST_SHARE_LIMIT);
             for _ in 0..MAX_REPEATS {
-                let v = r.judge(Some(share), ran_away, 1.0, 0.1, 9);
+                let v = r.judge(Some(share), ran_away, 1.0, 0.1, 9, 20);
                 assert_eq!(v, Verdict::Repeat);
             }
-            assert_eq!(r.judge(Some(share), ran_away, 1.0, 0.1, 9), last);
+            assert_eq!(r.judge(Some(share), ran_away, 1.0, 0.1, 9, 20), last);
             if last == Verdict::Keep {
                 assert_eq!(r.components(), 8, "every kept cycle doubles the limit");
             }
@@ -4212,15 +4249,15 @@ mod tests {
             (true, 0.06, Verdict::Keep),
             (true, 0.061, Verdict::Repeat),
         ] {
-            let mut r = Repeats::new(true, limit(fast));
-            assert_eq!(r.judge(Some(share), false, 1.0, 0.2, 300), verdict);
+            let mut r = repeats(limit(fast));
+            assert_eq!(r.judge(Some(share), false, 1.0, 0.2, 300, 20), verdict);
         }
         // Back from 0.4 deep towards the 0.8 that failed, or not.
         for (fast, level) in [(false, 0.4), (true, 0.6)] {
-            let mut r = Repeats::new(true, limit(fast));
-            r.judge(Some(0.3), false, 1.0, 0.2, 300);
+            let mut r = repeats(limit(fast));
+            r.judge(Some(0.3), false, 1.0, 0.2, 300, 20);
             // 2 % is a good cycle under 10 %, not under 6 %.
-            r.judge(Some(0.02), false, 1.0, 0.6, 50);
+            r.judge(Some(0.02), false, 1.0, 0.6, 50, 20);
             assert!((r.level(1.0) - level).abs() < 1e-12);
         }
     }
@@ -4562,7 +4599,7 @@ mod tests {
                 let settings = Settings {
                     gain: 0.9,
                     threshold,
-                    max_major: 5,
+                    max_major: 20,
                     cycle_stop: CycleStop::PeakFraction(0.99),
                     repeat_lost: true,
                     ..Settings::default()
@@ -4593,8 +4630,7 @@ mod tests {
             .collect()
     }
 
-    /// A repeat that its limits cut short is no whole mask cycle, and a run
-    /// whose last cycle was taken back starts no other (issue #678).
+    /// A repeat that its limits cut short is no whole mask cycle (issue #678).
     #[test]
     fn a_repeat_does_not_use_up_the_mask_cycles() {
         let (m, _, _, _) = strong_w_field(&[(14, 20, 1.0), (110, 30, 0.7), (25, 105, 0.5)]);
@@ -4605,7 +4641,7 @@ mod tests {
                 nmiter: 1,
                 single: true,
             };
-            let mut settings = Settings {
+            let settings = Settings {
                 threshold: 0.1,
                 cycle_stop: CycleStop::PeakFraction(0.9),
                 repeat_lost: true,
@@ -4619,10 +4655,66 @@ mod tests {
             assert_eq!(o.stop, StopReason::Threshold, "{which:?}");
             assert!(o.cycles.len() > 2, "{which:?}");
             assert!(state.unwrap().complete <= 1);
-            settings.max_major = 2;
-            let (o, state) = run_lied_to(which, &m, &[2], &settings, Some(auto));
-            assert_eq!(o.stop, StopReason::MajorCycles, "{which:?}");
-            assert_eq!((o.cycles.len(), state.unwrap().cycles.len()), (1, 1));
+        }
+    }
+
+    /// Shallower cycles need more of them. With too few major cycles allowed
+    /// the option does nothing: `max_major` 1 keeps its only cycle. With too
+    /// few left the cycle is kept too, unless it raised the misfit (issue #678).
+    #[test]
+    fn a_repeat_needs_cycles_left() {
+        let (m, _, _, _) = strong_w_field(&[(14, 20, 1.0), (110, 30, 0.7), (25, 105, 0.5)]);
+        let bits = |v: &[f64]| v.iter().map(|x| x.to_bits()).collect::<Vec<_>>();
+        let auto = mask::AutoMask {
+            sigma: None,
+            absolute: Some(0.4),
+            nmiter: 12,
+            single: false,
+        };
+        for which in [
+            Loop::Plain,
+            Loop::Joined,
+            Loop::Multiscale,
+            Loop::JoinedMultiscale,
+        ] {
+            for auto in [None, Some(auto)] {
+                for max_major in [1, 3, MIN_CYCLES_LEFT, MIN_CYCLES_LEFT + 1] {
+                    let run = |repeat_lost| {
+                        let settings = Settings {
+                            threshold: 0.02,
+                            cycle_stop: CycleStop::PeakFraction(0.5),
+                            max_major,
+                            repeat_lost,
+                            ..Settings::default()
+                        };
+                        run_lied_to(which, &m, &[1], &settings, auto).0
+                    };
+                    let (off, on) = (run(false), run(true));
+                    let what = format!("{which:?} {} {max_major}", auto.is_some());
+                    let taken_back = on.rejected.as_ref().unwrap().cycles.len();
+                    if max_major > MIN_CYCLES_LEFT {
+                        assert_eq!(taken_back, 1, "{what}");
+                        continue;
+                    }
+                    assert_eq!(taken_back, 0, "{what}");
+                    assert!(on.model.iter().any(|&v| v != 0.0), "{what}");
+                    assert_eq!(bits(&on.model), bits(&off.model), "{what}");
+                    assert_eq!(bits(&on.residual), bits(&off.residual), "{what}");
+                    assert_eq!((on.stop, on.cycles.len()), (off.stop, off.cycles.len()));
+                    assert!(on.lost_share().is_some(), "{what}: the warning stays");
+                }
+            }
+        }
+        // A cycle that raises the misfit is never kept: it is repeated while
+        // any is left, and ends the run as its last.
+        for (share, left, verdict) in [
+            (0.5, MIN_CYCLES_LEFT - 1, Verdict::Keep),
+            (0.5, MIN_CYCLES_LEFT, Verdict::Repeat),
+            (1.5, 0, Verdict::Stop),
+            (1.5, 1, Verdict::Repeat),
+        ] {
+            let mut r = repeats(0.1);
+            assert_eq!(r.judge(Some(share), false, 1.0, 0.1, 9, left), verdict);
         }
     }
 

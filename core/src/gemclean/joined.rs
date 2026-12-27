@@ -868,7 +868,7 @@ fn joined<M: Measurement>(
     let mut target_threshold;
     // `-repeat-lost-cycles` (#678), as in `run_masked`.
     let lost_limit = s.lost_share_limit(masking);
-    let mut repeats = super::Repeats::new(s.repeat_lost, lost_limit);
+    let mut repeats = super::Repeats::new(s, lost_limit);
     let mut rejected = s.repeat_lost.then(super::Rejected::default);
     let mut carried = super::Carried::new(auto, initial, s.major_fraction);
     // Every major cycle counts against `max_major`, taken back or not.
@@ -876,8 +876,8 @@ fn joined<M: Measurement>(
     let stop = loop {
         let mut auto_stop = None;
         let index = cycles.len() + 1;
-        let before = s
-            .repeat_lost
+        let before = repeats
+            .on
             .then(|| (carried.clone(), steps.len(), taus.len()));
         let mut gain = s.gain;
         let (mut threshold, stage_mask) = match carried.auto.as_mut() {
@@ -1240,7 +1240,15 @@ fn joined<M: Measurement>(
             }
         }
         let ran_away = minor_stop == MinorStop::Diverged;
-        let verdict = repeats.judge(cycle.lost_share(), ran_away, peak, lowest, cycle.components);
+        let left = s.max_major - attempts;
+        let verdict = repeats.judge(
+            cycle.lost_share(),
+            ran_away,
+            peak,
+            lowest,
+            cycle.components,
+            left,
+        );
         if let (
             super::Verdict::Repeat | super::Verdict::Stop,
             Some(((was, picks, tau_count), touched, old_residuals, old_qs)),
@@ -1255,9 +1263,6 @@ fn joined<M: Measurement>(
             taus.truncate(tau_count);
             if verdict == super::Verdict::Stop {
                 break StopReason::Diverged;
-            }
-            if attempts >= s.max_major {
-                break StopReason::MajorCycles;
             }
             continue;
         }

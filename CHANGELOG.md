@@ -77,7 +77,10 @@ the release notes are the section of this file for that version.
   within 2.2 % of the truth in all 24 masked images that the warning found. Without a mask 26 of 31 did, and five
   stayed up to 5.9 % low; a fainter source can stay further off. A major cycle that loses more than that limit is
   taken back and repeated half as deep, up to eight times. A cycle that raises the misfit even then ends the run as
-  `Diverged` with the model of the last good cycle. It works with every CLEAN route, holds the residuals twice, and is
+  `Diverged` with the model of the last good cycle. Cycles taken back count for `-nmiter`, and shallower cycles need
+  more of them. So a cycle that lowered the misfit is kept, with the warning, when fewer than 8 are left, and with
+  `-nmiter` 8 or less the option does nothing. A run that ends on `-nmiter` after a repeat says so and advises a larger
+  value. It works with every CLEAN route, holds the residuals twice, and is
   off by default until it has been measured on real data. Off, and in runs without such a cycle, images are
   byte-identical. With the option the report lists the cycles taken back, and the work spent on them, under
   `rejected`; its other counts leave them out.
