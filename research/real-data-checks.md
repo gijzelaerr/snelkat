@@ -1,7 +1,8 @@
 <!-- SPDX-License-Identifier: MIT -->
 # Real-data checks for #181, #395, #394 and #540
 
-Status: **frozen 2026-12-27, not run.** The code of #181, #395 and #394 is on
+Status: **frozen 2026-12-27; B passes, C passes with the gates of its
+amendment (the first ones could not judge), A and D not read yet.** The code of #181, #395 and #394 is on
 `main`; each issue waits for one read on real data. The scripts below ran on
 synthetic data in a cloud container. None needs an archive token. `R` is the
 run root, `S` this checkout's `research/results`. All inputs are read only.
@@ -91,3 +92,33 @@ when `calwt-l0-48.md` read them; the four UHF splits in `/home/oms/rang-527b`
 came with katdal's weights and are the first candidates. For L band use whatever
 `find` shows, or the first L-band block fetched for #608. Rule:
 [weights-sigma-540.md](weights-sigma-540.md) section 4.
+
+## Amendments
+
+**2026-12-27, part B, before its numbers were read: P2 is left out.** `--own` is not given.
+P2 has no limit and cannot change P1's outcome: it compares two calibrations that use
+different models, solution intervals and flags.
+
+**2026-12-27, part C, after its first read: new gates.** Q1-Q3 could not judge the
+finder on a real image. Reasons and new limits:
+[qa-oracle-394.md](qa-oracle-394.md), amendment 4. The PyBDSF list of ESO 137-006
+is reused:
+
+    python $S/qa-394/direct394.py ESO.fits --racs $S/dd4-eso137/catalogue/racs-low.tsv
+    python $S/qa-394/bdsf394.py E2N.fits        # PyBDSF's environment
+    python $S/qa-394/direct394.py E2N.fits
+
+## Measured result
+
+**B, #395 (2026-12-27, nash): P1 passes.** Block 1752418159, 15 scan times of run D's MS, SDP's
+K, B and G; `results/sdp-cal-real-395/b395.json`. 419,603,676 cells compared with katdal's own
+correction: relative error 1.2e-7 in the median, 4.7e-7 at 99.9 %, 9.5e-7 at most.
+None is above 1e-5, so the issue's own 1e-6 is met by every cell too. The other 60,365,604 of
+479,969,280 cells have no valid katdal correction and are not compared. One UHF
+block; not L band.
+
+**C, #394 (2026-12-27, nash): Q1, Q2 and Q3 fail on ESO 137-006**, and could not judge
+the finder there (amendment above). **The new check passes, R1 to R3, on ESO 137-006 and
+E2-N**: positions within 0.025" of PyBDSF's and fluxes within 1.1 %, in the median. Numbers and
+what they do not show: [qa-oracle-394.md](qa-oracle-394.md), "Real images". The offset
+of ESO 137-006 from RACS is a separate question, most of it unexplained.

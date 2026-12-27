@@ -95,6 +95,7 @@ def _make_stub_loader(
     class _Loader:
         states = ("track", "scan")
         min_scan_dumps = 2
+        pols = meerkat.POLS
         dataset = ds
 
         def select(self, **kw):

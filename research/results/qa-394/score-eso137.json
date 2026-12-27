@@ -1,0 +1,44 @@
+{
+ "thresh": [
+  3.0,
+  5.0
+ ],
+ "limits": {
+  "offset_arcsec": 0.05,
+  "flux_ratio": 0.01,
+  "faint_flux_ratio": 0.05
+ },
+ "images": [
+  {
+   "image": "eso-image.fits",
+   "snel": {
+    "sources": 1334,
+    "matched": 152,
+    "no_flux": 0,
+    "largest_ratio_unblended": 1.2553310241077527,
+    "ra": 3.456651156098257,
+    "dec": 2.4096295395111156,
+    "ratio": 0.16001578615961448,
+    "faint_n": 0,
+    "faint_ratio": NaN
+   },
+   "pybdsf": {
+    "sources": 1098,
+    "matched": 142,
+    "no_flux": 0,
+    "largest_ratio_unblended": 1.2707482695351113,
+    "ra": 3.3889704065395425,
+    "dec": 2.2640265763399725,
+    "ratio": 0.13022141864924172,
+    "faint_n": 0,
+    "faint_ratio": NaN
+   },
+   "gates": {
+    "Q1_offsets": false,
+    "Q2_flux": false,
+    "Q3_faint": false
+   }
+  }
+ ],
+ "pass": false
+}

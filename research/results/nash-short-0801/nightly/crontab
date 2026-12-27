@@ -1,0 +1,1 @@
+0 2 * * * /usr/bin/nice -n 19 /usr/bin/ionice -c3 /bin/bash /home/gijs/Github/rang/research/results/nash-short-0801/nightly/run.sh

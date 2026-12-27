@@ -86,7 +86,8 @@ the release notes are the section of this file for that version.
   The median is what improves: a single faint source can still be far off, as in PyBDSF. A source gets no flux (`null`,
   counted in `sources.flux_not_measured`) when the image's edge or a masked pixel beside it cuts its island, when the beam is under 2 pixels
   wide, or when it peaks too close to the island threshold; the last is rare with a beam of 4 pixels or more.
-  Positions, and results from a PyBDSF list (`--sources`), are unchanged. Not yet compared on real images (`research/qa-oracle-394.md`).
+  Positions, and results from a PyBDSF list (`--sources`), are unchanged. On two real
+  MeerKAT images, isolated sources agree with PyBDSF's within 1.1 % in flux, in the median (`research/qa-oracle-394.md`).
 - `snel qa` reads a VizieR export that holds several tables, such as a query for all of RACS-low. It used to stop on the
   second table's header. It takes the sources, each table in its own units, and leaves out their Gaussian components (#394).
 - **Resuming a run sees edits that it missed** (#707). Some stages read a setting of another stage's section, and an edit of
@@ -143,6 +144,8 @@ the release notes are the section of this file for that version.
   automatic mask they have their own limit. On 100 simulated masked snapshots it flagged 24 of 25 bad images and gave
   11 false alarms; 10 % flagged 21 and gave 4. Silence does not mean the fluxes are right. Images, models and exit
   status are unchanged, and the warning does not cure the error.
+  Without a mask the warning also advises one for short data with few channels, because shallower cycles do not cure
+  the CLEAN bias there (#724, `docs/limits.md`).
 - **`snel apply` on its own no longer applies the tables of an older calibrate configuration without a word** (#705). It is
   refused when the `calibrate` section, the calibrator fields or the contents of an input file of calibrate changed since
   calibrate ran, until calibrate runs again. The same holds for `snel run` with apply but not calibrate in `run.stages`.
@@ -167,7 +170,9 @@ the release notes are the section of this file for that version.
   `-nmiter` 20, five had a higher residual rms than without the option, up to 2.37 times, though the bright sources
   were closer to the truth in all 22. Such a run warns. A larger `-nmiter` does not always help: with 40, one of the
   three worst came below the rms without the option and two stayed 1.6 and 1.8 times above it. It works with every CLEAN route, holds the residuals twice, and is
-  off by default until it has been measured on real data. Off, and in runs without such a cycle, images are
+  off by default. On single-channel snapshots of two real MeerKAT observations it brought the brightest source within 3 %
+  of a slower CLEAN in all 42 images without a mask, which were 9 % low to completely wrong before. Five of 42 masked
+  images missed the frozen limit, so it did not become the default (`research/repeat-lost-678.md`). Off, and in runs without such a cycle, images are
   byte-identical. With the option the report lists the cycles taken back, and the work spent on them, under
   `rejected`; its other counts leave them out.
 - GeMClean now reports `Diverged` when the multiscale loop detects divergence (#681).
@@ -229,6 +234,9 @@ the release notes are the section of this file for that version.
 
 ### Options (unmeasured at full size)
 
+- **`snel ingest --pols HH,VV --applycal l1`** (#194) writes only those correlation products and has katdal apply SDP's
+  calibration while reading, also with `--channels`. On a synthetic archive the MS equals `mvftoms.py -C -p --applycal`
+  column for column (`research/ingest-sdp-cal-194.md`); a real 32k archive has not been read. Both are off by default.
 - Self-calibration Sd terms take `solver_step: least_squares` (issue #534), as Sp terms already do; off by default. The
   default step shrinks with the noise per visibility, so on noisy data the Sd solve stops unconverged at 50 iterations. In
   simulations started from `start: phase` the new step converges in 25 to 42 iterations, with a phase error 0.56 to 0.87

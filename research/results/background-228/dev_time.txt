@@ -1,0 +1,12 @@
+mS1
+  before  spread 0.056 mJy; rms of the means: track 0.0023, halves 0.0035 mJy; correlation of the halves -0.18; autocorrelation at 1, 8, 30, 60 integrations -0.00 -0.01 -0.01 0.00
+  after   spread 0.077 mJy; rms of the means: track 0.0030, halves 0.0046 mJy; correlation of the halves -0.13; autocorrelation at 1, 8, 30, 60 integrations 0.00 -0.01 -0.00 -0.01
+mS2
+  before  spread 0.057 mJy; rms of the means: track 0.0326, halves 0.0330 mJy; correlation of the halves 0.95; autocorrelation at 1, 8, 30, 60 integrations 0.01 0.00 -0.00 0.02
+  after   spread 0.077 mJy; rms of the means: track 0.0030, halves 0.0046 mJy; correlation of the halves -0.14; autocorrelation at 1, 8, 30, 60 integrations 0.00 -0.01 0.00 -0.01
+mS3
+  before  spread 0.059 mJy; rms of the means: track 0.0173, halves 0.0202 mJy; correlation of the halves 0.47; autocorrelation at 1, 8, 30, 60 integrations 0.08 0.07 0.04 0.03
+  after   spread 0.079 mJy; rms of the means: track 0.0044, halves 0.0069 mJy; correlation of the halves -0.16; autocorrelation at 1, 8, 30, 60 integrations 0.05 0.03 -0.01 -0.01
+ESO 137-006
+  before  spread 0.414 mJy; rms of the means: track 0.1172, halves 0.2148 mJy; correlation of the halves -0.45; autocorrelation at 1, 8, 30, 60 integrations 0.67 0.52 0.34 0.10
+  after   spread 0.217 mJy; rms of the means: track 0.0206, halves 0.0372 mJy; correlation of the halves -0.40; autocorrelation at 1, 8, 30, 60 integrations 0.27 0.19 0.02 -0.02

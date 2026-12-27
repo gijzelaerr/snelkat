@@ -50,7 +50,18 @@ sidelobes of a source away from the centre are different, and a deep major
 cycle adds up the error. The run can still end with `Threshold` and exit
 status 0. In simulated MeerKAT data at 2° this affected snapshots of 8 s to
 2 min with one to four 1 MHz channels: the brightest source of one was 18 %
-too faint. Full-band images from 8 s to 8 h were right. Compare `gap` with
+too faint. Full-band images from 8 s to 8 h were right.
+
+Real data are worse than the simulations. We made 2° images of single channels from two calibrated MeerKAT
+observations (UHF and L band), of one integration or 2 min. All 42 made without a mask were wrong by more than 15 % for at least one of the five brightest sources. In
+24 of them the brightest source was 9 to 44 % too faint, and the run ended as `Threshold`. In the other
+18 a source was wrong by more than its own flux. gemclean warned for all 42. With `-mgain 0.9 -auto-mask 5`
+it warned for 22 of 42 images, 14 of them with a brightest source more than 5 % off. In the 20 without a warning
+the brightest source was within 5 %, but in half of them a fainter one differed by more than 10 %.
+The fluxes were compared with a slower CLEAN of the same data, not with known values, and
+every run had a lower limit on its stopping level, from the Stokes Q noise.
+
+Compare `gap` with
 `dq_predicted` for each cycle in `<name>-report.json`; from 0.8.0 on gemclean
 warns when a cycle loses more than 10 % of the predicted decrease, or 6 % with
 fast sub-minor loops (the default since 0.8.0 with `-mgain`) and an automatic
@@ -58,8 +69,12 @@ mask. Asking for the mask sets the 6 % for the whole run, also before the mask i
 in use. The warning can
 miss a bad image, so a silent run is not proof: on 100 simulated snapshots
 with fast loops and an automatic mask it found 24 of the 25 bad ones.
-Try a smaller `-mgain`, such as 0.8 or 0.5, or `-repeat-lost-cycles`,
-which repeats such a cycle half as deep (0.8.0; tested on simulated data only).
+For short narrow-band data use a mask (`-mgain 0.8 -auto-mask 5`), and take a warning as a reason not to use
+the fluxes. Then try a smaller `-mgain`, such as 0.5, or `-repeat-lost-cycles`,
+which repeats such a cycle half as deep (0.8.0). On the real images above it brought the brightest
+source to within 3 % of the comparison in all 42 images without a mask, and in 17 of the 22 warned ones with
+a mask. It failed its test for becoming the default, because five masked images
+had a source 3.5 to 9 % brighter than the comparison, over the limit set before; why is not fully known. Without a limit from the noise it is tested on simulated data only.
 The repeats count for `-nmiter`, so the option needs `-nmiter` 9 or more (the
 default is 20). Without a mask they can also cost depth: of 22 snapshots that
 ended on `-nmiter` 20, five had a higher residual rms than without the option,
@@ -68,6 +83,19 @@ gemclean warns when a run ends there. A larger `-nmiter` can help but did not
 always: with 40, two of the three worst stayed 1.6 and 1.8 times above. If no
 cycle that cleans anything is good, the run adds no component: the model is
 empty, or the `-start-model` given. It then ends as `Diverged`, with a warning.
+
+**Without a mask, CLEAN makes sources too faint on short data with few channels
+(issue #724).** This is the CLEAN bias of snapshot surveys, and WSClean 3.7 has
+it too. `-auto-threshold` follows the noise of the residual, which falls while
+CLEAN fits noise peaks, so CLEAN does not stop in time. In simulated MeerKAT
+L-band data of 4 s and one channel, every source lost about 3 to 4 times the
+image noise, whatever its flux: 15 % at 25 times the noise. One channel was affected up to 4 min, the
+longest tested. At 4 s and 107 MHz, sources near 20 times the noise were 8 to
+10 % too faint. Bright sources in full-band images were right within 3 %. The
+warning of #678 does not measure this, and a smaller `-mgain` alone does not
+cure it. Use a mask as well, such as `-mgain 0.8 -auto-mask 5`. With it, sources
+above 20 times the noise came within 5 % of the true flux at 4 s, and sources at
+10 to 20 times the noise were still about 10 % low.
 
 ## Scope
 
@@ -84,7 +112,13 @@ empty, or the `-start-model` given. It then ends as `Diverged`, with a warning.
   snelkat's K, Xf and calibrator composites differ from CASA's by more than the
   tolerances, while its flags equal Tricolour's cell for cell. Every row of both
   tracks is read (H on 2026-12-04, issue #11); gate 4 waits for H's CARACal arm.
-  The missed rows without a known cause are issue #530.
+  The causes of the missed rows are in {gh}`research/uhf-sband-misses-530.md`
+  (issue #530). **Not explained:** up to 1.3 % of S0's flux excess on S band, rising
+  with frequency, after about 0.9 % for the atmosphere; about a third of the Q/U difference
+  from CASA on H's 3C 286 at 544-644 MHz (3.1e-4 of I in all); the median difference of H's
+  gain-calibrator gains from CASA's (6.3e-3); and one cell of 5.96e9 in H's applied data.
+  Inferred, not shown: H's target scatter (2.13 %) and its gain calibrator's flux at
+  944-1044 MHz (2.91 %) come from CASA's bandpass at the edge of the 925-962 MHz gap.
   S band runs and is not validated: both blocks, S0 and S1 (1750-2844 MHz),
   read B by {gh}`research/sband-gate.md` section 9, with three rows not met
   (3a, S0 460 of 4.33e9 cells and S1 46 of 2.18e9; 3c dirty L∞ 6.4e-4 and
@@ -203,8 +237,9 @@ learned stage that you can turn on:
   Tricolour's transform bit for bit (issue #185), and since issue #548 its
   residual modulus as NumPy's FMA kernel (Tricolour on an FMA CPU). The host
   read with #185 alone left 460 of 530 A1 cells and 228 of 506 S-band cells,
-  all traced to the modulus; the re-read with #548 is not done. Tricolour's
-  own flags differ on CPUs without FMA.
+  all traced to the modulus; with #548 both read 0
+  ({gh}`research/host-185-167.md` section 5). The default stays `float64`.
+  Tricolour's own flags differ on CPUs without FMA.
 
 ## Calibration
 
@@ -303,10 +338,10 @@ learned stage that you can turn on:
   Gpol, `gainfield` on K, G, B and F terms, `complex` terms mixed with K, G, B, A, F; complex gains
   are never transferred to a target (`snel config check --all CONFIG`
   refuses those the configuration sets, for every stage).
-- **SDP solutions (`sdp-cal`, `sdp.cal` K, B, G).** Validated against katdal
-  0.24 on a synthetic MVFv4 archive only, where they agree to 5e-6
-  relative at most. They are not yet checked on a real archive block. That
-  check moves to v0.8.0 (issue #395).
+- **SDP solutions (`sdp-cal`, `sdp.cal` K, B, G).** Checked against katdal 0.24 on
+  one real UHF block, where they agree to 1e-6 relative at most
+  ({gh}`research/real-data-checks.md`, part B), and on a synthetic archive. L band
+  is not checked on real data.
 
 ## Self-calibration
 
@@ -335,10 +370,11 @@ refuses. Gate L-1 (issue #192) read the chain on one ESO 137-006 cut, where
 every row that was run passes; SoFiA-2 parity, injected sources, cost and the
 second data set (MIGHTEE COSMOS) were not run.
 
-**32k data (issue #194).** There is no ingest that cuts a channel range from a
-32k archive with SDP's L1 calibration applied, checked against `mvftoms -C -p
---applycal`. `snel ingest --channels` cuts channels without applying it, and
-`snel sdp-cal` writes the solutions as tables.
+**32k data (issue #194).** `snel ingest --channels A:B --pols HH,VV --applycal l1`
+cuts a channel range with SDP's calibration applied. It equals `mvftoms.py -C -p
+--applycal` column for column on a synthetic archive of 24 channels
+({gh}`research/ingest-sdp-cal-194.md`). It has not been run on a real 32k archive,
+so its memory, time and real-data behaviour there are not known.
 
 Refused, by CARACal key:
 
