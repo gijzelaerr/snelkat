@@ -120,6 +120,10 @@ model flux. The cost of `single` on the fast loop is not known.
   target MS, as for every arm of #430.
 - Part C is reported and does not decide (section 5), so it can be left out when space is short. Without it the
   peak is about 120 GB.
+- **Order (coordinator, 2026-12-27, before the plan was frozen):** parts A and B run first, without part C
+  (`MS596_PART_C` unset), so their peak of about 120 GB lets them share nash. Part C runs later, with
+  `MS596_PART_C=1`, only if A and B give rule 4 (`single` recommended), because an L-band number is then wanted,
+  and only when 260 GB fits under the 9,500 GB guard.
 - Kept data it needs: `20261226-fsd674/K` or `20261226-r3m/uhf/K`, `20261226-r3m/l` with `venv-M9a7`,
   `20261223-wsc38/q`, `20261221-fair-430`, `20261214-caracal-compare-S0`.
 

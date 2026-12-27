@@ -44,7 +44,9 @@ shared plant 16 64 $M plant
 shared pairs 4 16 $M pairs
 shared score-uhf 1 4 $M score
 # L band: one run of the missing arm; the UHF reading above stands without it.
-if shared l-prep 4 16 $M l-prep && exclusive L $M l-run; then
+if [ "${MS596_PART_C:-}" != 1 ]; then
+  log "part C left out (MS596_PART_C unset)"
+elif shared l-prep 4 16 $M l-prep && exclusive L $M l-run; then
   shared l-post 16 64 $M l-post && shared score 1 4 $M score
 fi
 why="CHAIN-DONE: result.json $([ -f "$T/result.json" ] && sha256sum "$T/result.json" | cut -c1-12 || echo missing)"
