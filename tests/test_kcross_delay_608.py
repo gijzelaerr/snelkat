@@ -1,13 +1,13 @@
 # SPDX-License-Identifier: MIT
-"""Issue #608: a KCROSS delay on a side peak is named (`snel.cal_polcheck`) and
-no solution changes."""
+"""Issue #608: a KCROSS delay that disagrees with the squared spectrum's is named
+(`snel.cal_polcheck`); no solution changes and no run fails."""
 
 import json
 import warnings
 
 import numpy as np
 import pytest
-from snel import cal_pol, cal_polcheck
+from snel import cal_chain, cal_pol, cal_polcheck
 from test_w3b_chainchunks import budget, cal_ms, pol_ms, unit  # noqa: F401
 
 pytest.importorskip("snel._core")
@@ -49,6 +49,35 @@ def test_a_delay_the_square_cannot_hold_is_undecided():
     s = _spectrum(600.0)[None]
     (got,) = cal_polcheck.delay_check(s, FREQ, _solved(s), np.array([True]))
     assert got["verdict"] == "undecided"
+
+
+def test_missing_channels_at_regular_spacing_can_disagree_with_a_right_delay():
+    # Every third channel: several delays fit the square equally well.
+    freq = 544e6 + 8.5e6 * np.arange(64)
+    s = np.where(np.arange(64) % 3 == 0, np.exp(-2j * np.pi * 0.26e-9 * freq), 0)
+    delay = cal_polcheck._peak_delay(s, 8.5e6)[0]
+    assert delay == pytest.approx(-0.26, abs=0.001)
+    got = cal_polcheck.delay_check(s[None], freq, [delay], np.array([True]))
+    assert got[0]["verdict"] == "doubtful"
+    message = cal_polcheck.delay_message(got, 0)
+    assert "disagree" in message and "with a right delay" in message
+
+
+@pytest.mark.parametrize("bad", ["frequency", "delay", "spectrum"])
+def test_what_cannot_be_judged_is_undecided(bad):
+    s = _spectrum(0.13)[None].copy()
+    freq, delay = FREQ.copy(), [0.13]
+    if bad == "frequency":
+        freq[1] = freq[0]
+    elif bad == "delay":
+        delay = [np.nan]
+    else:
+        s[:] = 1e200  # its square overflows
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        (got,) = cal_polcheck.delay_check(s, freq, delay, np.array([True]))
+    assert got["verdict"] == "undecided"
+    json.dumps(got, allow_nan=False)
 
 
 def test_the_peak_is_the_kernels(pol_ms):  # noqa: F811
@@ -95,3 +124,15 @@ def test_kcross_records_and_warns_without_changing_the_delay(
     assert not said
     assert np.array_equal(quiet.delay_ns, sol.delay_ns)
     assert np.array_equal(quiet.err_ns, sol.err_ns)
+
+
+def test_warnings_as_errors_do_not_stop_the_solve(pol_ms, capsys):  # noqa: F811
+    kw = {**_options(pol_ms), "solint": "int"}
+    with pytest.warns(cal_polcheck.KcrossDelayDoubt):
+        table, _, _ = cal_pol.kcross(pol_ms, **kw)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", UserWarning)
+        strict, sol, _ = cal_pol.kcross(pol_ms, **kw)
+    assert cal_chain._sha(strict) == cal_chain._sha(table)
+    assert "doubtful" in {c["verdict"] for c in sol.settings["delay_check"]}
+    assert "snel: KCROSS field 1" in capsys.readouterr().err

@@ -1,13 +1,19 @@
 # SPDX-License-Identifier: MIT
-"""A report on a KCROSS delay (issue #608). It changes no solution: it warns
-and leaves a record.
+"""A report on a KCROSS delay (issue #608). It changes no solution and cannot
+stop a run: it warns and leaves a record.
 
-Where the calibrator's feed-frame U changes sign in the band, the two parts of
-the cross-hand spectrum cancel at the true delay and the solve can land a
-nanosecond away. The square of the spectrum has no such sign, so half the delay
-of the squared spectrum should agree with the solved one. A band that is
-reversed as a whole passes: its delay is right.
+Two delays are compared: the solved one, the peak of the cross-hand spectrum's
+transform, and half the peak delay of the squared spectrum, which does not
+depend on the sign of each channel. They disagree where the signal changes sign
+in the band, as a calibrator's feed-frame U can, and the solve lands on a side
+peak. They can also disagree while the solved delay is right: with little
+signal, or where regularly spaced channels are missing, so that several delays
+fit equally well. Agreement shows neither that the delay is accurate nor that
+the sign is right.
 """
+
+import sys
+import warnings
 
 import numpy as np
 
@@ -16,7 +22,7 @@ DELAY_LIMIT_NS = 0.5
 
 
 class KcrossDelayDoubt(UserWarning):
-    """A KCROSS delay that the squared spectrum does not support."""
+    """A KCROSS delay and that of the squared spectrum disagree."""
 
 
 def _peak_delay(s, df):
@@ -37,25 +43,29 @@ def squared_delay(spectrum, freq):
     the sign of each channel. None when it has no usable peak."""
     s = np.asarray(spectrum, np.complex128)
     s = np.where(np.isfinite(s), s, 0)
-    if not np.any(s):
+    df = float(freq[1] - freq[0])
+    if not np.any(s) or df == 0 or not np.isfinite(df):
         return None
-    delay, edge = _peak_delay(s**2, float(freq[1] - freq[0]))
-    return None if edge else delay / 2
+    with np.errstate(all="ignore"):
+        delay, edge = _peak_delay(s**2, df)
+    return None if edge or not np.isfinite(delay) else float(delay / 2)
 
 
 def delay_check(spectrum, freq, delay_ns, ok):
     """Per interval `{"interval", "delay_ns", "squared_ns", "verdict"}` with
     `verdict` `passed`, `doubtful` (the two differ by at least
-    `DELAY_LIMIT_NS`) or `undecided`: an unsolved interval, or a delay beyond a
-    quarter of the delay range, where the squared spectrum wraps. An interval
-    that combines scans is judged as one, not scan by scan."""
+    `DELAY_LIMIT_NS`) or `undecided`: an unsolved interval, no usable delay or
+    channel width, or a delay beyond a quarter of the delay range, where the
+    squared spectrum wraps. An interval that combines scans is judged as one, not
+    scan by scan."""
     freq = np.asarray(freq, float)
     if len(freq) < 3:
         return []
-    limit = 0.25 / abs(freq[1] - freq[0]) * 1e9
+    df = abs(float(freq[1] - freq[0]))
+    limit = 0.25 / df * 1e9 if df > 0 else 0.0
     out = []
     for t in range(len(ok)):
-        delay = float(delay_ns[t]) if ok[t] else None
+        delay = float(delay_ns[t]) if ok[t] and np.isfinite(delay_ns[t]) else None
         squared = squared_delay(spectrum[t], freq)
         if delay is None or squared is None or abs(delay) >= limit:
             verdict = "undecided"
@@ -67,7 +77,7 @@ def delay_check(spectrum, freq, delay_ns, ok):
             {
                 "interval": int(t),
                 "delay_ns": delay,
-                "squared_ns": None if squared is None else float(squared),
+                "squared_ns": squared,
                 "verdict": verdict,
             }
         )
@@ -89,8 +99,23 @@ def delay_message(checks, field_id):
     if not bad:
         return None
     return (
-        f"KCROSS field {field_id}: {len(bad)} delay(s) may be wrong: "
-        f"{_some(bad)}. Either the cross-hand signal changes sign within the band "
-        "and the delay is a side peak, or there is too little signal. The "
-        "solution is unchanged; check it before using Stokes U and V (issue #608)"
+        f"KCROSS field {field_id}: {len(bad)} delay(s) disagree with the delay of "
+        f"the squared spectrum: {_some(bad)}. The cross-hand signal may change sign "
+        "within the band, which can put the delay on a side peak; too little signal "
+        "or regularly spaced missing channels can do it too, with a right delay. The "
+        "solution is unchanged; look at the spectrum before using Stokes U and V "
+        "(issue #608)"
     )
+
+
+def report(checks, field_id):
+    """Warn of `delay_check`'s disagreements. Where warnings are errors
+    (`python -W error`) the text goes to stderr: a report must not fail a solve
+    that worked."""
+    message = delay_message(checks, field_id)
+    if message is None:
+        return
+    try:
+        warnings.warn(message, KcrossDelayDoubt, stacklevel=3)
+    except KcrossDelayDoubt:
+        print(f"snel: {message}", file=sys.stderr)

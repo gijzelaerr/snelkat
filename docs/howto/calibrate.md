@@ -398,22 +398,22 @@ The models give the polarised fraction, so Q and U in Jy scale with Stokes I.
 epoch (2017.0) and does not follow the date of the data, so do not take an
 absolute flux scale from it. 3C 286 is stable.
 
-## A KCROSS delay on a side peak
+## A KCROSS delay that disagrees with the squared spectrum
 
 Where a calibrator's cross-hand signal changes sign within the band, its parts
-cancel at the true delay and KCROSS can land about a nanosecond away. This is
-seen at UHF. The likely reason is the calibrator's polarisation angle, which
-turns with frequency, with Faraday rotation on top. snelkat also finds the
-delay of the squared spectrum, which has no sign, and warns when the two differ
+cancel at the true delay and KCROSS can land about a nanosecond away. So snelkat
+compares two delays: the solved one, and half the delay of the squared spectrum,
+which does not depend on the sign of each channel. It warns when they disagree
 by 0.5 ns or more (`snel.cal_polcheck.KcrossDelayDoubt`, issue #608). Both are
-under `delay_check` in the KCROSS record. The solution is not changed. If no
-delay stands out of the noise the warning can appear too.
+under `delay_check` in the KCROSS record. The solution is not changed, and the
+warning cannot stop a run.
 
-The check runs on each solution interval. With `combine: scan` that is the sum
-of the scans, so a single scan that turns can go unseen. `passed` says nothing
-about the sign of U and V: a band that is reversed as a whole has the right
-delay. The check is tested on simulations, not yet on real data with a known
-answer.
+A disagreement does not say which delay is right. Too little signal, or missing
+channels at regular spacing, give one too. `passed` means only that the two
+agree: it does not show that the delay is accurate, nor that U and V have the
+right sign. The check runs on each solution interval. With `combine: scan` that
+is the sum of the scans, so a single scan that turns can go unseen. It is tested
+on simulations, not yet on real data with a known answer.
 
 ## A polarisation calibrator with an unknown model
 

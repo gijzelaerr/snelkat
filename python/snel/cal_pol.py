@@ -1270,8 +1270,8 @@ def kcross(
     `skip_channels` (issue #92, `skip_filled_b`; bool per channel, or None):
     channels left out of the fit, as if flagged; None leaves the solve as
     it was. `sol.settings["delay_check"]` and the warning `KcrossDelayDoubt`
-    (issue #608, `snel.cal_polcheck.delay_check`) report a delay that the
-    squared spectrum does not support; the delay is not changed."""
+    (issue #608, `snel.cal_polcheck.delay_check`) report a delay that
+    disagrees with the squared spectrum's; the delay is not changed."""
     if estimator not in KCROSS_ESTIMATORS:
         raise ValueError(f"estimator must be one of {KCROSS_ESTIMATORS}")
     ld, parts = _chunked(
@@ -1300,9 +1300,7 @@ def kcross(
     # Issue #608: a report on CASA's peak; no solution depends on it.
     checks = cal_polcheck.delay_check(sol.spectrum, ld.freq, sol.delay_ns, sol.ok)
     sol.settings["delay_check"] = checks
-    message = cal_polcheck.delay_message(checks, field_id)
-    if message:
-        warnings.warn(message, cal_polcheck.KcrossDelayDoubt, stacklevel=2)
+    cal_polcheck.report(checks, field_id)
     if estimator == "refined":
         sol.settings["fft_delay_ns"] = sol.delay_ns.tolist()
         sol.delay_ns = np.array(

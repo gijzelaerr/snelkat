@@ -229,9 +229,10 @@ the release notes are the section of this file for that version.
 
 ### Warnings (no result changes)
 
-- KCROSS warns when its delay and the sign-free delay of the squared spectrum differ by 0.5 ns or more (#608,
-  `snel.cal_polcheck`; `delay_check` in the record). No solution, table or hash changes. Tested on simulations; not yet on
-  real data with a known answer.
+- KCROSS warns when two delays disagree by 0.5 ns or more: the solved one, and half the peak delay of the squared cross-hand
+  spectrum, which does not depend on the sign of each channel (#608, `snel.cal_polcheck`; `delay_check` in the record). The
+  solved delay may still be right. No solution, table or hash changes, and the warning cannot stop a run. Tested on
+  simulations; not yet on real data with a known answer.
 
 ### Options (unmeasured at full size)
 
