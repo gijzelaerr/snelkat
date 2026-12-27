@@ -126,3 +126,20 @@ All 442 A1 stage items, four model arrays, 48 FITS and mask files and
 335 Windows output hashes matched ([checks](tool-timings.md)).
 **Not decided.** The cut survives. The coordinator still needs the archived
 gain gate (inputs unavailable here) and the three nash L-band pairs.
+
+## Result on nash (2026-12-27): faster as frozen; the identity check needed one post-hoc correction
+
+Run root `nash:~/rang-data/outputs/20261227-e637/` (harness 7fa5f52e), L-band R3 RF self-calibration, A = main b196bac5 against B = 7fa5f52e, pairs A-1 B-1, B-2 A-2, A-3 B-3, 04:42–10:17 SAST, all rc 0, the staged target's fingerprint the same before and after. Scores: [results/model-expand-637/nash/score.json](results/model-expand-637/nash/score.json).
+
+| Run | A-1 | B-1 | B-2 | A-2 | A-3 | B-3 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Wall, s | 3069.5 | 2882.2 | 2871.0 | 3077.9 | 3020.2 | 2803.2 |
+| CPU, s | 26220 | 25511 | 25485 | 26193 | 26151 | 25505 |
+| Peak RSS, GB | 73.18 | 66.17 | 66.73 | 73.18 | 73.18 | 66.73 |
+
+- **Wall: holds.** Paired B/A 0.939, 0.933, 0.928, median 0.933 against the frozen ≤ 0.980, and every ratio < 1. About 190 s (6.7 %) saved per run.
+- CPU B/A median 0.973. Peak RSS B/A median 0.912 (about 6.5 GB less).
+- **Identical work: holds.**
+- **Identical products: the harness said false. Corrected post hoc (2026-12-27): holds.** The harness compared the hash of every output file, including `image-report.json`. That file differs between any two runs, A-1 against A-2 included. All 23 fields that differ are timings, memory, `argv` and the MS path (checked field by field on nash), and no image, model, mask, solution or other report field differs. With `image-report.json` left out, every other output of all six runs is byte-identical. The harness's verdict was "Fail" only because of this. The rule itself is unchanged, and the run is not repeated.
+
+So under the frozen rule, read with the report's timing fields left out of "products", #637 step 2 passes on nash: 6.7 % less wall, 2.7 % less CPU, 6.5 GB less memory, identical results.
