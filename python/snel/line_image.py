@@ -15,11 +15,8 @@ batch, not the cube), and renames the planes to `<name>-NNNN-<kind>.fits`
 With a mask cube (one plane per selected channel, e.g. SoFiA-2's), each
 batch gets its own planes as one FITS cube, passed as `-fits-mask` (#210):
 gemclean cleans output channel k inside plane k, byte-identical to the
-one-channel run with that plane (tests/test_line_image.py). With
-`-mf-weighting` gemclean makes one weight grid of all channels of a run, so
-masked channels then run one by one: their images do not depend on `batch`.
-The MFS images of a batch are removed (they describe the batch, not the
-cube).
+one-channel run with that plane (tests/test_line_image.py). The MFS images
+of a batch are removed (they describe the batch, not the cube).
 
 A channel with no weighted visibilities (every row flagged, or zero
 weight) gets empty planes, as WSClean writes them, where gemclean refuses
@@ -28,6 +25,14 @@ output channel, the batch is imaged again around it and that channel's
 planes are written with zero pixels, the header of the nearest imaged
 channel at its own frequency, no restoring beam and the visibility counts
 0. `line cube` stacks them (and blanks them with `blank_empty`).
+
+`-mf-weighting` (off by default) makes one weight grid of all channels of a
+gemclean run, where WSClean makes one of all channels it images. With the
+channels in more than one run each run would have its own grid, and a
+channel's image would depend on `batch` (#709), so `run` takes the option
+only when one run holds every channel with weight, and refuses it otherwise,
+before any run that could write the MS. Empty channels at either end are left
+out of that run; one between others is refused.
 """
 
 import json
@@ -52,6 +57,23 @@ _AXIS_3_4 = re.compile(
     r"(CTYPE|CRVAL|CDELT|CRPIX|CUNIT|CROTA)[34]"
     r"|(PC|CD)(\d_[34]|[34]_\d|00\d00[34]|00[34]00\d)|P[VS][34]_\d+"
 )
+MF_REFUSAL = (
+    "-mf-weighting makes one weight grid of all channels of a gemclean run, and "
+    "{count} channels with batch {batch} take several runs: a channel's image "
+    "would depend on the batch. Give a batch of {count} or more (it holds them "
+    "all in memory), or leave the option out for weights per channel"
+)
+MF_EMPTY = (
+    "-mf-weighting: channel {channel} has no weighted visibilities and lies between "
+    "channels that have; gemclean would image them in two runs with a weight "
+    "grid each. Leave the option out, or image the channels on one side of it"
+)
+
+
+def mf_weighting(gemclean_args):
+    """Whether these options turn on one weight grid for all channels."""
+    given = [str(a) for a in gemclean_args if str(a) in MF_WEIGHTING]
+    return given[-1:] == [MF_WEIGHTING[0]]
 
 
 class LineImageError(Exception):
@@ -245,6 +267,56 @@ def _write_planes(header, planes, path):
     hdu.writeto(path, overwrite=True)
 
 
+def _dirty(ms, name, args, channels, log):
+    """A dirty image of `channels`, which writes nothing to the MS: whether
+    gemclean, with its own rule for a sample that counts, finds weight."""
+    args = ["-name", name, "-channel-range", *channels, *args]
+    _gemclean([*args, "-niter", 0, "-no-update-model-required", ms], log)
+
+
+def _held_sides(ms, tmp, args, lo, c, hi, log):
+    """The side of the empty channel `c` that holds weight, as a list of at
+    most one range. Both sides would make two weight grids: refused."""
+    held = []
+    for a, b in ((lo, c), (c + 1, hi)):
+        try:
+            _dirty(ms, Path(tmp) / f"w{a:05d}", args, (a, b), log)
+            held.append((a, b))
+        except EmptyChannel:
+            pass
+    if len(held) == 2:
+        raise LineImageError(MF_EMPTY.format(channel=c))
+    return held
+
+
+def check_empty(ms, gemclean_args, channels, folder, log=None):
+    """Refuse `-mf-weighting` on `channels` when an empty one lies between
+    others, before a caller changes the MS. gemclean decides, with the options
+    of the cube, so this makes a dirty cube (in `folder`, removed)."""
+    say = log or (lambda text: None)
+    lo, hi = channels
+    with tempfile.TemporaryDirectory(prefix="snel-line-image-", dir=folder) as tmp:
+        while lo < hi:
+            split = ["-channels-out", hi - lo] if hi - lo > 1 else []
+            try:
+                _dirty(ms, Path(tmp) / "all", [*split, *gemclean_args], (lo, hi), say)
+                return
+            except EmptyChannel as exc:
+                if exc.k is None:
+                    break
+                c = lo + exc.k
+            if lo < c < hi - 1:
+                held = _held_sides(ms, tmp, gemclean_args, lo, c, hi, say)
+                if not held:
+                    break
+                lo, hi = held[0]
+            else:
+                lo, hi = (lo + 1, hi) if c == lo else (lo, c)
+    raise LineImageError(
+        f"channels {channels[0]}~{channels[1] - 1}: no channel has weighted visibilities"
+    )
+
+
 def run(
     ms,
     name,
@@ -272,9 +344,10 @@ def run(
     planes = None
     if mask is not None:
         header, planes = _mask_planes(mask, count)
-        weighting = [a for a in gemclean_args if str(a) in MF_WEIGHTING]
-        if weighting and weighting[-1] == MF_WEIGHTING[0]:
-            batch = 1
+    shared = mf_weighting(gemclean_args)
+    if shared and count > batch:
+        raise LineImageError(MF_REFUSAL.format(count=count, batch=batch))
+
     name = Path(name)
     name.parent.mkdir(parents=True, exist_ok=True)
     files = {}
@@ -308,6 +381,13 @@ def run(
                 c = lo + k
                 say(f"line image: channel {c} has no weighted visibilities: empty")
                 empty.append(c)
+                if shared and lo < c < hi - 1:
+                    # Asked before a run that could write the MS.
+                    held = _held_sides(ms, tmp, gemclean_args, lo, c, hi, say)
+                    kept = {i for r in held for i in range(*r)}
+                    empty += [i for i in range(lo, hi) if i != c and i not in kept]
+                    todo[:0] = held
+                    continue
                 todo[:0] = [r for r in ((lo, c), (c + 1, hi)) if r[0] < r[1]]
                 continue
             for k in range(hi - lo):

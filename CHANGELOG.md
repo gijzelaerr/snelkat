@@ -47,8 +47,7 @@ the release notes are the section of this file for that version.
   and `-channels-out` above 1 without `-join-channels`, including multiscale line cubes (`line.cube.multiscale`). The
   beam sets the automatic scales and the scale bias, so runs with their own `-multiscale-scales` change too. Until now
   every channel used the smallest beam of the run, that of the highest frequency. Each channel now equals the image of
-  that channel made alone, as in WSClean. A line cube's scales no longer depend on `line.cube.batch`; its weights
-  still do without a mask and with `-mf-weighting` in `extra_args`, where a batch shares one weight grid (#709). The
+  that channel made alone, as in WSClean. A line cube's scales no longer depend on `line.cube.batch`. The
   effect grows with the band. On a simulated 1 Jy Gaussian source in 8 channels over 0.9-1.6 GHz, the largest
   difference from WSClean 3.7 in the 0.9 GHz channel falls from 1.1 % of the peak to 2e-8 Jy, and its model flux goes
   from 1.005 to 0.959 Jy, WSClean's value. Over a line cube's narrow band the effect was about 1e-7 of the peak.
@@ -256,7 +255,7 @@ the release notes are the section of this file for that version.
   --mask` now images masked channels in batches of `--batch`, as unmasked ones, instead of one process per channel; the
   images are the same. On two simulated line cubes model fluxes in the mask agree with WSClean 3.7's within 1.4 % (Högbom)
   and 2e-7 (multiscale), the same as for single masked channels (`research/mask-cube-210.md`). The channel files' `CDELT3`
-  is now the channel width, as without a mask; it was 0. With `-mf-weighting` masked channels still run one by one. A cube
+  is now the channel width, as without a mask; it was 0. A cube
   whose planes are not along ascending frequency (Stokes, velocity) is refused.
 - `line.doppler.changrid: auto-rms` (and `snel line doppler-factors --align rms`) places the common regrid grid closest
   to the rows' samples (#539). CARACal's grid, still the default `auto`, moves a nearest-regridded line by half the
@@ -274,6 +273,13 @@ the release notes are the section of this file for that version.
 
 ### Fixes
 
+- `snel line image` and `line.cube` with `-mf-weighting` no longer give images that depend on the batch (#709). The option
+  makes one weight grid of all channels of a gemclean run, so each batch had its own. It is now taken only when one batch
+  holds every channel, which gives WSClean's grid, and refused otherwise. With a mask the option had no effect before.
+  Empty channels at either end of the cube are left out; an empty channel between others is refused too. The refusal comes
+  before anything is written to the MS, except for a channel that only a regrid or the continuum fit's flags empty. The
+  line stage makes a dirty cube first to find out, so gemclean's own rule decides which channels are empty. A resumed run makes a
+  finished cube with the option again. It is off by default, and images without it do not change.
 - An explicit gridder grid smaller than the image is refused (issue #655): it panicked, or let image rows overwrite each other.
 - A model prediction the gridder refuses (accuracy, channel order, too many w-planes) no longer leaves a new, zero MODEL_DATA
   column or half a prediction in that MS: gemclean, `snel image` and the line transfer plan all its blocks before they write
