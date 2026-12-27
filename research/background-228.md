@@ -2,8 +2,8 @@
 
 Issue #228 (gijzelaerr/snelkat). Written 2026-12-27.
 
-**Status: frozen plan, nothing measured.** This note is committed before the script that measures
-it. Later changes are dated amendments in section 8, and are marked post hoc when they could have
+**Status: a gain on the development data (section 11); the held-out data are not read, nothing is built.**
+The plan was committed before the script that measures it. Later changes are dated amendments in section 8, and are marked post hoc when they could have
 seen a result.
 
 ## 1. The question
@@ -189,3 +189,38 @@ python research/results/background-228/measure.py ~/rang-data/outputs/20261222-b
 
 Then the same with `--out OUT/dev` and without `--check`. Exit status 0 is a verdict, 2 is void. `OUT/dev/result.json` and
 `curves.npz` hold everything; nothing is written into the MS.
+
+## 11. The development data (2026-12-27)
+
+nash, one shared slot, 5,655 s, 4.8 GB; all 450 integrations hold data, r½ = 8.8", the noise of one integration (s) is 0.414 mJy
+([dev-eso137.json](results/background-228/dev-eso137.json)). Before the reference the rms offset is 0.117 mJy and 57 % of the
+positions are outside their limit, so rule 1 does not close the issue.
+
+| Ring, r½ | Gain ratio T (97.5 % point) | Outside, T | Noise ratio I | Counts |
+| --- | --- | --- | --- | --- |
+| 1.25 | 0.18 (0.21) | 0.01 | 0.52 | T and I |
+| 2.5 | 0.34 (0.40) | 0.19 | 0.68 | T and I |
+| 5 | 0.55 (0.62) | 0.39 | 0.82 | no: outside |
+| 10 | 0.79 (0.87) | 0.53 | 0.95 | no |
+| 25 | 0.91 (1.00) | 0.61 | 1.04 | no |
+
+The gain ratio of I equals that of T within 0.002. Another position's reference makes the offsets 1.09 to 1.40 times larger.
+
+**Verdict by section 4: a gain.** 1.25 r½ has the smallest E, and I is taken because its noise ratio is below 0.95. That
+one combination is what the held-out reading would test. The held-out data have not been read and nothing is built.
+
+**What the gain is made of (post hoc, decides nothing;** [dev_time.txt](results/background-228/dev_time.txt)**).** The caveat of A2
+was that antenna gain errors that are constant in time give a gain too. They do not explain this one by themselves:
+
+- Constant errors leave the noise ratio of I at 1.34 (S3). Here it is 0.52: most of the scatter in time is shared with the ring.
+- The residual is correlated in time, 0.67 from one integration to the next and 0.34 over 4 minutes; in S3 it is 0.08 and 0.04.
+- The rms of the means over half the track is 1.8 times that over the whole track, and the two halves are anticorrelated (-0.45;
+  +0.95 in S2, +0.47 in S3). So the offset is mostly what is left of something that changes over minutes. The
+  anticorrelation may be partly made by the selection: positions are empty in an image of the same track.
+
+So it is a smooth background that varies over minutes. **Its cause is not known.** Gain errors that vary in time, on the field's
+bright extended galaxies, and a changing uv coverage on flux that the model lacks would both look like this, and these data do not
+separate them. The reference hides the background; it does not repair it. A lower limit on uv distance might do
+the same more simply. That has not been tested.
+
+One field that A1 already called favourable, with bright extended galaxies, says little about others.
