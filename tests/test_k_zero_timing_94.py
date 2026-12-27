@@ -3,6 +3,7 @@
 
 import importlib.util
 import json
+import shutil
 from pathlib import Path
 
 import numpy as np
@@ -183,3 +184,25 @@ def test_a_run_of_another_build_or_setting_is_refused(timing94, chain, monkeypat
     (root / "avg/on-1/identity.json").unlink()
     with pytest.raises(SystemExit, match="REFUSED"):
         timing94.load(root, "avg")
+
+
+def test_only_its_own_result_is_overwritten(timing94, chain):
+    root, _ = chain
+    out = root / "result.json"
+    for other in ('{"reading": "of something else"}', "[]", "not json"):
+        out.write_text(other)
+        with pytest.raises(SystemExit, match="REFUSED"):
+            timing94.score(root)
+        assert out.read_text() == other
+    out.unlink()
+    timing94.score(root)  # `full` has no runs yet
+    assert json.loads(out.read_text())["reading"].startswith("undecided")
+    timing94.score(root)  # its own: made again
+
+
+def test_no_result_is_written_without_a_run(timing94, chain):
+    root, _ = chain
+    shutil.rmtree(root / "avg")
+    with pytest.raises(SystemExit, match="no finished run"):
+        timing94.score(root)
+    assert not (root / "result.json").exists()

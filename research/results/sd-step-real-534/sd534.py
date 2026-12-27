@@ -49,6 +49,7 @@ Q_NPZ = O / "20261221-fair-430/post-W/post/Q.npz"
 S0 = O / "20261214-caracal-compare-S0"
 PY, BPY = S0 / "venv/bin/python", S0 / "bdsf-venv/bin/python"
 SCORE = RES / "selfcal-caracal-65/score.py"
+PREP65 = RES / "selfcal-caracal-65/prep.py"
 STEP = {
     "D": {},
     "B": {"start": "phase", "solver_step": "least_squares"},
@@ -147,6 +148,10 @@ def prep():
     assert b["commit"].startswith(want), (b["commit"], want)
     if (T / "build.json").exists() and jl(T / "build.json") != b:
         refuse(f"{T} holds the runs of another build, {jl(T / 'build.json')['commit']}")
+    mine = ["input-check.json", *(f"cfg-{arm}.yaml" for arm in ARMS)]
+    if not (T / "build.json").exists() and any((T / f).exists() for f in mine):
+        refuse(f"{T} holds files that this harness did not make")
+    dump(T / "build.json", b)
     if not (T / "K").exists():
         src = next(k for k in K_FROM if (k / "target-flagged.ms/table.dat").exists())
         (T / "K").symlink_to(src)  # read only: each run stages its own copy
@@ -165,7 +170,6 @@ def prep():
     for p in (PY, BPY, SCORE, OLD / "post/K.npz", OLD / "post/cat-K.json", OLD / "post/sources.json",
               Q_NPZ, fsd.W38 / "q37-1", T / "K/output/continuum", fsd.scatter.R_POST / "bounds.json"):  # fmt: skip
         assert Path(p).exists(), p
-    dump(T / "build.json", b)
     log("prep ok", b["commit"])
 
 
@@ -389,15 +393,28 @@ def moves(a, b, k):
 
 
 # ---- posts and pairs ----------------------------------------------------------------------------
-def own_score_ms(P, made):
-    """Clear the way for post.sh's score MS, which it reuses when it finds one. An existing one is
-    deleted only if this harness said, before it was made, that it would make it here."""
-    sm, note = P / "score-R.ms", P / "score-R.ms.made-from.json"
+def drop_score_ms(P, made):
+    """Delete the score MS in P. The proof that `make_score_ms` made it is a file inside it, so it
+    goes with the MS and never speaks for another one; without it nothing is deleted."""
+    sm = P / "score-R.ms"
     if sm.exists() or sm.is_symlink():
+        note = sm / "made-from.json"
         if sm.is_symlink() or not note.exists() or jl(note) != made:
-            refuse(f"{sm} exists and is not this harness's")
+            refuse(
+                f"{sm} exists and is not known to be this harness's; look at it first"
+            )
         remove(sm)
-    dump(note, made)
+
+
+def make_score_ms(P, made):
+    """The score MS that post.sh's q1 step would make, marked as this harness's. post.sh uses one
+    that it finds. A marked one left by an interrupted post is made again."""
+    drop_score_ms(P, made)
+    done_steps = [x.split("\t") for x in (P / "steps.tsv").read_text().splitlines()]
+    if not any(x[0] == "q1-R" and x[-1] == "0" for x in done_steps):
+        sm = P / "score-R.ms"
+        fsd.sh([PY, PREP65, "score", T / "K/target-flagged.ms", sm])
+        dump(sm / "made-from.json", made)
 
 
 def post(name):
@@ -425,11 +442,11 @@ def post(name):
             shutil.copy2(OLD / "post" / f, P / f)
         skip = ("gains-R", "pair-R-K", "pair-R-Q", "read-K", "read-Q")
         (P / "steps.tsv").write_text("".join(f"{s}\t0\t0\t0\n" for s in skip))
-    own_score_ms(P, made)
+    make_score_ms(P, made)
     env = dict(os.environ, PY=str(PY), BPY=str(BPY))
     rc = subprocess.run(["bash", str(RES / "caracal-compare-430/post.sh"), "R0s", str(root), "r"],
                         env=env, check=False).returncode  # fmt: skip
-    remove(P / "score-R.ms")
+    drop_score_ms(P, made)
     if rc:
         sys.exit(f"post {name} rc={rc}")
     (root / "finished").touch()
@@ -538,7 +555,15 @@ def reading(inform, bad, long, short, wall, solve, rss):
 def score():
     names = needed()
     claim(T / "gains", made_from(names))
-    claim(T / "pairs", pairs_from(names)[1])
+    made, old = pairs_from(names)[1], T / "result.json"
+    claim(T / "pairs", made)
+    if old.exists():
+        try:
+            same = jl(old)["made_from"] == made
+        except (OSError, ValueError, KeyError, TypeError):
+            same = False
+        if not same:
+            refuse(f"{old} is not a result of these runs")
     runs = {n: {k: v for k, v in jl(T / n / "result.json").items() if k not in ("fits", "gains")}
             for n in names}  # fmt: skip
     p, mv = jl(T / "pairs/pairs.json"), jl(T / "gains/moves.json")
@@ -549,7 +574,7 @@ def score():
     f = {k: p["pairs"].get(k, {}).get("q1_f") for k in of_b}
     cost = {k: ratios(k) for k in ("wall_s", "solve_wall_s", "cpu_s", "peak_rss_gb")}
     res = {
-        "build": jl(V / "BUILD"), "runs": runs, "scored_as": {n: source(n) for n in names},
+        "build": jl(V / "BUILD"), "made_from": made, "runs": runs, "scored_as": {n: source(n) for n in names},
         "pairs": p, "moves": mv, "mask": jl(T / "gains/joint.json"), "cost_B_over_D": cost,
         "missed": bad,
         "reading": reading(informative({n: p["held_out"].get(n, {}) for n in names if n[0] == "D"}),

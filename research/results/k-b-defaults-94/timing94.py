@@ -103,7 +103,7 @@ def ratios(benches, key):
     for k in "123":
         off, on = benches.get(f"off-{k}"), benches.get(f"on-{k}")
         if off and on:
-            a, b = (x["stages"]["calibrate"][key] for x in (off, on))
+            a, b = (x["stages"]["calibrate"].get(key) for x in (off, on))
             out.append(b / a if a and b else math.nan)
     return out
 
@@ -280,18 +280,30 @@ def reading(oks, wall, rss):
 
 
 def score(root):
+    out, made = root / "result.json", {c: identity(c, "on-1") for c in CHAINS}
+    if out.exists() or out.is_symlink():
+        try:
+            old = json.loads(out.read_text())
+        except (OSError, ValueError):
+            old = None
+        if not isinstance(old, dict) or old.get("identity") != made:
+            raise SystemExit(
+                f"REFUSED: {out} is not a result of this build and settings"
+            )
     got = {c: load(root, c) for c in CHAINS}
+    if not any(got.values()):
+        raise SystemExit(f"no finished run in {root}: nothing is written")
     checks = {c: check(root, c, g) for c, g in got.items()}
     wall, rss, cpu = ({c: ratios(g, k) for c, g in got.items()}
                       for k in ("seconds", "max_rss_gb", "cpu_seconds"))  # fmt: skip
     keep = ("seconds", "cpu_seconds", "max_rss_gb", "note")
-    res = {"runs": {c: {n: {"snel": b["snel_version"], "host_load": b["host_load"],
+    res = {"runs": {c: {n: {"snel": b.get("snel_version"), "host_load": b.get("host_load"),
                             **{k: b["stages"]["calibrate"].get(k) for k in keep}}
                         for n, b in g.items()} for c, g in got.items()},
            "on_over_off": {"wall": wall, "cpu": cpu, "peak_rss": rss}, "checks": checks,
-           "identity": {c: identity(c, "on-1") for c in CHAINS},
+           "identity": made,
            "reading": reading({c: x["ok"] for c, x in checks.items()}, wall, rss)}  # fmt: skip
-    (root / "result.json").write_text(json.dumps(res, indent=1) + "\n")
+    out.write_text(json.dumps(res, indent=1) + "\n")
     print(json.dumps({k: res[k] for k in ("on_over_off", "checks", "reading")}))
 
 

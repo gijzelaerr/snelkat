@@ -225,23 +225,80 @@ def test_scores_made_from_other_runs_are_refused(sd534, root):
         assert e.value.code == sd534.REFUSED
 
 
-def test_only_its_own_score_ms_is_deleted(sd534, tmp_path, monkeypatch):
-    monkeypatch.setattr(sd534, "T", tmp_path)
-    P = tmp_path / "post"
-    sm = P / "score-R.ms"
-    sm.mkdir(parents=True)
-    (sm / "table.dat").write_text("somebody's")
-    with pytest.raises(SystemExit) as e:
-        sd534.own_score_ms(P, {"runs": 1})
-    assert e.value.code == sd534.REFUSED and (sm / "table.dat").exists()
-    shutil.rmtree(sm)
-    sd534.own_score_ms(P, {"runs": 1})  # the harness says that it will make one
+def test_only_its_own_result_is_overwritten(sd534, root):
+    finish(sd534, root, 1.0)
+    out = root / "result.json"
+    for other in ({"reading": "of something else"}, []):
+        sd534.dump(out, other)
+        with pytest.raises(SystemExit) as e:
+            sd534.score()
+        assert e.value.code == sd534.REFUSED
+        assert json.loads(out.read_text()) == other
+    out.unlink()
+    sd534.score()
+    sd534.score()  # its own: made again
+
+
+@pytest.fixture
+def posting(sd534, root, monkeypatch):
+    """`post("D-1")` up to post.sh, which is replaced: it fails while `state["rc"]` is 1."""
+    names = sd534.needed()
+    sd534.claim(root / "gains", sd534.made_from(names))
+    for f in ("joint", "D-1-2"):
+        (root / f"gains/{f}.npz").write_text(f)
+    old = root / "old"
+    (old / "post").mkdir(parents=True)
+    for f in ("cat-K.json", "sources.json"):
+        (old / "post" / f).write_text("{}")
+    monkeypatch.setattr(sd534, "OLD", old)
+    monkeypatch.setattr(sd534.fsd, "W38", old)
+    state = {"rc": 1, "made": 0, "seen": []}
+    sm = root / "post-D-1/post/score-R.ms"
+
+    def prep65(cmd, **_):
+        assert cmd[2] == "score" and cmd[-1] == sm
+        sm.mkdir()
+        state["made"] += 1
+
+    def post_sh(cmd, **_):
+        state["seen"].append((sm / "made-from.json").exists())
+        if state.get("killed"):
+            raise KeyboardInterrupt
+        return subprocess.CompletedProcess(cmd, state["rc"])
+
+    monkeypatch.setattr(sd534.fsd, "sh", prep65)
+    monkeypatch.setattr(sd534.subprocess, "run", post_sh)
+    return state, sm
+
+
+def test_a_replacement_after_a_failed_post_is_not_deleted(sd534, posting):
+    state, sm = posting
+    with pytest.raises(SystemExit, match="rc=1"):
+        sd534.post("D-1")
+    assert state["seen"] == [True] and not sm.exists()
     sm.mkdir()
-    with pytest.raises(SystemExit):
-        sd534.own_score_ms(P, {"runs": 2})
-    assert sm.exists()
-    sd534.own_score_ms(P, {"runs": 1})  # left by a post that was interrupted
-    assert not sm.exists()
+    (sm / "table.dat").write_text("somebody's")
+    state["rc"] = 0
+    with pytest.raises(SystemExit) as e:
+        sd534.post("D-1")
+    assert e.value.code == sd534.REFUSED
+    assert (sm / "table.dat").read_text() == "somebody's" and state["made"] == 1
+    shutil.rmtree(sm)
+    sd534.post("D-1")
+    assert state["made"] == 2 and not sm.exists()
+    sd534.post("D-1")  # finished: nothing is made
+    assert state["made"] == 2
+
+
+def test_an_interrupted_post_starts_again_from_its_own_score_ms(sd534, posting):
+    state, sm = posting
+    state["killed"] = True
+    with pytest.raises(KeyboardInterrupt):
+        sd534.post("D-1")
+    assert (sm / "made-from.json").exists()
+    state.update(killed=False, rc=0)
+    sd534.post("D-1")
+    assert state["made"] == 2 and not sm.exists()
 
 
 FAKE = """#!/bin/bash
