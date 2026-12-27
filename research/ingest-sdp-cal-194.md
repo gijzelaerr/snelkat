@@ -1,9 +1,9 @@
 <!-- SPDX-License-Identifier: MIT -->
 # `snel ingest --pols --applycal` against katdal's `mvftoms` (issue #194)
 
-Status: **rule frozen 2026-12-27** before the options were run. The synthetic
-comparison is the only part done here; a real 32k block has not been read.
-Results go under "Measured result"; nothing above it changes except by a
+Status: **rule frozen 2026-12-27** before the options were run; **synthetic
+comparison passes** the same day. That is the only part done here: a real 32k
+block has not been read. Results go under "Measured result"; nothing above it changes except by a
 dated, labelled amendment. A correctness check, not a scientific claim.
 
 ## 1. Question
@@ -75,4 +75,18 @@ what main writes.
 
 ## 5. Measured result
 
-Not run yet.
+2026-12-27, in a cloud container (Linux, Python 3.12, katdal 0.24, python-casacore
+3.8.1), `tests/test_ingest_products_194.py`:
+
+- **All eight cases pass:** every MAIN and subtable column is exactly equal.
+- **Planted checks pass:** calibration changes DATA in A1 and C1 and flags samples
+  that the uncalibrated ingest does not; those samples have weight 0 and
+  uncalibrated DATA, as section 2 says. A channel range shifted by one is caught.
+- **The other requirements pass:** seven refusals, averaging against `snel split`,
+  and the existing `tests/test_ingest_262.py`, whose comparison with
+  `mvftoms.py -f` runs without the new options.
+
+Limit found while writing this: snelkat flags and images an MS with two
+correlations, but its `calibrate`, `apply` and `selfcal` need all four
+(`core_pipeline`), so a line cut that will be self-calibrated needs `--pols` left
+out.

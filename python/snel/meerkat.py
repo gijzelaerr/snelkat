@@ -361,12 +361,27 @@ def baselines(nants, autos=False):
     return a1.astype(np.int32), a2.astype(np.int32)
 
 
-def corrprod_index(corr_products, ant_names, a1, a2):
+def pol_names(pols):
+    """`pols` (None for all; 'HH,VV' or a sequence) as lower-case names in
+    `POLS` order, each once, as mvftoms' `-p` orders them."""
+    if pols is None:
+        return POLS
+    if isinstance(pols, str):
+        pols = [p for p in pols.split(",") if p.strip()]
+    wanted = {str(p).strip().lower() for p in pols}
+    unknown = sorted(wanted - set(POLS))
+    if unknown or not wanted:
+        what = f"unknown product {unknown[0].upper()}" if unknown else "no products"
+        raise ValueError(f"{what}: give one or more of HH, HV, VH, VV")
+    return tuple(p for p in POLS if p in wanted)
+
+
+def corrprod_index(corr_products, ant_names, a1, a2, pols=POLS):
     """(baseline, corr) → index into katdal's corrprod axis, -1 where missing."""
     lookup = {(str(x), str(y)): n for n, (x, y) in enumerate(corr_products)}
-    index = np.full((len(a1), len(POLS)), -1, np.int64)
+    index = np.full((len(a1), len(pols)), -1, np.int64)
     for b, (i, j) in enumerate(zip(a1, a2)):
-        for p, pol in enumerate(POLS):
+        for p, pol in enumerate(pols):
             index[b, p] = lookup.get((ant_names[i] + pol[0], ant_names[j] + pol[1]), -1)
     return index
 
@@ -374,12 +389,12 @@ def corrprod_index(corr_products, ant_names, a1, a2):
 def to_rows(array, cp_index, fill):
     """(time, channel, corrprod) → (time × baseline, channel, corr)."""
     ntime, nchan, _ = array.shape
-    nbl = cp_index.shape[0]
+    nbl, ncorr = cp_index.shape
     out = array[:, :, np.maximum(cp_index, 0)]  # (time, channel, baseline, corr)
     if np.any(cp_index < 0):
         out[:, :, cp_index < 0] = fill
     return np.ascontiguousarray(out.transpose(0, 2, 1, 3)).reshape(
-        ntime * nbl, nchan, len(POLS)
+        ntime * nbl, nchan, ncorr
     )
 
 
@@ -424,6 +439,7 @@ class MvfLoader:
         self.upgrade_flags = upgrade_flags
         self.open_seconds = open_seconds
         self.autos = False
+        self.pols = POLS
         self.states = TRACK_STATES
         self.min_scan_dumps = 2
         self.mask = flag_mask("all")
@@ -443,6 +459,7 @@ class MvfLoader:
         states=TRACK_STATES,
         min_scan_dumps=2,
         dumps=None,
+        pols=None,
     ):
         """Select from the whole dataset (each call starts afresh).
 
@@ -452,9 +469,14 @@ class MvfLoader:
         `min_scan_dumps` dumps are read, as mvftoms writes them. `dumps` (a
         slice of the dataset's dumps) is katdal's, as mvftoms' `--quack`
         passes it, in the same call (a later time selection would replace
-        `scans` and `targets`).
+        `scans` and `targets`). `pols` are the correlation products read
+        ('HH,VV' or a sequence; None for all four); one that no selected
+        baseline has is refused, as mvftoms refuses it.
         """
+        pols_read = pol_names(pols)
         kwargs = {} if autos else {"corrprods": "cross"}
+        if pols is not None:
+            kwargs["pol"] = list(pols_read)
         if scans is not None:
             kwargs["scans"] = scans
         if targets is not None:
@@ -466,7 +488,13 @@ class MvfLoader:
         if dumps is not None:
             kwargs["dumps"] = dumps
         self.dataset.select(reset="TFB", **kwargs)
+        if pols is not None:
+            have = {str(x)[-1] + str(y)[-1] for x, y in self.dataset.corr_products}
+            missing = [p.upper() for p in pols_read if p not in have]
+            if missing:
+                raise ValueError(f"the archive has no {', '.join(missing)} products")
         self.autos = autos
+        self.pols = pols_read
         self.states = tuple(states)
         self.min_scan_dumps = int(min_scan_dumps)
         self.mask = flag_mask(flags)
@@ -480,6 +508,7 @@ class MvfLoader:
             "states": list(self.states),
             "min_scan_dumps": self.min_scan_dumps,
             "dumps": None if dumps is None else _jsonable(dumps),
+            "pols": None if pols is None else [p.upper() for p in pols_read],
         }
         return self
 
@@ -517,8 +546,8 @@ class MvfLoader:
             "diameters": [float(a.diameter) for a in ds.ants],
             "channel_freqs": ds.channel_freqs.tolist(),
             "channel_width": float(ds.channel_width),
-            "corr_names": list(CORR_NAMES),
-            "corr_types": list(CORR_TYPES),
+            "corr_names": [CORR_NAMES[POLS.index(p)] for p in self.pols],
+            "corr_types": [CORR_TYPES[POLS.index(p)] for p in self.pols],
             "dump_period": float(ds.dump_period),
             "shape": [int(x) for x in ds.shape],
             "scans": scans,
@@ -545,8 +574,8 @@ class MvfLoader:
         ants = list(ds.ants)
         names = [a.name for a in ants]
         a1, a2 = baselines(len(ants), self.autos)
-        cp_index = corrprod_index(ds.corr_products, names, a1, a2)
-        nbl = len(a1)
+        cp_index = corrprod_index(ds.corr_products, names, a1, a2, self.pols)
+        nbl, ncorr = cp_index.shape
         field_names = []
         scan_number = 0
         for _, state, target in ds.scans():
@@ -580,9 +609,9 @@ class MvfLoader:
                 flag_bits = to_rows(bits, cp_index, 0)
                 if np.any(cp_index < 0):
                     # A missing product is flagged (mvftoms); no bit says why.
-                    missing = np.broadcast_to(cp_index < 0, (nt, nbl, len(POLS)))
+                    missing = np.broadcast_to(cp_index < 0, (nt, nbl, ncorr))
                     flags_missing = np.repeat(
-                        missing.reshape(nt * nbl, 1, len(POLS)), shape[1], axis=1
+                        missing.reshape(nt * nbl, 1, ncorr), shape[1], axis=1
                     )
                 else:
                     flags_missing = None
@@ -723,6 +752,7 @@ def write_synthetic_mvf(
     int_time=7.997,
     band="L",
     cal_products=None,
+    pols=None,
 ):
     """Write a small MVFv4 archive under `root` with katdal's own writers.
 
@@ -733,7 +763,8 @@ def write_synthetic_mvf(
     `sdp_l1_flags` stream that differs from L0, one deleted visibility chunk
     and one zero autocorrelation. Returns a dict with the paths, the stored
     arrays and the parameters. `band` is "L" (default) or "UHF"
-    (`FIXTURE_BANDS`; issue #11).
+    (`FIXTURE_BANDS`; issue #11). `pols` (issue #194) keeps only those
+    correlation products in the archive (None for all four).
 
     The telstate key layout and the chunk_info records are adapted from
     katdal 0.23's test helpers `_make_fake_stream` / `make_fake_data_source`
@@ -778,8 +809,7 @@ def write_synthetic_mvf(
         (names[i] + x, names[j] + y)
         for i in range(n_ants)
         for j in range(i, n_ants)
-        for x in "hv"
-        for y in "hv"
+        for x, y in pol_names(pols)
     ]
     order = rng.permutation(len(bls)) if shuffle else np.arange(len(bls))
     bls = [bls[k] for k in order]
