@@ -1,0 +1,519 @@
+# Repeating the major cycles that fit the beam error (issue #678)
+
+2026-12-26, cloud. Simulated data measured here; the nash runs of section 4 are
+frozen and not yet done. `-repeat-lost-cycles` is **off** by default until they
+pass.
+
+## 1. Cause
+
+The minor loop subtracts the PSF of the phase centre for every component. With
+w-gridding, the PSF of a source away from the centre has other far sidelobes.
+The error of one component is small, but a cycle adds it up over everything it
+cleans. A deep cycle on the strong sidelobes of a snapshot then cleans the
+error itself. The major cycle after it is exact, so the damage shows in the
+misfit: the cycle lowers it by less than its own steps predicted. The share it
+lost is `gap / |dq_predicted|` (`lost_share` in the report). Above a limit
+gemclean warns: 10 %, or 6 % with both the fast sub-minor loops
+(`-fast-subminor`, the default for Högbom loops with `-mgain`) and an automatic
+mask. The 10 % comes from 155 simulated images without them (31 of 31 bad ones
+found, 19 false alarms in 124 good ones).
+
+**Why the masked fast loops have their own limit.** They became the default
+after the 10 % was chosen, and with it two of 14 masked images were no longer
+caught. On the same data a fast loop takes fewer components in a cycle (158
+against 205 in case 16, 130 against 172 in case 1004), so it cleans less of the
+beam error and the share is about 0.6 of that of the full search (median of the
+19 snapshots where the full search lost over 3 %). The flux error is nearly the
+same. The mask budget of 12 has no part in it: 2 gives the same figures in both
+cases. All runs below are with the option off; an image is bad when one of the
+three brightest sources is over 5 % off in the model.
+
+| fast loops, snapshots | bad | found at 6 % | at 10 % | false alarms at 6 % | at 10 % |
+|---|---|---|---|---|---|
+| masked, mgain 0.9, the 52 known | 10 | 9 | 7 | 4 of 42 | 1 of 42 |
+| masked, 48 new | 15 | 15 | 14 | 7 of 33 | 3 of 33 |
+| 2 joined channels, masked, 33 of these | 2 | 2 | 2 | 6 of 31 | 3 of 31 |
+| no mask, mgain 0.9, all 100 | 31 | 31 | 31 | 27 of 69 | 12 of 69 |
+
+Without a mask a fast loop cleans deep enough to show the error, and 6 % would
+only add false alarms, so 10 % stays there. It also stays for a run with only a
+FITS mask, which was not measured, and for multiscale. The joined rows hold
+only two bad images; they follow the masked limit because the loop is the same.
+
+The 6 % was fixed after the first row and before the 48 new snapshots were
+simulated. A false alarm costs a repeat, and the repeated cycle is right too,
+only shallower; "How many cycles a repeat needs" below measures what that
+costs. With 6 % and the option on, 65 masked
+snapshots (the 48 new ones and 17 of the known) were run. All 24 bad images
+that it finds come back, the brightest source within 2.2 %. What is left:
+
+- *Case 12* is missed. Its brightest two sources are 4 and 5 % too bright at a
+  lost share of 0.4 %, so neither limit finds it. The cause is not known.
+- *Case 3022*: the third source stays 8 % low after the repeat (25 % without).
+
+Without a mask, 10 % finds every bad image, but the repeat at 10 % does not
+cure each one fully. On the 31 bad ones the brightest source ends within 2 % in
+26 and 2.0 to 5.9 % low in five (cases 23, 37, 1010, 3016 and 3019). Cases 24
+and 3022 keep a third source 6 and 10 % low. The five have kept cycles that
+lost 7 to 10 %. A lower limit may cure more of them at more repeats; that was
+not tested. In nine of the 31 (18, 24, 3015, 3021, 3024, 3041, 3046, 3047, 3048) a
+cycle over the limit came when fewer than 8 were left and was kept, with the
+warning; it lost 10 to 38 %, and the brightest source moved by at most 0.2 %
+against the build that repeated it.
+The 31 runs took 0.41 of the wall time of those without the option,
+because the latter often run on to the component limit.
+
+**Without a mask, 22 of the 31 bad images end on `-nmiter` 20.** Taking cycles back
+costs cycles, and some of these end with a higher misfit than without the option.
+Error: the largest of the three brightest sources in the restored image.
+Residual rms in mJy/beam over the whole image. Final build; off, on:
+
+| case | stop, off | error off, % | on, % | rms off | rms on | rms ratio | misfit ratio |
+|---|---|---|---|---|---|---|---|
+| 17 | Components | 10.8 | 0.4 | 8.07 | 0.234 | 0.03 | 0.01 |
+| 18 | MajorCycles | 8.6 | 1.9 | 0.0465 | 0.11 | 2.37 | 1.05 |
+| 19 | Components | 85.7 | 2.2 | 241 | 0.96 | 0.00 | 0.00 |
+| 22 | Components | 67.9 | 1.5 | 73 | 0.47 | 0.01 | 0.00 |
+| 23 | Components | 5.7 | 3.0 | 0.459 | 0.177 | 0.39 | 0.89 |
+| 24 | Components | 430.8 | 4.2 | 289 | 0.159 | 0.00 | 0.00 |
+| 3012 | Components | 6.8 | 0.4 | 17.1 | 0.183 | 0.01 | 0.01 |
+| 3014 | MajorCycles | 3.8 | 1.6 | 0.385 | 0.39 | 1.01 | 1.00 |
+| 3015 | Components | 37.3 | 0.7 | 32 | 0.202 | 0.01 | 0.00 |
+| 3016 | Threshold | 17.5 | 2.8 | 0.468 | 0.496 | 1.06 | 1.09 |
+| 3020 | MajorCycles | 12.3 | 0.6 | 0.154 | 0.317 | 2.06 | 1.23 |
+| 3021 | Components | 15.6 | 0.3 | 6.14 | 0.213 | 0.03 | 0.06 |
+| 3022 | Components | 90.4 | 9.3 | 31 | 0.314 | 0.01 | 0.00 |
+| 3023 | Components | 8.9 | 0.9 | 0.775 | 0.293 | 0.38 | 0.66 |
+| 3024 | Components | 16.5 | 3.2 | 2.9 | 0.143 | 0.05 | 0.11 |
+| 3036 | Components | 7.4 | 0.5 | 9.11 | 0.184 | 0.02 | 0.03 |
+| 3041 | Components | 8.8 | 1.6 | 0.0645 | 0.111 | 1.71 | 1.15 |
+| 3042 | Components | 46.8 | 0.7 | 14.1 | 0.128 | 0.01 | 0.01 |
+| 3045 | Components | 27.5 | 0.2 | 4.61 | 0.224 | 0.05 | 0.10 |
+| 3046 | Components | 71.8 | 0.9 | 103 | 0.347 | 0.00 | 0.00 |
+| 3047 | Components | 10.1 | 1.1 | 0.38 | 0.207 | 0.54 | 1.05 |
+| 3048 | Components | 15.9 | 4.5 | 0.466 | 0.0649 | 0.14 | 0.85 |
+
+The bright sources are closer to the truth in all 22. The rms is lower in 17,
+where most `off` images had run on to the component limit, and higher in five: 1.01 (3014),
+1.06 (3016), 1.7 (3041), 2.1 (3020) and 2.4 times (18). In the last three `on`
+is cleaned less deeply, while `off` has a source 9 to 12 % wrong. With `-nmiter 40`
+the ratio is 0.94 for case 3020, 1.6 for case 18 and still 1.8 for case 3041, and all
+three still end on `-nmiter`: more cycles do not always make up for it. So
+these three have better bright sources and a noisier residual, and the run says
+in a warning that it can be cleaned less deeply.
+
+**How many cycles a repeat needs.** A cycle that is taken back counts for
+`-nmiter`, and the shallower ones after it need more cycles for the same depth.
+Fast loops, `-mgain 0.9`; the table gives the residual rms with the option over
+that without it, when every cycle over the limit is taken back:
+
+| `-nmiter` | with a mask, 7 false alarms | with a mask, 7 bad | no mask, 8 images |
+|---|---|---|---|
+| 1 | 1.0 to 5.6 | 2.7 to 5.1 | |
+| 2 | 4.5 to 8.2 | 1.9 to 5.9 | 1.6 to 5.7 |
+| 3 | 1.8 to 5.5 | 1.0 to 2.8 | |
+| 4 | 1.0 to 1.3 | 0.8 to 1.1 | 1.7 to 2.5 |
+| 5 | 0.8 to 1.0 | 0.8 to 0.9 | |
+| 6 | | | 1.2 to 2.5 |
+| 8 | | | 1.0 to 2.7 |
+| 10 | | | 0.9 to 2.9 |
+| 14 | | | 0.8 to 2.3 |
+
+At `-nmiter 1` the only cycle was taken back and the model was empty. Without a
+mask no `-nmiter` up to 14 is enough, because a cycle taken back late leaves
+too few whatever the total is. So the rule counts the cycles that are left. On
+the 8 images at `-nmiter 10`:
+
+| taken back while at least ... are left | 1 | 4 | 6 or 8 | 12 (never, here) |
+|---|---|---|---|---|
+| largest rms ratio | 2.06 | 1.41 | 1.14 | 1 |
+| largest error of the three brightest (9.0 % without) | 3.8 % | 3.8 % | 4.2 % | 9.0 % |
+
+At `-nmiter 12`, 6 gives 1.22 and 8 or 10 give 1.07, so 8 was fixed. A limit on
+`-nmiter` alone would act as the first column. At the default of 20 the values
+from 1 to 8 give the same images, with a largest ratio of 1.24. The default route
+gains at `-nmiter 10` too: on 7 images the error falls from 4.4 to 22 % to at most
+2.8 %, and the rms to 0.27 to 0.89 of that without.
+
+Then 16 snapshots that had no part in the choice:
+
+| fast loops | `-nmiter` | repeated | error of the three brightest, off | on | rms ratio |
+|---|---|---|---|---|---|
+| with a mask | 9, 10 | 14 of 16 | 0.7 to 10.9 % | 0.7 to 2.9 % | 0.42 to 0.94 |
+| with a mask | 14 | 14 of 16 | 0.7 to 10.9 % | 0.3 to 2.6 % | 0.33 to 0.94 |
+| no mask | 9 | 9 of 16 | 6.1 to 46.8 % | 0.4 to 16.7 % | 0.01 to 1.00 |
+| no mask | 10 | 15 of 16 | 2.3 to 46.8 % | 0.5 to 6.0 % | 0.01 to 1.39 |
+
+The images without a repeat are the same as with the option off. In 65 of the
+66 runs with a repeat the bright sources are as close to the
+truth or closer. The exception is case 3048 at `-nmiter 9`, 16.7 % against 15.9 %: its last
+cycle raised the misfit, so the run ends as `Diverged` with the model before
+it. The largest rms ratio, 1.39 (case 3018), is higher than the 1.14 of the
+snapshots that fixed the rule; its three sources go from 2.5 to 0.6 % off. The very
+low ratios are images that run to the component limit without the option.
+
+The price of the rule is that with a mask it leaves images uncured at
+`-nmiter` 5 to 8, where a repeat would pay; the warning stays.
+
+## 2. Rule
+
+First: with `-nmiter` 8 or less the option does nothing (`Repeats::new` turns
+all of it off). No cycle is taken back, no runaway loop is cut off, no copies are
+held or counted by `-memory-limit`, and the images, the run's report and its warnings are
+those of the option off. The warning of a lost cycle adds that the option
+needs `-nmiter` 9. The code asks one function for this, `gemclean::repeats_lost`.
+
+With 9 or more, when a major cycle loses more than its limit (section 1):
+
+1. everything the cycle changed goes back: model, residual, masks, scale state,
+   the forcing fraction, the measured stale level and the run's counts;
+2. the cycle runs again, at most half as deep (depth: the part of its first
+   peak that a cycle cleans away) and with at most half the components;
+3. this repeats up to 8 times. If the last try still lowers the misfit it is
+   kept, with the warning. If not, the run ends as `Diverged` with the model of
+   the last good cycle.
+
+The depth limit stays for the next cycles. After a cycle that lost less than a
+quarter of the limit it moves halfway back to the depth that failed last. Going
+straight back failed again at every second cycle (10 of 20 on one snapshot).
+The component limit doubles with each cycle that is kept. It is needed because
+a peak that does not fall has no depth to halve: on fields of 3 to 8.5° in a
+tiny array the same cycle was repeated unchanged. A minor loop whose peak
+passes four times its first value is cut off and counted as lost.
+
+A cycle that is taken back counts for `-nmiter`. One that lowered the misfit is
+taken back only while at least 8 cycles are left (section 1), and is kept with
+the warning when fewer are. One that raised the misfit is never kept, so it is
+repeated while any cycle is left, and as the last one it ends the run with the
+model before it. A cycle whose minor loop ran away counts as one that raised the
+misfit, also when its misfit fell. The warning says which of the two it was,
+and whether it was repeated at all.
+
+If no cycle that cleaned anything is good, the first included, the run adds no
+component: every try made the fit worse or ran away, so there is nothing right to
+give. The model is then empty, or the `-start-model` that was given. With `-nmiter 9`
+that is up to nine tries: a try of one component ends them sooner, and otherwise the
+shallowest can still hold more than one. A cycle that found nothing to clean
+may be kept before it, for example when `-abs-auto-mask` is above the first
+peak. The run ends as `Diverged`, never as `Threshold` or `MajorCycles`, and
+the warning says that nothing was cleaned. The exit status is 0, as for every
+diverged run (#681). No simulated snapshot did this; a unit test forces it.
+
+A run that ends on `-nmiter` with a cycle taken back warns that the image can be cleaned less
+deeply, and that a larger `-nmiter` can help.
+
+`-auto-mask-nmiter` limits the
+*complete* cycles inside the mask. A cycle is complete when it began inside the
+finished mask and an ordinary rule ended it: peak fraction, threshold, or the
+run's budget of components or loops. That holds too when a limit of the repeat
+was met at the same step. Not complete are a cycle that only such a limit
+ended, a cycle that was taken back, and the cycle that finished the mask,
+whether its continued loop was cut or not. A cycle that a limit cut short never
+ends the run. The component limit covers the whole cycle, with the loop that
+continues in the mask. The rule works in the plain, fast, joined and multiscale
+loops. It holds a second copy of the residuals, plus the models in multiscale,
+and a second set of the automatic masks. `-memory-limit` counts them for
+multiscale with several channels. Its other estimate, one image without a mask,
+holds nothing more with the option. For joined channels without multiscale and
+for masked single images there is no estimate, as before.
+
+How a cycle can end, and what happens when a limit of the repeat (depth or
+components) is met at the same step. "Högbom" is the plain and the joined
+loop, each with and without the fast one; "multiscale" has one or several
+channels.
+
+| ending | Högbom | multiscale | together with a limit |
+|---|---|---|---|
+| peak fraction | before the limits | `LoopState::ended` | complete |
+| measured stale level | before the limits | `LoopState::ended` | not applicable |
+| certified level | before the limits | does not exist | not applicable |
+| threshold | before the limits | `LoopState::ended` | complete |
+| `-niter` | before the limits | `LoopState::ended` | complete |
+| loop budget | does not exist | `LoopState::ended` | complete |
+| misfit fraction | after each component | does not exist | not applicable |
+| no candidate left | before the limits | found by starting a loop | multiscale: the limit comes first, the next cycle finds it |
+| no positive pixel (`-no-negative`) | does not exist | the same as no candidate | the same |
+| divergence | before the limits | leaves the loop at once | the cycle is taken back, never complete |
+| only a limit | last test | after `LoopState::ended` | cut short, not complete |
+
+"Complete" matters only with `-auto-mask`, and that accepts only a peak
+fraction or a threshold, in all six routes. The rows marked not applicable
+therefore cannot meet it.
+
+The number of cycles (`-nmiter`) and the time to stop are decided between
+cycles, so a limit cannot meet them. In multiscale all ordinary endings of a
+running loop are decided in one function, before the limits. Until 26 December
+the loop budget was tested after them, so a cycle that had used its loops
+did not count when its peak was also at the depth limit.
+
+The loop budget is `max(8, floor(3 × retained_scales / 2))` for each stage of a
+cycle: it starts again for the loop that continues in the mask. It counts
+sub-minor loops that clean to the level in force, and that includes the depth
+of a repeat. Such a loop is one where that level is strictly above
+`peak × (1 − sub_minor_gain)`; at or below it the loop stops at its own gain and
+is not counted. A loop that the component limit breaks off has not cleaned to
+the level and is not counted either.
+
+With the option the report has a `rejected` section: the cycles taken back, with
+their components, resyncs, work and seconds. `cycles` and the run's counts hold
+the kept cycles only; `seconds.total` is the whole wall time. Convolvers and
+PSFs that multiscale built in such a cycle stay in its counts, because the next
+cycles use them. `target_threshold` and the largest error of `-audit` cover
+the cycles taken back too. Without the option the report is as it was.
+
+## 3. Simulated results
+
+MeerKAT snapshots with 1,500 sources and primary beam, one or four 1 MHz
+channels, 8 s to 2 min, 2 threads in a 4-core container. They were chosen
+because the default route fails on them. The rule was changed twice, after
+case 34 and after a tiny array; cases 9, 25 and 35 had also run with its first
+form. The others (15, 17, 19, 22, 24 and 37) ran only with the rule as it is now.
+Ratio: model flux of the brightest source over the truth.
+
+| case | band, field | route | off: ratio, worst lost share, stop | on: ratio, worst share kept, stop | taken back | wall off, on |
+|---|---|---|---|---|---|---|
+| 34 | L 1.5° | default | 0.733, 0.85, Threshold | 1.009, 0.08, Threshold | 1 of 14 | 33, 28 s |
+| 34 | L 1.5° | fast | 0.677, 1.80, Components | 1.005, 0.08, Threshold | 2 of 16 | 96, 13 s |
+| 34 | L 1.5° | mask, mgain 0.9 | 0.832, 0.56, Threshold | 1.014, 0.00, Threshold | 1 of 6 | 10, 10 s |
+| 34 | L 1.5° | multiscale | 0.958, 0.65, CycleBudget | 0.981, 0.10, CycleBudget | 3 of 11 | 15, 53 s |
+| 9 | UHF 1.5° | default | 0.895, 0.48, MajorCycles | 1.004, 0.07, Threshold | 1 of 17 | 27, 23 s |
+| 9 | UHF 1.5° | fast | 1.045, 2.04, Components | 1.002, 0.09, Threshold | 2 of 18 | 95, 12 s |
+| 35 | L 1.5° | default | 0.731, 0.61, MajorCycles | 1.002, 0.09, MajorCycles | 2 of 20 | 44, 51 s |
+| 35 | L 1.5° | fast | 0.876, 1.91, Components | 1.001, 0.08, MajorCycles | 4 of 20 | 86, 18 s |
+| 35 | L 1.5° | 2 channels joined | 0.697, 0.62, MajorCycles | 1.003, 0.10, MajorCycles | 1 of 20 | 119, 138 s |
+| 37 | UHF 2.0° | default | 0.518, 0.61, Threshold † | 0.997, 0.05, Threshold | 1 of 12 | |
+| 17 | L 2.0° | default | 0.642, 1.49, Components † | 1.003, 0.07, MajorCycles | 3 of 20 | |
+| 15 | UHF 2.0° | default | 0.825, 0.46, MajorCycles † | 1.005, 0.10, MajorCycles | 2 of 20 | |
+| 24 | L 2.8° | default | 1.038, 1.84, Components † | 0.999, 0.09, MajorCycles | 5 of 20 | |
+| 22 | L 2.8° | default | 0.558, 1.70, Components † | 0.995, 0.08, MajorCycles | 3 of 20 | |
+| 19 | UHF 2.8° | default | 0.844, 1.71, Components † | 0.994, 0.07, Threshold | 2 of 16 | |
+
+† an earlier run at `-niter 15000`; the others have `-niter 60000`.
+
+Every run below had a cycle over 10 % with the option off. "Cured" is: no kept
+cycle over 10 %, and the brightest source within 2 % of the truth in the model.
+The last column is the summed wall time, on over off, where both ran at the same
+settings (number of cases).
+
+| route | cured | a fainter source still over 5 % off | time |
+|---|---|---|---|
+| default | 20 of 20 | 22, 23, 24 | 0.88 (10) |
+| mask, mgain 0.9 | 11 of 11 | 22, 24 | 1.10 (5) |
+| first cycle 0.8 | 1 of 1 | 24 | |
+| fast, mgain 0.95 | 3 of 3 | none | 0.15 (3); off runs away to 60,000 components |
+| fast with mask | 2 of 2 | none | 1.24 (2) |
+| 2 channels joined | 2 of 2 | none | 1.10 (2) |
+| multiscale, mgain 0.9 | 2 of 2 | none | 3.1 (2) |
+| multiscale with mask | 0 of 1 | none | 1.4 (1) |
+
+The first three rows hold all 31 bad images of issue #678's 155 (one of the
+three brightest sources over 5 % off): 19 default, 11 with a mask and 1 with a
+first cycle of 0.8. All 31 are cured. Default case 25 is extra: its cycles are
+over 10 % but its fluxes were within 5 %.
+Joined multiscale was run on two snapshots, but neither goes wrong with the
+option off, so that route has no cure case beyond the small-array test. The
+extra time of the 2.0° and 2.8° cases is not known, because there is no off run at the
+same settings.
+
+**What is still off, and why.** Each case was run again on the same sky and noise
+with every baseline's w set to 0, and with shallower cycles.
+
+- *Multiscale with a mask, case 34* (model 0.953 with the option, 0.961 without).
+  The restored peak is right, 0.998 both times. The model holds 1.05 times the
+  flux in a box of 25 pixels instead of 11, so larger scales took part of it.
+  With w at 0 the 11-pixel box gives 0.995, and with the w-term at mgain 0.8, 0.6 and
+  0.3 it gives 0.997 to 1.007. So the w-term causes it, in cycles that lose up to
+  7 %: the 10 % limit does not see this part. It moves flux between scales in the
+  model and does not change the restored peak here. One case only.
+- *Faint sources at 2.8°* (cases 22 and 24; signal-to-noise 27 and 60). Mostly not the
+  w-term. CLEAN stops at 3 sigma and leaves the rest in the residual. With w at
+  0, case 24's source is lower still (0.81 against 0.94), and its restored
+  peak is 0.99 to 1.00 in every run. Case 22's gives 0.83 in the model with the w-term, 0.91
+  without it and 0.79 at mgain 0.3; cleaning to 1 sigma lifts it to 0.92. Its restored
+  peak is 0.94, 1.7 sigma low. Whether that rest is more than noise is not known.
+- *Case 23*, fifth source, 7 % low at signal-to-noise 42 in the model: the
+  same size as the 3 sigma stop, not checked further.
+
+- With a mask at 5 sigma and mgain 0.9, cases 37, 17, 22, 24 and 19 went from
+  0.90, 0.91, 0.66, -0.17 and 0.58 to 1.00, 1.01, 0.99, 1.00 and 1.00.
+- Runs often reach the default of 20 major cycles, where the cycles taken back
+  count.
+- The deep noiseless field of issue #681 with its original multiscale settings: off,
+  the last cycle lost 1.31 and Q/Q0 ended at 2.5e-3; on, 4 of 19 cycles are taken
+  back and Q/Q0 ends at 4.2e-5, in 658 s against 288 s.
+- Option off: FITS data byte-identical to main in 7 runs (Högbom, masked, fast,
+  multiscale, 2 channels, joined). In 14 runs over the routes, with memory and
+  cycle limits, the report (seconds and memory aside), the mask file and stderr
+  are the same as those of the build without the option.
+- All of the runs above were made again after a review changed what a cycle taken
+  back restores and when a repeat may end the run: the fluxes, stops, cycles and
+  components were the same in all 49. The 23 masked and multiscale runs were
+  made once more after the definition of a complete cycle in section 2, again
+  with the same results.
+- The tables above are from before the fast loops became the default. On main
+  7acd5f63 with the limits of section 1 the 49 runs were made again. The 14 with
+  a mask now take the fast loops, and the brightest source of each is within
+  2 %. The other 35 gave the same figures.
+- With the rule on the cycles left, all 49 runs and the 48 new masked snapshots were
+  made again. The fluxes, components and repeats are the same in all but
+  four without a mask: default cases 17, 18 and 24, and case 24 with a first cycle of 0.8.
+  These now keep a late cycle that lost 10.1 to 16 %, with the warning, so they no longer
+  meet "cured" above to the letter. None of their five sources moved by more than 0.5 %,
+  and the misfit is 3 to 12 % lower.
+- On the build with that rule, option off: images, masks and reports are the same as main's in
+  18 kinds of run, apart from the new report keys and the warning.
+- Option on, eleven images that are right today (UHF and L band, 8 s to 8 h, 2.0° and
+  3.4°, one channel or 8 to 32), made on the final build. At the default route no cycle
+  loses over 10 % (worst 0.095), none is taken back, and all five FITS arrays of
+  each are byte-identical to the option off. With `-mgain 0.9 -auto-mask 5` the
+  same holds for ten. The eleventh (UHF, 15 min, 32 channels, 2.0°) loses 0.17 and
+  0.42 in its last two deep cycles, below 1 mJy, so either limit repeats it: 1 cycle taken
+  back, worst share kept 0.002. Its five brightest sources do not change: each is within
+  0.4 % of the option off in the model, and the restored peaks agree to 0.1 %. Two images
+  ran at a time, so their times are not a speed test.
+- The dev-smoke cut (real data, nash, 27 December; not used to choose a limit): its
+  two cycles lose 0.570 and 0.643 with w-gridding, about 0 with `-no-wgridding`, and 0.273
+  and 0.093 with `-mgain 0.5`. So nearly all of the loss there comes with
+  w-gridding. Source: `nash:~/rang-data/outputs/20261227-ds678/lost.txt`.
+- Not done: real data, Windows, more than 4 cores, memory at full size.
+
+## 4. Nash runs that decide the default (frozen 2026-12-26, before any of them)
+
+No image of real data has been made with the option. The default changes only if
+A, B and C all pass. A failed or missing run counts as not passed. Use one
+build of this commit; `off` and `on` differ only in `-repeat-lost-cycles`.
+
+**A. Images that are right today.** The full-band images of the UHF R0s run and
+the L-band R3 run, final `gemclean` command of each as recorded, with three
+routes: as recorded; with `-fast-subminor -auto-mask-nmiter 12`; and with
+`-multiscale`. Per route: `off` and `on`, three interleaved pairs for the
+recorded route and one pair for the others.
+
+- Where `off` reports `major_cycles_over_lost_share` 0, every FITS data array
+  of `on` is byte-identical to `off`, and the median `on`/`off` wall ratio of
+  the three pairs is at most 1.03.
+- Where it is above 0, `on` must meet B's flux rule against its reference.
+- Peak memory of `on` is at most that of `off` plus one float64 image per
+  channel group and polarization (models included in multiscale) plus 5 %.
+
+**B. Snapshots.** From the same two calibrated MeasurementSets, 12 cuts each: one
+channel at 1/8, 3/8, 5/8 and 7/8 of the band (the nearest with under 50 % of
+its rows flagged), at the first scan that starts after 1/6, 1/2 and 5/6 of the
+track. A cut is that scan's first integration for the first and third time,
+and its first 2 minutes for the second. Image 2 x 2 degrees, 3 arcsec pixels
+in L band and 4 arcsec in UHF, briggs 0, `-auto-threshold 3 -niter 60000`.
+Arms: the default route, `-fast-subminor -mgain 0.95`, and `-mgain 0.9
+-auto-mask 5`; each `off` and `on`. The reference is the default route with
+`-mgain 0.3 -nmiter 200`. A cut whose reference has a cycle over 10 % is
+dropped and named.
+
+- Flux rule: take the five brightest islands of the reference's restored image.
+  Restored peak in `on` over that in the reference is within 3 %, or within
+  three times the reference's residual rms, for each one.
+- `on` is nowhere worse: the largest of the five errors is at most that of `off`
+  plus the larger of 1 % and one residual rms.
+- At least three `off` images must have a cycle over 10 %. With fewer, B has
+  not tested the repeat and does not pass; more cuts need an amendment first.
+- No `on` run ends as `Diverged`.
+
+**C. Cost.** Over all of B, the summed wall time of `on` is at most 1.1 times
+that of `off`. The major cycles taken back are reported per run.
+
+Report per run: stop, cycles, cycles taken back, worst `lost_share`, wall, CPU,
+peak memory, the five ratios. If A passes and B or C fails, the option stays
+opt-in and the failing cases go to the issue.
+
+### Amendment 1 (2026-12-26, before any run)
+
+Glacier read the plan and found that it could not run as written. This changes
+what is run, in which order, and when a cut counts. The pass limits of A, B and C
+are as above.
+
+**Data.** No calibrated MeasurementSet is left on nash, only the inputs of the
+selfcal: UHF `K/target-flagged.ms` (R0s) and L band `R/target.ms` (R3). One
+selfcal per band makes them again, with the configurations of arms R-1 (UHF,
+`research/results/fast-subminor-depth/receipts/cfg-R.yaml`) and R-img (L,
+`research/results/fast-subminor-r3/receipts/selfcal-R.yaml`). Build: the main
+commit that this patch is rebased on, in the normal route (`-no-fast-subminor`
+and an automatic mask budget of 2 in every image). "As recorded" in A therefore
+means the final gemclean command of that arm on the new MS, not the archived
+images byte for byte.
+
+**Routes in A.** From that final command, with any `-fast-subminor`,
+`-no-fast-subminor` and `-auto-mask-nmiter` taken out, then added:
+
+| route | flags | pairs |
+|---|---|---|
+| normal | `-no-fast-subminor -auto-mask-nmiter 2` | 3 |
+| fast | `-fast-subminor -auto-mask-nmiter 12` | 1 |
+| multiscale | `-no-fast-subminor -auto-mask-nmiter 2 -multiscale` | 1 |
+
+**Arms in B.** Every run has `-data-column CORRECTED_DATA -no-update-model-required`
+and the options of B above. The default arm, the mask arm and the reference also
+get `-no-fast-subminor`, so that the new default does not change them. Each cut
+is written to its own small MS right after the selfcal, so B does not need the
+large one.
+
+**Cuts with few sources.** A cut with fewer than five islands above 10 times the
+residual rms in the reference's restored image is dropped and named, also when
+an `off` image of it has a cycle over 10 %. At least 12 of the 24 cuts must
+remain, and at least 4 in each band. The three `off` images with a cycle over
+10 % must come from the cuts that remain. Otherwise B is "not tested", which is
+not a pass.
+
+**Order.** One large MS on disk at a time.
+
+1. UHF: selfcal, the 12 cuts, delete the large MS; the references and the `off`
+   arms of B.
+2. L band: selfcal, the 12 cuts; the references and the `off` arms of B.
+3. Count. If B is "not tested", stop: the option stays off by default, and the
+   shares and the dropped cuts are reported.
+4. Otherwise L band A, then delete its MS; the UHF selfcal again and UHF A; the
+   `on` arms of B. For C, the `off` arms of B are run again, alternating with the
+   `on` arms, so that both see the same load; their images must match step 1's.
+
+Estimate from glacier for the whole plan: 9 to 10 h alone on nash, about 5 h of it
+for B, and 250 GB at peak. Steps 1 to 3 are a part of that.
+
+### Amendment 2 (2026-12-27, before any run)
+
+**The limit.** The fast sub-minor loops became the default after the 10 % was
+chosen. In them, with an automatic mask, the same flux error shows as about 0.6 of the lost share, and
+10 % missed bad masked images. The limit is now 6 % there and 10 %
+elsewhere (section 1), for the warning and the repeat. Counts, masked: on the 52
+known snapshots 6 % finds 9 of 10 bad ones with 4 false alarms in 42 (10 %: 7,
+with 1); on 48 new ones, simulated after the 6 % was fixed, 15 of 15 with 7 false
+alarms in 33 (10 %: 14, with 3).
+
+**What it changes here.** Where the plan says "over 10 %", read "over the run's
+limit", which the report gives as `lost_share_limit`. That is 6 % for the fast
+route of A, if its command has an automatic mask, and for the arm added below. It
+is 10 % for everything else: the unmasked fast arm of B, where 10 % found all 31
+bad ones of 100 simulated snapshots, and the reference included.
+
+**One arm more in B.** The mask arm has `-no-fast-subminor`, so the masked fast
+route, for which the limit was changed and which users get by default, was not
+in B. It is added: `-mgain 0.9 -auto-mask 5`, `off` and `on`, under the same
+rules. The pass limits of A, B and C are as above.
+
+### Amendment 3 (2026-12-27, before any run)
+
+**The rule.** The build has the rule on the cycles left (sections 1 and 2): a
+cycle that lowered the misfit is taken back only while at least 8 of `-nmiter`
+are left, and with `-nmiter` 8 or less `on` cleans exactly as `off`.
+
+**What it changes here.** B and C keep gemclean's default of 20, and the
+reference 200. The two configurations of A set no `-nmiter`, so 20 holds there
+too. Check it in each recorded final command before the run:
+
+- *`-nmiter` of 9 or more:* run as recorded, and state the value with the row.
+- *`-nmiter` of 8 or less:* the recorded row is still run and every FITS data
+  array of `on` must be byte-identical to `off`, whatever `off` reports, because
+  the option does nothing there. It is no test of the repeat, so the same command
+  with `-nmiter 20` is added, three interleaved pairs, and is judged by A's
+  rules, the median wall ratio of the three included. If either fails, A fails.
+
+**What to report.** Per `on` run also: whether it ended on `-nmiter`, and the
+residual rms of `on` and `off`. These are not gated.
+
+The pass limits of A, B and C are as above.

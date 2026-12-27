@@ -146,7 +146,7 @@ fn resync_matches_separate_passes() {
                 let allocation = new.work.r.as_ptr();
                 for count in [1, len / 8, len, 0] {
                     let mut models = Models::new(len, 3);
-                    let mut touched = Touched::new(len, 3);
+                    let mut touched = Touched::new(&models);
                     for i in 0..count {
                         let p = (len - 1 + i * 37) % len;
                         models.add(1, p, next());
@@ -202,7 +202,7 @@ fn resync_2048() {
         .map(|_| Image::Narrow((0..n * n).map(|_| next() as f32).collect()))
         .collect();
     let mut models = Models::new(n * n, 3);
-    let mut touched = Touched::new(n * n, 3);
+    let mut touched = Touched::new(&models);
     while touched.pixels.len() < 256 {
         let p = ((next() + 0.5) * (n * n) as f64) as usize;
         touched.note(p, &models);
