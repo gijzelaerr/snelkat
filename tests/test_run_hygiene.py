@@ -334,6 +334,16 @@ def test_apply_alone_refuses_a_polcal_edit_without_polcal_terms(chain, key):
         chain(["apply"])
 
 
+def test_an_edited_setting_of_another_section_is_named(chain):
+    """Issue #707: calibrate reads flag.static_masks for an A term."""
+    chain.config["calibrate"]["primary"]["terms"] = [{"type": "A", "strategy": None}]
+    chain(["calibrate"])
+    chain.config["flag"]["static_masks"] = "none"
+    ran, lines = chain(["apply"])
+    assert ran == ["apply"]
+    assert _warned(lines) == [("apply", {"calibrate": "flag.static_masks"})]
+
+
 def test_a_refusal_names_the_setting_inside_the_section(chain):
     chain(["calibrate"])
     terms = chain.config["calibrate"]["primary"]["terms"]

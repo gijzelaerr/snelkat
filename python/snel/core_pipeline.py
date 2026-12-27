@@ -2022,6 +2022,8 @@ def _edits_since(entry, config, config_path, stage, info, release):
                 not known or config["calibrate"]["refant"] == "auto-quality"
             ):
                 edited.append(f"fields.{role}")
+    settings = core_config.other_settings(config, stage)  # issue #707
+    edited += _settings_changed(entry, settings)
     for key, item in (entry.get("inputs") or {}).items():
         # The file as it was found then: nothing is looked up or fetched, and
         # one that is gone is no edit.
