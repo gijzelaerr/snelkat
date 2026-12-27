@@ -181,7 +181,7 @@ The FITS files carry WSClean's names, axes and beam cards (`BMAJ`, `BMIN`,
     It also holds the rms and the dynamic range. A receipt, `<image>.qa.snel-receipt.json`, keeps the same
     numbers without the per-match list. The MCP server's `qa` tool returns the record without writing a file.
   - **Compared with PyBDSF and aimfast** on simulated images: offsets within 0.01″ and the median flux ratio
-    within 0.003 ({gh}`research/qa-oracle-394.md`). The same comparison on real fields is still to come.
+    within 0.003 ({gh}`research/qa-oracle-394.md`). The first real field could not settle it, and a source-by-source check is still to come.
 - **Against WSClean.** Image the same MS and column with WSClean 3.7 and the
   same options (`gemclean` takes WSClean's spelling). Dirty images and PSFs
   agree within 4e-7 of the peak on the gating sets

@@ -2,8 +2,9 @@
 # `snel qa` against PyBDSF and aimfast (issue #394)
 
 Status: **limits frozen 2026-12-27** before the held-out images were made;
-**simulated part measured the same day: passes**, with the guard of amendments 1-3 (after three reviews) too. The real-image part has not
-run. Results go under "Measured result"; nothing above it changes except by a dated,
+**simulated part measured the same day: passes**, with the guard of amendments 1-3 (after three reviews) too. The real-image part ran on
+ESO 137-006 the same day and could not judge the finder: **amendment 4**
+replaces its gates, and that check has not run. Results go under "Measured result"; nothing above it changes except by a dated,
 labelled amendment. A correctness check of a tool, not a scientific claim.
 
 ## 1. Question
@@ -167,6 +168,80 @@ Set to refuse as many (4 %), it lets through 8 errors over a third, the largest
 
 **Blends** are outside the model. Two 4.9 sigma sources 4 pixels apart with a
 4 pixel beam are found as one source, read up to 54 % high.
+
+### Amendment 4 (2026-12-27, after the first real image, before the new check's numbers are read there)
+
+**What was read.** Part C's script on ESO 137-006 (the 22 December run, 4,800 x
+4,800 pixels) against RACS-low: Q1, Q2 and Q3 all fail
+(`results/qa-394/score-eso137.json`).
+
+| Finder | Sources | Matched | Median offset (RA, Dec) | Median flux ratio |
+| --- | --- | --- | --- | --- |
+| `snel qa` | 1,334 | 152 | 3.46", 2.41" | 0.160 |
+| PyBDSF | 1,098 | 142 | 3.39", 2.26" | 0.130 |
+
+**The fails stand as read. The gates could not judge the finder on this image**, for
+two reasons that were there before the run and should have been seen:
+
+1. *Q3 cannot be evaluated.* It needs catalogue sources below 10 sigma, 0.20 mJy
+   at this image's 19.9 uJy/beam. RACS-low's faintest source in the field is 1.8 mJy. The
+   simulated catalogues went down to 0.25 mJy in an image of 50 uJy/beam.
+2. *Q2 compares two medians that do not measure the same sources in the same way.*
+   The image is not corrected for the primary beam, so the ratios run from about
+   0.05 to 0.5 across the field and a few sources that change place move the median. And
+   RACS has a 25" beam where the image has one of 6.7" x 4.1": a RACS source that the
+   image resolves into parts is one source or several, depending on the finder.
+
+**Shown on simulated images** (`simeso394.py`, seeds 1-4: the real RACS positions
+and fluxes, the nominal beam at 1,284 MHz, half of the RACS sources drawn as
+doubles 6-20" apart). The half is an assumption, so this shows that the cause is
+sufficient, not that it is the one at work in the real image:
+
+| Seed | Median ratio against RACS, `snel qa` / PyBDSF | Q2, Q3 | Flux, `snel qa` over PyBDSF, same source: 10 sigma and up | 5-10 sigma |
+| --- | --- | --- | --- | --- |
+| 1 | 0.181 / 0.159 | fail | 1.008 | 1.011 |
+| 2 | 0.162 / 0.147 | fail | 1.007 | 1.008 |
+| 3 | 0.169 / 0.136 | fail | 1.009 | 1.014 |
+| 4 | 0.181 / 0.133 | fail | 1.007 | 1.011 |
+
+The two finders agree source by source to about 1 %, and the medians against
+RACS still differ by 0.015 to 0.048. The real difference is 0.030.
+
+**The low ratio itself** is what an uncorrected image gives: the nominal beam's
+median over the RACS sources that this image can detect is 0.17.
+
+**Not explained.** (a) The offset of about 4.2" that both finders see. It is in the
+image or in RACS, not in a finder, and `snel qa` exists to show it; its cause is
+unknown. (b) The finders' offsets differ by 0.07" and 0.15", more than Q1
+allows and more than in the simulated images (0.04"). The new check measures this
+directly.
+
+**The new check** (`direct394.py`) compares the two finders source by source, with
+no survey in the gates. Compared are PyBDSF's sources with one Gaussian (`S_Code`
+S), with no other PyBDSF source within two major-axis beams, and a peak of at least 5 times
+the image's rms. Each is matched to the nearest `snel qa` source within half a
+beam.
+
+| Gate | Limit |
+| --- | --- |
+| R1 | median RA and Dec differences within 0.05" |
+| R2 | median flux ratio within 0.02 of 1, peaks of 10 sigma and up |
+| R3 | median flux ratio within 0.05 of 1, peaks of 5 to 10 sigma |
+
+The limits are section 3's for real images. A gate cannot be judged with fewer
+than 30 sources, or when twice the median's bootstrap error exceeds its limit;
+that is not a pass. Sources with several Gaussians or close neighbours are
+reported, not gated: section 2's assumption fails there. With `--racs` the
+script also reports, for the sources both finders matched, the flux ratios, the
+nominal beam and the offsets by quadrant.
+
+*Development*: the eleven simulated images still at hand and seeds 1 and 2 above. No gate
+fails; R3 cannot be judged on three of the small ones. *Control*: 0.7.0's fluxes, without the correction, fail R2
+(0.85) and R3 (0.57) on seeds 1 and 2. *Held out*: seeds 3 and 4, made after the limits:
+all gates pass.
+
+#394 closes when R1-R3 pass on ESO 137-006 and on E2-N. A fail there is a fail of
+`snel qa` on real images and is explained first.
 
 ## Measured result
 
