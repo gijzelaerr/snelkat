@@ -408,12 +408,16 @@ by 0.5 ns or more (`snel.cal_polcheck.KcrossDelayDoubt`, issue #608). Both are
 under `delay_check` in the KCROSS record. The solution is not changed, and the
 warning cannot stop a run.
 
-A disagreement does not say which delay is right. Too little signal, or missing
-channels at regular spacing, give one too. `passed` means only that the two
-agree: it does not show that the delay is accurate, nor that U and V have the
-right sign. The check runs on each solution interval. With `combine: scan` that
-is the sum of the scans, so a single scan that turns can go unseen. It is tested
-on simulations, not yet on real data with a known answer.
+A disagreement does not say which delay is right. There are two known ways to get
+a warning with a right delay: too little signal, and flags at regular spacing. If
+only every third channel is left, for example, several delays fit the squared
+spectrum equally well and the wrong one can be taken.
+
+`passed` means only that the two agree: it does not show that the delay is
+accurate, nor that U and V have the right sign. The check runs on each solution
+interval. With `combine: scan` that is the sum of the scans, so a single scan
+that turns can go unseen. It is tested on simulations, not yet on real data with
+a known answer.
 
 ## A polarisation calibrator with an unknown model
 
