@@ -429,13 +429,14 @@ def stage_line(ctx):
         image_ms = ms
         if dop["enable"]:
             frame = dop["frame"].upper()
-            if dop["changrid"] == "auto":
-                nchan, start, width = line_regrid.common_grid(ms, frame, [field])
+            if dop["changrid"] in ("auto", "auto-rms"):
+                align = "rms" if dop["changrid"] == "auto-rms" else "extreme"
+                nchan, start, width = line_regrid.common_grid(ms, frame, [field], align)
             else:
                 parts = [p.strip() for p in dop["changrid"].split(",")]
                 if len(parts) != 3:
                     raise LineStageError(
-                        "line.doppler.changrid: auto or 'nchan,start,width'"
+                        "line.doppler.changrid: auto, auto-rms or 'nchan,start,width'"
                     )
                 nchan, start, width = parts
             image_ms = out_dir / (ms.name + ".mst")
