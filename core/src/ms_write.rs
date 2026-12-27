@@ -3594,6 +3594,15 @@ struct RowRun {
     rows: usize,
 }
 
+/// One contiguous put, including the file length needed for its last tile.
+#[derive(Debug, PartialEq)]
+struct ContiguousPut {
+    file: usize,
+    at: u64,
+    tile_end: u64,
+    tile_rows: usize,
+}
+
 /// One tile of a `TsmW::put_tiles`: where it is in its file, whether the
 /// put gives every byte of it, and its rows and cell spans.
 struct TileJob<'a> {
@@ -4837,6 +4846,48 @@ impl TsmW {
         Ok(())
     }
 
+    /// A single data column with whole cells, in MS row order. Consecutive
+    /// rows then have no gaps even across tile boundaries. Return the file,
+    /// first byte and end of the last *tile* (including its unused rows).
+    fn contiguous_tiles(
+        &self,
+        start: u64,
+        count: u64,
+        shape: &[i64],
+        row_bytes: u64,
+    ) -> Option<ContiguousPut> {
+        let h = &self.h;
+        let stop = start.checked_add(count)?;
+        if h.dtypes.len() != 1 || stop > h.nrows || self.ncell != shape.len() {
+            return None;
+        }
+        let cube = if h.is_column() {
+            h.cubes.first()?
+        } else {
+            // Only the identity map produced by add_column_in. Checking
+            // endpoints alone could miss a gap or a repeated position.
+            let last = u32::try_from(h.nrows.checked_sub(1)?).ok()?;
+            if !h.is_shape() || h.row_map != [last] || h.cube_map != [1] || h.pos_map != [last] {
+                return None;
+            }
+            h.cubes.get(1)?
+        };
+        let (&rows, cell) = cube.shape.split_last()?;
+        let (&height, tile_cell) = cube.tile.split_last()?;
+        if cell != shape || tile_cell != shape || rows != h.nrows as i64 || height <= 0 {
+            return None;
+        }
+        let height = height as u64;
+        let tile_stop = stop.div_ceil(height).checked_mul(height)?;
+        let offset = |row: u64| cube.offset.checked_add(row.checked_mul(row_bytes)?);
+        Some(ContiguousPut {
+            file: usize::try_from(cube.file_seq).ok()?,
+            at: offset(start)?,
+            tile_end: offset(tile_stop)?,
+            tile_rows: usize::try_from(height).ok()?,
+        })
+    }
+
     /// `put_cells` for a large put into an ordinary table (#637): each tile's
     /// bytes go to the file once, without the tile being read first where the
     /// put gives all of them. Returns false, with nothing written, for every
@@ -4866,6 +4917,45 @@ impl TsmW {
             || data.len() < n * cell_bytes
         {
             return Ok(false);
+        }
+        // The common CORRECTED_DATA layout needs neither a row map lookup
+        // per cell nor a job per tile. FLAG can do the same when no two rows
+        // share a byte. Keep earlier pending writes and short files on the
+        // general path, including its validation of the entire last tile.
+        let bits = dtype == DataType::Bool;
+        let row_bytes = if bits { cell_bytes / 8 } else { cell_bytes };
+        if self.pending.is_empty()
+            && (!bits || cell_pixels.is_multiple_of(8))
+            && let Some(put) = self.contiguous_tiles(start, count, shape, row_bytes as u64)
+            && self
+                .file(put.file)
+                .is_ok_and(|f| f.metadata().is_ok_and(|m| m.len() >= put.tile_end))
+        {
+            self.changed = true;
+            let file = &self.files[&put.file];
+            let tile_bytes = put.tile_rows.min(n) * cell_bytes;
+            if bits {
+                // Pack disjoint byte ranges without reading the edge tiles.
+                // Keep the old one-tile scratch bound per worker. Larger
+                // temporary buffers increased page faults on Windows.
+                let done: Vec<Result<()>> = data
+                    .par_chunks(tile_bytes)
+                    .enumerate()
+                    .map_init(Vec::new, |buf, (i, src)| {
+                        buf.resize(src.len() / 8, 0);
+                        put_bits(buf, 0, src);
+                        write_all_at(file, put.at + (i * (tile_bytes / 8)) as u64, buf)
+                    })
+                    .collect();
+                done.into_iter().collect::<Result<()>>()?;
+            } else {
+                // Batch to 8 MiB without subdividing a larger tile.
+                let block = (8 << 20).max(tile_bytes);
+                for (i, src) in data.chunks(block).enumerate() {
+                    write_all_at(file, put.at + (i * block) as u64, src)?;
+                }
+            }
+            return Ok(true);
         }
         // The rows of each tile along the row axis, by (cube, tile).
         let mut bands: BTreeMap<(usize, i64), Vec<RowRun>> = BTreeMap::new();
@@ -8049,6 +8139,45 @@ mod tests {
             }
             std::fs::remove_dir_all(dir).unwrap();
         }
+    }
+
+    #[test]
+    fn contiguous_tiles_require_an_identity_map_and_a_complete_last_tile() {
+        let dir = scratch_dir("contiguous");
+        let cell = [4, 1024];
+        let mut t = TsmW::create(
+            &dir,
+            0,
+            false,
+            "T",
+            vec![DataType::Complex.code()],
+            Some(cell.to_vec()),
+            2,
+            vec![4, 1024, 32],
+            false,
+        )
+        .unwrap();
+        t.add_rows(101).unwrap();
+        let range = |t: &TsmW| t.contiguous_tiles(1, 99, &cell, 32768);
+        let base = 5_u64 << 30;
+        t.h.cubes[1].offset = base;
+        assert_eq!(
+            range(&t),
+            Some(ContiguousPut {
+                file: 1,
+                at: base + 32768,
+                tile_end: base + (4 << 20),
+                tile_rows: 32,
+            })
+        );
+        t.h.cubes[1].tile[1] = 512;
+        assert_eq!(range(&t), None);
+        t.h.cubes[1].tile[1] = 1024;
+        t.h.row_map = vec![30, 60, 100];
+        t.h.cube_map = vec![1, 1, 1];
+        t.h.pos_map = vec![30, 30, 100];
+        assert_eq!(range(&t), None);
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
