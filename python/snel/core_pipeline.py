@@ -99,6 +99,7 @@ from . import (
     core_stage_profile,
     core_tasks,
     core_writeback,
+    flux_check,
     learned,
     legacy,
     meerkat,
@@ -4063,6 +4064,23 @@ def stage_apply(ctx):
             "receptor_angle": None if angle is None else float(np.deg2rad(angle)),
             "parang_flags": cfg["parang_flags"],
         }
+    # Issue #615: 3C286 and 3C138 against their model, when a CASA table's
+    # flux scale comes from another field.
+    block = config["calibrate"]["primary"]
+    primary = {
+        f
+        for term in block["terms"]
+        for f in resolve_fields(
+            term["field"] or block["field"], config, info, "calibrate.primary"
+        )
+    }
+    transferred = {
+        int(f)
+        for fields, names, _ in targets
+        if all(made[n].get("format") == "casa" for n in names)
+        for f in fields
+    }
+    scale = flux_check.FluxCheck(ms, sorted(transferred - primary), scans)
     with (
         core_tasks.executor(config) as ex,
         writeback_session(ctx, "apply", weight_version) as (w, written),
@@ -4105,14 +4123,18 @@ def stage_apply(ctx):
         ):
             # Issue #441: every target group in one pass over the MS, the
             # bytes and summaries of one call per group.
-            one_pass = iter(applycal.applycal_groups(ms, groups, **shared))
+            one_pass = iter(
+                applycal.applycal_groups(ms, groups, tap=scale.tap(), **shared)
+            )
         for i, (fields, names, target) in enumerate(targets):
             if groups[i] is not None:
                 kinds = [made[n]["type"] for n in names]
                 if one_pass is not None:
                     result = next(one_pass)
                 else:
-                    result = applycal.applycal(ms, **groups[i], **shared)
+                    result = applycal.applycal(
+                        ms, **groups[i], tap=scale.tap(fields), **shared
+                    )
                 result["tables_applied"] = names
                 if cal_chain.k_alone(kinds):
                     result["warning"] = cal_chain.K_ALONE
@@ -4179,6 +4201,10 @@ def stage_apply(ctx):
         c in (journal.get("written") or ()) for c in weightversions.COLUMNS
     )
     run.save()
+    flux_scale, off = scale.result()
+    for text in off:
+        warnings.append(text)
+        (ctx.get("log") or print)(f"snel: warning: {text}")
     summary = {
         "chunking": {**plan.describe(), **executor_record},
         "column": cfg["column"],
@@ -4193,6 +4219,7 @@ def stage_apply(ctx):
         "restored_before": restored,
         "applied": applied,
         "warnings": warnings,
+        **({"flux_scale": flux_scale} if flux_scale else {}),
         **({"target_flag": target_flagged} if target_flagged is not None else {}),
         **({"reweight": reweighted} if reweighted is not None else {}),
         **({"weights_initialised": initialised} if initialised is not None else {}),

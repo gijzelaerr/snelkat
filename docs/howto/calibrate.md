@@ -213,6 +213,21 @@ without the key has the same stage hash as before the key existed.
 Extrapolating a polynomial is not validated: check the model against a
 measured spectrum of the calibrator in that band.
 
+### Check the transferred flux scale
+
+An error in the flux scale cannot be seen in the corrected data of the flux
+calibrator itself. When `apply.targets` also corrects 3C 286 or 3C 138 with
+tables from another flux calibrator, `snel apply` compares their corrected
+Stokes I with Perley and Butler (2017) in eight parts of the band. It writes the
+ratios to `flux_scale` in the apply summary and warns when one is off by more
+than 10 %: look at the flux calibrator's scans for RFI and saturated gains, and
+at its model. The source is recognised by its phase centre, within 1 arcmin.
+Without 3C 286 or 3C 138 among the corrected fields there is no check.
+
+At the bottom of UHF a scale from PKS 1934-638 was found about 9 % above Perley
+and Butler on 3C 286, for a cause not yet known (issue #615),
+so a ratio a little below the limit there is not proof of a good scale.
+
 ## Full polarisation
 
 CARACal's polarisation strategy 1 (`xcal_model_fcal_leak`): Gpol, KCROSS and
