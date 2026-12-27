@@ -99,6 +99,9 @@ def test_budget_stop_in_report_and_selfcal_summary(tmp_path, options, target, re
     assert core_pipeline.gemclean_stop(log) == {k: run[k] for k in keys}
 
 
+# `-repeat-lost-cycles` does nothing at the -nmiter 3 used here, so it must not
+# take the warning away (#678).
+@pytest.mark.parametrize("repeat", [[], ["-repeat-lost-cycles"]])
 @pytest.mark.parametrize(
     "options, group",
     [
@@ -107,7 +110,7 @@ def test_budget_stop_in_report_and_selfcal_summary(tmp_path, options, target, re
         ("-channels-out 4 -mgain 0.99", 1),
     ],
 )
-def test_multiscale_divergence_is_reported(tmp_path, options, group):
+def test_multiscale_divergence_is_reported(tmp_path, options, group, repeat):
     # #681 in miniature. Move the point off centre and between pixels, and
     # use a deep, high-gain sub-loop to trip the existing peak-growth limit.
     ms = g8.tiny_ms(tmp_path / "tiny.ms")
@@ -130,7 +133,7 @@ def test_multiscale_divergence_is_reported(tmp_path, options, group):
             g8.script(), "-name", tmp_path / "img", "-size", 64, 64, "-scale", "4asec",
             "-weight", "briggs", 0, "-gain", 1.9, "-multiscale", "-multiscale-scales", 0,
             "-multiscale-gain", 1, "-threshold", 0.0001, "-niter", 10000, "-nmiter", 3,
-            "-no-update-model-required", "-j", 2, *options.split(), ms,
+            "-no-update-model-required", "-j", 2, *options.split(), *repeat, ms,
         ]
     )  # fmt: skip
     assert done.returncode == 0, done.stdout + done.stderr
@@ -207,7 +210,10 @@ def test_a_cycle_that_loses_its_gain_is_warned_about(tmp_path, options, place):
     if runs == [None]:
         runs = [c["run"] for c in report["channels"]]
     lost = [[c["lost_share"] or 0 for c in run["cycles"]] for run in runs]
-    over = [sum(x > 0.1 for x in shares) for shares in lost]
+    over = [
+        sum(x > run["lost_share_limit"] for x in shares)
+        for run, shares in zip(runs, lost, strict=True)
+    ]
     assert [run["major_cycles_over_lost_share"] for run in runs] == over
     assert not any(run["ascending_major_cycles"] for run in runs)
     said = [t for t in done.stderr.splitlines() if t.startswith("warning: ")]
@@ -334,6 +340,267 @@ def test_a_line_cube_names_the_output_plane(tmp_path, options, reverse):
 
 def test_a_line_cube_without_a_report_names_the_batch(tmp_path):
     assert line_image._affected(tmp_path / "none.json", 3) == [0, 1, 2]
+
+
+def test_a_line_cube_names_the_planes_of_each_warning(tmp_path):
+    """Three warnings of one batch are for three different planes (#678)."""
+
+    def run(stop, lost=0, rejected=None):
+        r = {"stop": stop, "major_cycles_over_lost_share": lost}
+        return r if rejected is None else r | {"rejected": {"major_cycles": rejected}}
+
+    runs = [
+        run("Threshold", rejected=1),
+        run("MajorCycles", rejected=2),
+        run("Threshold", lost=1, rejected=0),
+        run("Diverged", rejected=3),
+        run("MajorCycles", rejected=0),
+        run("MajorCycles"),
+    ]
+    channels = [{"index": k, "run": r} for k, r in enumerate(runs)]
+    report = tmp_path / "report.json"
+    report.write_text(json.dumps({"run": None, "channels": channels}), encoding="utf-8")
+    for line, planes in [
+        ("warning: gemclean lost 36 % of the predicted misfit decrease", [2]),
+        ("warning: gemclean ended on -nmiter 9 in 1 of 6 groups after", [1]),
+        ("warning: gemclean Diverged in report cycle 3, channel 3: it", [3]),
+        ("warning: gemclean multiscale Diverged in report cycle 3, chan", [3]),
+    ]:
+        assert line_image._affected(report, 6, line) == planes
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        "",
+        "-abs-auto-mask 0.1",
+        "-fast-subminor",
+        "-fast-subminor -abs-auto-mask 0.1",
+        "-multiscale -multiscale-scales 0",
+        "-multiscale -multiscale-scales 0,4 -abs-auto-mask 0.1",
+        "-channels-out 2",
+        "-channels-out 2 -join-channels",
+        "-channels-out 2 -join-channels -multiscale -multiscale-scales 0",
+        "-pol I,Q -join-polarizations",
+    ],
+)
+def test_a_lost_cycle_is_repeated_shallower(tmp_path, options):
+    """`-repeat-lost-cycles` (#678): every kept cycle meets the limit,
+    and the report's totals are those of the kept cycles."""
+    ms = g8.tiny_ms(tmp_path / "tiny.ms")
+    _offset_sky(ms, 20)
+    argv = [g8.script(), "-name", tmp_path / "img", *WIDE, "-scale", "20asec"]
+    argv += ["-mgain", 0.95, "-nmiter", 100, "-repeat-lost-cycles"]
+    done = g8.run([*argv, *options.split(), ms])
+    assert done.returncode == 0, done.stderr
+    assert "warning: gemclean" not in done.stderr
+    report = json.loads((tmp_path / "img-report.json").read_text(encoding="utf-8"))
+    runs = report.get("runs") or [report.get("run")]
+    if runs == [None]:
+        runs = [c["run"] for c in report["channels"]]
+    for run in runs:
+        rejected, kept = run["rejected"]["cycles"], run["cycles"]
+        assert rejected and run["rejected"]["major_cycles"] == len(rejected)
+        assert run["rejected"]["components"] == sum(c["components"] for c in rejected)
+        assert run["major_cycles"] == len(kept)
+        assert run["resyncs"]["total"] == sum(c["resyncs"]["total"] for c in kept)
+        # The loops over a subset, the default with -mgain, have their own
+        # limit with an automatic mask.
+        fast_masked = "-multiscale" not in options and "-abs-auto-mask" in options
+        limit = 0.06 if fast_masked else 0.1
+        assert run["lost_share_limit"] == limit
+        assert all(c["lost_share"] > limit for c in rejected)
+        assert all((c["lost_share"] or 0) <= limit for c in kept)
+        assert sum(c["components"] for c in kept) == run["components"]
+        assert run["stop"] == "Threshold" and run["major_cycles_over_lost_share"] == 0
+    # The same run without it goes wrong.
+    done = g8.run([*argv, *options.split(), "-no-repeat-lost-cycles", ms])
+    report = json.loads((tmp_path / "img-report.json").read_text(encoding="utf-8"))
+    worse = report.get("runs") or [report.get("run")]
+    if worse == [None]:
+        worse = [c["run"] for c in report["channels"]]
+    assert "warning: gemclean" in done.stderr
+    assert "rejected" not in json.dumps(worse)
+    for run, bad in zip(runs, worse, strict=True):
+        assert run["q_final_over_q0"] < 0.03
+        assert run["q_final_over_q0"] < bad["q_final_over_q0"]
+
+
+def test_joined_channels_use_the_masked_limit_before_the_mask(tmp_path):
+    """A loss of 9 % in a cycle that still makes the mask: over the 6 % of the
+    masked fast loops, under the 10 % of the others (#678)."""
+    ms = g8.tiny_ms(tmp_path / "tiny.ms")
+    _offset_sky(ms, 20)
+    argv = [g8.script(), "-name", tmp_path / "img", *WIDE, "-scale", "20asec"]
+    argv += ["-channels-out", 2, "-join-channels", "-mgain", 0.35]
+
+    def run(*options):
+        done = g8.run([*argv, "-abs-auto-mask", 0.2, *options, ms])
+        assert done.returncode == 0, done.stderr
+        read = [
+            json.loads((tmp_path / f"img-{name}.json").read_text(encoding="utf-8"))
+            for name in ("report", "mask")
+        ]
+        (auto,) = read[1]["auto"]
+        return done.stderr, read[0]["run"], auto
+
+    # Cycle 2 loses it, cycle 3 finishes the mask and later ones use it.
+    said, off, auto = run()
+    assert off["lost_share_limit"] == 0.06 and off["major_cycles_over_lost_share"] == 1
+    assert [c["index"] for c in off["cycles"] if c["over_lost_share"]] == [1]
+    assert 0.06 < off["cycles"][1]["lost_share"] < 0.1
+    assert "lost 9 % of the predicted misfit decrease in report cycle 1" in said
+    assert auto["finishing_iteration"] == 3 and auto["masked_picks"] > 0
+
+    said, on, auto = run("-repeat-lost-cycles")
+    assert "warning: gemclean" not in said
+    assert on["lost_share_limit"] == 0.06 and on["major_cycles_over_lost_share"] == 0
+    rejected = on["rejected"]["cycles"]
+    assert rejected[0]["lost_share"] == off["cycles"][1]["lost_share"]
+    assert all(0.06 < c["lost_share"] < 0.1 for c in rejected)
+    assert all(c["index"] < auto["finishing_iteration"] for c in rejected)
+    assert all((c["lost_share"] or 0) <= 0.06 for c in on["cycles"])
+    # The kept cycles go on into the mask, with the numbering of the report.
+    phases = [c["phase2"] for c in auto["cycles"]]
+    assert phases == sorted(phases) and phases[-1]
+    assert len(phases) == len(on["cycles"]) and on["stop"] == "Threshold"
+    assert auto["masked_picks"] > 0
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        "",
+        "-abs-auto-mask 0.1",
+        "-channels-out 2",
+        "-channels-out 2 -join-channels -abs-auto-mask 0.1",
+    ],
+)
+def test_a_repeat_needs_enough_major_cycles(tmp_path, options):
+    """A cycle taken back counts for `-nmiter`. Up to 8 the option changes no
+    image, `-nmiter 1` included; from 9 on it warns when they run out (#678)."""
+    ms = g8.tiny_ms(tmp_path / "tiny.ms")
+    _offset_sky(ms, 20)
+    argv = [g8.script(), *WIDE, "-scale", "20asec", "-mgain", 0.95, *options.split()]
+
+    def run(name, nmiter, *more):
+        done = g8.run([*argv, "-name", tmp_path / name, "-nmiter", nmiter, *more, ms])
+        assert done.returncode == 0, done.stderr
+        images = {
+            path.name.removeprefix(name): fits.getdata(path, memmap=False)
+            for path in sorted(tmp_path.glob(f"{name}-*.fits"))
+        }
+        assert any("model" in key for key in images)
+        return done.stderr, images
+
+    needs = "-repeat-lost-cycles needs -nmiter 9 or more"
+    ended = "gemclean ended on -nmiter 9"
+    for nmiter in (1, 8):
+        said, off = run("off", nmiter)
+        assert "warning: gemclean" in said and "-repeat-lost" not in said
+        said, on = run("on", nmiter, "-repeat-lost-cycles")
+        assert needs in said and ended not in said
+        assert on.keys() == off.keys()
+        for key, image in on.items():
+            assert image.tobytes() == off[key].tobytes(), key
+            assert "model" not in key or image.any()
+    said, _ = run("on", 9, "-repeat-lost-cycles", "-threshold", 1e-9)
+    assert ended in said and needs not in said
+    separate = "-channels-out" in options and "-join-channels" not in options
+    groups = " in 2 of 2 groups" if separate else ""
+    assert f"{ended}{groups} after taking back major cycles" in said
+
+
+def test_a_cycle_is_taken_back_with_8_left_and_kept_with_7(tmp_path):
+    """The second cycle loses 9 % and the limit is 6 %: `-nmiter 10` leaves 8
+    after it, `-nmiter 9` leaves 7 (#678)."""
+    ms = g8.tiny_ms(tmp_path / "tiny.ms")
+    _offset_sky(ms, 20)
+    argv = [g8.script(), *WIDE, "-scale", "20asec", "-channels-out", 2]
+    argv += ["-join-channels", "-mgain", 0.35, "-abs-auto-mask", 0.2]
+
+    def run(name, nmiter, *more):
+        done = g8.run([*argv, "-name", tmp_path / name, "-nmiter", nmiter, *more, ms])
+        assert done.returncode == 0, done.stderr
+        report = tmp_path / f"{name}-report.json"
+        return done.stderr, json.loads(report.read_text(encoding="utf-8"))["run"]
+
+    def images(name):
+        return [
+            fits.getdata(p).tobytes() for p in sorted(tmp_path.glob(f"{name}-*.fits"))
+        ]
+
+    option = "-repeat-lost-cycles"
+    said, seven = run("seven", 9, option)
+    assert seven["rejected"]["major_cycles"] == 0
+    assert seven["cycles"][1]["over_lost_share"]
+    assert "lost 9 % of the predicted misfit decrease in report cycle 1" in said
+    off, _ = run("off", 9)
+    assert said == off and images("seven") == images("off") != []
+    _, eight = run("eight", 10, option)
+    assert [c["index"] for c in eight["rejected"]["cycles"]] == [1]
+    assert not eight["cycles"][1]["over_lost_share"]
+
+
+@pytest.mark.parametrize(
+    "options, what",
+    [
+        ("", "it did not lower the misfit"),
+        (
+            "-multiscale -multiscale-scales 0 -multiscale-gain 1 -gain 1.9 -mgain 0.99",
+            "its minor loop ran away",
+        ),
+    ],
+)
+def test_a_last_bad_cycle_says_it_was_not_repeated(tmp_path, options, what):
+    ms = g8.tiny_ms(tmp_path / "tiny.ms")
+    _offset_sky(ms, 240)
+    argv = [g8.script(), "-name", tmp_path / "img", *WIDE, "-scale", "240asec"]
+    done = g8.run([*argv, "-nmiter", 9, "-repeat-lost-cycles", *options.split(), ms])
+    assert done.returncode == 0, done.stderr
+    run = json.loads((tmp_path / "img-report.json").read_text(encoding="utf-8"))["run"]
+    last = len(run["cycles"])
+    assert run["stop"] == "Diverged"
+    assert [c["index"] for c in run["rejected"]["cycles"]].count(last) == 1
+    (line,) = (s for s in done.stderr.splitlines() if "Diverged" in s)
+    assert line == (
+        f"warning: gemclean Diverged in report cycle {last}: {what} "
+        "and no major cycle was left to repeat it; the model is that of the last good "
+        "cycle (#678)"
+    )
+
+
+def test_a_short_run_needs_no_memory_for_the_repeat(tmp_path):
+    """The option does nothing up to `-nmiter 8`, so -memory-limit must not
+    count its copies there (#678)."""
+    ms = g8.tiny_ms(tmp_path / "tiny.ms")
+    argv = [g8.script(), "-name", tmp_path / "img", *WIDE, "-scale", "20asec"]
+    argv += ["-channels-out", 2, "-join-channels", "-multiscale", "-memory-limit", 8]
+    argv += ["-abs-auto-mask", 0.1]
+
+    def loop_bytes(nmiter, *more):
+        done = g8.run([*argv, "-nmiter", nmiter, *more, ms])
+        assert done.returncode == 0, done.stderr
+        report = json.loads((tmp_path / "img-report.json").read_text(encoding="utf-8"))
+        found = report["memory_estimate"]
+        phases = {p["phase"]: p["bytes"] for p in found["phases"]}
+        # The process itself differs a little from run to run.
+        return phases["multiscale cycles"] - found["inputs"]["resident"]
+
+    option = "-repeat-lost-cycles"
+    assert loop_bytes(8, option) == loop_bytes(8) < loop_bytes(9, option)
+
+
+def test_repeats_hold_on_a_field_far_too_wide(tmp_path):
+    """Where the default overflows, and the peak hardly falls in a cycle."""
+    ms = g8.tiny_ms(tmp_path / "tiny.ms")
+    _offset_sky(ms, 240)
+    argv = [g8.script(), "-name", tmp_path / "img", *WIDE, "-scale", "240asec"]
+    done = g8.run([*argv, "-nmiter", 40, "-repeat-lost-cycles", ms])
+    assert done.returncode == 0, done.stderr
+    report = json.loads((tmp_path / "img-report.json").read_text(encoding="utf-8"))
+    assert report["run"]["stop"] == "MajorCycles"
+    assert report["run"]["q_final_over_q0"] < 0.2
 
 
 def test_the_pipeline_repeats_gemcleans_warning(tmp_path):
