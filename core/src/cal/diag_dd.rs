@@ -234,7 +234,9 @@ fn check(problem: &Problem, ndir: usize, settings: &Settings) -> Result<(), Erro
     match problem.model {
         Model::Stored(m) if m.len() == 8 * cells * ndir => {}
         Model::Stored(_) => return Err(Error::Shape("model length (nrow * nchan * ndir * 8)")),
-        Model::Scalar(_) => return Err(Error::Shape("a DD model must be stored")),
+        Model::Scalar(_) | Model::StokesI(_) => {
+            return Err(Error::Shape("a DD model must be stored"));
+        }
     }
     if problem
         .antenna1

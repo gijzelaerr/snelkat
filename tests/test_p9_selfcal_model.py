@@ -18,6 +18,7 @@ import pytest
 from snel import (
     cal_chunks,
     cal_delay,
+    cal_gain,
     cal_selfcal,
     core_chunks,
     core_cli,
@@ -25,6 +26,7 @@ from snel import (
     core_model,
     core_ms,
     core_ms_write,
+    solver_flags,
 )
 from snel import core_pipeline as pipe
 from snel import core_writeback as wb
@@ -121,6 +123,7 @@ def test_expansion_checks_before_writing(tmp_path):
     ("corr", "channel_range", "fast"),
     [
         ([9, 10, 11, 12], None, True),
+        ([8, 7, 6, 5], None, True),
         ([6, 8, 5, 7], None, True),
         ([9, 10, 11, 12], (2, 6), False),
         ([9, 12], None, False),
@@ -172,6 +175,16 @@ def test_expansion_slices_and_replay(
     ]:
         assert model(pos).tobytes() == expected[pos].tobytes()
     assert model.native.expand_stokes_i.call_count == (4 if fast else 0)
+    # Sd's internal contract is narrower than the public expansion.
+    first = model._sd_rows(rows)
+    if fast and {model.a, model.b} == {0, 3}:
+        assert isinstance(first, cal_gain._StokesI)
+        assert first.values.nbytes * 4 == expected.nbytes
+        for pos in (rows[:0], rows[2::3], sel[[3, 0, 3]], rows[::-1]):
+            assert model._sd_rows(pos).expanded().tobytes() == expected[pos].tobytes()
+        assert first.expanded().tobytes() == expected.tobytes()
+    else:
+        assert first.tobytes() == expected.tobytes()
 
 
 @pytest.mark.skipif(
@@ -379,6 +392,138 @@ def make_target(path, monkeypatch):
     sky(path / "m", c5.CENTRE)
     core_model.write_model_data(ms, path / "m", 0, stage="test")
     return ms, np.arange(len(row_block))
+
+
+@pytest.mark.parametrize("separate", [False, True])
+def test_compact_sd_through_flags(tmp_path, monkeypatch, separate):
+    ms, rows = make_target(tmp_path, monkeypatch)
+    # Interleave intervals, exercising both the stable sort and scattered
+    # flag-fold indices. A forced second pass must also read compact I.
+    rows = rows.reshape(-1, 15).T.ravel()
+    model = core_model.ModelRows(ms, tmp_path / "m", 0, rows)
+    cfg = {"mode": "quartical", "sigma": 1.0, "global_sigma": 1.0}
+    if separate:
+        monkeypatch.setattr(cal_selfcal._Fold, "complete", lambda self: False)
+
+    def solve(source):
+        sol = cal_selfcal.solve(
+            ms,
+            {"type": "Sd", "solint": 3, "start": "offset"},
+            rows=rows,
+            field_id=0,
+            input_column="DATA",
+            weight_column="WEIGHT",
+            model=source,
+            solver_flags=cfg,
+        )
+        rec = sol.settings["solver_flags"]
+        assert rec.pop("folded") != separate
+        del rec["seconds"]
+        assert sol.new_flags
+        return (
+            rec,
+            sol.iterations,
+            np.float64(sol.converged_fraction).tobytes(),
+            *(a.tobytes() for a in (sol.gains, sol.flags, sol.delays, sol.offsets)),
+            [(r.tobytes(), f.tobytes()) for r, f in sol.new_flags],
+        )
+
+    want = solve(None)
+    ext = core_model._core
+    calls = []
+
+    def record(name, arg):
+        kernel = getattr(ext, name)
+
+        def checked(*args):
+            values = args[arg]
+            assert values.dtype == np.complex64 and values.ndim == 2
+            calls.append(name)
+            return kernel(*args)
+
+        monkeypatch.setattr(ext, name, checked)
+
+    record("cal_delay_offset_solve", 7)
+    record("flag_residual_diag", 1)
+    record("flag_residual_excluded", 1)
+    assert solve(model) == want
+    assert set(calls) == {
+        "cal_delay_offset_solve",
+        "flag_residual_diag",
+        "flag_residual_excluded",
+    }
+
+
+def test_compact_sd_nonfinite_masks_and_exclusions():
+    from types import SimpleNamespace
+
+    from test_cal_delay import run, simulate
+
+    s = simulate(noise=0.05)
+    values = s["model"][..., 0].copy()
+    values[0, 0] = complex(np.nan, -0.0)
+    values[1, 1] = complex(-0.0, 0.0)
+    s["weights"][2, 2, 3] = np.inf
+    s["data"][3, 3, 0] = np.nan
+    full = np.zeros_like(s["data"])
+    full[..., 0] = full[..., 3] = values
+    compact = cal_gain._StokesI(values)
+    before = values.tobytes()
+
+    def cleaned(m):
+        data, model, weights, flags, count = cal_gain.finite_cells_counted(
+            s["data"], m, s["weights"], s["flag"]
+        )
+        return count, *(v.tobytes() for v in (data, model, weights, flags))
+
+    assert cleaned(compact) == cleaned(full)
+    opts = {
+        "kind": "delay_and_offset",
+        "casa_rules": False,
+        "initial_estimate": False,
+        "return_gains": True,
+    }
+    a, b = (run(dict(s, model=m), **opts) for m in (full, compact))
+    assert a.settings == b.settings
+    assert b.settings["nonfinite_cells"] == 4
+    for key in ("gains", "delays", "offsets", "flags", "gain_flags", "err"):
+        assert getattr(a, key).tobytes() == getattr(b, key).tobytes()
+    assert values.tobytes() == before
+    fld = SimpleNamespace(
+        flag_row=s["flag_row"],
+        auto=s["a1"] == s["a2"],
+        nant=s["nant"],
+        meta={"ANTENNA1": s["a1"], "ANTENNA2": s["a2"]},
+    )
+    pos = np.arange(len(values))
+    fb = np.arange(len(s["freq"]), dtype=np.uint32)
+
+    def residual(m):
+        res, excl = solver_flags.residual_cells(
+            dict(s, model=m),
+            fld,
+            pos,
+            a.gains[:1],
+            a.gain_flags[:1, ..., None].repeat(2, -1),
+            fb,
+        )
+        return res.tobytes(), excl.tobytes()
+
+    assert residual(compact) == residual(full)
+    want = solver_flags._excluded_numpy(dict(s, model=full), fld, pos)
+    for dtype in (np.float32, np.float64):
+        arr = dict(s, model=compact, weights=s["weights"].astype(dtype))
+        assert solver_flags._excluded(arr, fld, pos).tobytes() == want.tobytes()
+
+
+def test_compact_model_is_explicit():
+    n, c = 3, 5
+    data = np.zeros((n, c, 4), np.float32)
+    for bad in (np.zeros((n, c, 2), np.float32), np.zeros((c, n), np.complex64)):
+        with pytest.raises(ValueError):
+            core_model._core.flag_residual_excluded(
+                data.repeat(2, axis=-1), bad, data, data.astype(np.uint8), n, c
+            )
 
 
 @pytest.mark.parametrize("intervals", [None, 1, 2])
