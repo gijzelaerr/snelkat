@@ -20,7 +20,9 @@ writes a configuration from a CARACal one: `obsconf` into `fields` (CARACal's
 Tricolour's strategy into `flag`, `crosscal` and `polcal` into the terms
 below and `apply.targets`, and `selfcal` into `image` and `selfcal`. The file
 starts with comments naming the choices it made and every CARACal key it did
-not map, with the reason (the same list goes to stderr). CARACal's three
+not map, with the reason (the same list goes to stderr). Read the
+lines that start with `WARNING`: some of CARACal's orders give a calibration that can be
+wrong, and each line says why and what to write instead. CARACal's three
 polarisation strategies that use a polarised calibrator (`pol_calib: xcal`) are
 translated; without one the file is refused. On the three gates'
 paired configurations it gives the hand-written calibration apart from listed

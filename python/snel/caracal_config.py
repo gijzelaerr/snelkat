@@ -477,6 +477,12 @@ def convert(caracal, ms=None):
                         f"fields.{role}: CARACal's {v!r} needs the MS's scan "
                         "intents; pass --ms MS, or name the fields"
                     )
+                    if role == "fcal" and v.lower() == "all":
+                        out.notes.append(
+                            "fields.fcal: with more than one primary field the "
+                            "calibration can be wrong. Name one in obsconf.fcal "
+                            "(issue #720)"
+                        )
                     continue
                 picked += [n for n in detected[role][v.lower()] if n not in picked]
             else:
@@ -617,6 +623,7 @@ def convert(caracal, ms=None):
         )
         primary = _primary(cc["primary"], out, r)
         secondary = _secondary(cc["secondary"], primary, out, r)
+        _warn_inconsistent(cc["secondary"], primary, secondary, fields, out)
         cal["primary"] = {"field": ["fcal"], "terms": primary}
         cal["secondary"] = {"field": ["gcal"], "terms": secondary}
         polterms = []
@@ -748,7 +755,12 @@ def _secondary(block, primary, out, r):
         if t == "K":
             out.notes.append(
                 "calibrate.secondary: CARACal's K on the gain calibrator is not "
-                "solved; snelkat pre-applies the primary's K"
+                "solved; "
+                + (
+                    "snelkat pre-applies the primary's K"
+                    if "K" in have
+                    else "the primary has no K either, so no delays are solved"
+                )
             )
             continue
         if t == "G":
@@ -776,6 +788,99 @@ def _secondary(block, primary, out, r):
             term["interp"] = ["linear"] * len(pre)
         terms.append(term)
     return terms
+
+
+def _warn_inconsistent(block, primary, secondary, fields, out):
+    """Issue #720: the known ways in which this translation applies the tables
+    differently from how they were solved, each with what to write instead. It only
+    says so; the translation is that of 0.7.0."""
+    have = [t["name"] for t in primary]
+    front = [name for name in have if name != "G"]
+    terms = {t["type"]: t for t in secondary}
+    gains = terms.get("F") or terms.get("G")
+    apply = str(block.get("apply") or "")
+
+    def warn(text):
+        out.notes.append(f"WARNING, {text} (issue #720)")
+
+    if gains is None:
+        if "G" in have:
+            warn(
+                "calibrate.secondary: no gains are solved on the gain calibrator, and "
+                "the primary's G is not applied to it or to the targets, so the "
+                "antennas' gains stay in their data. Put G and F in "
+                "crosscal.secondary.order, such as KGAF"
+            )
+        return
+    kind, pre = gains["type"], gains.get("preapply", [])
+    if "G" not in have:
+        warn(
+            f"calibrate.secondary: {gains['name']} is solved on the gain calibrator and "
+            "never applied, because crosscal.primary.order has no G. Put G in it, such "
+            "as KGB, and F in crosscal.secondary.order for the flux scale"
+        )
+    else:
+        if "B" in have and "B" not in pre:
+            warn(
+                f"crosscal.secondary.apply: {apply!r} has no B, so {kind} is solved "
+                "without the primary's B, which is applied beside it. If the primary's G "
+                "has phases only or comes after B, that corrects the antennas' amplitudes "
+                "twice; otherwise it is wrong where the gains vary over the band. Put B "
+                "in crosscal.secondary.apply; the flags of B then also reach these gains"
+            )
+        if "G" in pre:
+            warn(
+                f"crosscal.secondary.apply: {apply!r} has G, so {kind} is solved behind "
+                "the primary's G, which is not applied: the gains that G holds stay in "
+                "the data. Take G out of crosscal.secondary.apply"
+            )
+        first = next(
+            (
+                t["type"]
+                for t in primary
+                if t["type"] == "B"
+                or (t["type"] == "G" and "a" in t.get("calmode", "ap"))
+            ),
+            None,
+        )
+        if first == "G" and "a" not in gains["calmode"]:
+            warn(
+                f"crosscal.secondary.calmode: {kind} solves phases only, in the place of "
+                "a G that holds the antennas' amplitudes. "
+                + (
+                    "The fluxes are wrong if the gains differ per antenna"
+                    if kind == "F"
+                    else "Those amplitudes stay in the data"
+                )
+                + f". Give {kind} calmode ap"
+            )
+        if kind == "G" and "a" in gains["calmode"]:
+            out.notes.append(
+                f"calibrate.secondary: CARACal's order {block['order']!r} has G but no "
+                "F, so nothing carries the flux scale over: the targets' fluxes are in "
+                "units of the gain calibrator's. For Jy, put F in "
+                "crosscal.secondary.order"
+            )
+    fcal, gcal = set(fields.get("fcal") or []), set(fields.get("gcal") or [])
+    if kind == "F" and len(gcal) > 1:
+        out.notes.append(
+            "apply.targets: with several gain calibrators, the target gets the gains of "
+            "the field nearest to it on the sky. The F table also holds the primary's "
+            "gains, so a target nearest to a primary field gets those. If so, name one "
+            "gain calibrator in obsconf.gcal (issue #720)"
+        )
+    if len(fcal) > 1 and front:
+        warn(
+            "obsconf.fcal: with several primary fields, the gains are solved behind the "
+            f"{' and '.join(front)} of "
+            + (
+                "their own field"
+                if gcal <= fcal
+                else "all of them, interpolated in time"
+            )
+            + ", but the targets get those of the nearest one. Where these differ, the "
+            "phases and fluxes are wrong. Name one field"
+        )
 
 
 def _polcal(pol, fields, primary, secondary, out, r):
@@ -935,9 +1040,10 @@ def _cal_uvrange(r):
 
 
 def _one_field(fields, role):
-    """The field of `role` when it has one, else `nearest`."""
+    """The field of `role`, by name or number, as text when it has one, else
+    `nearest`."""
     one = [f for f in fields.get(role, []) if isinstance(f, (str, int))]
-    return one[0] if len(one) == 1 else "nearest"
+    return str(one[0]) if len(one) == 1 else "nearest"
 
 
 def _target_tables(fields, primary, secondary):
