@@ -475,7 +475,7 @@ calibrate:
   df_calwt: false  # Df solves weight each cell as CASA's calwt scales it by the pre-applied tables that correct the data: times F(p) F(q), F per antenna and hand the product of CASA's calcWtScale per table (|G|^2 times |B|^2's channel mean); false: unscaled (research/calwt-terms.md)
   k_error: diagonal  # the delay error of delay_and_offset K solves (PARAMERR): diagonal, each antenna's own block of the Hessian with the noise the weights give (low by 1.2-2x, more where a pre-applied bandpass left the weights wrong); sandwich, the whole interval's Hessian with every antenna's covariance and the residuals' sandwich, referenced to the interval's refant, which matches the delays' scatter over noise draws (issue #101, docs/limits.md)
   k_zero_start: false  # K solves also run from zero delays and keep, per solution interval, the run with the lower weighted residual; guards against the FFT start (refant baselines only) landing on a sidelobe of a sparsely sampled interval; false: the FFT start alone (research/calchain-floor.md section 12)
-  bandpass_model_divided: false  # B solves divide the pre-applied data by the model (which the K and G pre-applies corrupt) before averaging, with weight w|M|^2 and model 1, as CASA's divideCorrByModel; matters with average_time and K or G varying inside the B interval; false: data and model averaged separately (task e2a-3b-diag, research/e2a-3b-diag.md)
+  bandpass_model_divided: null  # B solves divide the pre-applied data by the model (which the K and G pre-applies corrupt) before averaging, with weight w|M|^2 and model 1, as CASA's divideCorrByModel; matters with average_time and K or G varying inside the B interval; null: on with average_time; false: data and model averaged separately, as before 0.8 (research/e2a-3b-diag.md, research/k-b-defaults-94.md)
   primary:
     field: ["fcal"]  # fields of the primary solves
     terms: [{type: complex}]  # terms solved in order
@@ -704,11 +704,11 @@ run:
 #   strategy: null  # A: a Tricolour strategy for the corrected data
 #   minuvw_m: null  # Sd, Sp, Sa: overrides selfcal.minuvw_m for this term (issue #126)
 #   gain_clip: null  # Sd, Sp, Sa: overrides selfcal.gain_clip for this term, [low, high] or [] (issue #126)
-#   solver_step: null  # Sp: least_squares takes the least-squares Gauss-Newton phase step; QuartiCal's (quartical, the default) shrinks with the visibilities' signal-to-noise and stops unconverged on noisy data (issue #533)
+#   solver_step: null  # Sp, Sd: least_squares takes the least-squares Gauss-Newton step; QuartiCal's (quartical, the default) shrinks with the visibilities' signal-to-noise and stops unconverged on noisy data (issues #533, #534)
 #   start: null  # Sd: offset starts each offset from its refant baselines at zero delay; phase from a phase-only least-squares solve over all baselines; zero (the default) starts offsets and delays at zero, from which an offset beyond +-90 degrees can send the delay to the first sidelobe, 1.43/bandwidth (issue #535, experimental)
-#   max_iterations: 50  # complex, Sp, Sa: solver iterations
-#   stop_criterion: 1.0e-07  # complex, Sp, Sa: convergence criterion
-#   stop_fraction: 0.99  # complex, Sp, Sa: fraction converged to stop
+#   max_iterations: 50  # complex, Sp, Sa, Sd: solver iterations
+#   stop_criterion: 1.0e-07  # complex, Sp, Sa, Sd: convergence criterion
+#   stop_fraction: 0.99  # complex, Sp, Sa, Sd: fraction converged to stop
 # Term types: complex, K, G, B, A, F, Gpol, KCROSS, Xf, Df, Sd, Sp, Sa.
 # Implemented: complex, K, G, B, A, F (C2e), Gpol, KCROSS, Xf, Df (C6w); in selfcal, Sd, Sp, Sa (C5).
 ```
