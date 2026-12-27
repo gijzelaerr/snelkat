@@ -130,5 +130,5 @@ The check pair on `9a7c0288` ran in `nash:~/rang-data/outputs/20261226-r3m/uhf` 
 
 Both runs ended every image on a genuine `Threshold`. **By the rule, the 0.798 row stands for main.**
 Reported, not gated: all 60 FITS of R-1 and of RF-1 are byte-identical to those at `c5f9e261`. The
-neighbour load was 0.28 to 0.65 for both runs. The per-stage attribution of the slower RF stages was not
-read in this check, so their cause stays "not known".
+neighbour load was 0.28 to 0.65 for both runs. check.json holds no per-stage attribution, so the cause of
+the slower RF stages is not settled by this check.
