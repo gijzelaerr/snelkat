@@ -59,6 +59,18 @@ the release notes are the section of this file for that version.
 
 ### Fixed
 
+- GeMClean warns when a major cycle loses more than 10 % of the misfit decrease its minor loop predicted (#678). With
+  w-gridding the minor loop uses the phase-centre PSF for every source, so a deep cycle on strong sidelobes can fit that
+  error and end with wrong fluxes, exit status 0 and stop `Threshold`. One 8 s MeerKAT snapshot of a single 1 MHz
+  channel came out up to 18 % too faint at the default settings. `snel image` and `snel selfcal` repeat the warning and
+  keep it in their summaries; `snel line image` repeats it with the output planes of the cube. The report has
+  `lost_share` and `over_lost_share` for each cycle, and `major_cycles_over_lost_share`. A `lost_share` of null means
+  that the cycle predicted no decrease or, when `over_lost_share` is true, that the misfit or the share was too large to
+  measure. The 10 % was chosen on simulated snapshots with the full pixel search. There it flagged all 31 bad images
+  of 155 and gave 19 false alarms. It was chosen before fast Högbom sub-minor loops became the default (#659). With
+  fast loops and an automatic mask it misses some bad images: 2 of 14 simulated masked images, 5-10 % low in model
+  flux, lost 6.5 % and 9.5 %. Silence does not mean the fluxes are right. Images, models and exit status are
+  unchanged, and the warning does not cure the error.
 - GeMClean now reports `Diverged` when the multiscale loop detects divergence (#681).
   The log, run and final cycle previously could disagree. A warning gives the cycle, channel
   group and Q before and after the cycle. Exit status, images and models are unchanged.
@@ -155,6 +167,9 @@ the release notes are the section of this file for that version.
   0.69 s on a small synthetic cut with 4 threads; not measured at full size (`research/results/writer-637/README.md`).
   Such writes could hang in a child process forked after rayon's threads had started; children forked after `snel._core` is
   loaded now write on one thread.
+- Reads of 8 MiB or more of a tiled column use up to four threads, with the same values (issue #637): 0.077 s instead of
+  0.20 s for 630 MiB with 4 threads and the file in the page cache; not measured at full size
+  (`research/results/reader-637/README.md`). A damaged table that claims huge tiles no longer takes the memory for them.
 - Predicting a model with few nonzero pixels (at most 1 in 64) works from a list of those pixels instead of the dense image
   and w-screen, in CLEAN's major cycles and in the self-calibration solve (issue #620). Every visibility is bit-identical.
   About 30 % less time per prediction on a small cut at 4096² in a 4-core container; a full prediction gains less, since its
