@@ -233,6 +233,11 @@ the release notes are the section of this file for that version.
   `work.pixels_rescanned` and `work.tile_rescans`, and `work.full_scans` can be lower, because that work is no longer
   done, so compare them only between runs of one version. `-radler-residual` reads the maps and keeps them
   (`research/iquv-streamed-32.md`).
+- Joined Stokes I needs less memory, and `-reorder` now works there (issue #157). The images are held as f32 where that keeps
+  their bits, and the beams and visibilities are dropped once the clean ends: 3.13 to 2.83 GB on the same data. With `-reorder`
+  the visibilities, PSF spectra and PSFs also wait in a temporary file: 1.24 GB. It acts on a Högbom clean with
+  `-join-channels`, and stays off by default with one polarisation, because its cost in time is not measured yet; until now
+  it was ignored there, with a warning. Every image is byte-identical (`research/joined-memory-157.md`).
 - Multiscale with the Fourier resync and f32 transforms (the default) keeps each scale's `2n` shape spectrum in f32, the
   precision its products were already rounded to: half the bytes per cached scale, every image byte-identical (issue #157;
   peak heap 5.07 to 4.87 GB on a 2,048² cut with 8 joined channels, `research/imaging-profile-157.md`).
