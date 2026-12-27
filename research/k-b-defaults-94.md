@@ -143,3 +143,42 @@ extension against this branch:
   apply, image, both selfcal cases and the light curves). This includes the default Sd round.
 - **The new default** changes B, then F and Gsec, which pre-apply it, and the products after them.
   K, G, the flags and every other calibrate item keep main's bytes.
+
+## 11. Timing of `k_zero_start` on nash: plan (2026-12-27, frozen by its commit, before any run)
+
+**What is known about the cost.** The key runs every K solve twice, so the cost depends on how much of
+the calibration is K. On the E2-A subset in 2026-11 two runs took 10 % and 13 % longer with the key
+([calchain-floor.md](calchain-floor.md) section 13), with a tighter stop than the default and with
+a second K solve. The solver has changed since. I expect less on an ordinary chain, and have not measured it.
+
+**Runs.** Fixture `dev-cal` (UHF calibrator scans, 558,558 rows, 1,024 channels; the whole calibrate
+chain, polarisation included), through `tools/dev_bench.py`, with 16 threads on node 1 and the machine
+held. Two chains:
+- `avg`: the fixture's own configuration, which has `average_time: true`;
+- `full`: the same with `average_time: false`, so that K solves on every integration.
+
+Per chain: off, on, on, off. If the two on/off wall ratios differ by more than 0.02, a third pair.
+
+**Checks.**
+1. The two `off` runs must give the same bytes; otherwise there is no reading.
+2. Where the key kept no interval from its second run, the `on` run may differ from `off` in JSON
+   reports only.
+3. Where it kept some, the note lists each: interval, and the largest change of delay in it. No
+   other interval's delay may change at all.
+
+**Rule**, on the worse of the two chains' median on/off ratios of the calibrate stage's wall time:
+- a check fails: **no recommendation**, find the cause;
+- the pairs still differ by more than 0.04 after the third: **not decided**;
+- wall at most 1.05 and peak memory at most 1.05: **recommend on**, to the owner;
+- wall above 1.05 and at most 1.15, or memory above 1.05: the numbers go to the owner **without a
+  recommendation**;
+- wall above 1.15: **keep off**.
+
+The benefit is not measured again here: it rests on section 8's second cut and on the one bad delay
+of E2-A. `dev-cal` solves K first, from raw phases, where section 8 found no benefit, so this run
+can show the cost and that nothing else moves, not a gain.
+
+**Cost on nash:** about 1.5 h alone on the machine (eight runs of about 10 minutes, copies and hashes
+included; 2.3 h with both third pairs), 0.3 h to build in a shared hold, 60 GB of temporary disk,
+about 5 GB of memory averaged; the unaveraged chain's memory is not known and is limited by the
+configuration. Script: `results/k-b-defaults-94/timing94.sh`.
