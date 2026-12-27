@@ -156,7 +156,44 @@ Allow extra space for retained products beyond the plan's rough 250 GB peak.
   reason. `by_reference` gives the cuts and their over-limit images apart for
   reference gains 0.3 and 0.15. No flux, speed, memory or default verdict is made here.
 
+## The second run
+
+The first run left B `not tested`: L band kept 3 cuts and needs 4.
+[Amendment 5](../../../repeat-lost-678.md#amendment-5-2026-12-27-before-any-run-of-it)
+gives the cause and the new rules. [snapshots.py](snapshots.py) does B and C on the
+24 stored cuts, without a selfcal, with the first run's wheel. Run it from the checkout:
+
+```bash
+H=research/results/repeat-lost-678/nash
+R=/home/gijs/rang-data/outputs/20261227-rl678
+"$R/venv-RL/bin/python" -I "$H/snapshots.py" --root "$R" --dry-run
+python3 ~/Github/rang/tools/heavy_lock.py run --slots 16 --mem 16 -- \
+    nice -n 19 ionice -c3 "$R/venv-RL/bin/python" -I "$H/snapshots.py" --root "$R"
+```
+
+It needs `R/{uhf,l}/cuts`, the images under `R/{uhf,l}/b`, `R/runs.jsonl`,
+`R/commits.json` and `R/venv-RL`. It writes only to `R/b5`, which must not exist, and
+deletes nothing. Four images at once with four threads each, about 5 GB of memory in
+all, up to 25 GB of disk (it refuses unless 30 G fit under 9,500 G), 30 to 60 minutes.
+
+1. `noise`: the Stokes Q image of each cut. Its floor is 3 times that noise.
+2. `reference`, and `-2` and `-3` for a cut still over the limit. Count of the cuts.
+3. The first run's images against the new references. Read only, no rule.
+4. If 12 cuts are kept and 4 per band: `off` and `on` of each arm, in pairs.
+
+`b5.json` has everything and `b5.txt` the table. Only these two need to come back;
+they hold numbers, and the pixel positions of sources are left out. `B` is `pass`,
+`fail` or `not tested`, and `C` compares the summed wall times. `chain.sh` does not
+start this, and neither starts A.
+
 ## Checks
+
+Cloud container, 2026-12-27, the second run: 54 synthetic tests pass (10 of them for
+`snapshots.py`). A rehearsal of the whole script on four simulated snapshots (two UHF,
+two L band, one thread per image, lower minimum counts, the imager at 20500d55) gave
+33 images, dropped one cut with too few sources, and scored 12 pairs: B `fail` on
+the unmasked fast arm in L band, C `pass`. Not run: the quota and wheel checks of
+`main`, anything on nash or on real data.
 
 Cloud container, 2026-12-27, with amendment 4: 44 synthetic tests pass. A
 rehearsal on a simulated MS (UHF, 32 channels, one scan of 15 min) flagged the

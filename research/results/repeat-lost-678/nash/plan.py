@@ -465,7 +465,7 @@ def timed(root, directory, cmd, band, arm, dry, cut=None):
             report = read(Path(row["report"]))
             row.update(metrics(report["run"]), nmiter=report["settings"]["nmiter"])
             require(
-                row["nmiter"] == (200 if arm in REFERENCES else 20),
+                row["nmiter"] == (200 if arm.startswith("reference") else 20),
                 f"{directory}: wrong major-cycle budget",
             )
     except Exception as exc:
@@ -632,23 +632,31 @@ def reference_stats(restored, residual, mad, connectivity):
     if sigma is None:
         sigma = float(np.sqrt(np.mean(np.square(residual, dtype=np.float64))))
     require(math.isfinite(sigma) and sigma > 0, f"no noise estimate: {sigma}")
-    # Sparse positive mask. Count connected components, not peaks or bright pixels.
-    pixels = set(zip(*np.nonzero(restored > 10 * sigma)))
+    islands = find_islands(restored > 10 * sigma, connectivity)
+    return {"islands": len(islands), "residual_rms": sigma}
+
+
+def find_islands(mask, connectivity):
+    """The pixels (y, x) of each connected component of a sparse mask."""
+    import numpy as np
+
+    pixels = {(int(y), int(x)) for y, x in zip(*np.nonzero(mask))}
     neighbours = [(1, 0), (-1, 0), (0, 1), (0, -1)]
     if connectivity == "8":
         neighbours += [(1, 1), (1, -1), (-1, 1), (-1, -1)]
-    islands = 0
+    islands = []
     while pixels:
-        islands += 1
-        stack = [pixels.pop()]
+        stack, island = [pixels.pop()], []
         while stack:
             y, x = stack.pop()
+            island.append((y, x))
             for dy, dx in neighbours:
                 point = (y + dy, x + dx)
                 if point in pixels:
                     pixels.remove(point)
                     stack.append(point)
-    return {"islands": islands, "residual_rms": sigma}
+        islands.append(island)
+    return islands
 
 
 def reference_row(rows, band, cut):
