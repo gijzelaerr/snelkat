@@ -474,6 +474,11 @@ whole restored cube.
 - **Images are not byte-identical across platforms**: native Windows and
   Linux builds differ in every file, and no tolerance across them has been
   measured ({gh}`research/g4-masks.md`).
+- **The theoretic beam at the grid edge differs from WSClean 3.5 to 3.7** when `u` and
+  `v` are accepted differently: those versions test `u` for both grid axes when they
+  compute it, and GeMClean tests `v` for the second, as WSClean's later fix !1068
+  does. This is deliberate since issue #208; read from WSClean's GPL source, not
+  measured on images (issue #718).
 - Refused options include `-fit-spectral-log-pol`, squared channel joining,
   XY, YX and circular polarisations and `-link-polarizations`
   ({gh}`research/g3-spectral.md`, {gh}`research/g9-stokes.md`).
