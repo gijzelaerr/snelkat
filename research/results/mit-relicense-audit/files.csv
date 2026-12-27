@@ -679,6 +679,7 @@ research/results/gate3c-e2n/scripts/e3c.sh,167,a,-,-,-,0,-,-
 python/snel/dd_facets.py,143,a,-,-,-,0,-,-
 tests/test_dd_facets.py,131,a,-,-,-,0,-,-
 tools/oracles/dd16/dd16.py,800,a,-,-,-,0,-,-
+tools/oracles/dd16/rebuild.py,303,a,-,-,-,0,-,-
 tools/oracles/dd16/common16.sh,6,a,-,-,-,0,-,-
 tools/oracles/dd16/step16_setup.sh,54,a,-,-,-,0,-,-
 tools/oracles/dd16/step16_predict.sh,19,a,-,-,-,0,-,-
