@@ -73,3 +73,19 @@ speed. The key runs the K solve twice, and its cost has to be timed on nash.
 For cost only: the K cut has **2 dumps** an interval, not 8. One case took 35 s on 4 cores on a
 timing seed outside the protocol (seed 1), of which no score was read. The sparse antennas keep the
 same number of cells. Everything else stands.
+
+## 7. Amendment 2 (2026-12-27, after the first K cut was scored, before its own cases were run)
+
+**The first K cut fails part 2 of the rule** (section 8): the key changed nothing. The cause was
+looked for post hoc on seed 1 (`diag94.py`): the key's second run starts every antenna of the
+interval at zero phase and delay. The cut gave the antennas phases anywhere in ±180°, from which
+that start sends many antennas with good data to the delay response's sidelobe (#535's cause), so
+the interval's cost is higher and the FFT run is always kept. With phases within ±90° the same zero
+start gives no wrong solution at all. The one real case (`calchain-floor.md` section 15) had G0
+and B0 applied before K, so its phases were near zero. The first cut tested the key where it cannot
+work; it stays reported.
+
+Second K cut, same truth, scores and rule, with antenna phases uniform in **±30°** (K after a phase
+solution is applied): D 0.5 and 10 ns, n 2 and 8, S/N 0.5, 3 and 100, fresh seeds **9421-9425**
+(`sim94.py OUT k2 SEED`). If it passes, the evidence supports "on" only for a K solved after a
+phase solution.

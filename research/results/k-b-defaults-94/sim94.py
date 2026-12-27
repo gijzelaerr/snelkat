@@ -4,6 +4,7 @@
 
     python sim94.py OUT k SEED     # OUT/k-SEED.json   (seeds 9401-9405)
     python sim94.py OUT b SEED     # OUT/b-SEED.json   (seeds 9411-9415)
+    python sim94.py OUT k2 SEED    # OUT/k2-SEED.json  (seeds 9421-9425, amendment 2)
     python sim94.py OUT score      # the frozen rule: OUT/score.json
 """
 
@@ -17,9 +18,13 @@ import numpy as np
 from snel import cal_delay, cal_gain
 
 NANT = 32
-SEEDS = {"k": range(9401, 9406), "b": range(9411, 9416)}
+SEEDS = {"k": range(9401, 9406), "b": range(9411, 9416), "k2": range(9421, 9426)}
 SNRS = (0.5, 3.0, 100.0)
 SPREADS, KEPT = (0.5, 10.0), (2, 8, 32)  # ns; cells on the reference baseline
+KEPT2, PHASE2 = (
+    (2, 8),
+    np.radians(30),
+)  # amendment 2: antenna phases after a phase solution
 DRIFTS = (0, 5, 20, 60)  # degrees rms over the B interval
 A1, A2 = np.triu_indices(NANT, 1)
 
@@ -36,11 +41,11 @@ def visibilities(phase_p, phase_q, snr, rng):
     return data
 
 
-def k_case(spread, kept, snr, seed, nchan=256, nint=8, ndump=2):
+def k_case(spread, kept, snr, seed, phase=np.pi, nchan=256, nint=8, ndump=2):
     rng = np.random.default_rng([seed, int(spread * 10), kept, int(snr * 10)])
     freq = 856e6 + 856e6 / nchan * (np.arange(nchan) + 0.5)
     tau = rng.uniform(-spread, spread, (nint, NANT, 2))
-    phi = rng.uniform(-np.pi, np.pi, (nint, NANT, 2))
+    phi = rng.uniform(-phase, phase, (nint, NANT, 2))
     nbl = len(A1)
     tb = np.repeat(np.arange(nint), nbl * ndump)
     p, q = np.tile(A1, nint * ndump), np.tile(A2, nint * ndump)
@@ -152,41 +157,49 @@ def b_case(drift, snr, seed, nchan=64, ndump=48):
     return out
 
 
-def score(out):
-    k = [c for s in SEEDS["k"] for c in json.loads((out / f"k-{s}.json").read_text())]
-    b = [c for s in SEEDS["b"] for c in json.loads((out / f"b-{s}.json").read_text())]
-
+def score_k(k, kept):
     def outliers(c, arm):
         return c["arms"][arm]["sparse_outliers"] + c["arms"][arm]["other_outliers"]
 
     gate = [c for c in k if c["spread_ns"] == 0.5 and c["snr"] == 100]
     off = sum(c["arms"]["off"]["sparse_outliers"] for c in gate)
     on = sum(c["arms"]["on"]["sparse_outliers"] for c in gate)
-    k_rule = {
+    rule = {
         "1_never_more": all(outliers(c, "on") <= outliers(c, "off") for c in k),
         "2_sparse_fall_90": off > 0 and on <= 0.1 * off,
         "3_none_became": all(c["became_outliers"] == 0 for c in k),
-        "sparse_off_on": [off, on],
     }
-    ratios = [c["rms"]["divided"] / c["rms"]["averaged"] for c in b]
-    b_rule = {"worst": max(ratios), "best": min(ratios),
-              "supports": max(ratios) <= 1.02 and min(ratios) <= 0.90}  # fmt: skip
-    k_table, b_table = [], []
-    for sp, n, snr in itertools.product(SPREADS, KEPT, SNRS):
+    rule = {"supports": all(rule.values()), "sparse_off_on": [off, on], **rule}
+    table = []
+    for sp, n, snr in itertools.product(SPREADS, kept, SNRS):
         c = [x for x in k if (x["spread_ns"], x["kept"], x["snr"]) == (sp, n, snr)]
-        k_table.append({"spread_ns": sp, "kept": n, "snr": snr, **{
+        table.append({"spread_ns": sp, "kept": n, "snr": snr, **{
             f"{a}_{w}": sum(x["arms"][a][w] for x in c) for a in ("off", "on")
             for w in ("sparse_outliers", "sparse_solutions", "other_outliers", "other_solutions")},
             "became": sum(x["became_outliers"] for x in c),
             "largest_worsening_ns": max(x["largest_worsening_ns"] for x in c)})  # fmt: skip
+    return rule, table
+
+
+def score(out):
+    k, b, k2 = (
+        [c for s in SEEDS[w] for c in json.loads((out / f"{w}-{s}.json").read_text())]
+        for w in ("k", "b", "k2")
+    )
+    ratios = [c["rms"]["divided"] / c["rms"]["averaged"] for c in b]
+    b_rule = {"worst": max(ratios), "best": min(ratios),
+              "supports": max(ratios) <= 1.02 and min(ratios) <= 0.90}  # fmt: skip
+    b_table = []
     for dr, snr in itertools.product(DRIFTS, SNRS):
         c = [x for x in b if (x["drift_deg"], x["snr"]) == (dr, snr)]
         b_table.append({"drift_deg": dr, "snr": snr, **{
             a: float(np.median([x["rms"][a] for x in c])) for a in c[0]["rms"]}})  # fmt: skip
-    k_rule["supports"] = all(v for n, v in k_rule.items() if n[0] in "123")
-    result = {"k_rule": k_rule, "b_rule": b_rule, "k": k_table, "b": b_table}
+    k_rule, k_table = score_k(k, KEPT)
+    k2_rule, k2_table = score_k(k2, KEPT2)
+    result = {"k_rule": k_rule, "k2_rule": k2_rule, "b_rule": b_rule,
+              "k": k_table, "k2": k2_table, "b": b_table}  # fmt: skip
     (out / "score.json").write_text(json.dumps(result, indent=1) + "\n")
-    for row in [k_rule, *k_table, b_rule, *b_table]:
+    for row in [k_rule, *k_table, k2_rule, *k2_table, b_rule, *b_table]:
         print(row)
 
 
@@ -198,6 +211,9 @@ def main(out, what, seed=None):
     seed = int(seed)
     if what == "k":
         cases = [k_case(*c, seed) for c in itertools.product(SPREADS, KEPT, SNRS)]
+    elif what == "k2":
+        grid = itertools.product(SPREADS, KEPT2, SNRS)
+        cases = [k_case(*c, seed, PHASE2) for c in grid]
     else:
         cases = [b_case(*c, seed) for c in itertools.product(DRIFTS, SNRS)]
     (out / f"{what}-{seed}.json").write_text(json.dumps(cases, indent=1) + "\n")
