@@ -31,15 +31,18 @@ neither confirms nor refutes the DD half of #229.
 | **R0** | #228's MS and final model, `~/rang-data/outputs/20261222-batch/eso137-l/defaults/`; 512 channels, 450 integrations of 8 s (scan 10) | today's: corrected data minus the model |
 | **U5**, **U15** | same | as R0, without visibilities below 500 or 1,500 wavelengths |
 
-Snapshots are 1024² pixels of 4", unit weights, `--candidates 5`.
+Snapshots are 1024² pixels of 4", unit weights, `--candidates 5`. A sample is used only if all four correlations can be, so that Stokes I and V are made of
+the same samples. The share of `snel lightcurve`'s own samples that this keeps is reported.
 
 ## 3. Measures
 
 - **σ is the scatter over time.** For each pixel, the robust rms of its 450 values; σ is the median over the pixels. That is what a light curve at a
   typical position scatters by. A source that stays the same adds nothing to it.
-- **The noise T is measured, not assumed:** the robust rms of (V[k+1] - V[k]) / √2 over neighbouring Stokes V snapshots of the same
-  residual. The difference removes leaked sources that stay put. A second estimate, from the second difference of
-  three neighbouring channels in Stokes I, is reported beside it. It keeps some sky far from the centre, so it may lie above T.
+- **The noise T is measured, not assumed:** the same statistic as σ, taken over noise images: V[k] - V[k-1], neighbouring Stokes V snapshots of the
+  same residual, scaled to the noise that the samples of Stokes I in integration k give. Each arm has its own, after its own uv cut. The difference removes
+  leaked sources that stay put. A second estimate, from the second difference of three neighbouring channels in Stokes I, is reported beside it. It keeps
+  some sky far from the centre, so it may lie above T. Both are read at every fourth pixel in x and y.
+- An estimate counts only if at least 90 % of the integrations have a finite noise image. Otherwise the arm has no T.
 - **Excess** E = √(σ² - T²), per arm.
 - Reported, not gated: the rms across each image (which contains the static sky), the correlation between neighbouring integrations, and
   candidates at 5σ and 7σ, positive and negative, beside the counts in the noise images.
@@ -48,8 +51,11 @@ Snapshots are 1024² pixels of 4", unit weights, `--candidates 5`.
 
 ## 4. Reading (frozen)
 
-**Void, not null:** T above σ by more than 5 % in any arm; the channel estimate below 0.85 of T in R0, because then Stokes V holds more
+**Void, not null:** T above σ by more than 5 % in any arm; the channel estimate below 0.85 of T in any arm, because then Stokes V holds more
 than noise; or the oracle fails.
+
+**Undecided, not null:** σ, T, the channel estimate or E is missing or not finite in any arm; or the matching of Stokes I and V leaves less than 90 % of the
+samples of the light curve, because then the noise is not that curve's.
 
 1. E(R0) ≤ 0.5 T: the floor is already mostly noise, and no cause has to be found. #229 can close.
 2. Otherwise E(U)/E(R0) for each cut: ≤ 0.5 **accounts for the floor**; 0.5 to 0.8 **contributes**; above 0.8 **null**.
@@ -89,7 +95,7 @@ python $F score --nash OUT/nash --oracle OUT/oracle --out OUT/score
 
 Tested on simulated data (`tests/test_lightcurve_floor_229.py`): both noise estimates give the scatter of a noise-only field and do not follow a sky
 that is added to it; a sky that stays the same shows across the image but not in the scatter over time; the snapshots are `snel lightcurve`'s; the oracle passes on our own images and
-fails on a shifted one. The real inputs were not seen, and WSClean has not been run.
+fails on a shifted one; flags that hit only XX, or thin out every third integration, make no excess; and a missing noise reads "undecided". The real inputs were not seen, and WSClean has not been run.
 
 ## Amendment 1 (2026-12-27, before any reading, from writing the script)
 
@@ -103,3 +109,14 @@ between channels. For the same reason its void rule works in one direction only.
 2. **σ was the rms across each image.** That contains the static sky, which no light curve sees. It is now the scatter over time.
 3. **The oracle** compared a DD residual. It now compares R0's own MS with WSClean.
 4. **The kill rule** no longer says that the proposal of #229 is refuted.
+
+## Amendment 3 (2026-12-27, before any reading, after Codex's second review)
+
+1. **A missing noise read as null.** One Stokes V image without a value made T, and every ratio, "not a number", and the rule called that null. Section 4 now has "undecided".
+2. **Unequal samples made an excess.** Stokes I needs XX and YY, Stokes V needs XY and YX, so a flag on XX alone lowered T and not σ. On noise only, with XX
+   flagged on 60 % of the rows, the old script gave an excess of 1.1 T; it is now 0. The flags are now matched (section 2).
+3. **The two statistics differed.** σ was a scatter over time and T a median of rms values across images, which disagree when the sampling changes from one integration to the
+   next. With a tenth of the rows in every third integration, T came out 57 % above σ. T is now the same scatter over time, scaled to each integration's own samples; it is within 3 %.
+4. The Stokes V check holds for every arm, not only R0. The oracle no longer passes when one of its three differences is not a number.
+
+The three arms need about 0.7 GB more memory for the noise images, within the 8 GB booked, and no more disk.

@@ -12,7 +12,7 @@
 channels in a *copy* of it, to clean a model that has not seen them; `real
 --model` with that model is the run that decides, and `real` without it takes
 MODEL_DATA, for the check against CASA. `casa` repeats arm MUI from
-the CORRECTED_DATA of CASA's own uvcontsub output; `contsub` compares the
+CASA's own uvcontsub output (its DATA column, the only one it writes); `contsub` compares the
 stamp that `real` writes (DIR/stamp.fits) with contsub 1.0.5's line cube of it
 (contsub_seeded.py STAMP PREFIX 3 4000 0). `score` applies the frozen rule."""
 
@@ -199,15 +199,22 @@ def empty(model, sources, setup, count=SOURCES, draws=2000):
 
 
 def residuals(cubes, spots):
-    """{recipe: (ratio per source and channel (10, C), rms of the empty discs
-    (C,))} from {recipe: [spectra (P, C) per disc]}, sources first."""
-    out = {}
+    """{recipe: (rms per source and channel (10, C) over M's rms in the empty
+    discs, the recipe's own rms there (C,))} from {recipe: [spectra (P, C) per
+    disc]}, sources first. One denominator for all: a recipe that raises the
+    noise everywhere must not look better for it. A disc in which a recipe
+    blanks pixels that M has gives NaN."""
+    each = {}
     for name, discs in cubes.items():
-        each = np.array([rms(d, axis=0) for d in discs])
-        base = np.median(each[spots:], axis=0)
-        with np.errstate(invalid="ignore", divide="ignore"):
-            out[name] = each[:spots] / base, base
-    return out
+        each[name] = np.array([rms(d, axis=0) for d in discs])
+        for k, (d, m) in enumerate(zip(discs, cubes["M"], strict=True)):
+            each[name][k, (np.isnan(d) & np.isfinite(m)).any(axis=0)] = np.nan
+    base = np.median(each["M"][spots:], axis=0)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        return {
+            name: (v[:spots] / base, np.median(v[spots:], axis=0))
+            for name, v in each.items()
+        }
 
 
 def continuum_left(freq, sets, uvw, weight, model_vis, setup, forced=None):
@@ -233,16 +240,19 @@ def continuum_left(freq, sets, uvw, weight, model_vis, setup, forced=None):
     return residuals(cubes, len(sources)), spots, flux, mu[0]
 
 
-def report(measured, channels):
-    """r of section 4 over `channels`, with the per-source values."""
+def report(measured, channels, each=False):
+    """r of section 4 over `channels`, with the per-source values; `each` adds
+    every source's and channel's, which the rule needs."""
     out = {}
-    for name, (ratio, base) in measured.items():
-        per = np.nanmedian(ratio[:, channels], axis=1)
+    for name, (ratio, own) in measured.items():
         out[name] = {
             "r": float(np.nanmedian(ratio[:, channels])),
-            "r_per_source": per.tolist(),
-            "empty_rms_jy": float(np.nanmedian(base[channels])),
+            "r_per_source": np.nanmedian(ratio[:, channels], axis=1).tolist(),
+            "empty_rms_jy": float(np.nanmedian(own[channels])),
+            "empty_rms_over_m": float(np.nanmedian((own / measured["M"][1])[channels])),
         }
+        if each:
+            out[name]["each"] = ratio[:, channels].tolist()
     return out
 
 
@@ -265,7 +275,7 @@ def hold_out(args):
 
 def read(ms, field, fitted, casa=None, model=None, channels_out=1):
     """(uvw, freq, Stokes I of M, of MU, of the model, weight) for `field`;
-    with `casa`, MU is that MS's CORRECTED_DATA. The model is MODEL_DATA, or
+    with `casa`, MU is that MS's DATA, where CASA's uvcontsub puts its result. The model is MODEL_DATA, or
     is predicted from the images `model`."""
     with core_ms.open_table(Path(ms) / "SPECTRAL_WINDOW") as t:
         freq = np.asarray(t.getcol("CHAN_FREQ"), float).reshape(-1)
@@ -298,7 +308,7 @@ def read(ms, field, fitted, casa=None, model=None, channels_out=1):
             if other is None:
                 flat, bad = line_fit.subtract_continuum(line, w, flag, fitted, freq)
             else:
-                flat = other.getcol_rows("CORRECTED_DATA", sel)
+                flat = other.getcol_rows("DATA", sel)
                 bad = flag | other.getcol_rows("FLAG", sel).astype(bool)
             m, wm = core_weights.stokes_i(line, w, bad)
             mu, _ = core_weights.stokes_i(flat, w, bad)
@@ -332,7 +342,8 @@ def real(args):
             raise Void(f"{name} has no value in a held-out channel")
     np.savez_compressed(out / "ratios.npz", **{k: v[0] for k, v in measured.items()})
     write_stamp(out / "stamp.fits", first, freq)
-    return {"held_out": report(measured, held), "fitted": report(measured, fitted),
+    return {"held_out": report(measured, held, each=True),
+            "fitted": report(measured, fitted),
             "model": getattr(args, "model", None) or "MODEL_DATA",
             "spots": spots, "model_peak_jy": flux}  # fmt: skip
 
@@ -370,7 +381,7 @@ def contsub(args):
     ours = fits.getdata(Path(args.folder) / "stamp-snel-line.fits")[:, 0]
     theirs = np.asarray(fits.getdata(args.line)).reshape(ours.shape)
     ratio = float(np.nanmedian(rms(ours, axis=1) / rms(theirs, axis=1)))
-    return {"rms_ratio": ratio, "passes": abs(ratio - 1) <= CASA_LIMIT}
+    return {"rms_ratio": ratio, "passes": within(ratio)}
 
 
 # -- the simulation -------------------------------------------------------------------------
@@ -548,39 +559,81 @@ def simulate(args, channels=400, steps=60, setup=SIM):
 # -- the rule ------------------------------------------------------------------------------
 
 
+def selection(each, names):
+    """(gap, interval, optimism) of the recipe with the lowest pooled r in
+    `names` to the next. `each`: {name: (sources, channels)}. Every draw takes
+    sources with replacement, pools them as r does, and picks its own best:
+    the optimism is by how much a gap found by picking exceeds the gap of the
+    same pick in all the data. It is never negative, and it is taken off the
+    interval too."""
+    cube = np.array([each[n] for n in names])
+
+    def gaps(pooled, best):
+        """How far the others' lowest lies above `best`, per row."""
+        rest = np.where(np.arange(len(names)) == best[:, None], np.inf, pooled)
+        return rest.min(axis=1) - pooled[np.arange(len(pooled)), best]
+
+    pick = np.random.default_rng(SEED).integers(
+        0, cube.shape[1], (DRAWS, cube.shape[1])
+    )
+    pooled = np.concatenate(
+        [np.median(cube[:, p].reshape(len(names), len(p), -1), axis=2).T
+         for p in np.array_split(pick, 20)]
+    )  # fmt: skip
+    whole = np.median(cube.reshape(len(names), -1), axis=1)
+    first, picked = np.full(DRAWS, whole.argmin()), pooled.argmin(axis=1)
+    honest = gaps(np.broadcast_to(whole, pooled.shape), picked)
+    optimism = max(float((gaps(pooled, picked) - honest).mean()), 0.0)
+    low, high = np.quantile(gaps(pooled, first), (0.025, 0.975)) - optimism
+    gap = float(gaps(whole[None], first[:1])[0])
+    return gap, [float(low), float(high)], optimism
+
+
 def judge(real, kept, checks=()):
-    """Section 5. `real`: report() of the held-out channels; `kept`: line_flux."""
-    r = {name: real[name]["r"] for name in RECIPES}
-    line = {
-        n: all(KEEPS[0] <= kept[n][k] <= KEEPS[1] for k in ("all", "near"))
-        for n in RECIPES
-    }
-    out = {"r": r, "keeps_the_line": line,
-           "at_the_noise": {n: v <= AT_NOISE for n, v in r.items()}}  # fmt: skip
-    if not all(checks):
+    """Section 5. `real`: report() of the held-out channels, with `each`;
+    `kept`: line_flux; `checks`: True, False, or None for one without a value."""
+    each = {name: np.array(real[name]["each"], float) for name in RECIPES}
+    flux = {n: [kept[n][k] for k in ("all", "near")] for n in RECIPES}
+    missing = [f"{n}: a held-out channel has no r" for n, v in each.items()
+               if not v.size or not np.isfinite(v).all()]  # fmt: skip
+    missing += [
+        f"{n}: no line flux" for n, v in flux.items() if not np.isfinite(v).all()
+    ]
+    missing += ["a check has no value"] * (None in checks)
+    out = {"missing": missing}
+    if False in checks:
         return {**out, "verdict": "void: a check against CASA or contsub failed"}
-    # a recipe that eats the line is out before the residuals are compared
-    allowed = sorted((n for n in RECIPES[1:] if line[n]), key=r.get)
-    out["advised_against"] = [n for n in RECIPES[1:] if not line[n]]
-    if not allowed:
-        return {**out, "verdict": "no recipe keeps the line"}
-    best = allowed[0]
+    if missing:
+        return {**out, "verdict": "undecided: a figure is missing"}
+    r = {n: float(np.median(v)) for n, v in each.items()}
+    line = {n: all(KEEPS[0] <= v <= KEEPS[1] for v in flux[n]) for n in RECIPES}
+    out |= {"r": r, "keeps_the_line": line,
+            "at_the_noise": {n: v <= AT_NOISE for n, v in r.items()}}  # fmt: skip
+    # a recipe that eats the line is out before the residuals are compared; M,
+    # which only subtracts the model, is a candidate like the others
+    allowed = sorted((n for n in RECIPES if line[n]), key=r.get)
+    out["advised_against"] = [n for n in RECIPES if not line[n]]
+    if not line["M"]:
+        return {**out, "verdict": "void: M changes no line, and must keep it"}
+    if allowed == ["M"]:
+        return {**out, "verdict": "M: the only one that keeps the line"}
+    gap, interval, optimism = selection(each, allowed)
+    out |= {"gap": gap, "gap_interval": interval, "gap_optimism": optimism}
+    best, second = allowed[:2]
     if r[best] > r["M"] - SAME:
         return {**out, "verdict": "null: nothing gained over subtracting the model"}
-    if len(allowed) == 1:
-        return {**out, "verdict": f"{best}: the only one that keeps the line"}
-    if r[allowed[-1]] - r[best] <= SAME:
-        same = ", ".join(sorted(allowed))
+    steps = [n for n in allowed if n != "M"]
+    if len(steps) > 1 and r[steps[-1]] - r[best] <= SAME:
+        same = ", ".join(sorted(steps))
         return {**out, "verdict": f"null: no difference between {same}"}
-    second = allowed[1]
-    a, b = (np.array(real[n]["r_per_source"]) for n in (best, second))
-    pick = np.random.default_rng(SEED).integers(0, len(a), (DRAWS, len(a)))
-    gap = np.median(b[pick], axis=1) - np.median(a[pick], axis=1)
-    out["gap"] = r[second] - r[best]
-    out["gap_interval"] = np.quantile(gap, (0.025, 0.975)).tolist()
-    if out["gap"] > SAME and out["gap_interval"][0] > 0:
+    if gap - optimism > SAME and interval[0] > 0:
         return {**out, "verdict": f"{best} is best, before {second}"}
     return {**out, "verdict": f"not decided between {best} and {second}"}
+
+
+def within(ratio):
+    """True or False, or None for a ratio that is not a number."""
+    return abs(ratio - 1) <= CASA_LIMIT if math.isfinite(ratio) else None
 
 
 def score(args):
@@ -595,7 +648,7 @@ def score(args):
         / load(args.selfcal)["held_out"]["MUI"]["r"]
     )
     checks = [
-        abs(ratio - 1) <= CASA_LIMIT,
+        within(ratio),
         json.loads(Path(args.contsub).read_text())["passes"],
     ]
     kept = load(args.simulation)["line_flux"]

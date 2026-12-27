@@ -93,6 +93,11 @@ def test_real_arm_is_snel_line(narrow, tmp_path):
     shutil.copytree(ms, other)
     line.subtract_model(other)
     line.uv_contsub(other, fitspw=recipes.FIT, order=1)
+    # CASA's uvcontsub leaves its result in DATA, and no CORRECTED_DATA
+    t = core_ms_write.open_table(str(other), readonly=False)
+    t.putcol("DATA", t.getcol("CORRECTED_DATA"))
+    t.putcol("CORRECTED_DATA", np.full(t.getcol("DATA").shape, 7, np.complex64))
+    t.close()
     field = ["--field", "3"]
     a, b = tmp_path / "a", tmp_path / "b"
     assert recipes.main(["real", str(ms), *field, "--out", str(a)]) == 0
@@ -125,36 +130,103 @@ def test_real_arm_is_snel_line(narrow, tmp_path):
     assert json.loads((a / "contsub.json").read_text())["rms_ratio"] == 1
 
 
+def _real(step=0.001, **r):
+    """report() with ten held-out channels, sources `step` apart around r."""
+    return {
+        k: {"each": (v + step * (np.arange(10) - 4.5)[:, None] * np.ones(10)).tolist()}
+        for k, v in r.items()
+    }
+
+
+GOOD = {n: {"all": 1.0, "near": 1.0} for n in recipes.RECIPES}
+
+
+def _judge(kept=GOOD, checks=(True, True), M=3, **r):
+    return recipes.judge(_real(M=M, **r), kept, checks)
+
+
 def test_rule():
-    def real(**r):
-        return {
-            k: {"r": v, "r_per_source": [v + 0.001 * i for i in range(10)]}
-            for k, v in r.items()
-        }
-
-    good = {n: {"all": 1.0, "near": 1.0} for n in recipes.RECIPES}
-    ok = (True, True)
-
-    def judge(kept=good, checks=ok, **r):
-        return recipes.judge(real(M=3, **r), kept, checks)
-
-    read = judge(MU=1.3, MUI=1.28, MF=1.27)
+    read = _judge(MU=1.3, MUI=1.28, MF=1.27)
     assert read["verdict"] == "null: no difference between MF, MU, MUI"
-    read = judge(MU=1.5, MUI=1.05, MF=1.2)
+    read = _judge(MU=1.5, MUI=1.05, MF=1.2)
     assert read["verdict"] == "MUI is best, before MF" and read["at_the_noise"]["MUI"]
-    eaten = {**good, "MUI": {"all": 1.0, "near": 0.9}}
-    read = judge(eaten, MU=1.5, MUI=1.05, MF=1.2)
+    eaten = {**GOOD, "MUI": {"all": 1.0, "near": 0.9}}
+    read = _judge(eaten, MU=1.5, MUI=1.05, MF=1.2)
     assert read["verdict"] == "MF is best, before MU"
     # equal residuals do not hide that one of them eats the line
-    read = judge(eaten, MU=1.3, MUI=1.28, MF=1.27)
+    read = _judge(eaten, MU=1.3, MUI=1.28, MF=1.27)
     assert read["advised_against"] == ["MUI"]
     assert read["verdict"] == "null: no difference between MF, MU"
+    # the only step that keeps the line is still compared with taking no step
     only = {**eaten, "MU": {"all": 0.5, "near": 1.0}}
-    assert judge(only, MU=1.3, MUI=1.2, MF=1.4)["verdict"].startswith("MF: the only")
-    none = {**only, "MF": {"all": 0.0, "near": 0.0}}
-    assert judge(none, MU=1, MUI=1, MF=1)["verdict"] == "no recipe keeps the line"
-    assert judge(MU=3, MUI=2.99, MF=3.4)["verdict"].startswith("null: nothing gained")
-    assert judge(MU=1.5, MUI=1.17, MF=1.2)["verdict"].startswith("not decided")
-    read = judge(checks=(True, False), MU=1.5, MUI=1.05, MF=1.2)
+    assert _judge(only, MU=1.3, MUI=1.2, MF=1.4)["verdict"] == "MF is best, before M"
+    assert _judge(only, MU=1, MUI=1, MF=2.97)["verdict"].startswith("null: nothing")
+    assert _judge(MU=3, MUI=2.99, MF=3.4)["verdict"].startswith("null: nothing gained")
+    read = _judge(checks=(True, False), MU=1.5, MUI=1.05, MF=1.2)
     assert read["verdict"].startswith("void")
-    assert math.isclose(read["r"]["MF"], 1.2)
+
+
+def test_only_the_model_subtraction_keeps_the_line():
+    eaten = {"all": 0.8, "near": 0.8}
+    kept = {"M": GOOD["M"], "MU": eaten, "MUI": eaten, "MF": eaten}
+    read = _judge(kept, MU=1.0, MUI=1.0, MF=1.0)
+    assert read["verdict"] == "M: the only one that keeps the line"
+    assert read["advised_against"] == ["MU", "MUI", "MF"]
+
+
+def test_more_noise_everywhere_is_not_less_continuum():
+    """MF leaves what M leaves near the sources and doubles the noise of the
+    whole image: its own ratio falls from 3 to 1.8, and that is no gain."""
+    rng = np.random.default_rng(6)
+    plain = [rng.normal(size=(4000, 5)) for _ in range(20)]
+    left = [2.83 * rng.normal(size=(4000, 5)) if k < 10 else 0 for k in range(20)]
+    m = [a + b for a, b in zip(plain, left, strict=True)]
+    more = [v + math.sqrt(3) * rng.normal(size=v.shape) for v in m]
+    cubes = {"M": m, "MU": m, "MUI": m, "MF": more}
+    held = np.ones(5, bool)
+    read = recipes.report(recipes.residuals(cubes, 10), held, each=True)
+    assert read["MF"]["empty_rms_over_m"] == pytest.approx(2, rel=0.03)
+    assert read["MF"]["r"] > read["M"]["r"]
+    assert recipes.judge(read, GOOD, (True, True))["verdict"].startswith("null: noth")
+
+
+def test_the_choice_of_the_best_is_in_the_interval():
+    """Three equally good recipes and noisy sources: the lowest of the three is
+    lowest by chance, and its gap must not count as found."""
+    rng, wins = np.random.default_rng(7), []
+    for _ in range(40):
+        each = {n: 1.5 + 0.3 * rng.normal(size=(10, 1)) + np.zeros((10, 10))
+                for n in ("MU", "MUI", "MF")}  # fmt: skip
+        read = {n: {"each": v.tolist()} for n, v in each.items()}
+        read["M"] = {"each": np.full((10, 10), 3.0).tolist()}
+        out = recipes.judge(read, GOOD, (True, True))
+        wins.append("is best" in out["verdict"])
+        assert out["gap_optimism"] >= 0
+    assert sum(wins) <= 2
+    # the gap of the pooled values decides, not that of each source's median
+    read = _judge(MU=1.5, MUI=1.05, MF=1.2)
+    assert read["gap"] == pytest.approx(0.15) and read["gap_interval"][0] > 0.14
+
+
+@pytest.mark.parametrize("name", recipes.RECIPES)
+def test_a_missing_figure_is_undecided_not_null(name):
+    read = _real(M=3, MU=1.3, MUI=1.28, MF=1.27)
+    read[name]["each"][3][4] = math.nan
+    out = recipes.judge(read, GOOD, (True, True))
+    assert out["verdict"].startswith("undecided") and len(out["missing"]) == 1
+    kept = {**GOOD, name: {"all": 1.0, "near": math.nan}}
+    out = _judge(kept, MU=1.3, MUI=1.28, MF=1.27)
+    assert out["verdict"].startswith("undecided")
+    assert recipes.within(math.nan) is None and recipes.within(1.02) is False
+    assert _judge(checks=(None, True), MU=1.3, MUI=1.28, MF=1.27)["verdict"].startswith(
+        "undecided"
+    )
+
+
+def test_blanked_pixels_do_not_vanish_from_the_rms():
+    rng = np.random.default_rng(8)
+    m = [rng.normal(size=(50, 4)) for _ in range(20)]
+    holed = [v.copy() for v in m]
+    holed[2][:20, 1] = np.nan
+    ratio, _ = recipes.residuals({"M": m, "MU": holed}, 10)["MU"]
+    assert np.isnan(ratio[2, 1]) and np.isfinite(ratio).sum() == 39

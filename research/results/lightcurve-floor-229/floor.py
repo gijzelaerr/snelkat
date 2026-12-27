@@ -30,6 +30,8 @@ MOSTLY_NOISE, ACCOUNTS, CONTRIBUTES = 0.5, 0.5, 0.8
 SIGMA_GAIN = 0.90
 ABOVE, BELOW = 1.05, 0.85
 ORACLE = 1e-5
+ENOUGH = 0.9  # of the integrations, and of the samples (section 4)
+STEP = 4  # the noise is read at every fourth pixel in x and y
 
 
 class Void(RuntimeError):
@@ -82,6 +84,19 @@ def add(total, part):
         old[1] += pair[1]
 
 
+def spread(weight):
+    """The noise of a weighted mean of samples with unit noise."""
+    total = float(weight.sum(dtype=np.float64))
+    squares = float(np.square(weight, dtype=np.float64).sum())
+    return math.sqrt(squares) / total if total > 0 else math.nan
+
+
+def scatter(series):
+    """The robust rms over the first axis."""
+    middle = np.median(series, axis=0)
+    return 1.4826 * np.median(np.abs(series - middle), axis=0)
+
+
 class Arm:
     """The snapshots of one residual, and what section 3 reads from them."""
 
@@ -90,48 +105,62 @@ class Arm:
         self.cube = np.lib.format.open_memmap(
             self.path, mode="w+", dtype=np.float32, shape=(intervals, SIZE, SIZE)
         )
-        self.sigma, self.channel, self.stokes_v = [], [], []
+        self.sigma = []
+        few = len(range(0, SIZE, STEP))
+        # noise images over time, NaN where an integration has none
+        self.channel, self.stokes_v = (
+            np.full((intervals, few, few), np.nan, np.float32) for _ in "cv"
+        )
         self.found, self.null_c, self.null_v = {}, {}, {}
-        self.before = None  # (time, V image)
+        self.before = None  # (time, V image, its expected noise)
 
-    def add(self, k, when, uvw, freq, vis_i, w_i, vis_v=None, w_v=None, gap=math.inf):
+    def add(self, k, when, uvw, freq, vis_i, w_i, vis_v, w_v, gap=math.inf):
         w = keep_long(uvw, freq, w_i, self.cut)
         picture = image(uvw, freq, vis_i, w)
         self.cube[k] = picture
         sigma = lc.robust_sigma(picture)
         self.sigma.append(sigma)
         if not math.isfinite(sigma):  # an integration without data
-            self.channel.append(math.nan)
             self.before = None
             return
         add(self.found, count(picture, sigma))
         second, use, factor = channel_noise(vis_i, w)
         null = image(uvw, freq, second, use) * factor
-        self.channel.append(lc.robust_sigma(null))
-        add(self.null_c, count(null, self.channel[-1]))
-        if vis_v is None:
-            return
-        now = image(uvw, freq, vis_v, keep_long(uvw, freq, w_v, self.cut))
+        self.channel[k] = null[::STEP, ::STEP]
+        add(self.null_c, count(null, lc.robust_sigma(null)))
+        w_v = keep_long(uvw, freq, w_v, self.cut)
+        now, size = image(uvw, freq, vis_v, w_v), spread(w_v)
         if self.before is not None and when - self.before[0] <= gap:
-            null = (now - self.before[1]) / math.sqrt(2)
-            self.stokes_v.append(lc.robust_sigma(null))
-            add(self.null_v, count(null, self.stokes_v[-1]))
-        self.before = when, now
+            # the noise that this integration's own Stokes I samples give
+            _, other, its = self.before
+            null = (now - other) * spread(w) / math.hypot(size, its)
+            if np.isfinite(null).all():
+                self.stokes_v[k] = null[::STEP, ::STEP]
+                add(self.null_v, count(null, lc.robust_sigma(null)))
+        self.before = when, now, size
 
     def over_time(self, good, band=64):
         """Each pixel's robust rms over the integrations: what a light curve
         there scatters by. A source that stays the same adds nothing."""
         out = np.empty((SIZE, SIZE))
         for lo in range(0, SIZE, band):
-            series = np.asarray(self.cube[:, lo : lo + band])[good]
-            middle = np.median(series, axis=0)
-            out[lo : lo + band] = 1.4826 * np.median(np.abs(series - middle), axis=0)
+            out[lo : lo + band] = scatter(
+                np.asarray(self.cube[:, lo : lo + band])[good]
+            )
         return out
+
+    def noise(self, null, good):
+        """The scatter over time of the noise images `null`, or None if too few
+        of the integrations in `good` have one."""
+        there = good[np.isfinite(null[good]).all(axis=(1, 2))]
+        if len(there) < ENOUGH * len(good):
+            return None
+        return float(np.median(scatter(null[there])))
 
     def result(self):
         self.cube.flush()
         good = np.flatnonzero(np.isfinite(self.sigma))
-        if len(good) < 0.9 * len(self.sigma):
+        if len(good) < ENOUGH * len(self.sigma):
             raise Void(f"{self.name}: {len(good)} of {len(self.sigma)} hold data")
         over_time = self.over_time(good)
         mean = np.zeros((SIZE, SIZE))
@@ -147,24 +176,29 @@ class Arm:
             previous = rest
         sigma = float(np.median(over_time))
         spatial = float(np.median(np.array(self.sigma)[good]))
-        channel = float(np.nanmedian(self.channel))
-        by_v = float(np.median(self.stokes_v)) if self.stokes_v else None
-        noise = channel if by_v is None else by_v
+        noise = self.noise(self.stokes_v, good)
         return {
             "sigma_jy": sigma,
             "noise_jy": noise,
-            "noise_from": "channels" if by_v is None else "stokes V",
-            "noise_channels_jy": channel,
-            "noise_stokes_v_jy": by_v,
-            "excess_jy": math.sqrt(max(sigma**2 - noise**2, 0.0)),
+            "noise_channels_jy": self.noise(self.channel, good),
+            "excess_jy": None
+            if noise is None
+            else math.sqrt(max(sigma**2 - noise**2, 0.0)),
             "sigma_across_the_image_jy": spatial,
             "neighbour_correlation": top / bottom,
             "integrations": len(good),
             "candidates": self.found,
             "candidates_null_channels": self.null_c,
-            "candidates_null_stokes_v": self.null_v or None,
+            "candidates_null_stokes_v": self.null_v,
             "uv_cut_wavelengths": self.cut,
         }
+
+
+def matched(data, flag):
+    """`flag`, with a sample's four correlations flagged if any one of them
+    cannot be used: Stokes I and V are then made of the same samples."""
+    bad = np.asarray(flag, bool) | ~np.isfinite(data)
+    return np.broadcast_to(bad.any(axis=-1, keepdims=True), bad.shape)
 
 
 def stokes(data, flag, flag_row, uvw, polarization="I"):
@@ -205,6 +239,7 @@ def nash(args, log=print):
         if not model.complete:
             raise Void("the model images do not cover every channel")
     gap = 1.5 * float(np.median(np.diff(when)))
+    kept = usual = 0.0
     arms = [Arm(arm, out, len(sels), cut) for arm, cut in CUTS.items()]
     with core_ms.open_table(ms) as t:
         for k, sel in enumerate(sels):
@@ -215,14 +250,19 @@ def nash(args, log=print):
                 else t.getcol_rows(args.model_column, sel)
             )
             flag, flag_row = t.getcol_rows("FLAG", sel), t.getcol_rows("FLAG_ROW", sel)
-            uvw, vis, w = stokes(data, flag, flag_row, t.getcol_rows("UVW", sel))
+            uvw = t.getcol_rows("UVW", sel)
+            usual += float(stokes(data, flag, flag_row, uvw)[2].sum(dtype=np.float64))
+            flag = matched(data, flag)
+            uvw, vis, w = stokes(data, flag, flag_row, uvw)
+            kept += float(w.sum(dtype=np.float64))
             _, vis_v, w_v = stokes(data, flag, flag_row, uvw, "V")
             for arm in arms:
                 arm.add(k, when[k], uvw, freq, vis, w, vis_v, w_v, gap)
             if k % 25 == 0:
                 log(f"integration {k + 1}/{len(sels)}")
+    share = {"matched_share": kept / usual if usual else math.nan}
     return {"ms": ms.as_posix(), "field": name, "model": args.model or args.model_column,
-            "arms": {arm.name: arm.result() for arm in arms}}  # fmt: skip
+            "arms": {arm.name: {**arm.result(), **share} for arm in arms}}  # fmt: skip
 
 
 # -- WSClean's snapshots ---------------------------------------------------------------
@@ -261,7 +301,7 @@ def oracle(args):
     if len(worst) < 3:
         raise Void("three snapshots are needed")
     return {"field": name, "difference_over_peak": worst,
-            "passes": max(worst.values()) <= ORACLE}  # fmt: skip
+            "passes": all(v <= ORACLE for v in worst.values())}  # fmt: skip
 
 
 # -- the rule ----------------------------------------------------------------------------
@@ -273,16 +313,29 @@ def share(ratio):
     return "contributes" if ratio <= CONTRIBUTES else "null"
 
 
+NEEDED = ("sigma_jy", "noise_jy", "noise_channels_jy", "excess_jy", "matched_share")
+
+
 def judge(arms, oracle):
-    """Section 4. `arms`: {name: Arm.result()}."""
+    """Section 4. `arms`: {name: Arm.result() and its matched_share}. A figure that
+    is missing in any arm leaves the question undecided."""
     void = [] if oracle["passes"] else ["the snapshots are not WSClean's"]
+    missing = []
     for name, a in arms.items():
+        lost = [k for k in NEEDED if a[k] is None or not math.isfinite(a[k])]
+        missing += [f"{name}: no {k}" for k in lost]
+        if lost:
+            continue
+        if a["matched_share"] < ENOUGH:
+            missing.append(f"{name}: the noise needs samples that the curve has not")
         if a["noise_jy"] > ABOVE * a["sigma_jy"]:
             void.append(f"{name}: the noise is above the scatter")
+        if a["noise_channels_jy"] < BELOW * a["noise_jy"]:
+            void.append(f"{name}: Stokes V holds more than noise")
     base = arms["R0"]
-    if base["noise_channels_jy"] < BELOW * base["noise_stokes_v_jy"]:
-        void.append("R0: Stokes V holds more than noise")
-    out = {"void": void, "arms": {}, "verdict": "void"}
+    out = {"void": void, "missing": missing, "arms": {}, "verdict": "void"}
+    if missing:
+        return {**out, "verdict": "void" if void else "undecided"}
     for name in ("U5", "U15"):
         a = arms[name]
         if base["excess_jy"] == 0:

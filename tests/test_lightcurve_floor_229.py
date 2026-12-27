@@ -6,6 +6,7 @@ corrected data, and the rule reads as frozen."""
 import importlib.util
 import json
 import math
+import shutil
 from pathlib import Path
 
 import numpy as np
@@ -65,7 +66,7 @@ def test_noise_only_has_no_excess(ms, small, tmp_path):
     arms = json.loads((out / "result.json").read_text())["arms"]
     for name in ("R0", "U5"):
         arm = arms[name]
-        assert arm["noise_stokes_v_jy"] == pytest.approx(arm["sigma_jy"], rel=0.12)
+        assert arm["noise_jy"] == pytest.approx(arm["sigma_jy"], rel=0.12)
         assert arm["noise_channels_jy"] == pytest.approx(arm["sigma_jy"], rel=0.12)
     assert arms["U15"]["sigma_jy"] > arms["R0"]["sigma_jy"]
     want = []
@@ -75,6 +76,64 @@ def test_noise_only_has_no_excess(ms, small, tmp_path):
     )  # fmt: skip
     np.testing.assert_allclose(np.load(out / "R0.npy"), np.array(want), rtol=0,
                                atol=1e-6 * np.abs(want).max())  # fmt: skip
+
+
+@writer
+@pytest.mark.parametrize("which", ["XX", "time"])
+def test_unequal_sampling_makes_no_excess(ms, small, tmp_path, which):
+    """Noise only. XX flagged on 60 % of the rows costs Stokes I and not V; or
+    every third integration has a tenth of its rows."""
+    other = tmp_path / "other.ms"
+    shutil.copytree(ms, other)
+    rng = np.random.default_rng(3)
+    _, sels, _ = floor.integrations(other, FIELD, NTIME)
+    t = core_ms_write.open_table(str(other), readonly=False)
+    flag = t.getcol("FLAG").astype(bool)
+    if which == "XX":
+        flag[..., 0] |= rng.random((len(flag), 1)) < 0.6
+    for sel in sels[::3] if which == "time" else ():
+        flag[sel] |= rng.random((len(sel), 1, 1)) < 0.9
+    t.putcol("FLAG", flag)
+    t.close()
+    argv = ["nash", str(other), "--field", str(FIELD), "--column", "DATA"]
+    argv += ["--model-column", "MODEL_DATA", "--integrations", str(NTIME)]
+    assert floor.main([*argv, "--out", str(tmp_path / "out")]) == 0
+    arms = json.loads((tmp_path / "out" / "result.json").read_text())["arms"]
+    for name in ("R0", "U5"):
+        arm = arms[name]
+        assert arm["noise_jy"] == pytest.approx(arm["sigma_jy"], rel=0.12)
+        assert arm["excess_jy"] <= floor.MOSTLY_NOISE * arm["noise_jy"]
+        assert arm["matched_share"] == 1  # Stokes I lost nothing by it
+
+
+@writer
+def test_matching_that_drops_the_curves_samples_is_reported(ms, small, tmp_path):
+    """XY flagged in a third of the samples: the noise is that of the matched
+    samples, which are no longer those of the light curve."""
+    other = tmp_path / "other.ms"
+    shutil.copytree(ms, other)
+    t = core_ms_write.open_table(str(other), readonly=False)
+    flag = t.getcol("FLAG").astype(bool)
+    flag[..., 1] |= np.random.default_rng(4).random(flag.shape[:2]) < 0.33
+    t.putcol("FLAG", flag)
+    t.close()
+    argv = ["nash", str(other), "--field", str(FIELD), "--column", "DATA"]
+    argv += ["--model-column", "MODEL_DATA", "--integrations", str(NTIME)]
+    assert floor.main([*argv, "--out", str(tmp_path / "out")]) == 0
+    arms = json.loads((tmp_path / "out" / "result.json").read_text())["arms"]
+    assert arms["R0"]["matched_share"] == pytest.approx(0.67, abs=0.02)
+    missing = floor.judge(arms, {"passes": True})["missing"]
+    assert missing[0] == "R0: the noise needs samples that the curve has not"
+
+
+def test_too_few_noise_images_give_no_noise(small, tmp_path):
+    arm = floor.Arm("few", tmp_path, 20)
+    good, null = np.arange(20), np.ones(arm.stokes_v.shape, np.float32)
+    null += np.random.default_rng(5).normal(size=null.shape)
+    null[0] = np.nan
+    assert arm.noise(null, good) == pytest.approx(1, rel=0.1)
+    null[:3] = np.nan
+    assert arm.noise(null, good) is None
 
 
 def _point(uvw, freq, el, em):
@@ -126,7 +185,7 @@ def test_only_a_changing_sky_is_excess(ms, small, tmp_path):
     assert changing["sigma_jy"] > 1.3 * plain
     assert changing["excess_jy"] > 0.8 * plain
     for arm in (steady, changing):
-        assert arm["noise_stokes_v_jy"] == pytest.approx(empty["noise_stokes_v_jy"])
+        assert arm["noise_jy"] == pytest.approx(empty["noise_jy"])
 
 
 def test_channel_noise_cancels_a_smooth_sky_and_keeps_the_noise():
@@ -177,10 +236,9 @@ def test_oracle_reads_the_corrected_data(ms, small, tmp_path, monkeypatch):
     assert not json.loads((tmp_path / "b" / "result.json").read_text())["passes"]
 
 
-def _arm(sigma, noise, v=True):
+def _arm(sigma, noise):
     return {"sigma_jy": sigma, "noise_jy": noise, "noise_channels_jy": noise,
-            "noise_stokes_v_jy": noise if v else None,
-            "excess_jy": math.sqrt(sigma**2 - noise**2)}  # fmt: skip
+            "excess_jy": math.sqrt(sigma**2 - noise**2), "matched_share": 1.0}  # fmt: skip
 
 
 def test_rule():
@@ -198,3 +256,22 @@ def test_rule():
     assert floor.judge(arms, ok)["verdict"] == "the floor is mostly noise"
     arms["R0"]["noise_channels_jy"] = 2.0
     assert floor.judge(arms, ok)["verdict"] == "void"
+
+
+@pytest.mark.parametrize("lost", [math.nan, None])
+@pytest.mark.parametrize("name", ["R0", "U5", "U15"])
+def test_a_missing_noise_is_undecided_not_null(name, lost):
+    arms = {"R0": _arm(5, 3), "U5": _arm(5, 3), "U15": _arm(5, 3.1)}
+    arms[name] |= {"noise_jy": lost, "excess_jy": lost}
+    read = floor.judge(arms, {"passes": True})
+    assert read["verdict"] == "undecided" and not read["arms"]
+    assert read["missing"] == [f"{name}: no noise_jy", f"{name}: no excess_jy"]
+
+
+def test_a_curve_that_lost_its_samples_is_undecided():
+    arms = {"R0": _arm(5, 3), "U5": _arm(5, 3), "U15": _arm(5, 3.1)}
+    arms["U5"]["matched_share"] = 0.89
+    assert floor.judge(arms, {"passes": True})["verdict"] == "undecided"
+    arms["U5"]["matched_share"] = 0.91
+    arms["U15"]["noise_channels_jy"] = 2.0  # each arm has its own check
+    assert floor.judge(arms, {"passes": True})["verdict"] == "void"
