@@ -1622,6 +1622,53 @@ def per_scan_warnings(config, info, stages):
     return out
 
 
+def _holds_amplitudes(term, terms):
+    """Whether the K, G, B, F or polcal gain `term` holds the antennas' whole
+    amplitudes: it is solved for them, not normalised, and with no other such
+    table in front. `terms`: {name: term}, each solved after its `preapply`."""
+    kind = term["type"]
+    if kind not in ("G", "B", "F", "Gpol") or term.get("solnorm"):
+        return False
+    if kind != "B" and "a" not in (term.get("calmode") or "ap"):
+        return False
+    return not any(
+        name in terms and _holds_amplitudes(terms[name], terms)
+        for name in term.get("preapply") or ()
+    )
+
+
+def gain_warnings(config, stages):
+    """[message] per `apply.targets` entry with two tables that each hold the
+    antennas' whole amplitudes, which it would correct twice (issue #720), such
+    as a B beside an F that was solved without that B in front. A warning: the
+    tables may be meant so."""
+    if not {"calibrate", "apply"} & set(stages):
+        return []
+    cal = config["calibrate"]
+    terms = {
+        term["name"]: term
+        for section in core_config.CALIBRATE_SECTIONS
+        for term in cal[section]["terms"]
+        if term.get("name")
+    }
+    out = []
+    for i, target in enumerate(config["apply"]["targets"]):
+        twice = [
+            name
+            for name in dict.fromkeys(target["tables"])
+            if name in terms and _holds_amplitudes(terms[name], terms)
+        ]
+        if len(twice) > 1:
+            out.append(
+                f"apply.targets[{i}]: {' and '.join(twice)} each hold the antennas' "
+                "amplitudes, as none was solved with another in front, so applying "
+                "them together corrects the amplitudes twice and changes the flux "
+                "scale. Put the first in the preapply of the next, or apply one of "
+                "them (issue #720)"
+            )
+    return out
+
+
 def reweight_warnings(config, info, stages):
     """[message] per apply target field whose `apply.reweight` blocks cannot
     reach `minsamp` even unflagged (issue #475): the stage would give its
@@ -1755,6 +1802,7 @@ def check_config(config_path, ms=None, stages=None, all_stages=False):
         )
     if problems:
         raise Refused("\n".join(problems))
+    warnings += gain_warnings(config, stages)
     return config, stages, warnings + booking_warnings(config)
 
 
@@ -6008,6 +6056,7 @@ def execute(
                 else strategy_width_warnings(config, config_path, info, stages)
             ),
             *([] if store else reweight_warnings(config, info, stages)),
+            *gain_warnings(config, stages),
             *booking_warnings(config),
         ]:
             log(f"snel: warning: {text}")
