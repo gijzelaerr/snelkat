@@ -663,6 +663,52 @@ def test_fast_subminor_resume_follows_the_effective_rule(image, rerun):
         assert changed == (["0.8.0"] if rerun else [])
 
 
+@pytest.mark.parametrize(
+    "image, rerun",
+    [
+        ({"channels_out": 4}, True),
+        ({"extra_args": ["-channels-out", "4"]}, True),
+        ({"channels_out": 4, "multiscale_scales": [0, 8]}, True),
+        ({"channels_out": 1}, False),
+        ({"channels_out": 4, "join_channels": True}, False),
+        ({"channels_out": 4, "extra_args": ["-join-channels"]}, False),
+        ({"channels_out": 4, "niter": 0}, False),
+        ({"channels_out": 4, "multiscale": False}, False),
+        (
+            {"channels_out": 4, "multiscale": False, "extra_args": ["-multiscale"]},
+            True,
+        ),
+    ],
+)
+def test_separate_multiscale_channels_of_0_7_0_are_made_again(image, rerun):
+    """Each channel takes its scales from its own beam since 0.8.0."""
+    config, errors = core_config.resolve(
+        {"version": 1, "image": {"multiscale": True, **image}}
+    )
+    assert not errors
+    for stage in ("image", "selfcal"):
+        changed = core_config.behaviour_changes_if("0.7.0", "0.8.0", stage, config)
+        assert changed == (["0.8.0"] if rerun else [])
+
+
+@pytest.mark.parametrize(
+    "cube, rerun",
+    [
+        ({}, True),
+        ({"batch": 1}, False),
+        ({"nchans": 1}, False),
+        ({"niter": 0}, False),
+        ({"enable": False}, False),
+        ({"multiscale": False, "extra_args": ["-no-fast-subminor"]}, False),
+    ],
+)
+def test_multiscale_line_cubes_of_0_7_0_are_made_again(cube, rerun):
+    raw = {"version": 1, "line": {"cube": {"multiscale": True, **cube}}}
+    config = core_config.validate(raw, ["line"])
+    changed = core_config.behaviour_changes_if("0.7.0", "0.8.0", "line", config)
+    assert changed == (["0.8.0"] if rerun else [])
+
+
 def test_line_resume_combines_the_cube_and_imcontsub_rules():
     config = core_config.validate({"version": 1}, ["line"])
     line = config["line"]

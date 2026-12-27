@@ -2798,14 +2798,15 @@ fn check_memory(
 /// first PSF: `ms` with its caches and the loop's budget, planned from the
 /// estimate, and the report's `memory_estimate`; an error naming the estimate
 /// when it is above `limit` GiB with one channel at once and the smallest
-/// caches. `beam` is the theoretic beam in pixels.
+/// caches. `beams` holds the theoretic beam of each run, in pixels: one with
+/// joined channels, else one per channel.
 fn check_memory_multiscale(
     args: &Args,
     ms: &MultiscaleSettings,
     limit: f64,
     opts: &Options,
     chans: &[ChannelData],
-    beam: f64,
+    beams: &[f64],
 ) -> Result<(MultiscaleSettings, String), String> {
     let n = args.size;
     let at = |side: usize, wgridding: bool| Options {
@@ -2847,21 +2848,32 @@ fn check_memory_multiscale(
         })
         .collect::<Result<Vec<_>, String>>()?;
     // The loop's scales, before any is dropped, as `run_multiscale_masked`.
-    let beam = if beam > 0.0 && beam.is_finite() {
-        beam
-    } else {
-        1.0
-    };
-    let values = multiscale::scale_list(beam, n, ms);
-    let sides: Vec<usize> = values
+    // Separate channels can have different lists, and a longer one need not
+    // hold the wider kernel, so each figure takes the largest over the runs.
+    let lists: Vec<Vec<(f64, usize)>> = beams
         .iter()
-        .map(|&v| multiscale::shape_function(v, n, ms.shape).0)
+        .map(|&beam| {
+            let beam = if beam > 0.0 && beam.is_finite() {
+                beam
+            } else {
+                1.0
+            };
+            multiscale::scale_list(beam, n, ms)
+                .into_iter()
+                .map(|v| (v, multiscale::shape_function(v, n, ms.shape).0))
+                .collect()
+        })
         .collect();
-    let widest = sides.iter().copied().max().unwrap_or(1);
+    let scales = lists.iter().map(Vec::len).max().unwrap_or(0);
+    let widest = lists.iter().flatten().map(|s| s.1).max().unwrap_or(1);
+    let shapes = lists
+        .iter()
+        .map(|l| l.iter().map(|s| s.1 * s.1 * 8).sum())
+        .max()
+        .unwrap_or(0);
     // The resync the loop will use, its fall-back included; the loop decides
     // again and logs it, so the caller's setting goes back into the plan.
-    let (fourier, _) =
-        multiscale::resolve_fourier(ms, values.iter().copied().zip(sides.iter().copied()))?;
+    let (fourier, _) = multiscale::resolve_fourier(ms, lists.iter().flatten().copied())?;
     let asked = ms.fourier_resync;
     let ms = &ms.with_fourier(fourier);
     let (resident, resident_peak) = memlimit_resident();
@@ -2873,7 +2885,7 @@ fn check_memory_multiscale(
         joined: args.join_channels,
         fourier,
         scale_masks: if args.masking.auto.is_some() {
-            sides.len()
+            scales
         } else {
             0
         },
@@ -2883,7 +2895,7 @@ fn check_memory_multiscale(
             planes => planes + 2,
         },
         repeat: args.repeats(),
-        shapes: sides.iter().map(|s| s * s * 8).sum(),
+        shapes,
         reach: widest / 2,
         resident,
         resident_peak,
@@ -2892,7 +2904,7 @@ fn check_memory_multiscale(
     let kc = inputs.together();
     let conv = multiscale::convolver_bytes(n, widest);
     let lane = multiscale::lane_bytes(n);
-    let hold = |ms: &MultiscaleSettings| multiscale::cache_hold(ms, n, kc, sides.len(), conv);
+    let hold = |ms: &MultiscaleSettings| multiscale::cache_hold(ms, n, kc, scales, conv);
     // What the limit leaves for the caches and the lanes, the margin aside.
     let usable = (limit * memlimit::GIB - memlimit::with_margin(0.0, threads)) / memlimit::MARGIN;
     let headroom = (usable.max(0.0) as usize)
@@ -3553,7 +3565,7 @@ fn deconvolve_channels<T: Real + Send + Sync>(
     let mut restoring = Vec::with_capacity(chans.len());
     let mut psfs = Vec::with_capacity(chans.len());
     // WSClean's theoretic beam per channel: the start of its restoring-beam
-    // fit; the multiscale scales use the smallest (`minTheoreticalBeamSize`).
+    // fit, and the beam of the multiscale scales.
     let theoretic_raw: Vec<Option<f64>> = chans
         .iter()
         .map(|c| multiscale::theoretic_beam(&c.uvw, &c.freq, &c.wgt, n, args.scale))
@@ -3569,24 +3581,25 @@ fn deconvolve_channels<T: Real + Send + Sync>(
             .map(|b| b.max(args.tapers.gaussian_beam))
             .reduce(f64::min)
     });
-    // WSClean's smallest beam is over one group deconvolved together, so a
-    // channel cleaned alone takes its own (`runIndependentGroup`). Done here
-    // for a mask cube (issue #210), whose channels must equal their one-channel
-    // runs; without one the scales still follow the run's smallest beam.
-    let channel_theoretic = |k: usize| {
-        if args.fits_planes.is_empty() {
+    // WSClean takes the smallest beam of the channels deconvolved together
+    // (`minTheoreticalBeamSize` in `runIndependentGroup`): all of them when
+    // joined, else each channel's own, so it equals its one-channel run.
+    let run_theoretic = |k: usize| {
+        if args.join_channels {
             theoretic
         } else {
             theoretic.and(theoretic_raw[k].map(|b| b.max(args.tapers.gaussian_beam)))
         }
     };
+    let in_pixels = |beam: Option<f64>| beam.map_or(0.0, |b| b / args.scale);
     memory::trace("theoretic beams done");
     let mut planned = None;
     let mut memory_estimate = "null".to_string();
     if let (Some(limit), Some(ms), None) = (args.memory_limit, &args.multiscale, unestimated(args))
     {
-        let beam = theoretic.map_or(0.0, |b| b / args.scale);
-        let (ms, json) = check_memory_multiscale(args, ms, limit, &opts, &chans, beam)?;
+        let runs = if args.join_channels { 1 } else { chans.len() };
+        let beams: Vec<f64> = (0..runs).map(|k| in_pixels(run_theoretic(k))).collect();
+        let (ms, json) = check_memory_multiscale(args, ms, limit, &opts, &chans, &beams)?;
         planned = Some(ms);
         memory_estimate = json;
     }
@@ -3637,7 +3650,7 @@ fn deconvolve_channels<T: Real + Send + Sync>(
                 central: central[k],
                 patch: args.patch,
                 columns,
-                beam_pixels: theoretic.map_or(0.0, |b| b / args.scale),
+                beam_pixels: in_pixels(theoretic),
             };
             replay::dump(dir, k, weights.len(), n, &channel)?;
         }
@@ -3698,7 +3711,6 @@ fn deconvolve_channels<T: Real + Send + Sync>(
                 bytes.max().unwrap_or(0)
             })
         });
-        let beam_pixels = theoretic.map_or(0.0, |b| b / args.scale);
         let fit = args
             .fit_spectral_pol
             .filter(|_| args.join_channels)
@@ -3717,7 +3729,7 @@ fn deconvolve_channels<T: Real + Send + Sync>(
                 fit.as_ref(),
                 &settings,
                 ms,
-                beam_pixels,
+                in_pixels(theoretic),
                 masking,
             )?);
         } else {
@@ -3733,7 +3745,7 @@ fn deconvolve_channels<T: Real + Send + Sync>(
                     None,
                     &settings,
                     ms,
-                    channel_theoretic(k).map_or(0.0, |b| b / args.scale),
+                    in_pixels(run_theoretic(k)),
                     masking.as_deref(),
                 )?);
                 memory::mark(&format!("channel {}: clean", runs.len() - 1));
@@ -3741,7 +3753,7 @@ fn deconvolve_channels<T: Real + Send + Sync>(
         }
         memory::mark("clean: end");
         for (group, r) in runs.iter().enumerate() {
-            print_multiscale(r, channel_theoretic(group), group);
+            print_multiscale(r, run_theoretic(group), group);
         }
         if args.save_masks {
             save_masks(args, scale_masks(&runs[0]))?;
@@ -3760,7 +3772,7 @@ fn deconvolve_channels<T: Real + Send + Sync>(
         let json = arr(&runs
             .iter()
             .enumerate()
-            .map(|(group, r)| r.to_json(ms, channel_theoretic(group)))
+            .map(|(group, r)| r.to_json(ms, run_theoretic(group)))
             .collect::<Vec<_>>());
         let (mut dirty, mut model, mut residual) = (Vec::new(), Vec::new(), Vec::new());
         let (mut joined, mut separate) = (None, Vec::new());

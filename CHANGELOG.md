@@ -38,6 +38,15 @@ the release notes are the section of this file for that version.
   stopped at Threshold in the second cycle after the mask was finished. The
   budget is checked only after a cycle's own stop, so 2 and 12 give the same
   run on these data.
+- **Multiscale CLEAN of separate channels uses each channel's own beam.** This changes images made with `-multiscale`
+  and `-channels-out` above 1 without `-join-channels`, including multiscale line cubes (`line.cube.multiscale`). The
+  beam sets the automatic scales and the scale bias, so runs with their own `-multiscale-scales` change too. Until now
+  every channel used the smallest beam of the run, that of the highest frequency. Each channel now equals the
+  image of that channel made alone, as in WSClean, and a line cube no longer depends on `line.cube.batch`. The effect grows
+  with the band. On a simulated 1 Jy Gaussian source in 8 channels over 0.9-1.6 GHz, the largest difference from
+  WSClean 3.7 in the 0.9 GHz channel falls from 1.1 % of the peak to 2e-8 Jy, and its model flux goes from 1.005 to
+  0.959 Jy, WSClean's value. Over a line cube's narrow band the effect was about 1e-7 of the peak. Joined channels, single
+  images and Högbom CLEAN do not change. From 0.8.0, resume reruns the earlier image, selfcal and line stages concerned.
 - **3C 286 and 3C 138 follow the published flux scale** (#615): the `nrao` and `pb2013` polarisation-calibrator models now follow
   Perley and Butler (2017). They were copied from CARACal's `nrao_xcal.yml`, which gives those authors' coefficients, defined
   about 1 GHz, with a reference frequency of 1.47 GHz, so Stokes I was right only there. At 578 MHz 3C 286 is now 6.2 % and

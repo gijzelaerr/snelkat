@@ -33,10 +33,15 @@ const HEAP_IMAGES: [(f64, f64); 5] = [
 ];
 
 fn write_case(path: &Path, nant: usize, dumps: usize, nchan: usize) {
+    write_case_at(path, nant, dumps, nchan, 1.3e9, 2.0e6);
+}
+
+/// `write_case` with channels from `first`, `step` apart, in Hz.
+fn write_case_at(path: &Path, nant: usize, dumps: usize, nchan: usize, first: f64, step: f64) {
     let itrf: Vec<[f64; 3]> = antennas().into_iter().take(nant).collect();
     let (positions, lat) = enu(&itrf);
     let dec = (-30.0f64).to_radians();
-    let freq: Vec<f64> = (0..nchan).map(|c| 1.3e9 + 2.0e6 * c as f64).collect();
+    let freq: Vec<f64> = (0..nchan).map(|c| first + step * c as f64).collect();
     let (mut uvw, mut ant1, mut ant2, mut time) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
     for t in 0..dumps {
         let h = ((t as f64 + 0.5) / dumps as f64 - 0.5) * 4.0 * std::f64::consts::PI / 12.0;
@@ -392,5 +397,73 @@ fn multiscale_channels_refuse_before_any_image() {
     assert!(log.contains("the estimated peak memory, "), "{log}");
     assert!(log.contains("is above -memory-limit 0.01 GiB"), "{log}");
     assert!(fits(&d.join("g")).is_empty(), "an image was written");
+    std::fs::remove_dir_all(&d).unwrap();
+}
+
+/// Channels cleaned separately take their scales from their own theoretic
+/// beam, as WSClean's do, so each equals its one-channel run also over a wide
+/// band, where the beams differ; `-memory-limit` then plans for the largest of
+/// the lists. Joined channels share the smallest beam.
+#[test]
+fn separate_multiscale_channels_equal_their_own_runs() {
+    let d = dir("own-beam");
+    let ms = d.join("case.ms");
+    write_case_at(&ms, 16, 20, 4, 0.9e9, 0.2e9);
+    // The FITS data unit of a 256 x 256 f32 image, padded to 2880-byte blocks.
+    let data = |tag: &str, file: String| {
+        let bytes = std::fs::read(d.join(tag).join(file)).unwrap();
+        bytes[bytes.len() - (256 * 256 * 4usize).next_multiple_of(2880)..].to_vec()
+    };
+    let run = |tag: &str, extra: &[&str]| {
+        std::fs::create_dir_all(d.join(tag)).unwrap();
+        let mut options = vec!["-multiscale", "-auto-mask", "5", "-nmiter", "3"];
+        options.extend(extra);
+        let r = gemclean(&d.join(tag).join("g"), &ms, &options);
+        assert!(r.status.success(), "{}", text(&r));
+        std::fs::read_to_string(d.join(tag).join("g-report.json")).unwrap()
+    };
+    let beams = |report: &str| -> Vec<String> {
+        report
+            .match_indices("\"theoretic_beam_rad\":")
+            .map(|(i, key)| {
+                let rest = &report[i + key.len()..];
+                rest[..rest.find([',', '}']).unwrap()].trim().to_string()
+            })
+            .collect()
+    };
+    for scales in [&[][..], &["-multiscale-scales", "0,8,16"]] {
+        let with = |extra: &[&'static str]| [scales, extra].concat();
+        let all = beams(&run("cube", &with(&["-channels-out", "4"])));
+        run(
+            "limit",
+            &with(&["-channels-out", "4", "-memory-limit", "1000"]),
+        );
+        assert_eq!(all.len(), 4);
+        for (k, range) in [["0", "1"], ["1", "2"], ["2", "3"], ["3", "4"]]
+            .iter()
+            .enumerate()
+        {
+            let alone = beams(&run(
+                "alone",
+                &with(&["-channel-range", range[0], range[1]]),
+            ));
+            assert_eq!(alone, [all[k].clone()], "channel {k}: its beam");
+            for kind in ["psf", "dirty", "model", "residual", "image"] {
+                let own = data("alone", format!("g-{kind}.fits"));
+                for tag in ["cube", "limit"] {
+                    assert!(
+                        data(tag, format!("g-{k:04}-{kind}.fits")) == own,
+                        "{scales:?} {tag}: channel {k}'s {kind} is not its one-channel run's"
+                    );
+                }
+            }
+        }
+        let joined = beams(&run(
+            "joined",
+            &with(&["-channels-out", "4", "-join-channels"]),
+        ));
+        assert_eq!(joined, [all[3].clone()], "joined: the smallest beam");
+        assert_ne!(all[0], all[3]);
+    }
     std::fs::remove_dir_all(&d).unwrap();
 }

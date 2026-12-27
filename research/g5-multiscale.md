@@ -39,7 +39,9 @@ tree G3 read. Paths are relative to the WSClean tree; radler's are under `extern
   where WSClean tests `u` for the second axis as well (`y = u * pixel_size_y * image_height`;
   `gridding/msprovidercollection.cpp:15-39`, the loop at 204-228). In pixels it is divided by the
   larger pixel scale; a non-positive or non-finite one becomes one pixel
-  (`multiscale_algorithm.cc:153-163`, `radler.cc:394-396`).
+  (`multiscale_algorithm.cc:153-163`, `radler.cc:394-396`). Correction, 2026-12-27: the minimum is
+  over the channels deconvolved together (`runIndependentGroup`), so channels that are not joined
+  each use their own beam. GeMClean used the smallest of the run there until 0.8.0.
 - **Scales** (`InitializeScales`, `multiscale_algorithm.cc:90-131`): without a list, 0 and then
   `4b, 8b, 16b, …` (the do-while starts at `2b`, pushes 0 for the first entry and doubles), each
   below half the image side, at most `max_scales` of them. A given list is sorted ascending,
