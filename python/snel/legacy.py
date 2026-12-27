@@ -16,8 +16,8 @@ what it reads under the old one:
   `receipts`);
 - the MS keywords that say a model or a continuum fit was subtracted
   (`keyword_names`), so that nothing is subtracted twice;
-- `RANG_*` environment variables (`environment`), with a warning, until the
-  release after 0.7.0. The shared-host lock's own variables (`LOCK_PREFIXES`)
+- `RANG_*` environment variables (`environment`), with a warning, until
+  0.9.0. The shared-host lock's own variables (`LOCK_PREFIXES`)
   keep their names: checkouts of any age share one lock.
 
 tools/rename_to_snelkat.py leaves this file alone. The Rust side is
@@ -97,7 +97,7 @@ def environment(environ=None):
     if taken:
         warnings.warn(
             f"{', '.join(taken)}: rang is now snelkat; set SNEL_* instead of RANG_* "
-            "(the old names stop working after 0.7.0)",
+            "(the old names stop working in 0.9.0)",
             FutureWarning,
             stacklevel=3,
         )

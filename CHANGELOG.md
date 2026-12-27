@@ -297,6 +297,8 @@ the release notes are the section of this file for that version.
 - `gemclean -predict` refuses `-scale inf`, `-scale 0` and `-size 0 0`; it took them for any model image (issue #669).
 - A measurement takes over another's gridder plan only when their gridder options are equal (issue #663): with another grid or
   image size the residuals were wrong. No GeMClean run is known to have been affected.
+- `RANG_*` environment variables keep working in 0.8.0, with a warning that now names 0.9.0 as the release that drops them.
+  It said that they stop after 0.7.0.
 
 ### Speed
 
