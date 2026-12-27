@@ -1252,22 +1252,39 @@ fn joined<M: Measurement>(
                             _ => found,
                         });
                     }
+                    // The last stage's candidates are read no more.
+                    sub = None;
                     // The exact maps inside the mask, where the next
-                    // candidates are.
+                    // candidates are; whole for a mask so dense that its
+                    // pixels and their indices would take more than that.
                     let mut inside: (Vec<usize>, Vec<Vec<f64>>) = Default::default();
+                    let mut whole = !streamed;
                     if streamed {
                         let m = carried.auto_pixels.as_deref().unwrap_or_default();
-                        inside.0 = (0..m.len()).filter(|&i| m[i]).collect();
-                        if pending == 0 {
-                            inside.1 = super::pixels_of(&residuals, &inside.0)?;
+                        let count = m.iter().filter(|&&v| v).count();
+                        whole = count * (kc + 1) >= kc * m.len();
+                        if whole {
+                            maps = if pending == 0 {
+                                let wide = residuals.iter().map(Image::to_vec);
+                                wide.collect::<Result<_, _>>()?
+                            } else {
+                                vec![vec![0.0; n * n]; kc]
+                            };
                         } else {
-                            inside.1 = vec![vec![0.0; inside.0.len()]; kc];
+                            inside.0 = (0..m.len()).filter(|&i| m[i]).collect();
+                        }
+                        if !whole && pending == 0 {
+                            inside.1 = super::pixels_of(&residuals, &inside.0)?;
+                        } else if !whole {
+                            inside.1 = vec![vec![0.0; count]; kc];
                             resync!(Exact::At {
                                 px: &inside.0,
                                 out: &mut inside.1,
                             });
-                            pending = 0;
+                        } else if pending > 0 {
+                            resync!(Exact::Whole(&mut maps));
                         }
+                        pending = 0;
                     } else if pending > 0 {
                         resync!();
                         pending = 0;
@@ -1286,12 +1303,15 @@ fn joined<M: Measurement>(
                     if s.subminor_set {
                         let level = super::subminor_level(threshold, stop_rule, first_peak);
                         let set = super::subminor_set(&work.r, in_force.as_deref(), level);
-                        sub = Some(if streamed {
-                            super::SubMinor::of_pixels(&set, &inside.0, &inside.1, n)
-                        } else {
+                        sub = Some(if whole {
                             let views: Vec<&[f64]> = maps.iter().map(Vec::as_slice).collect();
                             super::SubMinor::new(&set, &views, n)
+                        } else {
+                            super::SubMinor::of_pixels(&set, inside.0, inside.1, n)
                         });
+                        if streamed {
+                            maps = vec![Vec::new(); kc];
+                        }
                         work.set_mask(Some(&set));
                     }
                     taken_before = steps.len();
@@ -1660,6 +1680,7 @@ mod tests {
         for y in 4..24 {
             fits[y * n + 8..y * n + 24].fill(true);
         }
+        let full = vec![true; n * n];
         let masks = |fits: Option<&Vec<bool>>, sigma: Option<f64>| mask::Masking {
             fits: fits.cloned(),
             auto: sigma.map(|sigma| mask::AutoMask {
@@ -1704,6 +1725,9 @@ mod tests {
             // starts before the first component.
             ("both masks at once", plain, Some(&fits), Some(500.0), &[]),
             ("both masks", often, Some(&fits), Some(5.0), &[]),
+            // So dense that the continued stage makes whole maps.
+            ("full mask", often, Some(&full), Some(5.0), &[]),
+            ("full mask at once", plain, Some(&full), Some(500.0), &[]),
             ("taken back", repeats, None, None, &[1, 3, 4]),
             (
                 "taken back, auto-mask",
