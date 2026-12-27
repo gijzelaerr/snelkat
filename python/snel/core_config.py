@@ -3850,22 +3850,6 @@ def bandpass_divided(cal):
     return bool(cal.get("average_time") if divided is None else divided)
 
 
-def _hashed_polcal(polcal):
-    """`calibrate.polcal` for the hash: a `gainfield` of `all` solves as an empty
-    one (`cal_chain.field_rows`) and only lifts a refusal (issue #714), so a
-    configuration that now writes it hashes as before. Lists without `all` stay as
-    they are, as 0.7.0 hashed them."""
-
-    def one(term):
-        maps = [str(g).strip() for g in term.get("gainfield") or ()]
-        if "all" not in maps:
-            return term
-        maps = ["" if g == "all" else g for g in maps]
-        return {**term, "gainfield": maps if any(maps) else []}
-
-    return {**polcal, "terms": [one(term) for term in polcal["terms"]]}
-
-
 def _hashed_part(config, stage):
     """The part of `config` that `stage_hash` hashes."""
     part = {}
@@ -3903,8 +3887,6 @@ def _hashed_part(config, stage):
             # leaves the hash of calibrate and apply as before the key.
             model = {k: v for k, v in section["model"].items() if k != "extrapolate"}
             section = {**section, "model": model}
-        if name == "calibrate":
-            section = {**section, "polcal": _hashed_polcal(section["polcal"])}
         if name == "line" and section.get("doppler", {}).get("one_pass") is False:
             # #221, #576: line.doppler.one_pass at its default (false) leaves
             # the line stage's hash as before the key.

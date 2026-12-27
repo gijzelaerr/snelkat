@@ -1922,31 +1922,29 @@ def stage_inputs(config, config_path, stage, info=None):
     return out
 
 
-def _settings_changed(entry, settings):
+def _settings_changed(entry, settings, recorded="other_settings"):
     """Keys of `settings` (`core_config.other_settings`) whose values differ
-    from what the finished stage `entry` recorded."""
-    recorded = entry.get("other_settings", {})
+    from what the finished stage `entry` recorded; with `recorded`
+    "earlier_settings" from what `_earlier_settings` found for it."""
+    known = entry.get(recorded, {})
     return [
-        key
-        for key, value in settings.items()
-        if key in recorded and recorded[key] != value
+        key for key, value in settings.items() if key in known and known[key] != value
     ]
 
 
-def _earlier_settings(run, entry, stage):
-    """(settings, certain) of a finished stage from before issue #707, which
-    recorded no `other_settings`: those of `config.resolved.json`, the
-    configuration of the run directory's last run. `certain` when that file is
-    not newer than the stage, so that it is the one that made it; ({}, False)
+def _earlier_settings(run, stage, settings):
+    """The settings of other sections with which a stage from before issue
+    #707, which recorded none, may have been made: those of
+    `config.resolved.json`, the configuration of the run directory's last run.
+    A later run may have written that file, and its time proves nothing, so a
+    difference is a warning and no refusal. `settings`, those of this run,
     when it cannot be read."""
     path = run.path / "config.resolved.json"
     try:
         config = json.loads(path.read_text(encoding="utf-8"))
-        settings = core_config.other_settings(config, stage)
-        started = _dt.datetime.fromisoformat(entry["started"]).timestamp()
-        return settings, int(path.stat().st_mtime) <= started
+        return core_config.other_settings(config, stage)
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
-        return {}, False
+        return settings
 
 
 def _inputs_changed(entry, inputs, config_path):
@@ -1989,6 +1987,29 @@ def _calibrator_fields(config, info):
     return out
 
 
+def _inherited_strategies(config, config_path, stage):
+    """{input key: file} of the strategies `stage` takes from `flag.strategy`
+    without the stage hash holding it (A terms), as the configuration gives
+    them now; None for a named one that is not on this machine."""
+    from . import strategies
+
+    unset = {**config, "flag": {**config["flag"], "strategy": None}}
+    own = {key for key, _ in _strategy_keys(unset, [stage])}
+    out = {}
+    for key, value in _strategy_keys(config, [stage]):
+        if key in own or key.startswith("flag."):
+            continue
+        try:
+            out[key] = (
+                strategies.path(value, fetch=False)
+                if strategies.is_name(value)
+                else _resolve_path(value, config_path)
+            )
+        except ValueError:
+            out[key] = None
+    return out
+
+
 def _edits_since(entry, config, config_path, stage, info, release):
     """What was edited since the finished `stage` (its state `entry`) ran
     (issue #705): `(edited, certain)`, two lists of names. `edited` may name
@@ -2024,13 +2045,19 @@ def _edits_since(entry, config, config_path, stage, info, release):
                 edited.append(f"fields.{role}")
     settings = core_config.other_settings(config, stage)  # issue #707
     edited += _settings_changed(entry, settings)
+    edited += _settings_changed(entry, settings, "earlier_settings")
+    inherited = _inherited_strategies(config, config_path, stage)
     for key, item in (entry.get("inputs") or {}).items():
-        # The file as it was found then: nothing is looked up or fetched, and
-        # one that is gone is no edit.
+        # The file as it was found then, or the one that flag.strategy names
+        # now: nothing is fetched, and one that is gone is no edit.
         path = Path(item["path"])
         if key == "calibrate.model.lsm" and config["calibrate"]["model"]["lsm"]:
             path = _resolve_path(config["calibrate"]["model"]["lsm"], config_path)
-        now = _input_digest(path)
+        elif key in inherited:
+            path = inherited[key]
+        now = _input_digest(path) if path else None
+        if now is None and key in inherited and path != Path(item["path"]):
+            edited.append("flag.strategy")  # another one, which cannot be read here
         if None not in (now, item["sha256"]) and now != item["sha256"]:
             edited.append(f"the contents of {key} ({path})")
             if not now.startswith("size="):  # else a copy looks like an edit
@@ -5956,24 +5983,17 @@ def execute(
             stage: stage_inputs(config, config_path, stage, None if store else info)
             for stage in stages
         }
-        settings = {s: core_config.other_settings(config, s) for s in stages}
+        settings = {
+            s: core_config.other_settings(config, s) for s in core_config.STAGES
+        }
         for stage, entry in state["stages"].items():
-            # A stage finished before issue #707 takes the settings of the run
-            # that made it, before this run writes its own over them.
-            if entry.get("status") == "done" and "other_settings" not in entry:
-                earlier, certain = _earlier_settings(run, entry, stage)
-                if certain:
-                    entry["other_settings"] = earlier
-                    entry["other_settings_adopted"] = _iso()
-                elif stage in stages and stage not in force:
-                    for key in _settings_changed(
-                        {"other_settings": earlier}, settings[stage]
-                    ):
-                        log(
-                            f"snel: warning: {key} was edited since the last run, "
-                            f"and {stage}, which reads it, may have been made with "
-                            f"the old value; `--force {stage}` runs it again"
-                        )
+            # Also for a stage that this run leaves out: it writes its own
+            # configuration over the one these come from (issue #707).
+            known = {"other_settings", "earlier_settings"} & set(entry)
+            if entry.get("status") == "done" and stage in settings and not known:
+                earlier = _earlier_settings(run, stage, settings[stage])
+                if earlier:
+                    entry["earlier_settings"] = earlier
         conflicts = []
         for stage in stages:  # before anything runs
             entry = state["stages"].get(stage, {})
@@ -6023,6 +6043,13 @@ def execute(
                     f"which it reads as well; {how}"
                 )
                 continue
+            changed = _settings_changed(entry, settings[stage], "earlier_settings")
+            if changed:
+                log(
+                    f"snel: warning: {stage} may have been made with another value "
+                    f"of {', '.join(changed)}, which it reads as well: the version "
+                    f"that made it did not record this. If so, {how}"
+                )
             edited = list(_inputs_changed(entry, inputs[stage], config_path))
             for key in edited:
                 conflicts.append(
@@ -6066,8 +6093,8 @@ def execute(
                     log(f"snel: warning: {text}")
         if conflicts:
             raise Refused("\n".join(conflicts))
+        run.save()  # first: `earlier_settings` come from the file written next
         _write_json(run.path / "config.resolved.json", config)
-        run.save()
         for stage in stages:
             entry = state["stages"].get(stage, {})
             digest = core_config.stage_hash(config, stage)
@@ -6085,14 +6112,6 @@ def execute(
                     for key in set(inputs[stage]) - set(entry["inputs"]):
                         entry["inputs"][key] = inputs[stage][key]
                     entry["inputs_adopted"] = _iso()
-                    run.save()
-                if set(settings[stage]) - set(entry.get("other_settings", {})):
-                    # Likewise a setting that the stage did not record (#707).
-                    entry["other_settings"] = {
-                        **settings[stage],
-                        **entry.get("other_settings", {}),
-                    }
-                    entry["other_settings_adopted"] = _iso()
                     run.save()
                 log(f"snel: {stage}: done {entry.get('finished')}, skipped")
                 continue

@@ -22,13 +22,20 @@ from snel import core_pipeline as pipe
 from test_run_hygiene import harness  # noqa: F401 - a fixture
 
 # Reads of another stage's section that need no record: {(stage or "*", key):
-# why}. A key covers the keys below it.
+# (the function that may read it or "*", why)}. A key covers the keys below it.
 NO_EFFECT = {
-    ("*", "flag.residual.mode"): "sets the number of processes (auto_processes); "
-    "for calibrate it is in the hash with all of flag.residual",
-    ("calibrate", "flag.residual"): "in calibrate's hash (_hashed_part)",
-    ("calibrate", "flag.strategy"): "its file is among the inputs of an A term "
-    "without a strategy (stage_inputs), compared by contents",
+    ("*", "flag.residual.mode"): (
+        "core_chunks.auto_processes",
+        "sets the number of processes, which results do not depend on",
+    ),
+    ("calibrate", "flag.residual"): ("*", "in calibrate's hash (_hashed_part)"),
+    ("calibrate", "flag.strategy"): (
+        "*",
+        (
+            "its file is among the inputs of an A term without a strategy "
+            "(stage_inputs), compared by contents"
+        ),
+    ),
 }
 
 # What `other_settings` can give per stage; the tests below check each.
@@ -116,6 +123,14 @@ def _literal(node):
     return "?"  # a key known only when it runs
 
 
+COPIES = ("dict", "copy", "deepcopy", "resolve_config")
+
+
+def _called(node):
+    """The last name of the function or method that `node` calls."""
+    return getattr(node.func, "attr", getattr(node.func, "id", None))
+
+
 class Reads(ast.NodeVisitor):
     """The configuration keys one function reads (`found`, as tuples) and the
     calls that pass the configuration, or a part of it, on (`calls`)."""
@@ -144,18 +159,17 @@ class Reads(ast.NodeVisitor):
             return self.paths.get(node.id, set())
         if isinstance(node, ast.Attribute) and node.attr == "config":
             return {()}
-        if isinstance(node, ast.BoolOp):  # config.get("flag") or {}
-            return self.parts(node.values[0])
+        same = self.same(node)
+        if same:
+            return set().union(*(self.parts(n) for n in same))
         if isinstance(node, ast.Subscript):
             base, key = node.value, _literal(node.slice)
         elif (
             isinstance(node, ast.Call)
             and isinstance(node.func, ast.Attribute)
+            and node.func.attr == "get"
             and node.args
-            and node.func.attr in ("get", "deepcopy", "resolve_config")
         ):
-            if node.func.attr != "get":
-                return self.parts(node.args[0])
             base, key = node.func.value, _literal(node.args[0])
         else:
             return set()
@@ -163,6 +177,25 @@ class Reads(ast.NodeVisitor):
         if not above and key == "config":  # ctx["config"]
             return {()}
         return {(*path, key) for path in above if len(path) < 8}
+
+    def same(self, node):
+        """The expressions whose parts `node` has: a choice or a copy."""
+        if isinstance(node, ast.BoolOp):  # config.get("flag") or {}
+            return node.values
+        if isinstance(node, ast.IfExp):
+            return [node.body, node.orelse]
+        if isinstance(node, ast.BinOp) and isinstance(node.op, ast.BitOr):
+            return [node.left, node.right]
+        if isinstance(node, ast.Dict):  # {**config}
+            return [v for k, v in zip(node.keys, node.values) if k is None]
+        if isinstance(node, ast.NamedExpr):
+            return [node.value]
+        if isinstance(node, ast.Call):
+            if _called(node) in COPIES and node.args:  # copy.copy(x), dict(x)
+                return node.args[:1]
+            if _called(node) == "copy" and isinstance(node.func, ast.Attribute):
+                return [node.func.value]  # x.copy()
+        return []
 
     def assign(self, node):
         pairs = []
@@ -187,10 +220,12 @@ class Reads(ast.NodeVisitor):
             return True
         if isinstance(parent, ast.Attribute):  # x.get("key")
             parent = self.parents.get(parent)
+            if isinstance(parent, ast.Call) and self.same(parent):  # x.copy()
+                return self.goes_on(parent)
             return isinstance(parent, ast.Call) and bool(self.parts(parent))
         if isinstance(parent, ast.Subscript) and parent.value is node:
             return True
-        if isinstance(parent, ast.BoolOp) and parent.values[0] is node:
+        if any(n is node for n in self.same(parent)):
             return self.goes_on(parent)
         return isinstance(parent, ast.Assign) and any(
             isinstance(t, ast.Name) for t in parent.targets
@@ -243,16 +278,28 @@ def test_every_setting_a_stage_reads_is_recorded_with_it(modules):
         found = reads(modules, stage)
         own = core_config.STAGE_SECTIONS[stage]
         assert any(path[0] == stage for path in found), stage  # it was followed
-        listed = OTHER.get(stage, set()) | {
-            key for where, key in NO_EFFECT if where in ("*", stage)
-        }
+        listed = [(key, "*") for key in OTHER.get(stage, set())] + [
+            (key, who)
+            for (where, key), (who, _) in NO_EFFECT.items()
+            if where in ("*", stage)
+        ]
         for path, functions in sorted(found.items()):
             name = ".".join(path)
             if path[0] in own:
                 continue
-            if any(name == key or name.startswith(key + ".") for key in listed):
-                continue
-            missing.append(f"{stage} reads {name} in {', '.join(sorted(functions))}")
+            functions = {
+                function
+                for function in functions
+                if not any(
+                    who in ("*", function)
+                    and (name == key or name.startswith(key + "."))
+                    for key, who in listed
+                )
+            }
+            if functions:
+                missing.append(
+                    f"{stage} reads {name} in {', '.join(sorted(functions))}"
+                )
     assert not missing, (
         "add these to core_config.other_settings, or to NO_EFFECT here with the "
         "reason:\n" + "\n".join(missing)
@@ -268,6 +315,13 @@ def test_every_setting_a_stage_reads_is_recorded_with_it(modules):
         ("core_pipeline", "stage_apply", 'cfg = config["image"]; cfg["size"]', "image.size"),
         ("line_stage", "stage_line", 'ctx["config"]["selfcal"]["terms"]', "selfcal.terms"),
         ("cal_refant", "_choose", 'cal["polcal"]["frame"]', "calibrate.polcal.frame"),
+        ("core_pipeline", "stage_image", 'c = ctx["config"].copy(); c["flag"]["column"]', "flag.column"),
+        ("core_pipeline", "stage_image", 'dict(ctx["config"])["flag"]["column"]', "flag.column"),
+        ("core_pipeline", "stage_image", 'c = {**ctx.get("config"), "run": 1}; c["flag"]["column"]', "flag.column"),
+        ("core_pipeline", "stage_image", '(ctx["config"] | {})["flag"]["column"]', "flag.column"),
+        ("core_pipeline", "stage_image", 'c = {} if info else ctx["config"]; c["flag"]["column"]', "flag.column"),
+        ("core_pipeline", "stage_image", 'c = copy.copy(ctx["config"]["flag"]); c.get("column")', "flag.column"),
+        ("core_pipeline", "stage_image", 'ctx["config"]["flag"]["residual"]["mode"]', "flag.residual.mode"),
     ],
 )  # fmt: skip
 def test_a_new_read_of_another_section_is_found(modules, module, function, line, name):
@@ -394,14 +448,20 @@ def _edit(config, key, value):
     config[section][name] = value
 
 
-def _as_070(harness, stage, rerun=False):  # noqa: F811
-    """The run directory as 0.7.0 left it; with `rerun` its configuration was
-    written again after the stage finished."""
+def _as_070(harness, stage):  # noqa: F811
+    """The run directory as 0.7.0 left it."""
     state = json.loads(harness.state.read_text(encoding="utf-8"))
-    del state["stages"][stage]["other_settings"]
+    for key in ("other_settings", "config", "calibrators"):
+        del state["stages"][stage][key]
     harness.state.write_text(json.dumps(state), encoding="utf-8")
-    when = time.time() + (100 if rerun else -100)
-    os.utime(harness.state.with_name("config.resolved.json"), (when, when))
+
+
+def _may_be_old(lines, stage, key):
+    return any(
+        f"{stage} may have been made with another value of {key}," in line
+        and f"--force {stage}" in line
+        for line in lines
+    )
 
 
 @pytest.mark.parametrize("stage, key, value", EDITS)
@@ -446,53 +506,85 @@ def test_a_setting_the_stage_does_not_read_is_no_edit(harness):  # noqa: F811
     assert harness(["selfcal"])[0] == []
 
 
-@pytest.mark.parametrize("rerun", [False, True])
 @pytest.mark.parametrize("stage, key, value", EDITS)
-def test_an_unchanged_stage_of_070_is_kept(
-    harness, stage, key, value, rerun  # noqa: F811
-):  # fmt: skip
-    """Also with other values than the defaults."""
-    config = _configure(harness, stage)
-    if key != "apply.parang":
-        _edit(config, key, value)
-    harness([stage])
-    _as_070(harness, stage, rerun)
-    ran, lines = harness([stage])
-    assert ran == []
-    assert not any("was edited" in line for line in lines)
-    entry = _entry(harness, stage)
-    assert entry["other_settings"] == core_config.other_settings(config, stage)
-    assert "other_settings_adopted" in entry
-    _edit(config, key, "edited later" if value != "edited later" else None)
-    with pytest.raises(pipe.Refused, match="another value of"):
-        harness([stage])
-
-
-@pytest.mark.parametrize("stage, key, value", EDITS)
-def test_an_edited_stage_of_070_refuses_where_its_configuration_is_kept(
+def test_a_stage_of_070_is_kept_and_an_edit_is_a_warning(
     harness, stage, key, value  # noqa: F811
 ):  # fmt: skip
+    """No file proves what 0.7.0 made the stage with, so nothing is refused;
+    the warning stays until the stage runs again or the edit is undone."""
     config = _configure(harness, stage)
     harness([stage])
     _as_070(harness, stage)
+    old = core_config.other_settings(config, stage)
+    ran, lines = harness([stage])
+    assert ran == [] and not any("may have been" in line for line in lines)
+    assert _entry(harness, stage)["earlier_settings"] == old
+    assert "other_settings" not in _entry(harness, stage)
+    before = config[key.split(".")[0]][key.split(".")[1]]
     _edit(config, key, value)
-    with pytest.raises(pipe.Refused, match=f"another value of {key}"):
-        harness([stage])
+    for _ in range(2):
+        ran, lines = harness([stage])
+        assert ran == [] and _may_be_old(lines, stage, key)
+    _edit(config, key, before)
+    ran, lines = harness([stage])
+    assert ran == [] and not any("may have been" in line for line in lines)
+    _edit(config, key, value)
+    assert harness([stage], force=(stage,))[0] == [stage]
+    assert "earlier_settings" not in _entry(harness, stage)
+    ran, lines = harness([stage])
+    assert ran == [] and not any("may have been" in line for line in lines)
 
 
-def test_an_edit_after_a_later_run_of_070_is_a_warning(harness):  # noqa: F811
-    """Its configuration may not be the one that made the stage."""
-    config = _configure(harness, "selfcal")
+@pytest.mark.parametrize("stage, key, value", EDITS)
+def test_a_run_without_the_stage_keeps_the_settings_of_070(
+    harness, stage, key, value  # noqa: F811
+):  # fmt: skip
+    """That run writes its configuration over the one they come from (Codex on
+    #707: calibrate twice under 0.7.0, an edit, then apply alone)."""
+    config = _configure(harness, stage)
+    harness([stage])
+    _as_070(harness, stage)
+    before = config[key.split(".")[0]][key.split(".")[1]]
+    _edit(config, key, value)
+    other = "apply" if stage == "calibrate" else "line"
+    assert harness([other])[0] == [other]
+    ran, lines = harness([stage])
+    assert ran == [] and _may_be_old(lines, stage, key)
+    _edit(config, key, before)
+    ran, lines = harness([stage])
+    assert ran == [] and not any("may have been" in line for line in lines)
+
+
+def test_settings_that_a_run_does_not_need_are_kept_too(harness):  # noqa: F811
+    """The run that writes over them has no A term."""
+    config = _configure(harness, "calibrate")
+    config["flag"]["residual"]["mode"] = "off"
+    harness(["calibrate"])
+    _as_070(harness, "calibrate")
+    config["calibrate"]["primary"]["terms"] = []
+    config["flag"]["static_masks"] = "none"
+    assert harness(["image"])[0] == ["image"]
+    config["calibrate"]["primary"]["terms"] = [dict(A_TERM)]
+    ran, lines = harness(["calibrate"])
+    assert ran == [] and _may_be_old(lines, "calibrate", "flag.static_masks")
+
+
+@pytest.mark.parametrize("seconds", [-1000, 0, 1000])
+def test_a_file_time_is_no_evidence(harness, seconds):  # noqa: F811
+    """An image run of 0.7.0 with an edited configuration, in the same second
+    or restored with an older time: the settings that made selfcal are not
+    refused."""
+    _configure(harness, "selfcal")
     harness(["selfcal"])
-    _as_070(harness, "selfcal", rerun=True)
-    config["calibrate"]["refant"] = ["m001"]
+    _as_070(harness, "selfcal")
+    path = harness.state.with_name("config.resolved.json")
+    later = json.loads(path.read_text(encoding="utf-8"))
+    later["calibrate"]["refant"] = ["m001"]
+    path.write_text(json.dumps(later), encoding="utf-8")
+    when = time.time() + seconds
+    os.utime(path, (when, when))
     ran, lines = harness(["selfcal"])
-    assert ran == []
-    assert any(
-        "calibrate.refant was edited" in line and "--force selfcal" in line
-        for line in lines
-    )
-    assert not any("was edited" in line for line in harness(["selfcal"])[1])
+    assert ran == [] and _may_be_old(lines, "selfcal", "calibrate.refant")
 
 
 @pytest.mark.parametrize("text", [None, "{", "[]", "{}"])
@@ -508,15 +600,5 @@ def test_a_stage_of_070_without_its_configuration_is_kept(
         path.write_text(text, encoding="utf-8")
     config["calibrate"]["refant"] = ["m001"]
     assert harness(["selfcal"])[0] == []
-    assert _entry(harness, "selfcal")["other_settings"]["calibrate.refant"] == ["m001"]
-
-
-def test_a_run_of_other_stages_keeps_the_settings_of_070(harness):  # noqa: F811
-    """`snel line` writes its configuration over the one that made selfcal."""
-    config = _configure(harness, "selfcal")
-    harness(["selfcal"])
-    _as_070(harness, "selfcal")
-    config["calibrate"]["refant"] = ["m001"]
-    assert harness(["line"])[0] == ["line"]
-    with pytest.raises(pipe.Refused, match="another value of calibrate.refant"):
-        harness(["selfcal"])
+    entry = _entry(harness, "selfcal")
+    assert entry["earlier_settings"]["calibrate.refant"] == ["m001"]

@@ -89,7 +89,9 @@ A rerun skips every finished stage whose configuration hash is unchanged,
 reruns a failed or interrupted one, and refuses a stage whose configuration
 changed until you `--force` it. That includes settings of another stage's
 section that a stage reads, listed as `other_settings` in `state.json`: selfcal,
-for example, takes `calibrate.refant` when `selfcal.refant` is not set. It refuses in the same way a stage whose input
+for example, takes `calibrate.refant` when `selfcal.refant` is not set. For a
+stage finished before v0.8.0, which has no such record, an edit of them since
+the run directory's last run gives a warning instead. A rerun refuses in the same way a stage whose input
 files changed since it ran: the strategy, the sky model and the FITS masks are
 recorded by SHA-256 in `state.json` (by size and modification time above
 1 GiB), so editing a file in place is not ignored. A stage finished before
