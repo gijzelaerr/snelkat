@@ -179,3 +179,66 @@ or images. It lists what is missing instead of stopping.
 If the tables are gone, sections 4 and 5 stay "inferred" and the issue can close on
 this note: H's run and its checks took more than four days on nash, and no result
 depends on them.
+
+## 10. Reading rule for the fetched tables
+
+Written 2026-12-27 after the archive arrived (sha256 `1a7778c8…a08a`) and before any
+number in it was read; only file names, JSON keys and the lengths of the lists had
+been looked at. The gate's own rows were known, so this is still post hoc. No row is
+rescored.
+
+**How the difference is made.** The snelkat arm's corrected data are
+`J_s⁻¹ D J_s⁻ᴴ`, CASA's are `J_c⁻¹ D J_c⁻ᴴ`. To first order the difference needs no
+visibility: take the sky CASA reads, corrupt it with CASA's tables, correct it with
+snelkat's, and compare. The flags of the data are not in the archive, only the
+tables' own.
+
+**A. 3C 286 at 544-644 MHz.** Sky: CASA's I, p and χ per bin. Scans 2 and 12, the
+gate's table chain, cell averages as the gate's.
+
+- **Shown** when the predicted Δ(Q + iU)/I, as a complex number, is within 25 % of the
+  read one, **and** the same script on D gives at most 1e-4 in that bin (read 4.4e-5).
+- **Partly** when the prediction covers 50 % or more of the read vector along its
+  direction. Otherwise **the tables do not explain it**.
+- If shown or partly: swap one table at a time (Kcross and Xf also as a pair). A table
+  carries the difference when it alone gives 70 % or more of the prediction. Then the
+  same by channel: with a B solution in both arms, and without.
+- The other bins, and the secondary, are printed beside their read values. The
+  secondary's I at 944-1044 MHz is **shown** when the prediction is within 0.5 points
+  of +2.91 % and falls below 1 % without the channels that lack a B solution.
+
+**B. The target's compact scatter.** The snelkat image is the same in both rows, so the
+ratio of the two lists, source by source, is WSClean on snelkat's calibration over
+WSClean on CASA's.
+
+1. *Kind.* Robust scatter of that paired ratio by S/N, by radius and by sub-band.
+   Additive, like noise, when the scatter in units of the noise changes by less than a
+   factor of 1.5 across the S/N bins from 10 to 100. Proportional to flux when the
+   fractional scatter does.
+2. *Size.* The oracle's noise is 1/0.952 of snelkat's. If that is extra noise of its
+   own, the paired scatter is about 0.31 of the oracle's σ. Agreement within a factor
+   of 1.3 counts as consistent, not as shown.
+3. *Cause.* Predict each source's error from the tables: the gain ratio on every
+   baseline, time and channel, times the sky of the source list, summed back at each
+   source. **Shown** when prediction and reading correlate at 0.7 or more in flux
+   units and removing the prediction halves the paired scatter. **Inferred** when the
+   predicted scatter is within a factor of 1.5 of the read one with a correlation of
+   0.3 to 0.7. Otherwise **not explained by the tables**.
+
+The 3c row is **shown** noise-like when its own list passes the test of step 1.
+
+**C. K and the composites** (inferred from D so far).
+
+- K: **shown** when K plus the slope of B's phase agrees between the arms to 0.0025 ns
+  in the median, at least four times better than K alone.
+- fcal composite: **shown** when the script reproduces the gate's median and p95
+  within 5 %, the mean of snelkat's two B scans lowers the median by half or more on the
+  channels with a B solution, and those channels alone lower the p95 by half or more.
+- gcal composite: **shown** when, on channels with a B solution, the median over the
+  seven scans before the first 1934-638 scan is at least 1.5 times that over the
+  scans between the two.
+
+**D. S0.** The archive holds D and H, both UHF; S0's run root is deleted. Nothing in it
+can explain S0's excess, so that row is not tried and stays open.
+
+The work stops after these reads. Whatever they leave goes to `docs/limits.md`.
