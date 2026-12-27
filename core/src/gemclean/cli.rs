@@ -3491,6 +3491,17 @@ fn deconvolve_channels<T: Real + Send + Sync>(
             .map(|b| b.max(args.tapers.gaussian_beam))
             .reduce(f64::min)
     });
+    // WSClean's smallest beam is over one group deconvolved together, so a
+    // channel cleaned alone takes its own (`runIndependentGroup`). Done here
+    // for a mask cube (issue #210), whose channels must equal their one-channel
+    // runs; without one the scales still follow the run's smallest beam.
+    let channel_theoretic = |k: usize| {
+        if args.fits_planes.is_empty() {
+            theoretic
+        } else {
+            theoretic.and(theoretic_raw[k].map(|b| b.max(args.tapers.gaussian_beam)))
+        }
+    };
     memory::trace("theoretic beams done");
     let mut planned = None;
     let mut memory_estimate = "null".to_string();
@@ -3643,7 +3654,7 @@ fn deconvolve_channels<T: Real + Send + Sync>(
                     None,
                     &settings,
                     ms,
-                    beam_pixels,
+                    channel_theoretic(k).map_or(0.0, |b| b / args.scale),
                     masking.as_deref(),
                 )?);
                 memory::mark(&format!("channel {}: clean", runs.len() - 1));
@@ -3651,7 +3662,7 @@ fn deconvolve_channels<T: Real + Send + Sync>(
         }
         memory::mark("clean: end");
         for (group, r) in runs.iter().enumerate() {
-            print_multiscale(r, theoretic, group);
+            print_multiscale(r, channel_theoretic(group), group);
         }
         if args.save_masks {
             save_masks(args, scale_masks(&runs[0]))?;
@@ -3669,7 +3680,8 @@ fn deconvolve_channels<T: Real + Send + Sync>(
         )?;
         let json = arr(&runs
             .iter()
-            .map(|r| r.to_json(ms, theoretic))
+            .enumerate()
+            .map(|(group, r)| r.to_json(ms, channel_theoretic(group)))
             .collect::<Vec<_>>());
         let (mut dirty, mut model, mut residual) = (Vec::new(), Vec::new(), Vec::new());
         let (mut joined, mut separate) = (None, Vec::new());

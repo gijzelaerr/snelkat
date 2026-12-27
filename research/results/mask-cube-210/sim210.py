@@ -5,6 +5,7 @@ WSClean 3.7 on a simulated line MS.
     python sim210.py make SKY RUN            # SKY 1 or 2: MS, masks, truth
     python sim210.py image SKY RUN WSCLEAN   # every run of section 3
     python sim210.py score RUN OUT.json      # section 4
+    python sim210.py floor RUN WSCLEAN OUT.json  # section 5: rule 2's miss
 """
 
 import importlib
@@ -46,7 +47,7 @@ COMMON = [
     "-size", N, N, "-scale", f"{SCALE}asec", "-weight", "briggs", 0,
     "-niter", 100000, "-gain", 0.1, "-mgain", 0.8, "-nmiter", 20,
     "-abs-threshold", 0.0015, "-data-column", "DATA",
-    "-wgridder-accuracy", "1e-6", "-no-update-model-required", "-j", 4,
+    "-wgridder-accuracy", "1e-6", "-no-update-model-required", "-j", 2,
 ]  # fmt: skip
 WS = ["-gridder", "wgridder", "-no-min-grid-resolution", "-pol", "I"]
 ARMS = {"H": [], "M": ["-multiscale"]}
@@ -144,7 +145,7 @@ def image(sky, run, wsclean):
         out = f"g-{arm}-shifted"
         go(out, [*gem, *opts, *cube, d / "shifted.fits", "-name", d / out / "i", ms])
         out = f"g-{arm}-line"
-        line = [sys.executable, "-m", "snel", "line", "image", ms, "--batch", 3]
+        line = [Path(sys.executable).parent / "snel", "line", "image", ms, "--batch", 3]
         line += ["--mask", d / "cube.fits", "--name", d / out / "i", "--", *opts]
         go(out, line)
 
@@ -291,6 +292,35 @@ def score(run, out):
         print(name, "PASS" if r["pass"] else "FAIL", r["checks"], r["teeth"])
 
 
+def floor(run, wsclean, out):
+    """The noise-only channel's dirty image at several gridding accuracies."""
+    rows = {}
+    common = COMMON[: COMMON.index("-niter")] + ["-niter", 0, "-data-column", "DATA"]
+    common += ["-channel-range", 7, 8, "-no-update-model-required"]
+    for sky in DECS:
+        d = Path(run) / f"sky{sky}"
+        for acc in ("1e-5", "1e-6", "1e-7", "1e-9"):
+            im = {}
+            for p, cmd in (
+                ("g", [sys.executable, "-m", "snel.gemclean"]),
+                ("w", [wsclean, *WS]),
+            ):
+                name = d / f"floor-{p}-{acc}"
+                cmd = [*cmd, *common, "-wgridder-accuracy", acc, "-name", name]
+                subprocess.run(
+                    [*map(str, cmd), str(d / "x.ms")],
+                    capture_output=True,
+                    check=True,
+                    env=os.environ | {"OPENBLAS_NUM_THREADS": "1"},
+                )
+                im[p] = load(f"{name}-dirty.fits")[0]
+            diff = float(np.abs(im["g"] - im["w"]).max())
+            peak = float(np.abs(im["w"]).max())
+            rows[f"sky{sky} {acc}"] = {"max_jy": diff, "relative": diff / peak}
+            print(sky, acc, rows[f"sky{sky} {acc}"])
+    Path(out).write_text(json.dumps(rows, indent=1) + "\n")
+
+
 if __name__ == "__main__":
     if sys.argv[1] == "make":
         make(int(sys.argv[2]), sys.argv[3])
@@ -298,5 +328,7 @@ if __name__ == "__main__":
         image(int(sys.argv[2]), *sys.argv[3:5])
     elif sys.argv[1] == "score":
         score(*sys.argv[2:4])
+    elif sys.argv[1] == "floor":
+        floor(*sys.argv[2:5])
     else:
         raise SystemExit(__doc__)

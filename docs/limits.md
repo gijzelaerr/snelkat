@@ -353,7 +353,11 @@ input channels behave as regridding first, then averaging
 ({gh}`research/gridder-doppler-226.md`). Nearest regridding onto CARACal's
 `changrid: auto` grid shifts a line by half the track's Doppler drift (0.33
 km/s at 26 kHz channels in the simulation) unless the drift spans a whole
-channel (issue #539; `linear` interpolates).
+channel (issue #539). `line.doppler.changrid: auto-rms` places the channels
+closest to the rows' samples instead: in 12 simulated cases the shift stayed
+below 0.001 km/s ({gh}`research/grid-align-539.md`); not measured on real data.
+`linear` has no such shift but correlates adjacent channels. Average channels
+after a nearest regrid, not before.
 
 Differences from CARACal's defaults: `line.qa` is on (CARACal's
 `predict_noise` is off), and the stage images the run's MS (one field,

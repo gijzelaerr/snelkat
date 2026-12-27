@@ -73,4 +73,63 @@ with a cube, speed (no timing is claimed).
 
 ## 5. Results
 
-Not run yet.
+**Run 2026-12-27**, cloud container (4 cores), WSClean 3.7 built with gcc
+15.3 and conda-forge casacore 3.7.1. Scores: `results/mask-cube-210/score.json`.
+
+**Frozen rule: fail**, on check 2 in one channel of each sky. Checks 1 and
+3-6 pass in both arms and skies, and the shifted planes fail as they must.
+
+| | sky 1, H | sky 1, M | sky 2, H | sky 2, M |
+| --- | --- | --- | --- | --- |
+| 1, cube against one-channel runs | identical | identical | identical | identical |
+| 2, dirty, channels 0-6 (limit 3e-7) | 1.4e-7 | 1.4e-7 | 1.7e-7 | 1.7e-7 |
+| 2, dirty, channel 7 (noise only) | **4.8e-7** | **4.8e-7** | **3.6e-7** | **3.6e-7** |
+| 2, PSF | 6.0e-8 | 6.0e-8 | 8.9e-8 | 8.9e-8 |
+| 4, clean, worst rms difference / σ | 0.0022 | 2.5e-7 | 0.0032 | 2.4e-7 |
+| 4, clean, worst difference (µJy) | 40 | 0.007 | 60 | 0.006 |
+| 5, worst flux difference | 1.3 % | 1.5e-7 | 1.4 % | 5e-8 |
+| 6, uncovered point (σ) | 0.001 | 2e-7 | 0.003 | 3e-7 |
+
+In check 4 the cube's values equal the single runs', X.
+
+**Cause of the check 2 miss (shown).** It is in the dirty image, which no
+mask touches. Channel 7 holds only noise, so its peak, the divisor, is 3 mJy
+instead of up to 160; the difference itself, 1.5e-9 Jy, is no larger than in
+the other channels (1.4e-9 to 1.5e-8). It is the gridding accuracy: the
+largest difference is 1.1e-8, 1.5e-9 and 2.3e-10 Jy at
+`-wgridder-accuracy` 1e-5, 1e-6 and 1e-7, and stays there at 1e-9, one unit
+in the last place of a float32 (`floor.json`). At 1e-7 the channel is at
+7.7e-8 and 6.3e-8, inside the limit.
+
+**First run, fixed before the table above** (`score-first.json`, commit
+870a8f9d with two repairs to the script: the `snel` command for the line
+image run, and two threads per imager). Check 1 failed in arm M: channels
+1-5 differed from their one-channel runs by up to 9e-8 Jy. Cause: GeMClean
+set the multiscale scales of every channel from the smallest theoretic beam
+of the run, where WSClean takes the smallest of one group deconvolved
+together, so a channel cleaned alone takes its own (`runIndependentGroup`,
+`minTheoreticalBeamSize`). With a mask cube each channel now takes its own.
+All GeMClean and WSClean runs were then repeated.
+
+An all-zero plane also stopped the other channels of a run at first, because
+the component budget was set from the first plane (#570's rule); the existing
+test `test_line_570.py` caught it before any comparison.
+
+## 6. The same scales without a mask cube (open, the owner's decision)
+
+Runs without a mask cube still take the run's smallest beam, so their results
+do not change here. Over a line cube's band the effect is about 1e-7 of the
+peak. Over a wide band it is not small. One 1 Jy Gaussian source of 30 arcsec,
+8 separate channels at 0.9-1.6 GHz, `-multiscale`, no mask (`wide.py`):
+
+| 0.9 GHz channel | scales (pixels) | model flux | largest image difference to WSClean |
+| --- | --- | --- | --- |
+| WSClean 3.7, 8 channels | 0 18 36 71 143 | 0.9595 Jy | - |
+| GeMClean, 8 channels | 0 10 20 40 80 161 | 1.0052 Jy | 1.3 mJy (1.1 % of the peak) |
+| GeMClean, that channel alone | 0 18 36 71 143 | 0.9595 Jy | 2e-8 Jy |
+
+It concerns `-channels-out` with `-multiscale` and no `-join-channels`.
+Joined channels, single-channel images and Hogbom are not affected. The
+change is to use each channel's own beam there too. It alters results of such
+runs, so it waits for the owner. (In this one case the present scales happen
+to land nearer the true 1 Jy; that is one source, not evidence for them.)

@@ -138,4 +138,36 @@ CARACal's and CASA's grid; changing it is the owner's decision.
 
 ## 7. Results of amendment 1
 
-Not run yet.
+**Pass** (run 2026-12-27, cloud container; `amend1-*.json`,
+`amend1-score.json`). All 12 cases meet criteria 1 and 2. Criterion 3 holds
+by test: `common_grid` without `align` is the `extreme` grid
+(`tests/test_grid_align_539.py`), and `auto` still takes that path.
+
+E_prof and centroid error in km/s; noise and adjacent correlation of R
+against A:
+
+| track, width | drift (channels) | A: E_prof; centroid | R: E_prof; centroid | noise | correlation |
+| --- | --- | --- | --- | --- | --- |
+| a, 26.1 kHz | 0.07 | 0.0110; 0.199 | 0.0001; 0.0000 | +0.0 % | -0.001 |
+| a, 6.5 kHz | 0.30 | 0.0440; 0.200 | 0.0012; 0.0000 | +0.0 % | -0.001 |
+| a, 3.3 kHz | 0.59 | 0.0351; 0.074 | 0.0048; 0.0001 | -0.4 % | -0.000 |
+| b, 26.1 kHz | 0.08 | 0.0123; 0.222 | 0.0001; 0.0000 | -0.0 % | -0.001 |
+| b, 6.5 kHz | 0.33 | 0.0490; 0.222 | 0.0014; 0.0000 | -0.0 % | -0.001 |
+| b, 3.3 kHz | 0.66 | 0.0280; 0.055 | 0.0053; 0.0002 | -0.5 % | +0.008 |
+| c, 26.1 kHz | 0.08 | 0.0089; 0.162 | 0.0001; 0.0000 | -0.1 % | -0.001 |
+| c, 6.5 kHz | 0.31 | 0.0357; 0.162 | 0.0013; 0.0000 | -0.1 % | -0.001 |
+| c, 3.3 kHz | 0.62 | 0.0334; 0.073 | 0.0051; 0.0001 | -1.0 % | +0.008 |
+| d, 26.1 kHz | 0.12 | 0.0177; 0.320 | 0.0002; 0.0001 | -0.1 % | -0.000 |
+| d, 6.5 kHz | 0.47 | 0.0704; 0.320 | 0.0034; 0.0001 | -0.1 % | -0.000 |
+| d, 3.3 kHz | 0.95 | 0.0100; 0.003 | 0.0099; 0.0005 | -0.2 % | +0.002 |
+
+The largest centroid error falls from 0.320 to 0.0005 km/s. E_prof is lower
+in every case, by a factor of 5 or more except where the drift is close to a
+whole channel (d at 3.3 kHz). There the two grids are equally good, as section
+5's cause predicts.
+
+**What stands.** `auto-rms` is fit to merge, off by default. Simulation only:
+one line per case, a factor model shared by truth and arms, no real data.
+**For the owner:** the default stays `auto`, CARACal's and CASA's grid. A
+change would move results off parity with both, so the recommendation is to
+keep it and name `auto-rms` where nearest regridding is described.
