@@ -256,6 +256,14 @@ the release notes are the section of this file for that version.
 
 ### Memory
 
+- The joined CLEAN needs less memory with the fast sub-minor loop, the default for Högbom with `-mgain` or
+  `-minor-to-threshold` (issue #32). It held a working map per output channel and polarisation, and updated them all for
+  every component without reading them again; they are gone. Every image is byte-identical. On simulated data at
+  2,048² with 8 channels, peak memory went from 2.22 to 1.66 GB for joined IQUV; for Stokes I it stayed at 3.13 GB, since
+  its peak lies outside the minor cycles. Not yet measured at full size.
+  In `-report.json` the `resyncs` counts and `work.pixels_subtracted` of these runs are now 0 and `work.full_scans` is
+  lower, because that work is no longer done, so compare them only between runs of one version. `-radler-residual` reads
+  the maps and keeps them (`research/iquv-streamed-32.md`).
 - Multiscale with the Fourier resync and f32 transforms (the default) keeps each scale's `2n` shape spectrum in f32, the
   precision its products were already rounded to: half the bytes per cached scale, every image byte-identical (issue #157;
   peak heap 5.07 to 4.87 GB on a 2,048² cut with 8 joined channels, `research/imaging-profile-157.md`).

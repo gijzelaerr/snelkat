@@ -491,7 +491,12 @@ const IMAGE_SIDE: usize = 512;
 /// residuals in a file of their own the case peaks at 38.27 images
 /// (80,248,959 bytes); the residuals coming back to the heap (8 images as
 /// `f32`) exceed 44.
-const IMAGE_BOUND_IMAGES: f64 = 44.0;
+///
+/// Lowered again on 2026-12-27 to 34 (research/iquv-streamed-32.md): the
+/// fast sub-minor loop, the default here, holds no working maps, and the case
+/// peaks at 29.48 images (Linux, `HugePageAlloc`, 61,820,112 bytes; main
+/// `1887024e` 36.76). The maps coming back (16 images) exceed 34.
+const IMAGE_BOUND_IMAGES: f64 = 34.0;
 
 /// The gemclean binary under test: this build's, or `GEMCLEAN_MEMORY_BIN`
 /// (to measure another build on the same case).
@@ -545,7 +550,7 @@ fn joined_clean_images_stay_under_the_frozen_bound() {
     assert!(
         images <= IMAGE_BOUND_IMAGES,
         "the clean's peak heap is {images:.2} images, over the frozen bound \
-         {IMAGE_BOUND_IMAGES} (research/gemclean-memory3.md)\n{stdout}"
+         {IMAGE_BOUND_IMAGES} (research/iquv-streamed-32.md)\n{stdout}"
     );
     std::fs::remove_dir_all(&dir).unwrap();
 }
