@@ -833,11 +833,23 @@ def _polcal(pol, fields, primary, secondary, out, r):
         terms = _from_xcal(known, base, lin, g, t, out)
     else:
         base = [x["name"] for x in primary]
-        gainfield = _primary_gainfield(fields, len(base))
+        # Issue #714: with several primary fields CARACal's translation has
+        # always interpolated their gains in time; said, not changed.
+        gainfield = ["all" if n == "G" else "" for n in base]
+        if "G" not in base or _one_field(fields, "fcal") != "nearest":
+            gainfield = []
+        else:
+            out.notes.append(
+                "calibrate.polcal: with several primary fields, gainfield: all "
+                "interpolates their gains in time between the fields for the "
+                "polarised calibrator, and apply does the same for the "
+                "calibrators. Where the phases of the fields differ, put nearest or "
+                "a field's name there, in both places (issue #714)"
+            )
         lin = ["linear"] * len(base)
         terms = _angle_and_leakage(base, lin, g, t)
     for term in terms:
-        if gainfield:
+        if gainfield and (own or term["type"] != "Df"):
             more = len(term["preapply"]) - len(base)
             term["gainfield"] = [*gainfield, *[""] * more]
         if str(pol["uvrange"]) != str(_cal_uvrange(r)):
@@ -887,8 +899,9 @@ def _from_xcal(known, base, lin, g, t, out):
         "calibrate.polcal: the term Gxyphase is not CARACal's. CARACal solves the "
         "X/Y amplitudes for the other fields (Gxyamp) on xcal averaged over all its "
         "scans, which loses amplitude where the gain phases differ between the scans. "
-        "Gxyphase takes those phases out first. Leave it out of Gxyamp's preapply "
-        "for CARACal's own table (research/polcal-target-97.md)"
+        "Gxyphase takes those phases out first. For CARACal's own table, take it "
+        "out of Gxyamp's preapply, and the last entry out of Gxyamp's interp and "
+        "gainfield (research/polcal-target-97.md)"
     )
     strict = {"refantmode": "strict"}
     unit = [1.0, 0.0, 0.0, 0.0]
@@ -925,12 +938,6 @@ def _one_field(fields, role):
     """The field of `role` when it has one, else `nearest`."""
     one = [f for f in fields.get(role, []) if isinstance(f, (str, int))]
     return one[0] if len(one) == 1 else "nearest"
-
-
-def _primary_gainfield(fields, n):
-    """`gainfield` for `n` primary tables on a field that may have no rows in
-    them: with several primary fields the nearest one's (issue #714)."""
-    return ["nearest"] * n if _one_field(fields, "fcal") == "nearest" else []
 
 
 def _target_tables(fields, primary, secondary):
@@ -978,9 +985,6 @@ def _apply(fields, primary, secondary, polterms):
     if polterms and not from_xcal:
         calibrators.append("xcal")
     flux = {"tables": list(pnames), "interp": ["linear"] * len(pnames)}
-    nearest = _primary_gainfield(fields, len(pnames))
-    if nearest and polterms and not from_xcal:
-        flux["gainfield"] = nearest  # as the polcal terms take them
     add(flux, amp if from_xcal else [own] if own else [])
     targets = [
         {"field": ["gcal", "target"], "tables": tables, "gainfield": gainfield,

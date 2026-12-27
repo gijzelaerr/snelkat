@@ -153,16 +153,20 @@ def loss(rows, amp, solnorm, names, opts):
     other[: len(got)] = np.where(turned.flags[:, 0], np.nan, got)
     both = np.isfinite(amp) & np.isfinite(other)
     ratio = np.where(both, amp / np.where(both, other, 1), np.nan)
-    if solnorm:  # each table is divided by its own rms
-        ratio = ratio * _rms(np.where(both, other, np.nan))
-        ratio = ratio / _rms(np.where(both, amp, np.nan))
+    if solnorm and both.any():  # each table by the rms of all of its own solutions
+        ratio = ratio * _rms(other) / _rms(amp)
     found = []
     for t in np.flatnonzero(scans >= 2):
         e = _errors(ratio[t], names)
         if e is not None:
             worst = max(e["i_to_q"] / LEAKAGE_LIMIT, e["i"] / AMPLITUDE_LIMIT)
             found.append((worst, int(t), e))
-    out = {"scans_without_phase": int((seen & ~good).sum())}
+    several = (scans >= 2)[:, None, None]
+    out = {
+        "scans_without_phase": int((seen & ~good).sum()),
+        # solutions of the table with nothing to compare them with
+        "unchecked": int((several & np.isfinite(amp) & ~np.isfinite(other)).sum()),
+    }
     if found:
         _, t, e = max(found, key=lambda v: v[0])
         out.update(e, interval=t, ratio={
@@ -173,15 +177,24 @@ def loss(rows, amp, solnorm, names, opts):
 
 
 def warning(record, name):
-    """The text for a `loss` record above a limit, or None."""
-    if not record or "i" not in record:
+    """The text for a `loss` record above a limit, or with solutions that
+    could not be checked, or None."""
+    if not record:
         return None
-    if record["i_to_q"] <= LEAKAGE_LIMIT and record["i"] <= AMPLITUDE_LIMIT:
-        return None
+    if "i" not in record or (
+        record["i_to_q"] <= LEAKAGE_LIMIT and record["i"] <= AMPLITUDE_LIMIT
+    ):
+        if not record.get("unchecked"):
+            return None
+        return (
+            f"{name}: {record['unchecked']} amplitudes of calmode a average several "
+            "scans, and what that costs them could not be measured: their antennas "
+            "have too few baselines in single scans (issue #97)"
+        )
     pair = "-".join
     return (
-        f"{name}: the gain phases differ between the scans that calmode a averages, "
-        "so its amplitudes are wrong: this table would turn "
+        f"{name}: the average over scans in calmode a loses amplitude, because the "
+        "gain phases differ between the scans, so the table is wrong. It would turn "
         f"{record['i_to_q']:.2%} of Stokes I into Q on baseline "
         f"{pair(record['i_to_q_baseline'])} (limit {LEAKAGE_LIMIT:.1%}) and change "
         f"Stokes I by {record['i']:.2%} on {pair(record['i_baseline'])} (limit "

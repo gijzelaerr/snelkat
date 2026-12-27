@@ -256,17 +256,22 @@ def test_leakages_from_the_polarised_calibrator(known):
     assert targets["xcal",]["tables"] == [*base, own, *pol]
 
 
-def test_several_primary_fields_are_not_pooled_by_time():
-    """Issue #714: the primary's gains on xcal, as solved and as applied."""
+def test_several_primary_fields_are_pooled_as_before_and_said():
+    """Issue #714: written out, because the solve now refuses to do it
+    without a word. Apply is as before."""
     raw = yaml.safe_load((RESULTS / PAIRS[0][0]).read_text(encoding="utf-8"))
     raw["obsconf"]["fcal"] = ["J1939-6342", "J0408-6545"]
-    config = caracal_config.convert(raw).config
+    converted = caracal_config.convert(raw)
+    config = converted.config
     core_config.validate(config, config["run"]["stages"])
     for t in config["calibrate"]["polcal"]["terms"]:
-        want = ["nearest"] * 3 + [""] * (len(t["preapply"]) - 3)
-        assert t["gainfield"] == want
-    flux = config["apply"]["targets"][1]
-    assert flux["gainfield"] == ["nearest"] * 3 + [""] * (len(flux["tables"]) - 3)
+        if t["type"] == "Df":  # on the primary fields themselves
+            assert "gainfield" not in t
+            continue
+        assert t["preapply"][:3] == ["K", "G", "B"]
+        assert t["gainfield"] == ["", "all", *[""] * (len(t["preapply"]) - 2)]
+    assert "gainfield" not in config["apply"]["targets"][1]
+    assert any("gainfield: all" in n for n in converted.notes)
 
 
 @pytest.mark.parametrize(

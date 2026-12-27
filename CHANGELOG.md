@@ -74,10 +74,15 @@ the release notes are the section of this file for that version.
   amplitude; snelkat records and warns about that, and translated files take the phases out first, in a term
   `Gxyphase` that CARACal does not have. Compared with CASA 6.7.6 on simulations only (`research/polcal-target-97.md`).
 - **Gains of several fields are no longer pooled for a polarisation calibrator without a word** (#714). A polcal term that
-  pre-applied gains of, say, the primary and the secondary, and none of its own field, interpolated between them in time:
-  with phases of 0 and 20 degrees it took 10. It is now refused, and polcal terms take `gainfield` to name the field, or
-  `nearest`. Configurations that `snel config from-caracal` writes for one primary field are not affected; with several
-  primary fields they now say `nearest`.
+  pre-applied gains of, say, two primary calibrators, or the primary and the secondary, and none of its own field,
+  interpolated between them in time: with phases of 0 and 20 degrees it took 10. **Such a configuration is now refused.**
+  You can meet that on upgrading, when calibrate runs again: a hand-written or earlier translated file with two primary
+  fields and a separate polarisation calibrator needs a `gainfield` on its polcal terms, a field, `nearest`, or `all` for
+  what 0.7.0 did. `snel config from-caracal` writes `all` for several primary fields, with a note, so the results of a
+  newly translated file do not change.
+- `qu_from` used the first field's Q and U for every field when an `Xfparang+QU` term was solved on several calibrators.
+  Each field now has its own, and a field without a fit is refused (#97). A chain whose terms all have `smodel` or `qu_from`
+  no longer needs a model column (#710).
 - GeMClean warns when a major cycle loses more than 10 % of the misfit decrease its minor loop predicted, or more than
   6 % in a run with fast Högbom sub-minor loops and an automatic mask, also in its cycles before the mask is in use
   (#678). With w-gridding the minor loop uses the phase-centre PSF for every source, so a deep cycle on strong

@@ -988,6 +988,17 @@ def _setjy_problems(config, info):
     return out
 
 
+def _reads_polcal_model(config):
+    """Whether a polcal term solves against `calibrate.polcal.model`: not one
+    with its own point model (`smodel`, `qu_from`; issue #710)."""
+    return any(
+        (term["type"] in ("Gpol", "KCROSS", "Xf") or term.get("poltype") == "Dflls")
+        and term.get("smodel") is None
+        and term.get("qu_from") is None
+        for term in config["calibrate"]["polcal"]["terms"]
+    )
+
+
 def _polcal_problems(config, info):
     """The polcal model's names and column, before anything is written
     (task C6w)."""
@@ -998,7 +1009,11 @@ def _polcal_problems(config, info):
     fields = polcal_fields(config, info)
     if not fields:
         return out
-    if pm["source"] == "column" and pm["column"] not in info["columns"]:
+    if (
+        pm["source"] == "column"
+        and pm["column"] not in info["columns"]
+        and _reads_polcal_model(config)
+    ):
         out.append(f"calibrate.polcal.model.column: {info['ms']} has no {pm['column']}")
     if pm["source"] == "pb2013":
         for field, name in polcal_models(config, info):
@@ -3378,8 +3393,11 @@ TABLE_KIND = {
 def _pooled_gains(where, spec, types, fields_of):
     """Issue #714: refuse gains of several fields, none of them the solved
     one, that a polcal term would pre-apply interpolated in time across the
-    fields. Each field has phases of its own direction, so a primary at 0 deg
-    and a secondary at 20 deg gave the calibrator between them 10 deg."""
+    fields. Phases that differ between the directions of the fields then go
+    wrong (a primary at 0 deg and a secondary at 20 deg gave the calibrator
+    between them 10 deg); a drift common to them is followed better. Which
+    holds is the user's to say: `gainfield` names a field, `nearest` or
+    `all`."""
     maps = spec.get("gainfield") or [""] * len(spec["preapply"])
     for name, text in zip(spec["preapply"], maps):
         held = fields_of[name]
@@ -3393,9 +3411,10 @@ def _pooled_gains(where, spec, types, fields_of):
         raise Refused(
             f"{where} ({spec['name']}): {name} holds gains of fields {held} and none "
             f"of field {sorted(set(spec['fields']) - set(held))}, which this term "
-            "solves; interpolating between fields would give it wrong phases. Name the "
-            "field whose gains to use, or nearest, in gainfield (one entry per "
-            "preapply entry, empty for the others)"
+            "solves. Say in gainfield whose gains to use (one entry per preapply "
+            "entry, empty for the others): a field, nearest, or all to interpolate in "
+            "time between the fields, which gives wrong phases where theirs differ "
+            "(issue #714)"
         )
 
 
@@ -3494,6 +3513,18 @@ def polcal_terms(config, info, types, primary_model, fields_of):
                 raise Refused(
                     f"calibrate.polcal.terms[{i}] ({name}): qu_from {src!r} must "
                     "name an earlier Xf term with poltype Xfparang+QU"
+                )
+            fitted = resolve_fields(
+                earlier[src]["field"] or block["field"],
+                config,
+                info,
+                "calibrate.polcal",
+            )
+            if not set(fields) <= set(fitted):
+                raise Refused(
+                    f"calibrate.polcal.terms[{i}] ({name}): qu_from {src!r} fits Q and "
+                    f"U of fields {fitted}, not of field "
+                    f"{sorted(set(fields) - set(fitted))}, which this term solves"
                 )
             spec["model"] = "qu"
             spec["qu_from"] = src

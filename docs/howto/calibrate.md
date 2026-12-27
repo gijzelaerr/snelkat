@@ -419,13 +419,15 @@ this strategy.
 - **`Gxyphase` is not in CARACal's recipe.** Where the gain phases differ between the scans, that average loses amplitude,
   by another amount for each antenna and hand, and the table hands the loss to the target as false polarisation. A
   phase-only term first takes the phases out. On a simulation with phases that scatter by 31 degrees between scans, the
-  largest error of X over Y was 5.3 % without it. Leave `Gxyphase` out of `Gxyamp`'s `preapply` for CARACal's own table.
+  largest error of X over Y was 5.3 % without it. Leave `Gxyphase` out of `Gxyamp`'s `preapply` for CARACal's own table
+  (and its entry out of `interp` and `gainfield`, when they are there).
   snelkat then measures the loss, records it as `scan_phase_loss` in the calibrate summary, and warns above 0.1 % of
   Stokes I turned into Q, or 1 % of Stokes I. How large it is on real observations is not measured.
 - **`gainfield`** is needed when a pre-applied gain table holds several fields and none of them is the calibrator being
   solved, such as an F table with the primary's and the secondary's gains. Give one entry per `preapply` entry: a field,
-  `nearest`, or empty. Interpolating in time between the gains of two fields gives phases of neither, so snelkat refuses
-  that (issue #714). Up to 0.7.0 it did so without a word.
+  `nearest`, or empty. Without it snelkat stops (issue #714). Up to 0.7.0 it interpolated in time between the
+  fields without a word, which gives wrong phases where theirs differ. `all` asks for that, for instance when a drift
+  common to the fields is what matters.
 
 - **`poltype: Xfparang+QU` (Xf)** fits the X–Y phase per channel and the calibrator's fractional Q and U. It uses
   the way the parallactic angle turns the calibrator's polarisation through the cross hands, so the calibrator

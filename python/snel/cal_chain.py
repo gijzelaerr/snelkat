@@ -235,9 +235,9 @@ def _solve_one(ms, term, field_id, tables, common):
 
 def field_rows(table, gainfield, ms, field_id):
     """`table` with only the rows that `gainfield` (a field, `nearest`; an
-    empty string: every row) gives MS field `field_id`, as `apply.targets`
-    maps fields (`applycal.field_map`; issue #714)."""
-    if not str(gainfield or "").strip():
+    empty string or `all`: every row) gives MS field `field_id`, as
+    `apply.targets` maps fields (`applycal.field_map`; issue #714)."""
+    if str(gainfield or "").strip() in ("", "all"):
         return table
     use = applycal.field_map(table, gainfield, applycal.ms_info(ms), [field_id])
     keep = np.flatnonzero(table.column("FIELD_ID") == use[field_id])
@@ -303,9 +303,7 @@ def _solve_pol(ms, term, field_id, tables, common):
         kwargs["model"] = cal_fluxscale.smodel_view(nrow, nchan, term["smodel"])
     elif term["model"] == "qu":
         # Issue #97: CARACal's smodel [1, Q, U, 0] from an Xfparang+QU table.
-        q, u = np.asarray(
-            tables[term["qu_from"]]["table"].keywords["QU"]["QU"], float
-        ).reshape(2, -1)[:, 0]
+        q, u = caltable.fitted_qu(tables[term["qu_from"]]["table"], field_id)
         nrow, nchan = _rows_of(ms, field_id, sel)
         kwargs["model"] = cal_fluxscale.smodel_view(nrow, nchan, (1.0, q, u, 0.0))
     record = {"field_id": int(field_id)}

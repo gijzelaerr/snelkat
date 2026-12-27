@@ -567,6 +567,7 @@ def track(tmp_path_factory):
         check=True, capture_output=True,
     )  # fmt: skip
     ms = out / "poldx.ms"
+    shutil.copytree(ms, out / "no-model.ms")
     stokes = simtruth.calibrator_stokes(simtruth.design("poldx"))
     with core_ms.open_table(ms) as t:
         s = stokes[np.asarray(t.getcol("FIELD_ID"))]
@@ -753,6 +754,12 @@ def _with_f(gainfield=None):
     return raw
 
 
+def test_pooling_the_gains_of_two_fields_can_be_asked_for(track, tmp_path):
+    raw = _with_f("all")
+    del raw["calibrate"]["polcal"]["terms"][1:]  # G1
+    assert _calibrate(track[0], raw, tmp_path) == 0
+
+
 def _found(tmp_path):
     return {
         p.name: caltable.read(p)
@@ -790,9 +797,9 @@ def test_a_gainfield_keeps_the_phases_of_one_field(track, whole_chain):
     ]
     f.main["FLAG"] = [np.zeros_like(x) for x in f.flags]
     phases = {}
-    for text in ("", "nearest", "0", "2"):
+    for text in ("", "all", "nearest", "0", "2"):
         table = cal_chain.field_rows(f, text, ms, 1)
-        assert set(table.column("FIELD_ID")) == ({0, 2} if not text else {
+        assert set(table.column("FIELD_ID")) == ({0, 2} if text in ("", "all") else {
             "nearest": {2}, "0": {0}, "2": {2}}[text])  # fmt: skip
         got = cal_pol.gpol(ms, field_id=1, refant="m000", refantmode="strict",
                            gaintable=[found["K"], found["B"], table], solint="inf")[0]  # fmt: skip
@@ -808,6 +815,62 @@ def test_a_gainfield_keeps_the_phases_of_one_field(track, whole_chain):
     assert ((pooled > 2) & (pooled < 18)).any()
 
 
+def test_the_loss_is_that_of_the_tables_as_normalised():
+    """Codex's case: with antenna 15 (amplitude 0.8) in the averaged table
+    only, both tables are 1 elsewhere before their own rms divides them."""
+    nant, nscan = 16, 2
+    p, q = np.triu_indices(nant, 1)
+    a1, a2, group = np.tile(p, nscan), np.tile(q, nscan), np.repeat([0, 1], len(p))
+    amp = np.ones((nant, 2))
+    amp[15] = 0.8
+    data = (amp[a1] * amp[a2]).astype(complex)
+    # Too few baselines in one scan to solve antenna 15, enough in both.
+    keep3 = (a2 == 15) & np.where(group == 0, a1 < 3, (a1 >= 3) & (a1 < 6))
+    flag = np.repeat(((a2 == 15) & ~keep3)[:, None], 2, 1)
+    rows = (data, np.ones(data.shape), flag, np.zeros(len(a1), int), group, a1, a2)
+    opts = {"nant": nant, "refants": [0], "refantmode": "strict", "positions": None,
+            "minblperant": 4, "casa_rules": True,
+            "max_iterations": 50, "stop_criterion": 1e-9, "stop_fraction": 1.0}  # fmt: skip
+    record = cal_amplitude.loss(rows, amp[None], True, [str(i) for i in range(nant)],
+                                opts)  # fmt: skip
+    own = 1 / np.sqrt(np.mean(amp**2))  # the averaged table's scale
+    assert record["i"] == pytest.approx(abs(1 / own**2 - 1), abs=1e-5)
+    assert record["i"] == pytest.approx(0.0225, abs=1e-3)
+    assert record["unchecked"] == 2 and record["scans_without_phase"] == 4
+    assert "loses amplitude" in cal_amplitude.warning(record, "Gpol")
+    small = {**record, "i": 0.0, "i_to_q": 0.0}
+    assert "could not be measured" in cal_amplitude.warning(small, "Gpol")
+    assert cal_amplitude.warning({**small, "unchecked": 0}, "Gpol") is None
+
+
+def test_each_field_keeps_its_own_polarisation(track, whole_chain, tmp_path):
+    """Two calibrators in one Xfparang+QU term: `qu_from` read the first's Q
+    and U for both."""
+    one = _found(whole_chain)["Xfp"]
+    two = copy.deepcopy(one)
+    two.main["TIME"] = [t + 1000.0 for t in two.main["TIME"]]
+    two.main["FIELD_ID"] = [np.int32(2)] * two.nrows
+    one.keywords["QU"] = {"QU": np.array([[0.10], [0.02]])}
+    two.keywords["QU"] = {"QU": np.array([[-0.03], [-0.05]])}
+    both = cal_fluxscale.append(one, two)
+    for table in (both, caltable.read(caltable.write(both, tmp_path / "X"))):
+        assert caltable.fitted_qu(table, 1) == (0.10, 0.02)
+        assert caltable.fitted_qu(table, 2) == (-0.03, -0.05)
+        with pytest.raises(ValueError, match="field 0"):
+            caltable.fitted_qu(table, 0)
+    with pytest.raises(ValueError, match="field 2"):
+        caltable.fitted_qu(one, 2)
+
+
+def test_qu_from_another_field_is_refused(track, tmp_path, capsys):
+    raw = _recipe("ap")
+    raw["calibrate"]["polcal"]["terms"][3]["field"] = ["gcal"]
+    with pytest.raises(SystemExit):
+        _calibrate(track[0], raw, tmp_path)
+    text = " ".join(capsys.readouterr().err.split())
+    assert "qu_from 'Xfp' fits Q and U of fields [1], not of field [2]" in text
+
+
 def test_the_amplitude_table(track, whole_chain, monkeypatch):
     """calmode a: one normalised amplitude per antenna and hand, phase 0, and
     a record of what the average over the scans costs."""
@@ -820,7 +883,7 @@ def test_the_amplitude_table(track, whole_chain, monkeypatch):
     assert np.sqrt(np.mean(np.abs(g) ** 2)) == pytest.approx(1, abs=1e-6)
     summary = json.loads((whole_chain / "run/calibrate/summary.json").read_text())
     text = json.dumps(summary)
-    assert '"scan_phase_loss"' in text and "gain phases differ" not in text
+    assert '"scan_phase_loss"' in text and "loses amplitude" not in text
     with core_ms.open_table(ms) as t:
         nrow = int((np.asarray(t.getcol("FIELD_ID")) == 1).sum())
         nchan = t.getcol("DATA", 0, 1).shape[1]
@@ -833,7 +896,7 @@ def test_the_amplitude_table(track, whole_chain, monkeypatch):
     # Without the phase-only table: CARACal's own call, which loses amplitude.
     whole, sol, _ = cal_pol.gpol(ms, combine="scan", solnorm=True, **options)
     lost = sol.settings["scan_phase_loss"]
-    assert "gain phases differ" in cal_amplitude.warning(lost, "Gpol")
+    assert "loses amplitude" in cal_amplitude.warning(lost, "Gpol")
     ratio = np.array(list(lost["ratio"].values()), float)
     want = np.abs(whole.params[:, 0]) / np.abs(table.params[:, 0])
     assert np.nanmax(np.abs(ratio - want)) < 1e-3
@@ -881,8 +944,13 @@ def test_a_translated_caracal_file_runs(track, tmp_path, known):
                    "leakage_calib": "xcal", "set_model_pol": {"enable": known}},
     }  # fmt: skip
     config = caracal_config.convert(raw).config
-    config["calibrate"]["model"] = {"source": "column"}
-    config["calibrate"]["polcal"]["model"] = {"source": "column"}
+    if known:
+        config["calibrate"]["model"] = {"source": "column"}
+        config["calibrate"]["polcal"]["model"] = {"source": "column"}
+    else:  # issue #710: every polcal term has its own model
+        config["calibrate"]["model"] = {"source": "unity"}
+        shutil.rmtree(ms)
+        shutil.copytree(track[0].parent / "no-model.ms", ms)
     assert _calibrate(ms, config, tmp_path) == 0
     path = str(tmp_path / "c.yaml")
     run = ["--run-dir", str(tmp_path / "run")]
@@ -898,5 +966,4 @@ def test_a_translated_caracal_file_runs(track, tmp_path, known):
     i = np.nanmean(cd[..., 0] + cd[..., 3]) / 2
     q = np.nanmean(cd[..., 0] - cd[..., 3]) / 2 / i
     u = np.nanmean(cd[..., 1] + cd[..., 2]) / 2 / i
-    print(q, u, track[1])
     assert np.abs(np.array([q, u]) - track[1]).max() < 3e-3

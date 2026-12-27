@@ -686,7 +686,7 @@ run:
 #   minblperant: null  # overrides calibrate.minblperant
 #   preapply: []  # terms applied while solving, by name
 #   interp: []  # per pre-applied term: linear, nearest, linearvalid or nearestvalid (optionally <time>,<freq>); A: one, for every table it applies (default: the one mode of every table pre-applied in the section before it, else linear)
-#   gainfield: []  # Gpol, KCROSS, Xf, Df: per pre-applied term the field whose solutions are used: a field, nearest or empty (the solved field's, or every field's when the table has none of it); needed for gains of several fields (issue #714)
+#   gainfield: []  # Gpol, KCROSS, Xf, Df: per pre-applied term the field whose solutions are used: a field, nearest or empty (the solved field's, or every field's when the table has none of it). Gains of several fields, none of them the solved one, need an entry; all takes every field's, interpolated in time between the fields (issue #714)
 #   fillgaps: null  # B: channels bridged (CARACal: 70)
 #   solnorm: null  # Gpol with calmode a: divide the amplitudes by their rms over every antenna, hand and interval (issue #97); B: true is not ported
 #   smodel: null  # F, Gpol, KCROSS, Xf with poltype Xfparang+QU: solve against a point model [I, Q, U, V], such as [1, 0, 0, 0], instead of the model column (issue #97)

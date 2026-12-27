@@ -1370,7 +1370,9 @@ TERM_KEYS = {
         "strs",
         "Gpol, KCROSS, Xf, Df: per pre-applied term the field whose solutions are "
         "used: a field, nearest or empty (the solved field's, or every field's when "
-        "the table has none of it); needed for gains of several fields (issue #714)",
+        "the table has none of it). Gains of several fields, none of them the solved "
+        "one, need an entry; all takes every field's, interpolated in time between "
+        "the fields (issue #714)",
     ),
     "fillgaps": _k(None, "int?", "B: channels bridged (CARACal: 70)"),
     "solnorm": _k(

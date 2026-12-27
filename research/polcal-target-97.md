@@ -205,9 +205,18 @@ corrected data on a small noiseless track (`tests/test_polcal_strategies_97.py`)
 within 3e-3. The simulated calibrator has no CARACal model, so strategy 2 read the MS's own model column there.
 
 **Issue #714.** The same change stops polcal terms from interpolating in time between gains of several fields when none of
-them is the solved one. Such a term is refused unless it has a `gainfield`, which selects rows as `apply.targets` does. For
-CARACal files with several primary fields the translation of strategy 1 now writes `gainfield: nearest`, for the solves and
-for the apply to the calibrators; before, both pooled.
+them is the solved one. Such a term is refused unless it has a `gainfield`: a field or `nearest`, as `apply.targets` has, or
+`all` to pool on purpose. Pooling is wrong where the phases of the fields differ, and better where a drift is common to them;
+which holds on real data is not shown. So strategy 1's translation keeps pooling for several primary fields, now written out
+as `all` with a note, and its results do not change.
+
+**After Codex's review of the finished patch.** Three faults were repaired. (1) A first version changed that translation to
+`nearest`. (2) `qu_from` read the first field's Q and U for every field of an `Xfparang+QU` table; each field now has its
+own. (3) The record normalised both tables over the antennas they share, while each real table is divided by the rms of all
+its own solutions: with one of 16 antennas, at amplitude 0.8, missing from one of them it reported nothing where Stokes I is
+2.25 % off. The record now uses each table's own rms, and counts the solutions it could not check (`unchecked`), which also
+warn. Every antenna of the three simulations is in both tables, so their rows do not move; they were scored again with the
+repaired code as a check (no longer held out).
 
 **Issue #608** (KCROSS) is untouched: `scan_from` chooses the scan before the solve starts and hands it over as `scan`. A
 new KCROSS estimator there meets this change in `cal_chain._solve_pol` only.

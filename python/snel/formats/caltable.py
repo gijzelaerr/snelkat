@@ -276,7 +276,29 @@ def write(table, path):
         qu = kw["QU"]["QU"] if isinstance(kw["QU"], dict) else kw["QU"]
         with core_ms_write.table(str(path), readonly=False) as t:
             t.putkeyword("QU", {"QU": np.asarray(qu, np.float64).reshape(2, -1)})
+            if "QU_FIELDS" in kw:  # not CASA's: `fitted_qu`
+                t.putkeyword("QU_FIELDS", dict(kw["QU_FIELDS"]))
     return Path(path)
+
+
+def fitted_qu(table, field_id):
+    """The fractional Q and U that `Xfparang+QU` fitted for MS field
+    `field_id` (issue #97). CASA's keyword `QU` holds one field's; a table of
+    several fields has each one's in `QU_FIELDS`. ValueError without a fit for
+    the field: another calibrator's polarisation is not its own."""
+    if "QU_FIELDS" in table.keywords:
+        fields = np.ravel(table.keywords["QU_FIELDS"]["FIELD_ID"]).astype(int)
+        values = np.asarray(table.keywords["QU_FIELDS"]["QU"], float).reshape(2, -1)
+    else:
+        fields = np.unique(table.column("FIELD_ID"))
+        values = np.asarray(table.keywords["QU"]["QU"], float).reshape(2, -1)[:, :1]
+    at = np.flatnonzero(fields == field_id)
+    if len(at) != 1 or values.shape[1] != len(fields):
+        raise ValueError(
+            f"no Q and U fitted for field {field_id}: the Xfparang+QU table is of "
+            f"field {', '.join(str(int(f)) for f in fields)}"
+        )
+    return float(values[0, at[0]]), float(values[1, at[0]])
 
 
 # -- building tables from the core's gains --------------------------------------
