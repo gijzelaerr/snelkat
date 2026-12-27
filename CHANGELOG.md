@@ -98,14 +98,17 @@ the release notes are the section of this file for that version.
   of them is the configuration of the run directory's last run (`config.resolved.json`), kept as `earlier_settings`; a
   difference gives a warning at each resume, not a refusal, because a later run may have written that file. An edit that
   an earlier version already resumed over cannot be seen.
-- **`snel config from-caracal` corrects the antennas' amplitudes once, as CARACal does** (#720), for a `crosscal.secondary.apply`
-  other than CARACal's default `B`. (1) Without `B` in it, the gain calibrator's gains were solved without the primary's
-  bandpass, which was then applied beside them all the same. Where the primary's G has phases only, that corrected the antennas'
-  amplitudes twice, silently: 14 % on the gain calibrator's flux in a simulation. CARACal applies no bandpass there. The
-  configuration now does the same, with a note that says so. (2) With `G` in it, such as `KGB`, the primary's G was in front of
-  the gain solves but never applied. CARACal leaves it out of them, and so does the configuration now. Configurations written
-  by an earlier version have to be translated again. `snel config check` and `snel run` now warn when an `apply.targets` entry
-  has two tables that each hold the antennas' whole amplitudes, in any configuration.
+- **`snel config from-caracal` corrects the antennas' amplitudes once** (#720). The gain calibrator's gains are now solved behind
+  the primary's tables that are applied beside them, K and B, whatever `crosscal.secondary.apply` says. (1) Without `B` in it, they
+  were solved without the bandpass that was then applied all the same. Where the primary's G has phases only, that corrected the
+  antennas' amplitudes twice, silently: 14 % on the gain calibrator's flux in a simulation. CARACal applies no bandpass to the
+  targets there; snelkat still does, and a note says so. (2) With `G` in it, such as `KGB`, the primary's G was in front of the
+  gain solves but never applied; it is left out of them, as in CARACal. (3) With no G in `crosscal.primary.order`, the gain
+  calibrator's gains were solved and never applied, silently. They are applied now, as in CARACal. (4) With no gains solved on
+  the gain calibrator, the primary's G was left out; it is applied now. Notes name each of these, and a secondary order with G
+  but no F, which sets no flux scale. CARACal's default (`KGB`, `KGAF`, `apply: B`) is translated as before. Configurations written by an
+  earlier version have to be translated again. `snel config check` and `snel run` now warn when an `apply.targets` entry has two
+  tables that each hold the antennas' whole amplitudes, in any configuration.
   Licence mark: CARACal's rule comes **from GPL source: `caracal/workers/crosscal_worker.py`** (CARACal 1.2.2), read to
   learn what it does. No code or structure of it was copied.
 - **CARACal's polcal strategies 2 and 3 run as whole chains** (#97), for a polarisation calibrator that also gives the
