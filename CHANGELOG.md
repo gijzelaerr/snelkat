@@ -66,8 +66,18 @@ the release notes are the section of this file for that version.
   interval, or whose flux cannot be checked. Such data gave wrong leakages without an error. A configuration that already
   used these terms can be refused too.
   Compared with CASA 6.7.6 on simulations only (`research/polcal-chain-97.md`).
-- `snel config from-caracal` refuses a CARACal polcal worker that takes the leakages from the polarised calibrator, or
-  has none, instead of writing another strategy with a note (#97).
+- `snel config from-caracal` translates CARACal's polcal strategies 2 and 3, which take the leakages from the polarised
+  calibrator; it wrote strategy 1 instead, with a note. A polcal worker without a polarised calibrator is now refused
+  (#97).
+- **X/Y amplitudes for the target** (#97): Gpol takes `calmode: a` with `solnorm: true`, CARACal's `Gxyamp`, and KCROSS
+  takes `scan_from`, which picks the scan as CARACal does. Where gain phases differ between scans CARACal's call loses
+  amplitude; snelkat records and warns about that, and translated files take the phases out first, in a term
+  `Gxyphase` that CARACal does not have. Compared with CASA 6.7.6 on simulations only (`research/polcal-target-97.md`).
+- **Gains of several fields are no longer pooled for a polarisation calibrator without a word** (#714). A polcal term that
+  pre-applied gains of, say, the primary and the secondary, and none of its own field, interpolated between them in time:
+  with phases of 0 and 20 degrees it took 10. It is now refused, and polcal terms take `gainfield` to name the field, or
+  `nearest`. Configurations that `snel config from-caracal` writes for one primary field are not affected; with several
+  primary fields they now say `nearest`.
 - GeMClean warns when a major cycle loses more than 10 % of the misfit decrease its minor loop predicted, or more than
   6 % in a run with fast Högbom sub-minor loops and an automatic mask, also in its cycles before the mask is in use
   (#678). With w-gridding the minor loop uses the phase-centre PSF for every source, so a deep cycle on strong

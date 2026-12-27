@@ -285,8 +285,10 @@ learned stage that you can turn on:
   `snel_original` before it changes them. Weights that rang-core 0.6.0 or
   another tool overwrote are not rebuilt from SIGMA_SPECTRUM.
 - **Unknown-polarisation strategies (issue #97)** match CASA on a simulation,
-  as whole chains too ({gh}`research/polcal-chain-97.md`). They are not run on
-  real data, and CARACal's X/Y amplitude table for targets is not there yet.
+  as whole chains too ({gh}`research/polcal-chain-97.md`), with CARACal's X/Y
+  amplitude table for targets ({gh}`research/polcal-target-97.md`). They are not
+  run on real data. CARACal's call for that table loses amplitude when the gain
+  phases differ between scans; translated CARACal files take the phases out first.
 - **Pre-averaging**, off by default. `calibrate.average_time` and
   `selfcal.average_time` average in time before a solve, as CASA does, which
   differs from CubiCal's estimator. Gpol, KCROSS, Xf and Df with the
@@ -297,8 +299,8 @@ learned stage that you can turn on:
   ({gh}`research/e2-acceptance.md`). `calibrate.casa_phase_weights` (needs
   `average_freq`) gives the calmode `p` solves (Gpol) CASA's phase-only
   weighting instead of QuartiCal's ({gh}`research/e2b-misses.md` 9.26).
-- Options refused for now: `solnorm: true`, `calmode: a`, `gainfield` on
-  pre-applied tables, `complex` terms mixed with K, G, B, A, F; complex gains
+- Options refused for now: `solnorm: true` and `calmode: a` on other terms than
+  Gpol, `gainfield` on K, G, B and F terms, `complex` terms mixed with K, G, B, A, F; complex gains
   are never transferred to a target (`snel config check --all CONFIG`
   refuses those the configuration sets, for every stage).
 - **SDP solutions (`sdp-cal`, `sdp.cal` K, B, G).** Validated against katdal

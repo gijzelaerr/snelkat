@@ -27,8 +27,8 @@ Layers, each usable alone:
   model, as `VisEquation::collapse2`), solve, and return a
   `formats.caltable.CalTable` that `caltable.write` writes as CASA does.
 
-Not here: K and B (C2b, C2c), `fluxscale` (C2d), `solnorm`, `smodel`,
-`preavg`, `append`, several windows or fields in one call, and frequency
+`calmode='a'` with `solnorm` is `snel.cal_amplitude` (issue #97). Not here: K
+and B (C2b, C2c), `fluxscale` (C2d), `preavg`, `append`, several windows or fields in one call, and frequency
 parts of `solint` (CASA ignores them for G; C1 section 1.4).
 """
 
@@ -1840,6 +1840,7 @@ def gaincal(
     casa_phase_weights=False,
     solve_calwt=False,
     solver_flags=None,
+    solnorm=False,
 ):
     """`gaincal(gaintype='G')` on one field of one spectral window: returns
     `(CalTable, GainSolution, info)`. `refant` is an antenna index or name
@@ -1880,7 +1881,14 @@ def gaincal(
     Issue #58: `solver_flags` (`{"cfg": calibrate.solver_flags, "write":
     snel.solver_flags.or_writer(...)}`) runs flag passes on the residual and
     re-solves (`snel.solver_flags.rounds`); `info["solver_flags"]` is the
-    record."""
+    record. Issue #97: calmode `a`, optionally with `solnorm`, is CASA's
+    amplitude-only solve (`snel.cal_amplitude`), which averages the
+    model-divided data over the channels and the whole interval whatever
+    `average_time` and `average_freq` say."""
+    if solnorm and calmode != "a":
+        raise ValueError("solnorm needs calmode a")
+    if calmode == "a" and solver_flags is not None:
+        raise ValueError("solver_flags: not with calmode a")
     if casa_phase_weights and not average_freq:
         raise ValueError("casa_phase_weights needs average_freq (CASA averages first)")
     ms = Path(ms)
@@ -1932,11 +1940,23 @@ def gaincal(
         uvrange=uvrange, solve_calwt=solve_calwt,
     )  # fmt: skip
     divide = bool(casa_phase_weights) and calmode == "p"
-    fld.model_divided = divide
+    fld.model_divided = divide or calmode == "a"
     m = fld.meta
     tb, keys = solint_bins(m["TIME"], m["SCAN_NUMBER"], m["FIELD_ID"], solint, combine)
 
     def solve_once():
+        if calmode == "a":
+            from . import cal_amplitude
+
+            return cal_amplitude.solve_field(
+                fld, tb, nchan=len(freq), budget=budget, solnorm=bool(solnorm),
+                what=f"gaincal field {field_id}", names=names, nant=nant,
+                refants=_check("ap", refantmode, refants, nant),
+                refantmode=refantmode, minsnr=minsnr, minblperant=minblperant,
+                positions=positions, casa_rules=casa_rules,
+                max_iterations=max_iterations, stop_criterion=stop_criterion,
+                stop_fraction=stop_fraction,
+            )  # fmt: skip
         return _solve_gain_field(
             fld, tb, nchan=len(freq), per_channel=False, budget=budget,
             what=f"gaincal field {field_id}", nant=nant, calmode=calmode, refant=refants,

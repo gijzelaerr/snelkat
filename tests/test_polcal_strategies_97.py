@@ -8,6 +8,7 @@ with CASA 6.7.6 is the note's oracle run (research/results/polcal-97/), not
 a unit test."""
 
 import copy
+import json
 import re
 import shutil
 import subprocess
@@ -19,10 +20,14 @@ import numpy as np
 import pytest
 import yaml
 from snel import (
+    cal_amplitude,
     cal_apply,
+    cal_chain,
+    cal_chunks,
     cal_fluxscale,
     cal_gain,
     cal_pol,
+    caracal_config,
     core_chunks,
     core_cli,
     core_config,
@@ -473,7 +478,8 @@ def test_each_interval_is_checked_on_its_own():
 @pytest.mark.parametrize("change, path", [
     ({"smodel": [1, 0, 0]}, "smodel"),
     ({"smodel": [0, 0, 0, 0]}, "smodel"),
-    ({"calmode": "a"}, "calmode"),
+    ({"calmode": "ap", "solnorm": True}, "solnorm"),
+    ({"solnorm": True}, "solnorm"),
 ])  # fmt: skip
 def test_gpol_errors_name_the_key(change, path):
     raw = copy.deepcopy(STRATEGY)
@@ -719,3 +725,178 @@ def test_a_plain_df_on_the_unit_flux_model_is_checked_too(track, tmp_path, capsy
     assert "Df field 1: the corrected data are" in capsys.readouterr().err
     g2["calmode"] = "ap"
     assert _calibrate(ms, raw, tmp_path) == 0
+
+
+def _with_f(gainfield=None):
+    """The recipe with the flux-scaled gains of the primary and the secondary
+    pre-applied to the polarised calibrator, and the X/Y table."""
+    raw = _recipe("ap")
+    cal = raw["calibrate"]
+    kb = ["K", "B"]
+    cal["secondary"] = {"terms": [
+        {"type": "G", "name": "Gsec", "solint": "inf", "calmode": "ap", "preapply": kb},
+        {"type": "F", "smodel": [1, 0, 0, 0], "solint": "inf", "calmode": "ap",
+         "preapply": kb},
+    ]}  # fmt: skip
+    strict = {"type": "Gpol", "solint": "inf", "refantmode": "strict"}
+    terms = cal["polcal"]["terms"]
+    terms += [
+        {**strict, "name": "Gxyphase", "qu_from": "Xfp", "preapply": kb},
+        {**strict, "name": "Gxyamp", "calmode": "a", "solnorm": True,
+         "combine": "scan", "qu_from": "Xfp",
+         "preapply": [*kb, "Kc", "Xfp", "Dl", "Gxyphase"]},
+    ]  # fmt: skip
+    for t in terms:
+        t["preapply"] = ["K", "B", "F", *t["preapply"][2:]]
+        if gainfield:
+            t["gainfield"] = ["", "", gainfield, *[""] * (len(t["preapply"]) - 3)]
+    return raw
+
+
+def _found(tmp_path):
+    return {
+        p.name: caltable.read(p)
+        for p in (tmp_path / "run/calibrate").iterdir()
+        if (p / "table.dat").exists()
+    }
+
+
+@pytest.fixture(scope="module")
+def whole_chain(track, tmp_path_factory):
+    out = tmp_path_factory.mktemp("chain")
+    assert _calibrate(track[0], _with_f("nearest"), out) == 0
+    return out
+
+
+def test_gains_of_several_fields_need_a_gainfield(track, tmp_path, capsys):
+    """Issue #714: none of F's fields is the solved one."""
+    with pytest.raises(SystemExit):
+        _calibrate(track[0], _with_f(), tmp_path)
+    text = " ".join(capsys.readouterr().err.split())
+    assert "F holds gains of fields [0, 2] and none of field [1]" in text
+    assert "gainfield" in text
+
+
+def test_a_gainfield_keeps_the_phases_of_one_field(track, whole_chain):
+    """Issue #714: the primary at 0 deg and the secondary at 20 deg."""
+    ms, _ = track
+    found = _found(whole_chain)
+    f = found["F"]
+    field = f.column("FIELD_ID")
+    turned = (field == 2) & (f.column("ANTENNA1") > 0)
+    f.main["CPARAM"] = [
+        np.full_like(g, np.exp(1j * np.deg2rad(20.0)) if t else 1)
+        for g, t in zip(f.params, turned)
+    ]
+    f.main["FLAG"] = [np.zeros_like(x) for x in f.flags]
+    phases = {}
+    for text in ("", "nearest", "0", "2"):
+        table = cal_chain.field_rows(f, text, ms, 1)
+        assert set(table.column("FIELD_ID")) == ({0, 2} if not text else {
+            "nearest": {2}, "0": {0}, "2": {2}}[text])  # fmt: skip
+        got = cal_pol.gpol(ms, field_id=1, refant="m000", refantmode="strict",
+                           gaintable=[found["K"], found["B"], table], solint="inf")[0]  # fmt: skip
+        ant = got.column("ANTENNA1") > 0
+        phases[text] = np.where(got.flags, np.nan, got.params)[ant, 0]
+    turn = {
+        k: np.rad2deg(np.angle(phases["0"] * np.conj(v))) for k, v in phases.items()
+    }
+    ok = np.isfinite(phases["0"])
+    assert np.allclose(turn["2"][ok], 20, atol=0.02)
+    assert np.allclose(turn["nearest"][ok], 20, atol=0.02)
+    pooled = turn[""][ok]  # what the refusal stops: neither 0 nor 20
+    assert ((pooled > 2) & (pooled < 18)).any()
+
+
+def test_the_amplitude_table(track, whole_chain, monkeypatch):
+    """calmode a: one normalised amplitude per antenna and hand, phase 0, and
+    a record of what the average over the scans costs."""
+    ms, _ = track
+    found = _found(whole_chain)
+    table = found["Gxyamp"]
+    g = table.params[:, 0][~table.flags[:, 0]]
+    assert table.nrows == len(set(table.column("ANTENNA1")))
+    assert (g.imag == 0).all() and (g.real > 0).all()
+    assert np.sqrt(np.mean(np.abs(g) ** 2)) == pytest.approx(1, abs=1e-6)
+    summary = json.loads((whole_chain / "run/calibrate/summary.json").read_text())
+    text = json.dumps(summary)
+    assert '"scan_phase_loss"' in text and "gain phases differ" not in text
+    with core_ms.open_table(ms) as t:
+        nrow = int((np.asarray(t.getcol("FIELD_ID")) == 1).sum())
+        nchan = t.getcol("DATA", 0, 1).shape[1]
+    f = cal_chain.field_rows(found["F"], "nearest", ms, 1)
+    tables = [found["K"], found["B"], f, *(found[n] for n in ("Kc", "Xfp", "Dl"))]
+    q, u = np.ravel(found["Xfp"].keywords["QU"]["QU"])
+    options = {"field_id": 1, "refant": "m000", "refantmode": "strict", "calmode": "a",
+               "model": cal_fluxscale.smodel_view(nrow, nchan, (1, q, u, 0)),
+               "gaintable": tables, "parang": True, "solint": "inf"}  # fmt: skip
+    # Without the phase-only table: CARACal's own call, which loses amplitude.
+    whole, sol, _ = cal_pol.gpol(ms, combine="scan", solnorm=True, **options)
+    lost = sol.settings["scan_phase_loss"]
+    assert "gain phases differ" in cal_amplitude.warning(lost, "Gpol")
+    ratio = np.array(list(lost["ratio"].values()), float)
+    want = np.abs(whole.params[:, 0]) / np.abs(table.params[:, 0])
+    assert np.nanmax(np.abs(ratio - want)) < 1e-3
+    # In chunks of scans the same solutions.
+    planned = []
+    plan = cal_chunks.plan
+
+    def counted(*args, **kwargs):
+        planned.append(plan(*args, **kwargs))
+        return planned[-1]
+
+    monkeypatch.setattr(cal_chunks, "plan", counted)
+    budget = core_chunks.ChainBudget(chunk_bytes=int(0.025 * 2**30))
+    part = cal_pol.gpol(ms, combine="scan", solnorm=True, budget=budget, **options)[0]
+    assert len(planned[-1][0]) > 1
+    np.testing.assert_allclose(part.params, whole.params, rtol=1e-6)
+    # One scan per interval: nothing to lose, and no record.
+    _, sol, _ = cal_pol.gpol(ms, **options)
+    assert "scan_phase_loss" not in sol.settings and "solnorm" not in sol.settings
+
+
+@pytest.mark.parametrize("known", [True, False])
+def test_a_translated_caracal_file_runs(track, tmp_path, known):
+    """CARACal's strategies 2 and 3 from its own file to corrected data. The
+    simulated calibrator's model is not one CARACal has, so strategy 2 reads
+    the MS's model column."""
+    ms = tmp_path / "track.ms"
+    shutil.copytree(track[0], ms)
+    with core_ms.open_table(f"{ms}/FIELD") as t:
+        names = list(t.getcol("NAME"))
+    roles = dict(zip(("fcal", "xcal", "gcal", "target"), ([n] for n in names)))
+    raw = {
+        "schema_version": "1.2.0",
+        "general": {"prefix": "t"},
+        "obsconf": {**roles, "bpcal": roles["fcal"], "refant": "m000"},
+        "crosscal": {
+            "enable": True,
+            "uvrange": "",
+            "primary": {"order": "KGB", "solint": ["inf", "inf", "inf"],
+                        "calmode": ["a", "ap", "ap"], "combine": ["", "", "scan"]},
+            "secondary": {"order": "GF", "apply": "B", "calmode": ["ap", "ap"],
+                          "solint": ["inf", "inf"], "combine": ["", ""]},
+        },
+        "polcal": {"enable": True, "uvrange": "", "pol_calib": "xcal",
+                   "leakage_calib": "xcal", "set_model_pol": {"enable": known}},
+    }  # fmt: skip
+    config = caracal_config.convert(raw).config
+    config["calibrate"]["model"] = {"source": "column"}
+    config["calibrate"]["polcal"]["model"] = {"source": "column"}
+    assert _calibrate(ms, config, tmp_path) == 0
+    path = str(tmp_path / "c.yaml")
+    run = ["--run-dir", str(tmp_path / "run")]
+    assert core_cli.main(["apply", path, str(ms), *run]) == 0
+    with core_ms.open_table(ms) as t:
+        rows = np.flatnonzero(
+            (np.asarray(t.getcol("FIELD_ID")) == 1)
+            & (np.asarray(t.getcol("ANTENNA1")) != np.asarray(t.getcol("ANTENNA2")))
+        )
+        cd = np.asarray(t.getcol("CORRECTED_DATA"))[rows]
+        flag = np.asarray(t.getcol("FLAG"))[rows]
+    cd = np.where(flag, np.nan, cd)
+    i = np.nanmean(cd[..., 0] + cd[..., 3]) / 2
+    q = np.nanmean(cd[..., 0] - cd[..., 3]) / 2 / i
+    u = np.nanmean(cd[..., 1] + cd[..., 2]) / 2 / i
+    print(q, u, track[1])
+    assert np.abs(np.array([q, u]) - track[1]).max() < 3e-3

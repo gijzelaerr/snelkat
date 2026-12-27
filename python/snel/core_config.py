@@ -1346,8 +1346,9 @@ TERM_KEYS = {
     "calmode": _k(
         None,
         "choice?",
-        "ap, p or a (not ported); Gpol: p by default, ap for CARACal's strategies 2 "
-        "and 3 (issue #97)",
+        "ap or p; Gpol: p by default, ap for CARACal's strategies 2 and 3, a for the "
+        "amplitudes alone of data averaged over the whole interval, scans included, "
+        "as CARACal's Gxyamp (issue #97); G and F do not take a",
         ("ap", "p", "a"),
     ),
     "refant": _k(None, "refant", "overrides calibrate.refant"),
@@ -1364,9 +1365,20 @@ TERM_KEYS = {
         "(default: the one mode of every table pre-applied in the section "
         "before it, else linear)",
     ),
-    "gainfield": _k([], "strs", "per pre-applied term: a field, nearest or empty"),
+    "gainfield": _k(
+        [],
+        "strs",
+        "Gpol, KCROSS, Xf, Df: per pre-applied term the field whose solutions are "
+        "used: a field, nearest or empty (the solved field's, or every field's when "
+        "the table has none of it); needed for gains of several fields (issue #714)",
+    ),
     "fillgaps": _k(None, "int?", "B: channels bridged (CARACal: 70)"),
-    "solnorm": _k(None, "bool?", "B: normalise"),
+    "solnorm": _k(
+        None,
+        "bool?",
+        "Gpol with calmode a: divide the amplitudes by their rms over every antenna, "
+        "hand and interval (issue #97); B: true is not ported",
+    ),
     "smodel": _k(
         None,
         "floats?",
@@ -1525,7 +1537,7 @@ ALLOWED_TERM_KEYS = {
     "B": _CASA | {"fillgaps", "solnorm"},
     "A": {"type", "name", "field", "strategy", "interp"},
     "F": _CASA | {"calmode", "smodel"},
-    "Gpol": _CASA | {"calmode", "parang", "qu_from", "smodel"},
+    "Gpol": _CASA | {"calmode", "parang", "qu_from", "smodel", "solnorm"},
     "KCROSS": _CASA | {"parang", "estimator", "skip_filled_b", "smodel", "scan_from"},
     "Xf": _CASA | {"parang", "preavg", "skip_filled_b", "branch", "poltype", "smodel"},
     "Df": _CASA
@@ -1989,8 +2001,10 @@ def _terms(path, value, errors):
                 term[name] = _check(f"{where}.{name}", key, raw[name], errors)
             else:
                 term[name] = copy.deepcopy(key.default)
-            # smodel: an F term had it, as null, before the others (#97)
-            absent = name in ABSENT_TERM_KEYS or (name == "smodel" and kind != "F")
+            # an F term had smodel, and a B term solnorm, as null, before the
+            # others (#97)
+            had = {"smodel": "F", "solnorm": "B"}
+            absent = name in ABSENT_TERM_KEYS or had.get(name, kind) != kind
             if absent and term[name] is None:
                 del term[name]
         if kind == "K":
@@ -3316,16 +3330,22 @@ def _chain_refusals(config, out):
                     f"combine {sorted(combine - COMBINE_OK)}: one field and one "
                     "window per solve (scan and obs are taken)",
                 )
-            if term.get("calmode") == "a":
-                bad(f"{where}.calmode", "calmode a (amplitude only) is not ported")
-            if term.get("solnorm"):
+            if term.get("calmode") == "a" and kind != "Gpol":
+                bad(
+                    f"{where}.calmode",
+                    f"calmode a (amplitude only) is not ported for {kind}; Gpol takes it",
+                )
+            if term.get("solnorm") and kind == "Gpol":
+                if term.get("calmode") != "a":
+                    bad(f"{where}.solnorm", "Gpol normalises with calmode a only")
+            elif term.get("solnorm"):
                 bad(f"{where}.solnorm", "solnorm true is not ported (CARACal: false)")
-            if term["gainfield"] and any(term["gainfield"]):
+            if kind not in POL_TERMS and any(term["gainfield"]):
                 bad(
                     f"{where}.gainfield",
                     "pre-applied tables use the rows of the solved field, or of "
                     "every field when the table has none of it; other field maps "
-                    "are applied by apply.targets only",
+                    "are applied by polcal terms and apply.targets only",
                 )
             for j, name in enumerate(term["preapply"]):
                 if name not in seen:

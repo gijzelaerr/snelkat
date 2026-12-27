@@ -48,6 +48,7 @@ import numpy as np
 
 from . import (
     applycal,
+    cal_amplitude,
     cal_bandpass,
     cal_delay,
     cal_fluxscale,
@@ -232,6 +233,22 @@ def _solve_one(ms, term, field_id, tables, common):
     raise ValueError(f"not a solved term: {kind}")
 
 
+def field_rows(table, gainfield, ms, field_id):
+    """`table` with only the rows that `gainfield` (a field, `nearest`; an
+    empty string: every row) gives MS field `field_id`, as `apply.targets`
+    maps fields (`applycal.field_map`; issue #714)."""
+    if not str(gainfield or "").strip():
+        return table
+    use = applycal.field_map(table, gainfield, applycal.ms_info(ms), [field_id])
+    keep = np.flatnonzero(table.column("FIELD_ID") == use[field_id])
+    if len(keep) == table.nrows:
+        return table
+    main = {name: [rows[i] for i in keep] for name, rows in table.main.items()}
+    return caltable.CalTable(
+        table.vis_cal, main, table.subtables, dict(table.keywords), list(table.info)
+    )
+
+
 def _solve_pol(ms, term, field_id, tables, common):
     """One Gpol, KCROSS, Xf or Df solve on one field (task C6w,
     `snel.cal_pol`): `(CalTable, record)`."""
@@ -244,6 +261,10 @@ def _solve_pol(ms, term, field_id, tables, common):
         chosen = {"scan": best, "xy_spread": spread}
         term = {**term, "scan": str(best)}
     gaintable = [tables[n]["table"] for n in term["preapply"]]
+    if term.get("gainfield"):
+        gaintable = [
+            field_rows(t, g, ms, field_id) for t, g in zip(gaintable, term["gainfield"])
+        ]
     kwargs = {
         "field_id": field_id,
         "solint": term["solint"],
@@ -290,7 +311,9 @@ def _solve_pol(ms, term, field_id, tables, common):
     record = {"field_id": int(field_id)}
     if kind == "Gpol":
         if term.get("calmode") is not None:
-            kwargs["calmode"] = term["calmode"]  # issue #97: ap
+            kwargs["calmode"] = term["calmode"]  # issue #97: ap or a
+        if term.get("solnorm"):
+            kwargs["solnorm"] = True  # issue #97, with calmode a
         table, sol, info = cal_pol.gpol(
             ms,
             refant=term["refant"],
@@ -470,6 +493,9 @@ def _solution_record(sol, info, field_id):
     if "solver_flags" in info:  # issue #58
         out["solver_flags"] = info["solver_flags"]
     settings = getattr(sol, "settings", None) or {}
+    for key in ("solnorm", "scan_phase_loss"):  # issue #97, calmode a
+        if key in settings:
+            out[key] = settings[key]
     if cal_gain.NONFINITE in settings:  # issue #507
         out[cal_gain.NONFINITE] = int(settings[cal_gain.NONFINITE])
     if "zero_start_intervals" in settings:  # research/k-ambiguity.md
@@ -986,7 +1012,9 @@ def recipe(fn, ms, term, field_id, tables, common):
     import dataclasses
     import json
 
-    used = {n: tables[n] for n in term.get("preapply", ())}
+    # Issue #97: `scan_from` and `qu_from` may name a table that is not applied.
+    named = [term[k] for k in ("scan_from", "qu_from") if term.get(k)]
+    used = {n: tables[n] for n in dict.fromkeys([*term.get("preapply", ()), *named])}
     if any(not t.get("path") for t in used.values()):
         return None
     common = dict(common)
@@ -1723,6 +1751,14 @@ def run(
                     _note_step(
                         step, [r.get(cal_gain.NONFINITE, 0) for r in records], say
                     )
+                    for r in records:  # issue #97: calmode a
+                        text = cal_amplitude.warning(
+                            r.get("scan_phase_loss"),
+                            f"Gpol {name}, field {r.get('field_id')}",
+                        )
+                        if text:
+                            step.setdefault("warnings", []).append(text)
+                            say(f"warning: {text}")
                     step["frame"] = term.get("frame", "casa")
                     if kind == "Df" and term.get("clip") is not None:
                         table, clipped = cal_pol.clip_df(table, term["clip"])

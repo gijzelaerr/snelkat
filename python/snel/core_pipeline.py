@@ -3324,7 +3324,7 @@ def chain_terms(config, info, config_path):
             history.append((name, kind))
             if kind == "F":
                 fields_of[name] = sorted(set(fields) | set(fields_of[spec["base"]]))
-    terms += polcal_terms(config, info, types, primary_model)
+    terms += polcal_terms(config, info, types, primary_model, fields_of)
     return terms
 
 
@@ -3375,7 +3375,31 @@ TABLE_KIND = {
 }
 
 
-def polcal_terms(config, info, types, primary_model):
+def _pooled_gains(where, spec, types, fields_of):
+    """Issue #714: refuse gains of several fields, none of them the solved
+    one, that a polcal term would pre-apply interpolated in time across the
+    fields. Each field has phases of its own direction, so a primary at 0 deg
+    and a secondary at 20 deg gave the calibrator between them 10 deg."""
+    maps = spec.get("gainfield") or [""] * len(spec["preapply"])
+    for name, text in zip(spec["preapply"], maps):
+        held = fields_of[name]
+        if (
+            str(text).strip()
+            or TABLE_KIND[types[name]] != "G"
+            or len(held) < 2
+            or set(spec["fields"]) <= set(held)
+        ):
+            continue
+        raise Refused(
+            f"{where} ({spec['name']}): {name} holds gains of fields {held} and none "
+            f"of field {sorted(set(spec['fields']) - set(held))}, which this term "
+            "solves; interpolating between fields would give it wrong phases. Name the "
+            "field whose gains to use, or nearest, in gainfield (one entry per "
+            "preapply entry, empty for the others)"
+        )
+
+
+def polcal_terms(config, info, types, primary_model, fields_of):
     """`snel.cal_chain.run`'s terms for `calibrate.polcal` (task C6w,
     research/c6w-polwire.md): Gpol, KCROSS, Xf and Df in the order given,
     with CASA's defaults where the configuration is silent (`minsnr` 3,
@@ -3491,14 +3515,20 @@ def polcal_terms(config, info, types, primary_model):
         if term.get("smodel") is not None:  # issue #97
             spec["model"] = "point"
             spec["smodel"] = [float(v) for v in term["smodel"]]
-        if kind == "Gpol" and term.get("calmode") == "ap":
-            spec["calmode"] = "ap"  # only when given (p is the default)
+        if kind == "Gpol" and term.get("calmode") in ("ap", "a"):
+            spec["calmode"] = term["calmode"]  # only when given (p is the default)
+        if kind == "Gpol" and term.get("solnorm"):
+            spec["solnorm"] = True  # issue #97, with calmode a
         if kind == "KCROSS":
             spec["estimator"] = term["estimator"] or "casa"
         if term.get("skip_filled_b"):
             spec["skip_filled_b"] = True  # issue #92: only when on
+        if any(term["gainfield"]):
+            spec["gainfield"] = [str(g) for g in term["gainfield"]]
+        _pooled_gains(f"calibrate.polcal.terms[{i}]", spec, types, fields_of)
         out.append(spec)
         types[name] = kind
+        fields_of[name] = fields
     if block["extendflags"]:
         # Task E0: CARACal's flagdata mode=extend before the polcal solves, on
         # pol_calib (the Gpol, KCROSS, Xf fields), then leakage_calib (Df's).

@@ -678,7 +678,7 @@ run:
 #   combine: ""  # CASA combine, such as scan (Xf at solint inf: scan unless given, as CASA polcal and CARACal; combine: '' solves per scan)
 #   scan: null  # the scans the term solves on, CASA's gaincal scan: 21, 17,21~23 or a list (default every scan)
 #   timerange: null  # the times the term solves on, CASA's gaincal timerange, such as 2026/03/01/20:10:00~20:40:00 or 20:10:00+00:30:00 (default all)
-#   calmode: null  # ap, p or a (not ported); Gpol: p by default, ap for CARACal's strategies 2 and 3 (issue #97)
+#   calmode: null  # ap or p; Gpol: p by default, ap for CARACal's strategies 2 and 3, a for the amplitudes alone of data averaged over the whole interval, scans included, as CARACal's Gxyamp (issue #97); G and F do not take a
 #   refant: null  # overrides calibrate.refant
 #   refantmode: null  # flex or strict
 #   uvrange: null  # overrides calibrate.uvrange
@@ -686,9 +686,9 @@ run:
 #   minblperant: null  # overrides calibrate.minblperant
 #   preapply: []  # terms applied while solving, by name
 #   interp: []  # per pre-applied term: linear, nearest, linearvalid or nearestvalid (optionally <time>,<freq>); A: one, for every table it applies (default: the one mode of every table pre-applied in the section before it, else linear)
-#   gainfield: []  # per pre-applied term: a field, nearest or empty
+#   gainfield: []  # Gpol, KCROSS, Xf, Df: per pre-applied term the field whose solutions are used: a field, nearest or empty (the solved field's, or every field's when the table has none of it); needed for gains of several fields (issue #714)
 #   fillgaps: null  # B: channels bridged (CARACal: 70)
-#   solnorm: null  # B: normalise
+#   solnorm: null  # Gpol with calmode a: divide the amplitudes by their rms over every antenna, hand and interval (issue #97); B: true is not ported
 #   smodel: null  # F, Gpol, KCROSS, Xf with poltype Xfparang+QU: solve against a point model [I, Q, U, V], such as [1, 0, 0, 0], instead of the model column (issue #97)
 #   parang: null  # apply the parallactic angle while solving (default true)
 #   preavg: null  # Xf, Df: pre-averaging in seconds (not ported)

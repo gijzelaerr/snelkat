@@ -20,7 +20,9 @@ writes a configuration from a CARACal one: `obsconf` into `fields` (CARACal's
 Tricolour's strategy into `flag`, `crosscal` and `polcal` into the terms
 below and `apply.targets`, and `selfcal` into `image` and `selfcal`. The file
 starts with comments naming the choices it made and every CARACal key it did
-not map, with the reason (the same list goes to stderr). On the three gates'
+not map, with the reason (the same list goes to stderr). CARACal's three
+polarisation strategies that use a polarised calibrator (`pol_calib: xcal`) are
+translated; without one the file is refused. On the three gates'
 paired configurations it gives the hand-written calibration apart from listed
 keys ({gh}`tests/test_caracal_config_353.py`).
 
@@ -374,7 +376,7 @@ calibrate:
     terms:
       - {type: Gpol, name: G1, calmode: ap, solint: inf, parang: false, refantmode: strict,
          smodel: [1, 0, 0, 0], preapply: [K, B]}
-      - {type: KCROSS, name: Kc, scan: 8, parang: false, refantmode: strict,
+      - {type: KCROSS, name: Kc, scan_from: G1, parang: false, refantmode: strict,
          smodel: [1, 0, 1, 0], preapply: [K, B, G1]}
       - {type: Xf, name: Xfp, poltype: Xfparang+QU, combine: scan, smodel: [1, 0, 0, 0],
          preapply: [K, B, G1, Kc]}
@@ -382,7 +384,16 @@ calibrate:
          preapply: [K, B]}
       - {type: Df, name: Dl, poltype: Dflls, reference: none, qu_from: Xfp, combine: scan,
          clip: [-0.9, 0.9], preapply: [K, B, G2, Kc, Xfp]}
+      # for the other fields:
+      - {type: Gpol, name: Gxyphase, calmode: p, solint: inf, refantmode: strict, qu_from: Xfp,
+         preapply: [K, B]}
+      - {type: Gpol, name: Gxyamp, calmode: a, solnorm: true, solint: inf, combine: scan,
+         refantmode: strict, qu_from: Xfp, preapply: [K, B, Kc, Xfp, Dl, Gxyphase]}
 ```
+
+Apply `G2` to the polarised calibrator only, and `Gxyamp` to the other fields only, next to K, B, `Kc`, `Xfp` and `Dl`.
+`Gxyphase` is applied to nothing. `snel config from-caracal` writes such a configuration, with its `apply.targets`,
+from a CARACal file.
 
 The recipe on this page for 0.7.0 stopped at the last term with `tuple.index(x): x not in tuple`. 0.7.0 cannot run
 this strategy.
@@ -392,9 +403,9 @@ this strategy.
   are then in units of its own flux.
 - **`smodel`** solves against a point model `[I, Q, U, V]` instead of the model column. `Gpol`, `KCROSS`, `F` and
   `Xf` with `poltype: Xfparang+QU` take it.
-- **`scan` (KCROSS)** names one scan of the calibrator. Its polarisation is not known yet at this point, so the
-  cross-hand delay is fitted to a scan where the signal in XY and YX is strong. CARACal takes the scan where the gain
-  amplitudes of X and Y are most alike. snelkat does not choose it for you.
+- **`scan_from: G1` (KCROSS)** solves on one scan of the calibrator: the one where the gain amplitudes of X and Y in the
+  table `G1` are most alike, as CARACal does. The polarisation is not known yet at this point, and in that scan the signal
+  in XY and YX is strongest. The summary records the `scan`. To choose one yourself, give `scan: 8` instead.
 - **The flux check.** `Dflls`, `Xfparang+QU` and any `Df` with `qu_from` stop when the corrected data of a solution
   interval are more than 5 % off the model's flux (median over the channels), because the solutions would be wrong by
   that factor. They also stop when most channels have no usable XX or YY to check it with, and give the
@@ -402,8 +413,19 @@ this strategy.
   `poltype: Dflls` or `qu_from`, is solved against the model column and is **not** checked. The calibrate summary keeps
   `flux_ratio`, of the interval furthest from 1, and its range over the channels. With a flat model the ratio follows the calibrator's spectrum, so
   the leakages at the band edges are off by that ratio, in CASA as well.
-- **Targets.** CARACal also applies a table of X/Y amplitude ratios (`Gxyamp`) to the target. snelkat has no such
-  term yet.
+- **`calmode: a` with `solnorm: true` (Gpol)** gives the amplitudes for the other fields, CARACal's `Gxyamp`. The data are
+  averaged over the whole solution interval, scans included, before the amplitude is taken. Every amplitude is divided by
+  one number, their rms, so the table keeps the differences between X and Y and between antennas.
+- **`Gxyphase` is not in CARACal's recipe.** Where the gain phases differ between the scans, that average loses amplitude,
+  by another amount for each antenna and hand, and the table hands the loss to the target as false polarisation. A
+  phase-only term first takes the phases out. On a simulation with phases that scatter by 31 degrees between scans, the
+  largest error of X over Y was 5.3 % without it. Leave `Gxyphase` out of `Gxyamp`'s `preapply` for CARACal's own table.
+  snelkat then measures the loss, records it as `scan_phase_loss` in the calibrate summary, and warns above 0.1 % of
+  Stokes I turned into Q, or 1 % of Stokes I. How large it is on real observations is not measured.
+- **`gainfield`** is needed when a pre-applied gain table holds several fields and none of them is the calibrator being
+  solved, such as an F table with the primary's and the secondary's gains. Give one entry per `preapply` entry: a field,
+  `nearest`, or empty. Interpolating in time between the gains of two fields gives phases of neither, so snelkat refuses
+  that (issue #714). Up to 0.7.0 it did so without a word.
 
 - **`poltype: Xfparang+QU` (Xf)** fits the X–Y phase per channel and the calibrator's fractional Q and U. It uses
   the way the parallactic angle turns the calibrator's polarisation through the cross hands, so the calibrator
@@ -506,6 +528,6 @@ on that cut (Q3 1.0001, Q2 0.9997, Q1 1.0002;
 
 ## Refused for now
 
-`solnorm: true`, `calmode: a`, `gainfield` on pre-applied tables, `complex`
-mixed with K, G, B, A or F; `preavg` on Xf and Df is not ported. `snel config check
+`solnorm: true` and `calmode: a` on other terms than Gpol, `gainfield` on K, G, B
+and F terms, `complex` mixed with K, G, B, A or F; `preavg` on Xf and Df is not ported. `snel config check
 --all CONFIG` refuses those the configuration sets, for every stage.
