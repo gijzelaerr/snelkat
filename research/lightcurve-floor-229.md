@@ -67,13 +67,12 @@ unknown, and the issue closes with the measured floor in `docs/limits.md`. No fu
 
 | Step | Host | Hold | Time | Disk |
 |---|---|---|---:|---:|
-| R0, U5, U15, each in I and V | nash | shared, six runs of one slot, 5 GB each | about 1.6 h together, 9.5 slot-hours | 11 GB, temporary |
-| DI and DD: solves, prediction, snapshots, pulses | glacier | shared | about 2 h | 20 GB |
+| R0, U5, U15, in one pass over the MS | nash | shared, one slot, 8 GB booked | 3 to 4 h (measured 14 s of gridding per integration on one core here) | 6 GB, kept until #233 has read them |
+| DI and DD: snapshots; then four solves for the pulses | glacier | shared, DD16's booking | about 2 h | 4 GB, and a copy of `sub.ms` for WSClean |
 | Scoring | either | shared, one slot | 0.2 h | none |
 
-No exclusive time. The nash figure comes from #228's run (5,655 s for one arm); the glacier figure is an estimate
-from DD16's logs. **To write:** one driver. It applies the uv cut in memory, so no MS is copied on nash. It
-takes the gain-corrupted sum from DD16's code.
+No exclusive time. The nash figure adds that to #228's run (5,655 s, reading and prediction included); the glacier figure is an estimate
+from DD16's logs. The script is [floor.py](results/lightcurve-floor-229/floor.py); it opens the nash MS for reading only.
 
 **To check first:** that `sub.ms` and DD16's run root (`20261129-dd16`) are still on glacier. Without them the DD
 arms cannot run, and the issue is answered for R0, U5 and U15 only.
@@ -87,3 +86,36 @@ says how far above the noise a light curve is and what helps. #229 then closes, 
 
 **New work, not part of this:** an option that subtracts a DD model (`snel` has the solver as a library only), a uv
 cut option for `snel lightcurve`, and a printed noise reference beside every curve. Each needs its own go-ahead.
+
+## 7. Commands
+
+```bash
+F=research/results/lightcurve-floor-229/floor.py
+D=~/rang-data/outputs/20261222-batch/eso137-l/defaults; I=$D/eso137-lband-B.ms.snel-run/selfcal/ESO137-001/final/image
+python $F nash $D/eso137-lband-B.ms --field ESO137-001 --model $I --channels-out M --out OUT/nash   # nash
+python $F dd D:/rang/outputs/20261129-dd16 --out OUT/dd                                             # glacier
+python $F dd D:/rang/outputs/20261129-dd16 --pulses --out OUT/pulses
+python $F oracle-write D:/rang/outputs/20261129-dd16 COPY.ms                                        # a copy of sub.ms
+python $F oracle-read D:/rang/outputs/20261129-dd16 K10-image.fits:10 K225-image.fits:225 K440-image.fits:440 --out OUT/oracle
+python $F score --nash OUT/nash --dd OUT/dd --pulses OUT/pulses --oracle OUT/oracle --out OUT/score
+```
+
+`M` is the final image's `-channels-out`. WSClean, for K = 10, 225 and 440: `-interval K K+1 -size 1024 1024 -scale 4asec -weight natural
+-pol I -gridder wgridder -wgridder-accuracy 1e-6 -no-min-grid-resolution -niter 0 -data-column DATA`. Set `RAYON_NUM_THREADS`,
+`OMP_NUM_THREADS` and `OPENBLAS_NUM_THREADS` to the slots booked. Exit status 2 is void.
+
+Tested on simulated data (`tests/test_lightcurve_floor_229.py`): both noise estimates give the scatter of a noise-only field and do not follow a sky
+that is added to it; the snapshots are `snel lightcurve`'s; four facets with known gains go through the DI and DD arms, the solves and the pulses. The real inputs were not
+seen, and WSClean's part has not been run.
+
+## Amendment 1 (2026-12-27, before any reading, from writing the script)
+
+1. **Channel noise.** The first version took the difference of odd and even channels. At the snapshot's edge a source turns by up to 0.1 turn between DD16's
+   channels, so a first difference keeps part of it. The script uses the second difference of three neighbouring channels, scaled to
+   the full data's noise. It cancels the sky to second order. With nash's channels of 1.67 MHz, it still
+   keeps some of the sky far from the centre.
+2. **Void rule for R0.** For that reason T from channels may lie above T from Stokes V on nash. Only the other direction is void now: T from channels below 0.85 of
+   T from Stokes V, because then Stokes V holds more than noise.
+3. **For DI and DD, T is an upper limit** in the same way, so their excess is slightly too low, in both arms alike.
+4. **Pulses.** Both arms are solved again without the pulses as well, so that a changed solver version cannot pass for a loss of flux.
+5. **WSClean check.** Samples beyond the snapshot's grid are left out on both sides ([ts-p1.md](ts-p1.md), 9.1). They stay in the measured arms.
