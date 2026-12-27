@@ -314,7 +314,53 @@ in 304 s, including all three fmt and Clippy checks, Ruff, release
 extension build and 335 Windows output hashes against `079b840a` (26.6 s).
 Ruff and Ruff format passed again after formatting the new retry test.
 
+## Why the nash timing failed, 27 December 2026
+
+Post hoc trace of P `19451048` at `7fdfdf0d`. The [six runs](nash/score.json)
+all succeeded and the MODEL_DATA block hashes matched. Each P added the
+column for all 439,425 rows and 1,024 channels. Line numbers below are in
+`core/src/` at the merge. The mark and writer files match timed P.
+
+**Mark, 0.466 s median.** `gemclean/predict.rs:955–985` times preparation
+after selection and UVW checks. `ms_pending.rs:217–260,282–339` computes
+two SHA-256 digests, checks any old attempt and prepares the keyword JSON.
+
+- In seven batches, every physical row contributes little-endian TIME
+  (f64), then ANTENNA1, ANTENNA2, FIELD_ID, DATA_DESC_ID, SCAN_NUMBER,
+  ARRAY_ID, OBSERVATION_ID, FEED1 and FEED2 (i32). That is 19,334,700
+  logical bytes even for a narrow selection. Four columns repeat the mask
+  reads in `gemclean/input.rs:1070–1084` (7,030,800 bytes). Actual storage
+  reads depend on bucket layout and caching.
+- The selected count, ordered row indices and mapped channel indices
+  contribute 3,523,600 bytes as little-endian u64s from memory. Only this
+  digest scales with selection. Neither reads visibility data or hashes UVW.
+  A retry must match both digests and the recorded operation. New readers
+  refuse the marked column (`ms.rs:3186–3189`, `ms_pending.rs:161–167`).
+
+**Sync, 1.319 s median.** `gemclean/predict.rs:36–53,638–670,1124–1143`
+adds TiledModel and flushes 215 chunks. The 4 × 1,024 complex64 values
+per row give 14,399,078,400 logical bytes in 13,733 one-MiB tiles.
+`ms_write.rs:6742–6819,5180–5189` creates the payload `table.fN_TSM1` and
+header `table.fN`, with N from the input's `seq_count`, absent from the score.
+Puts write tiles. Each chunk flush drains dirty state and syncs a new
+`table.lock` record as in B (4980–4992, 5167–5195, 7045–7056, 548–563).
+Begin, schema and finish each sync a distinct `table.dat_tmp` and lock
+record before rename (6903–6935, 7032–7035).
+
+The last flush visits all managers, already clean (6987–7014). Only the
+new header and payload get `sync_all`, once each (6944–6962). A failure
+prevents clear (`gemclean/predict.rs:1193–1206`). This barrier is required.
+Its observed duration includes the flush and handle cleanup. The score
+cannot separate their costs or establish a fixed lower bound.
+
 ## For the coordinator
+
+**Cost gate killed.** The [frozen result](../../pending-682-2a-nash.md)
+missed by 0.5446 s. Every sync exceeded the 1.2554 s budget. Subtracting
+each entire mark from its P wall still leaves a median excess over B of
+1.311 s, holding all else fixed. No duplicate data sync to remove. Stopped
+at step 2 without changing code or retiming. On glacier the merged binary
+built and all 16 focused Rust prediction and pending-read tests passed.
 
 The process-kill gate survives on these Windows fixtures. Reruns used
 unchanged inputs. The guarantee covers new snelkat opens with the MAIN
