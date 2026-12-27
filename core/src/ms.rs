@@ -881,6 +881,58 @@ impl Ssm {
         Ok(offsets)
     }
 
+    /// Rows `start..start + count` of the numeric scalar columns `cols`, each
+    /// bucket read once: it holds its rows of every column of its index
+    /// (issue #698). An error names its column by the place in `cols`.
+    fn read_numbers(
+        &self,
+        cols: &[usize],
+        start: u64,
+        count: u64,
+    ) -> std::result::Result<Vec<ColumnData>, (usize, MsError)> {
+        let mut file = open_data(&self.data_file).map_err(|e| (0, e.into()))?;
+        let mut cache = std::collections::HashMap::new();
+        let mut out: Vec<ColumnData> = cols
+            .iter()
+            .map(|&col| {
+                let dtype = self.columns[col].dtype;
+                ColumnData {
+                    dtype: Some(dtype),
+                    nrows: count,
+                    bytes: Vec::with_capacity(count as usize * dtype.native_size()),
+                    ..Default::default()
+                }
+            })
+            .collect();
+        let (mut row, end) = (start, start + count);
+        while row < end {
+            // 16 buckets of each index at a time: `visit_runs` keeps 64.
+            let mut next = end;
+            for (i, &col) in cols.iter().enumerate() {
+                let index = &self.indices[self.col_index[col] as usize];
+                let entry = index.find(row).map_err(|e| (i, e))?.0 + 15;
+                next = next.min(index.last_row.get(entry).map_or(end, |last| last + 1));
+            }
+            let runs = [(row, next - row)];
+            for (i, (data, &col)) in out.iter_mut().zip(cols).enumerate() {
+                let dtype = self.columns[col].dtype;
+                self.visit_runs(
+                    &mut file,
+                    &mut cache,
+                    col,
+                    &runs,
+                    |bucket, at, first, n, _| {
+                        let bytes = &bucket[at + first * dtype.size()..];
+                        convert_into(&mut data.bytes, bytes, dtype, n, self.big)
+                    },
+                )
+                .map_err(|e| (i, e))?;
+            }
+            row = next;
+        }
+        Ok(out)
+    }
+
     fn read(&self, desc: &ColumnDesc, col: usize, start: u64, count: u64) -> Result<ColumnData> {
         self.read_runs(desc, col, &[(start, count)])
     }
@@ -3307,6 +3359,51 @@ impl Table {
     /// Read rows `start..start+count` of a column; `count` 0 means to the end.
     pub fn read_column(&self, name: &str, start: u64, count: u64) -> Result<ColumnData> {
         self.read_column_slice(name, start, count, None)
+    }
+
+    /// `read_column` of several numeric scalar columns in one pass: those that
+    /// share a StandardStMan file read each of its buckets once, not once per
+    /// column (issue #698). The values are those of `read_column`.
+    pub(crate) fn read_scalars(
+        &self,
+        names: &[&str],
+        start: u64,
+        count: u64,
+    ) -> Result<Vec<ColumnData>> {
+        let mut out: Vec<Option<ColumnData>> = names.iter().map(|_| None).collect();
+        let mut shared: Vec<(usize, Vec<usize>)> = Vec::new();
+        for (i, name) in names.iter().enumerate() {
+            self.check_fallback(name)?;
+            let index = self.column(name)?;
+            let slot = self.binding[index].0;
+            let desc = &self.columns[index];
+            let number = !desc.is_array && !matches!(desc.dtype, DataType::Str | DataType::Bool);
+            let inside = start < self.nrows && (1..=self.nrows - start).contains(&count);
+            if number && inside && matches!(self.managers[slot].manager, Manager::Ssm(_)) {
+                match shared.iter_mut().find(|(s, _)| *s == slot) {
+                    Some((_, members)) => members.push(i),
+                    None => shared.push((slot, vec![i])),
+                }
+            } else {
+                out[i] = Some(self.read_column(name, start, count)?);
+            }
+        }
+        for (slot, members) in shared {
+            let Manager::Ssm(ssm) = &self.managers[slot].manager else {
+                unreachable!("grouped above");
+            };
+            let columns = members
+                .iter()
+                .map(|&i| Ok(self.binding[self.column(names[i])?].1))
+                .collect::<Result<Vec<_>>>()?;
+            let read = ssm
+                .read_numbers(&columns, start, count)
+                .map_err(|(i, e)| MsError(format!("{}: {e}", names[members[i]])))?;
+            for (i, data) in members.into_iter().zip(read) {
+                out[i] = Some(data);
+            }
+        }
+        Ok(out.into_iter().map(|d| d.expect("read above")).collect())
     }
 
     /// Read rows `start..start+count` of a column (`count` 0: to the end),
