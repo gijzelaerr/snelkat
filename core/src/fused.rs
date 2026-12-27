@@ -393,7 +393,9 @@ fn normals_interval(
 /// Run the fused pass. Returns per-split statistics in train, validation,
 /// test order. Normals use train cells whose prediction is valid.
 ///
-/// Every product is bit-identical to a serial sweep over the cells and
+/// Apart from the sign and payload of a NaN (which Rust leaves unspecified
+/// and inlining can change), every product is bit-identical to a serial sweep
+/// over the cells and
 /// independent of the thread count (rayon's global pool,
 /// `RAYON_NUM_THREADS`): residuals and amplitudes are per cell; split sums
 /// are one serial fold of the per-cell terms in cell order; per-baseline
@@ -877,12 +879,13 @@ mod tests {
         }
 
         fn bits(&self) -> Vec<u64> {
+            // A NaN residual (from a NaN gain) has an unspecified sign: compare
+            // it as NaN. Every other value, and every other product, bit for bit.
+            let rest = self.scores.iter().chain(&self.h).chain(&self.b);
             self.residuals
                 .iter()
-                .chain(&self.scores)
-                .chain(&self.h)
-                .chain(&self.b)
-                .map(|x| x.to_bits())
+                .map(|&x| (if x.is_nan() { f64::NAN } else { x }).to_bits())
+                .chain(rest.map(|x| x.to_bits()))
                 .chain(self.counts.iter().copied())
                 .collect()
         }
@@ -988,7 +991,7 @@ mod tests {
                 assert!(
                     residuals
                         .iter()
-                        .zip(&expected.residuals)
+                        .zip(&got.residuals)
                         .all(|(a, b)| a.to_bits() == b.to_bits())
                 );
             }
