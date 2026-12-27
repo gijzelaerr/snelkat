@@ -67,3 +67,9 @@ outcome changes a default: that is the owner's decision.
 
 Real data, the full chain, A0's flags between the passes, `wt|M|^2` with a resolved model, and
 speed. The key runs the K solve twice, and its cost has to be timed on nash.
+
+## 6. Amendment 1 (2026-12-27, before any protocol case was run)
+
+For cost only: the K cut has **2 dumps** an interval, not 8. One case took 35 s on 4 cores on a
+timing seed outside the protocol (seed 1), of which no score was read. The sparse antennas keep the
+same number of cells. Everything else stands.
