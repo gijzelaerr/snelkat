@@ -214,3 +214,24 @@ def test_the_removed_minor_psf_is_refused_before_a_run(stage, path):
     (refusal,) = found(["-minor-psf", "n"])
     assert "was removed" in refusal.text
     assert not found(["-no-negative"])
+
+
+@pytest.mark.parametrize(
+    ("cube", "refused"),
+    [
+        ("nchans: 20, extra_args: [-mf-weighting]", True),
+        ("nchans: 20, batch: 20, extra_args: [-mf-weighting]", False),
+        ("nchans: 20, extra_args: [-mf-weighting, -no-mf-weighting]", False),
+        ("nchans: 20", False),
+    ],
+)
+def test_mf_weighting_over_several_batches_is_refused(tmp_path, cube, refused):
+    """Issue #709: known before the run when `line.cube.nchans` is given."""
+    path = _write_config(
+        tmp_path, f"run: {{stages: [line]}}\nline:\n  cube: {{{cube}}}\n"
+    )
+    if refused:
+        with pytest.raises(core_config.ConfigError, match="depend on the batch"):
+            core_config.validate(core_config.load(path), ["line"])
+    else:
+        core_config.validate(core_config.load(path), ["line"])

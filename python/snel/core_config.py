@@ -2770,7 +2770,7 @@ def refusals(config, stages):
 
 def _line_refusals(line_cfg):
     """Configuration checks for the `line` stage that need no MS (#576)."""
-    from . import line_regrid
+    from . import line_image, line_regrid
 
     out = []
     rest_hz = None
@@ -2788,6 +2788,14 @@ def _line_refusals(line_cfg):
                 )
             )
             rest_hz = None
+    cube = line_cfg["cube"]
+    if (
+        cube["enable"]
+        and cube["nchans"] > cube["batch"]  # with nchans 0, line image checks
+        and line_image.mf_weighting(cube["extra_args"])
+    ):
+        text = line_image.MF_REFUSAL.format(count=cube["nchans"], batch=cube["batch"])
+        out.append(Refusal("line.cube.extra_args", "", text))
     dop = line_cfg["doppler"]
     if dop["one_pass"] and not dop["enable"]:
         out.append(
@@ -3680,6 +3688,8 @@ def _selfcal_masked_clean(config):
 
 
 def _line_changed_080(config):
+    from . import line_image
+
     line = config["line"]
     cube = line["cube"]
     # The first cube has its own auto-mask. The current cube schema always
@@ -3690,6 +3700,12 @@ def _line_changed_080(config):
         or _fast_subminor(cube)
         # One gemclean run images `batch` channels, not joined.
         or (cube.get("nchans") != 1 and _separate_multiscale(cube, cube.get("batch")))
+        # Each run of a cube had its own -mf-weighting grid (#709): each batch,
+        # each channel of a masked iteration, each side of an empty channel.
+        or (
+            cube.get("nchans") != 1
+            and line_image.mf_weighting(cube.get("extra_args", ()))
+        )
     )
 
 
@@ -3712,8 +3728,8 @@ BEHAVIOUR_CHANGES_IF = {
             or _fast_subminor(config["image"])
             or _separate_multiscale(config["image"])
         ),
-        # imcontsub (#646) or the cube's own CLEAN settings (#674, #675, #541,
-        # `_separate_multiscale`).
+        # imcontsub (#646), the cube's own CLEAN settings (#674, #675, #541,
+        # `_separate_multiscale`) or -mf-weighting (#709).
         "line": _line_changed_080,
     },
 }

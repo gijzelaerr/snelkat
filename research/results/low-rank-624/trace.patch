@@ -1,0 +1,52 @@
+diff --git a/core/examples/lowrank_sim.rs b/core/examples/lowrank_sim.rs
+new file mode 100644
+index 000000000..d5e4b6630
+--- /dev/null
++++ b/core/examples/lowrank_sim.rs
+@@ -0,0 +1,6 @@
++use snelkat_core::gemclean::sim::{Sky, SimSpec, simulate};
++fn main() {
++    let spec = SimSpec { sky: Sky::parse("disc").unwrap(), side: 2048, cell_arcsec: 2.0, dumps: std::env::args().nth(4).map_or(90, |v| v.parse().unwrap()), dump_seconds: 8.0,
++        nchan: 8, hours: 6.0, first_freq: std::env::args().nth(2).map_or(1.30e9, |v| v.parse().unwrap()), channel_width: std::env::args().nth(3).map_or(20e6, |v| v.parse().unwrap()), dec_deg: -40.0, ra_rad: 0.5, noise_sigma: 0.01, seed: 7 };
++    println!("{}", simulate(std::path::Path::new(&std::env::args().nth(1).unwrap()), &spec).unwrap().rows);
++}
+diff --git a/core/src/gemclean/multiscale.rs b/core/src/gemclean/multiscale.rs
+index edeaa6211..369a9e39d 100644
+--- a/core/src/gemclean/multiscale.rs
++++ b/core/src/gemclean/multiscale.rs
+@@ -2831,6 +2831,27 @@ pub fn run_multiscale_masked<M: Measurement>(
+                     } else {
+                         None
+                     };
++                    let lr = std::env::var_os("LOWRANK_DIR").map(std::path::PathBuf::from);
++                    let check = lr.is_some() && shaped && !lr.as_ref().unwrap().join("before0").exists();
++                    let wr = |name: &str, v: &[f64]| {
++                        let b: Vec<u8> = v.iter().flat_map(|x| x.to_le_bytes()).collect();
++                        std::fs::write(lr.as_ref().unwrap().join(name), b).unwrap();
++                    };
++                    if lr.is_some() {
++                        let keep: Vec<usize> = (0..positions.len())
++                            .filter(|&i| sub_model.iter().any(|m| m[i] != 0.0)).collect();
++                        let mut v = vec![run.scales[sel].scale, level_now, index as f64, kc as f64, n as f64,
++                            f64::from(u8::from(check))];
++                        v.extend(&a);
++                        v.extend(keep.iter().map(|&i| positions[i] as f64));
++                        for m in &sub_model { v.extend(keep.iter().map(|&i| m[i])); }
++                        wr(&format!("loop{sub_minor_loops:05}"), &v);
++                        if shaped {
++                            let sc = run.scales[sel].scale;
++                            wr(&format!("kernel{sc:.6}"), &shape_function(sc, n, ms.shape).1);
++                        }
++                        if check { for (k, m) in maps.iter().enumerate() { wr(&format!("before{k}"), m); } }
++                    }
+                     let (beams, positions, sub_model) = (&run.beams, &positions, &sub_model);
+                     by_lanes(&mut maps, &mut run.lanes, |k, map, lane| {
+                         let buf = lane.buf(n);
+@@ -2850,6 +2871,7 @@ pub fn run_multiscale_masked<M: Measurement>(
+                             lane.buf[p] = 0.0;
+                         }
+                     });
++                    if check { for (k, m) in maps.iter().enumerate() { wr(&format!("after{k}"), m); } }
+                     run.split.resync_beam += t_beam.elapsed().as_secs_f64();
+                     run.convolutions += kc as u64;
+                 } else {

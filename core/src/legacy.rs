@@ -27,6 +27,14 @@ fn lookup(name: &str, get: impl Fn(&str) -> Option<OsString>) -> (Option<OsStrin
     (value, old)
 }
 
+/// What the first read of `name` under its old name prints.
+fn warning(name: &str) -> String {
+    format!(
+        "warning: {} is now {name}; the old name stops working in 0.9.0",
+        old_name(name).unwrap_or_default()
+    )
+}
+
 /// `std::env::var_os`, reading the old name when `name` is unset.
 pub fn var_os(name: &str) -> Option<OsString> {
     let (value, old) = lookup(name, |n| std::env::var_os(n));
@@ -36,10 +44,7 @@ pub fn var_os(name: &str) -> Option<OsString> {
             .unwrap_or_else(|e| e.into_inner())
             .insert(name.to_string())
     {
-        eprintln!(
-            "warning: {} is now {name}; the old name stops working after 0.7.0",
-            old_name(name).unwrap_or_default()
-        );
+        eprintln!("{}", warning(name));
     }
     value
 }
@@ -55,6 +60,14 @@ pub fn var(name: &str) -> Result<String, VarError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_warning_names_both_and_the_release_that_drops_the_old_one() {
+        assert_eq!(
+            warning("SNEL_X"),
+            "warning: RANG_X is now SNEL_X; the old name stops working in 0.9.0"
+        );
+    }
 
     #[test]
     fn the_new_name_wins_and_the_old_one_is_read() {

@@ -268,19 +268,22 @@ def test_invalid_attempts(ms, second):
         core_ms.open_table(ms)
 
 
+ROW_IDS = [
+    "TIME",
+    "ANTENNA1",
+    "ANTENNA2",
+    "FIELD_ID",
+    "DATA_DESC_ID",
+    "SCAN_NUMBER",
+    "ARRAY_ID",
+    "OBSERVATION_ID",
+    "FEED1",
+    "FEED2",
+]
+
+
 def _row_digest(ms):
-    names = [
-        "TIME",
-        "ANTENNA1",
-        "ANTENNA2",
-        "FIELD_ID",
-        "DATA_DESC_ID",
-        "SCAN_NUMBER",
-        "ARRAY_ID",
-        "OBSERVATION_ID",
-        "FEED1",
-        "FEED2",
-    ]
+    names = ROW_IDS
     with core_ms.open_table(ms) as t:
         rows = np.empty(
             t.nrows, dtype=[(n, "<f8" if n == "TIME" else "<i4") for n in names]
@@ -345,26 +348,31 @@ def test_python_model_requires_matching_rerun(tmp_path, monkeypatch):
         same(t.getcol("MODEL_DATA"), expected)
 
 
-def test_python_model_rejects_changed_row_identity_before_add(tmp_path):
+@pytest.mark.parametrize("name", ROW_IDS)
+def test_python_model_rejects_changed_row_identity_before_add(tmp_path, name):
     ms = tiny_ms(tmp_path / "a.ms")
     sky = tmp_path / "sky"
     write_fits(f"{sky}-model.fits", np.eye(32), 2.0 / 3600, (0.0, -1.0))
     with core_ms.open_table(ms) as t:
         n = t.nrows
-        time = t.getcol("TIME", 0, 1)
+        last = t.getcol(name, n - 1, 1)
     p = record(column("OTHER", shape=[4, 8])) | {
         "nrows": n,
         "row_digest": _row_digest(ms),
     }
     mark(ms, p)
     with core_ms_write.open_table(ms, readonly=False) as t:
-        t.putcol("TIME", time + 1.0, 0)
+        t.putcol(name, last + 1, n - 1)
     before = (ms / "table.dat").read_bytes()
-    with pytest.raises(OSError, match="ordered row identifiers changed"):
+    # A row of an unknown data description is refused before the digest is read.
+    unknown = (core_writeback.UnsupportedLayout, "no DATA_DESCRIPTION row")
+    changed = (OSError, "ordered row identifiers changed")
+    error, match = unknown if name == "DATA_DESC_ID" else changed
+    with pytest.raises(error, match=match):
         core_model.write_model_data(ms, sky, 0, column="ALT_SKY")
     assert (ms / "table.dat").read_bytes() == before
     with core_ms_write.open_table(ms, readonly=False) as t:
-        t.putcol("TIME", time, 0)
+        t.putcol(name, last, n - 1)
     core_model.write_model_data(ms, sky, 0, column="ALT_SKY")
     kw = _aipsio.table_keywords(ms)
     assert kw["SNEL_REV"] == 2 and json.loads(kw["SNEL_PENDING"]) == p

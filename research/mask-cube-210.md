@@ -152,8 +152,14 @@ stays. The assembled cube holds the same number, printed in another form.
 **`-mf-weighting` made the images depend on the batch** (found by the
 review). Cause: the option builds one weight grid from all channels of a
 gemclean run. Before, masked channels always ran alone, so it had no effect
-there. They run alone again when it is given. Without a mask the option's
-result depends on `--batch`, as it did before this change.
+there. They ran alone again when it was given. Without a mask the option's
+result depended on `--batch` before this change too. Both are settled in
+#709: `line image` takes the option only when one run holds every channel,
+which is WSClean's grid over all channels it images, and else refuses it.
+Checked on section 2's first sky, channels 1-6, Briggs 0: the dirty images
+agree with WSClean 3.7's `-mf-weighting` to 1.4e-7 of the peak, and differ
+from weights per channel by 5e-4 to 9e-3. WSClean's manual advises against
+the option when the channel images themselves are the result.
 
 **Planes along another axis.** Plane k goes to output channel k, in ascending
 frequency. A cube of Stokes planes with as many planes as channels was

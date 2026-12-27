@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use crate::aipsio::{Record, Value, tp};
-use crate::ms::{Cursor, DataType, MsError, Result, Table};
+use crate::ms::{ColumnData, Cursor, DataType, MsError, Result, Table};
 use crate::ms_desc::TableDat;
 
 pub(crate) const KEY: &str = "SNEL_PENDING";
@@ -214,29 +214,39 @@ impl Attempt {
     }
 }
 
-/// Hash physical row identifiers in the order specified in docs/limits.md.
+/// The physical row identifiers, in the order docs/limits.md gives.
+pub(crate) const ROW_IDS: [&str; 10] = [
+    "TIME",
+    "ANTENNA1",
+    "ANTENNA2",
+    "FIELD_ID",
+    "DATA_DESC_ID",
+    "SCAN_NUMBER",
+    "ARRAY_ID",
+    "OBSERVATION_ID",
+    "FEED1",
+    "FEED2",
+];
+
+/// The digest of the row identifiers of a whole table, from consecutive reads
+/// of [`ROW_IDS`] that the caller also selects its rows from (issue #698).
 /// The native reader and writer both require a little-endian host.
-fn row_digest(table: &Table) -> Result<String> {
-    const NAMES: [&str; 10] = [
-        "TIME",
-        "ANTENNA1",
-        "ANTENNA2",
-        "FIELD_ID",
-        "DATA_DESC_ID",
-        "SCAN_NUMBER",
-        "ARRAY_ID",
-        "OBSERVATION_ID",
-        "FEED1",
-        "FEED2",
-    ];
-    let mut hash = Sha256::new();
-    for start in (0..table.nrows).step_by(65536) {
-        let n = (table.nrows - start).min(65536);
+#[derive(Default)]
+pub(crate) struct RowDigest {
+    hash: Sha256,
+    rows: u64,
+}
+
+impl RowDigest {
+    /// The next `n` rows: `columns` in the order of [`ROW_IDS`].
+    pub fn update(&mut self, columns: &[ColumnData], n: u64) -> Result<()> {
+        if columns.len() != ROW_IDS.len() {
+            return Err(invalid("row identifiers missing"));
+        }
         let mut rows = vec![0; n as usize * 44];
         let mut offset = 0;
-        for name in NAMES {
-            let data = table.read_column(name, start, n)?;
-            let (ty, width) = if name == "TIME" {
+        for (name, data) in ROW_IDS.iter().zip(columns) {
+            let (ty, width) = if *name == "TIME" {
                 (DataType::Double, 8)
             } else {
                 (DataType::Int, 4)
@@ -254,9 +264,21 @@ fn row_digest(table: &Table) -> Result<String> {
             }
             offset += width;
         }
-        hash.update(rows);
+        self.hash.update(rows);
+        self.rows += n;
+        Ok(())
     }
-    Ok(format!("{:x}", hash.finalize()))
+
+    /// Lower case hex, or an error unless exactly `nrows` rows went in.
+    pub fn finish(self, nrows: u64) -> Result<String> {
+        if self.rows != nrows {
+            return Err(invalid(format!(
+                "row digest over {} of {nrows} rows",
+                self.rows
+            )));
+        }
+        Ok(format!("{:x}", self.hash.finalize()))
+    }
 }
 
 pub(crate) struct ModelMarks {
@@ -267,10 +289,12 @@ pub(crate) struct ModelMarks {
 
 impl ModelMarks {
     /// Prepare both publications under the writer lock. A retry replaces
-    /// its own attempt and leaves every unrelated attempt intact.
+    /// its own attempt and leaves every unrelated attempt intact. `digest` is
+    /// the [`RowDigest`] of the whole table under that same lock.
     #[allow(clippy::too_many_arguments)]
     pub fn prepare(
         table: &Table,
+        digest: String,
         id: &str,
         command: &str,
         name: &str,
@@ -279,7 +303,6 @@ impl ModelMarks {
         mapped: &[usize],
         added: bool,
     ) -> Result<Self> {
-        let digest = row_digest(table)?;
         let mut mark = match table.pending() {
             Some(p) if p.row_digest != digest => {
                 return Err(invalid(

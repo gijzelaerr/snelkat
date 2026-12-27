@@ -47,8 +47,7 @@ the release notes are the section of this file for that version.
   and `-channels-out` above 1 without `-join-channels`, including multiscale line cubes (`line.cube.multiscale`). The
   beam sets the automatic scales and the scale bias, so runs with their own `-multiscale-scales` change too. Until now
   every channel used the smallest beam of the run, that of the highest frequency. Each channel now equals the image of
-  that channel made alone, as in WSClean. A line cube's scales no longer depend on `line.cube.batch`; its weights
-  still do without a mask and with `-mf-weighting` in `extra_args`, where a batch shares one weight grid (#709). The
+  that channel made alone, as in WSClean. A line cube's scales no longer depend on `line.cube.batch`. The
   effect grows with the band. On a simulated 1 Jy Gaussian source in 8 channels over 0.9-1.6 GHz, the largest
   difference from WSClean 3.7 in the 0.9 GHz channel falls from 1.1 % of the peak to 2e-8 Jy, and its model flux goes
   from 1.005 to 0.959 Jy, WSClean's value. Over a line cube's narrow band the effect was about 1e-7 of the peak.
@@ -78,7 +77,8 @@ the release notes are the section of this file for that version.
 - GeMClean now marks the model column in MAIN before the first write and clears the mark after the last, both for
   `-predict` and for the model update after imaging (#682). After an interruption, snelkat refuses to read the marked
   column until the same command finishes. With the original inputs, the rerun writes a model column byte-identical
-  to that of an uninterrupted run.
+  to that of an uninterrupted run. One read of the row identifiers serves both the row selection and the
+  mark's digest of all rows (#698); `select_seconds` in the report's `written` record times it.
 - `snel qa` reported fluxes too low, most of all for faint sources (#394, in 0.7.0). Its own source finder summed only the
   pixels above 3 sigma, which for a source at 5 sigma is 40 % of the flux. **This changes results:** each flux is now
   corrected for the part of a Gaussian below that edge. On twelve simulated images the median flux ratio is within 0.003 of
@@ -99,6 +99,14 @@ the release notes are the section of this file for that version.
   of them is the configuration of the run directory's last run (`config.resolved.json`), kept as `earlier_settings`; a
   difference gives a warning at each resume, not a refusal, because a later run may have written that file. An edit that
   an earlier version already resumed over cannot be seen.
+- **`snel config from-caracal` warns where its calibration can be wrong** (#720). The translation has not changed. A `WARNING`
+  in the file and on stderr now names each known fault and what to write instead: no `B` in `crosscal.secondary.apply` (where
+  the primary's G has phases only, this corrects the antennas' amplitudes twice: 14 % on the gain calibrator's flux in a
+  simulation); `G` in it; no G in `crosscal.primary.order`, or no gains in `crosscal.secondary.order`; gains with phases only
+  in the place of a G that holds the amplitudes; and several primary fields. CARACal's default (`KGB`, `KGAF`, `apply: B`) has
+  none of these. `snel config check` and `snel run` warn when an `apply.targets` entry has two tables that each hold the
+  antennas' whole amplitudes, in any configuration. One fix: calibrators given by number are written as text, so the file is
+  accepted.
 - **CARACal's polcal strategies 2 and 3 run as whole chains** (#97), for a polarisation calibrator that also gives the
   leakages. The documented recipe stopped with `tuple.index(x): x not in tuple` in 0.7.0. New options, all off unless
   set: `calmode: ap` on Gpol, and `smodel` on Gpol, KCROSS and Xf with `poltype: Xfparang+QU`. `Dflls`,
@@ -247,7 +255,7 @@ the release notes are the section of this file for that version.
   --mask` now images masked channels in batches of `--batch`, as unmasked ones, instead of one process per channel; the
   images are the same. On two simulated line cubes model fluxes in the mask agree with WSClean 3.7's within 1.4 % (Högbom)
   and 2e-7 (multiscale), the same as for single masked channels (`research/mask-cube-210.md`). The channel files' `CDELT3`
-  is now the channel width, as without a mask; it was 0. With `-mf-weighting` masked channels still run one by one. A cube
+  is now the channel width, as without a mask; it was 0. A cube
   whose planes are not along ascending frequency (Stokes, velocity) is refused.
 - `line.doppler.changrid: auto-rms` (and `snel line doppler-factors --align rms`) places the common regrid grid closest
   to the rows' samples (#539). CARACal's grid, still the default `auto`, moves a nearest-regridded line by half the
@@ -265,6 +273,13 @@ the release notes are the section of this file for that version.
 
 ### Fixes
 
+- `snel line image` and `line.cube` with `-mf-weighting` no longer give images that depend on the batch (#709). The option
+  makes one weight grid of all channels of a gemclean run, so each batch had its own. It is now taken only when one batch
+  holds every channel, which gives WSClean's grid, and refused otherwise. With a mask the option had no effect before.
+  Empty channels at either end of the cube are left out; an empty channel between others is refused too. The refusal comes
+  before anything is written to the MS, except for a channel that only a regrid or the continuum fit's flags empty. The
+  line stage makes a dirty cube first to find out, so gemclean's own rule decides which channels are empty. A resumed run makes a
+  finished cube with the option again. It is off by default, and images without it do not change.
 - An explicit gridder grid smaller than the image is refused (issue #655): it panicked, or let image rows overwrite each other.
 - A model prediction the gridder refuses (accuracy, channel order, too many w-planes) no longer leaves a new, zero MODEL_DATA
   column or half a prediction in that MS: gemclean, `snel image` and the line transfer plan all its blocks before they write
@@ -282,6 +297,8 @@ the release notes are the section of this file for that version.
 - `gemclean -predict` refuses `-scale inf`, `-scale 0` and `-size 0 0`; it took them for any model image (issue #669).
 - A measurement takes over another's gridder plan only when their gridder options are equal (issue #663): with another grid or
   image size the residuals were wrong. No GeMClean run is known to have been affected.
+- `RANG_*` environment variables keep working in 0.8.0, with a warning that now names 0.9.0 as the release that drops them.
+  It said that they stop after 0.7.0.
 
 ### Speed
 

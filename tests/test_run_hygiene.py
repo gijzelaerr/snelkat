@@ -1087,6 +1087,27 @@ def test_multiscale_line_cubes_of_0_7_0_are_made_again(cube, rerun):
     assert changed == (["0.8.0"] if rerun else [])
 
 
+@pytest.mark.parametrize(
+    "cube, args, rerun",
+    [
+        ({}, ["-mf-weighting"], True),
+        # Also in one batch: an empty channel or a mask split it.
+        ({"nchans": 8, "batch": 8}, ["-mf-weighting"], True),
+        ({"nchans": 1}, ["-mf-weighting"], False),
+        ({"enable": False}, ["-mf-weighting"], False),
+        ({}, ["-mf-weighting", "-no-mf-weighting"], False),
+        ({}, [], False),
+    ],
+)
+def test_mf_weighted_line_cubes_of_0_7_0_are_made_again(cube, args, rerun):
+    """Each batch had its own weight grid (#709)."""
+    cube = {**cube, "extra_args": ["-no-fast-subminor", *args]}
+    config, errors = core_config.resolve({"version": 1, "line": {"cube": cube}})
+    assert not errors
+    changed = core_config.behaviour_changes_if("0.7.0", "0.8.0", "line", config)
+    assert changed == (["0.8.0"] if rerun else [])
+
+
 def test_line_resume_combines_the_cube_and_imcontsub_rules():
     config = core_config.validate({"version": 1}, ["line"])
     line = config["line"]
