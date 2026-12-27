@@ -294,26 +294,31 @@ def test_the_stage_regrids_onto_the_auto_rms_grid(tmp_path):
     assert ("CORRECTED_DATA" in before) == ("CORRECTED_DATA" in after)
 
 
+SMALL = "batch: 64, npix: [64, 64], cell: 8, "
+
+
 @pytest.mark.skipif(
     not core_ms_write.has_creator(), reason="extension built without the table writer"
 )
 @pytest.mark.parametrize(
-    ("doppler", "cube", "text"),
+    ("doppler", "cube", "hands", "text"),
     [
-        ("true", "", "depend on the batch"),
-        ("false", "", "depend on the batch"),
-        ("false", "batch: 64, ", "channel 30 has no weighted"),
+        ("true", "", slice(None), "depend on the batch"),
+        ("false", "", slice(None), "depend on the batch"),
+        ("false", SMALL, slice(None), "channel 30 has no weighted"),
+        # Stokes I needs both parallel hands.
+        ("false", SMALL, 0, "channel 30 has no weighted"),
     ],
 )
 def test_mf_weighting_is_refused_before_the_ms_changes(
-    tmp_path, capsys, doppler, cube, text
+    tmp_path, capsys, doppler, cube, hands, text
 ):
     """Issue #709: with `nchans: 0` only the MS gives the number of channels;
     the stage asks before it subtracts anything."""
     ms, _ = lr._chain_ms(tmp_path / "in.ms", True)
     with core_ms_write.open_table(ms, readonly=False) as t:
         flag = t.getcol("FLAG")
-        flag[:, 30] = True
+        flag[:, 30, hands] = True
         t.putcol("FLAG", flag)
     before = lr._main_columns(ms)
     config = tmp_path / "config.yaml"
@@ -334,3 +339,35 @@ def test_mf_weighting_is_refused_before_the_ms_changes(
     assert before.keys() == after.keys()
     for name in before:
         assert np.array_equal(before[name], after[name]), name
+
+
+@pytest.mark.skipif(
+    not core_ms_write.has_creator(), reason="extension built without the table writer"
+)
+def test_mf_weighting_takes_a_cube_with_empty_channels_at_its_end(tmp_path):
+    """Channel 30 has no samples and 31 only YY, so both are empty in Stokes I
+    and nothing lies between channels with weight (#709, second review)."""
+    ms, _ = lr._chain_ms(tmp_path / "in.ms", True)
+    with core_ms_write.open_table(ms, readonly=False) as t:
+        flag = t.getcol("FLAG")
+        flag[:, 30] = True
+        flag[:, 31, 0] = True
+        t.putcol("FLAG", flag)
+    config = tmp_path / "config.yaml"
+    config.write_text(
+        "version: 1\n"
+        "fields: {target: [COSMOS]}\n"
+        "run: {stages: [line]}\n"
+        "line:\n"
+        "  uvlin: {enable: false}\n"
+        "  doppler: {enable: false}\n"
+        f"  cube: {{{SMALL}firstchan: 28, nchans: 4, niter: 10, mask_iterations: 1,"
+        " extra_args: [-mf-weighting]}\n",
+        encoding="utf-8",
+    )
+    core_cli.dispatch(["--no-receipt", "run", str(config), str(ms)])
+    cube = next(tmp_path.rglob("*_0.image.fits"))
+    data = np.squeeze(pytest.importorskip("astropy.io.fits").getdata(cube))
+    # `line cube` blanks the planes without weight.
+    held = [bool(np.nan_to_num(plane).any()) for plane in data]
+    assert held == [True, True, False, False]

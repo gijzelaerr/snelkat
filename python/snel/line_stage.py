@@ -324,9 +324,9 @@ def _doppler_grid(ms, field, dop, line_regrid):
     return parts
 
 
-def _check_mf_weighting(ms, field, cfg, line_image, line_regrid):
-    """Refuse a cube with `-mf-weighting` that needs several runs (#709). The
-    flags say which channels are empty only where no regrid follows."""
+def _check_mf_weighting(ms, field, cfg, line_image, line_regrid, folder, log):
+    """Refuse a cube with `-mf-weighting` that needs several runs (#709). Which
+    channels are empty is known now only where no regrid follows."""
     cube, dop = cfg["cube"], cfg["doppler"]
     if dop["enable"]:
         nchan = int(_doppler_grid(ms, field, dop, line_regrid)[0])
@@ -338,7 +338,12 @@ def _check_mf_weighting(ms, field, cfg, line_image, line_regrid):
         text = line_image.MF_REFUSAL.format(count=count, batch=batch)
         raise line_image.LineImageError(text)
     if not dop["enable"]:
-        line_image.check_flagged(ms, field, channels)
+        column = (
+            None if "-data-column" in cube["extra_args"] else _image_data_column(ms)
+        )
+        args = gemclean_args(cube, field, data_column=column)
+        log("snel: line: a dirty cube to find empty channels (-mf-weighting)")
+        line_image.check_empty(ms, args, channels, folder)
 
 
 def stage_line(ctx):
@@ -378,7 +383,7 @@ def stage_line(ctx):
     if cfg["cube"]["enable"] and line_image.mf_weighting(cfg["cube"]["extra_args"]):
         # Before the steps change the MS, not after them (#709).
         try:
-            _check_mf_weighting(ms, field, cfg, line_image, line_regrid)
+            _check_mf_weighting(ms, field, cfg, line_image, line_regrid, run.path, log)
         except (
             LineStageError,
             line_image.LineImageError,

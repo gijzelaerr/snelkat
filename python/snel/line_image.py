@@ -76,29 +76,6 @@ def mf_weighting(gemclean_args):
     return given[-1:] == [MF_WEIGHTING[0]]
 
 
-def check_flagged(ms, field, channels):
-    """Refuse `-mf-weighting` on `channels` ((start, stop), ascending frequency
-    as gemclean counts them) when the flags of `field` already empty a channel
-    between others. It reads FLAG only, so that a caller can ask before it
-    changes the MS; `run` finds the channels empty for another reason."""
-    from . import core_ms
-
-    with core_ms.open_table(Path(ms) / "SPECTRAL_WINDOW") as sw:
-        freq = np.asarray(sw.getcol("CHAN_FREQ")[0], float)
-    seen = np.zeros(len(freq), bool)
-    with core_ms.open_table(ms) as t:
-        for lo in range(0, t.nrows, 65536):
-            n = min(65536, t.nrows - lo)
-            rows = np.asarray(t.getcol("FIELD_ID", lo, n)) == field
-            if rows.any():
-                seen |= ~np.asarray(t.getcol("FLAG", lo, n))[rows].all(axis=(0, 2))
-    seen = seen[np.argsort(freq)][slice(*channels)]
-    good = np.flatnonzero(seen)
-    if len(good) and not seen[good[0] : good[-1]].all():
-        k = good[0] + int(np.argmin(seen[good[0] :]))
-        raise LineImageError(MF_EMPTY.format(channel=channels[0] + k))
-
-
 class LineImageError(Exception):
     """Refused or failed: the message says why."""
 
@@ -290,6 +267,56 @@ def _write_planes(header, planes, path):
     hdu.writeto(path, overwrite=True)
 
 
+def _dirty(ms, name, args, channels, log):
+    """A dirty image of `channels`, which writes nothing to the MS: whether
+    gemclean, with its own rule for a sample that counts, finds weight."""
+    args = ["-name", name, "-channel-range", *channels, *args]
+    _gemclean([*args, "-niter", 0, "-no-update-model-required", ms], log)
+
+
+def _held_sides(ms, tmp, args, lo, c, hi, log):
+    """The side of the empty channel `c` that holds weight, as a list of at
+    most one range. Both sides would make two weight grids: refused."""
+    held = []
+    for a, b in ((lo, c), (c + 1, hi)):
+        try:
+            _dirty(ms, Path(tmp) / f"w{a:05d}", args, (a, b), log)
+            held.append((a, b))
+        except EmptyChannel:
+            pass
+    if len(held) == 2:
+        raise LineImageError(MF_EMPTY.format(channel=c))
+    return held
+
+
+def check_empty(ms, gemclean_args, channels, folder, log=None):
+    """Refuse `-mf-weighting` on `channels` when an empty one lies between
+    others, before a caller changes the MS. gemclean decides, with the options
+    of the cube, so this makes a dirty cube (in `folder`, removed)."""
+    say = log or (lambda text: None)
+    lo, hi = channels
+    with tempfile.TemporaryDirectory(prefix="snel-line-image-", dir=folder) as tmp:
+        while lo < hi:
+            split = ["-channels-out", hi - lo] if hi - lo > 1 else []
+            try:
+                _dirty(ms, Path(tmp) / "all", [*split, *gemclean_args], (lo, hi), say)
+                return
+            except EmptyChannel as exc:
+                if exc.k is None:
+                    break
+                c = lo + exc.k
+            if lo < c < hi - 1:
+                held = _held_sides(ms, tmp, gemclean_args, lo, c, hi, say)
+                if not held:
+                    break
+                lo, hi = held[0]
+            else:
+                lo, hi = (lo + 1, hi) if c == lo else (lo, c)
+    raise LineImageError(
+        f"channels {channels[0]}~{channels[1] - 1}: no channel has weighted visibilities"
+    )
+
+
 def run(
     ms,
     name,
@@ -320,16 +347,6 @@ def run(
     shared = mf_weighting(gemclean_args)
     if shared and count > batch:
         raise LineImageError(MF_REFUSAL.format(count=count, batch=batch))
-
-    def weighted(tmp, lo, hi):
-        """Whether channels lo..hi - 1 hold any weight: a dirty image of all of
-        them, which writes nothing to the MS."""
-        args = ["-name", tmp / f"w{lo:05d}", "-channel-range", lo, hi, *gemclean_args]
-        try:
-            _gemclean([*args, "-niter", 0, "-no-update-model-required", ms], say)
-        except EmptyChannel:
-            return False
-        return True
 
     name = Path(name)
     name.parent.mkdir(parents=True, exist_ok=True)
@@ -365,13 +382,10 @@ def run(
                 say(f"line image: channel {c} has no weighted visibilities: empty")
                 empty.append(c)
                 if shared and lo < c < hi - 1:
-                    # One grid only if a whole side is empty; ask before a run
-                    # that could write the MS.
-                    sides = [(lo, c), (c + 1, hi)]
-                    held = [r for r in sides if weighted(tmp, *r)]
-                    if len(held) == 2:
-                        raise LineImageError(MF_EMPTY.format(channel=c)) from None
-                    empty += [i for r in sides if r not in held for i in range(*r)]
+                    # Asked before a run that could write the MS.
+                    held = _held_sides(ms, tmp, gemclean_args, lo, c, hi, say)
+                    kept = {i for r in held for i in range(*r)}
+                    empty += [i for i in range(lo, hi) if i != c and i not in kept]
                     todo[:0] = held
                     continue
                 todo[:0] = [r for r in ((lo, c), (c + 1, hi)) if r[0] < r[1]]

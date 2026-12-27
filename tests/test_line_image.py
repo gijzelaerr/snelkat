@@ -166,7 +166,7 @@ def test_mf_weighting_and_several_empty_end_channels(tmp_path, gone):
 
 def test_mf_weighting_is_refused_before_the_ms_changes(tmp_path):
     """An empty channel between others is found before any run writes
-    MODEL_DATA (#709); the flags alone say so too."""
+    MODEL_DATA (#709); `check_empty` says so too."""
     ms = g8.tiny_ms(tmp_path / "x.ms")
     _empty_channels(ms, [3])
     opts = [*OPTS, "-niter", "20", "-update-model-required", "-mf-weighting"]
@@ -175,9 +175,46 @@ def test_mf_weighting_is_refused_before_the_ms_changes(tmp_path):
     with core_ms_write.open_table(ms) as t:
         assert "MODEL_DATA" not in t.colnames()
     with pytest.raises(line_image.LineImageError, match="channel 3 has no weighted"):
-        line_image.check_flagged(ms, 0, (1, 6))
-    for channels in [(3, 6), (0, 4), (4, 6)]:
-        line_image.check_flagged(ms, 0, channels)
+        line_image.check_empty(ms, opts, (1, 6), tmp_path)
+    for channels in [(3, 6), (0, 4), (4, 6), (4, 5)]:
+        line_image.check_empty(ms, opts, channels, tmp_path)
+    with pytest.raises(line_image.LineImageError, match="no channel has weighted"):
+        line_image.check_empty(ms, opts, (3, 4), tmp_path)
+    with core_ms_write.open_table(ms) as t:
+        assert "MODEL_DATA" not in t.colnames()
+    assert not list(tmp_path.glob("snel-line-image-*"))
+
+
+def _flag_xx(ms, channel):
+    with core_ms_write.open_table(ms, readonly=False) as t:
+        flag = t.getcol("FLAG")
+        flag[:, channel, 0] = True
+        t.putcol("FLAG", flag)
+
+
+def test_mf_weighting_counts_the_samples_that_gemclean_images(tmp_path):
+    """Stokes I needs both parallel hands: a channel with only XX flagged is
+    empty, but not for `-pol YY` (#709, second review)."""
+    ms = g8.tiny_ms(tmp_path / "x.ms")
+    _flag_xx(ms, 5)
+    opts = [*OPTS, "-mf-weighting"]
+    _empty_channels(ms, [4])
+    # Channels 4 and 5 are empty at the end of 2~5: nothing is split.
+    line_image.check_empty(ms, opts, (2, 6), tmp_path)
+    out = line_image.run(ms, tmp_path / "a", opts, channels=(2, 6), batch=4)
+    assert out["empty"] == [2, 3]
+    line_image.run(ms, tmp_path / "b", opts, channels=(2, 4), batch=2)
+    for k in range(2):
+        a = fits.getdata(tmp_path / f"a-{k:04d}-image.fits")
+        assert a.tobytes() == fits.getdata(tmp_path / f"b-{k:04d}-image.fits").tobytes()
+    # In YY channel 5 has weight, so channel 4 lies between others.
+    with pytest.raises(line_image.LineImageError, match="channel 4 has no weighted"):
+        line_image.check_empty(ms, [*opts, "-pol", "YY"], (2, 6), tmp_path)
+    # Only XX flagged on a channel between others: empty in Stokes I.
+    _flag_xx(ms, 2)
+    with pytest.raises(line_image.LineImageError, match="channel 2 has no weighted"):
+        line_image.check_empty(ms, opts, (1, 4), tmp_path)
+    line_image.check_empty(ms, [*opts, "-pol", "YY"], (1, 4), tmp_path)
 
 
 def test_a_stokes_cube_is_no_channel_mask(tmp_path):

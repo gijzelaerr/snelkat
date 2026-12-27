@@ -260,7 +260,8 @@ the release notes are the section of this file for that version.
   makes one weight grid of all channels of a gemclean run, so each batch had its own. It is now taken only when one batch
   holds every channel, which gives WSClean's grid, and refused otherwise. With a mask the option had no effect before.
   Empty channels at either end of the cube are left out; an empty channel between others is refused too. The refusal comes
-  before anything is written to the MS, except for a channel that only a regrid shows to be empty. A resumed run makes a
+  before anything is written to the MS, except for a channel that only a regrid or the continuum fit's flags empty. The
+  line stage makes a dirty cube first to find out, so gemclean's own rule decides which channels are empty. A resumed run makes a
   finished cube with the option again. It is off by default, and images without it do not change.
 - An explicit gridder grid smaller than the image is refused (issue #655): it panicked, or let image rows overwrite each other.
 - A model prediction the gridder refuses (accuracy, channel order, too many w-planes) no longer leaves a new, zero MODEL_DATA
