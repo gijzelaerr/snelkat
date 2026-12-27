@@ -39,6 +39,10 @@ REFERENCES = ["reference", "reference-2"]
 OFF = [arm for arm in ARMS if arm not in REFERENCES]
 LANES, THREADS = 4, 4  # images at once, threads of each (amendment 4)
 RECEIPTS = threading.Lock()
+# Disk in GiB. GROWTH is the most that a step adds up to the next check of the quota:
+# the build, UHF's leftovers, and L at the start; the copy and products of each band.
+QUOTA = 9500
+GROWTH = {"start": 300, "uhf": 75, "l": 260}
 TIMES = (1, 3, 5)
 CHANNELS = (1, 3, 5, 7)
 CUTS = [f"t{t}-c{c}" for t in TIMES for c in CHANNELS]
@@ -383,6 +387,7 @@ def metrics(run):
         "cycles_taken_back": run.get("rejected", {}).get("major_cycles", 0),
         "worst_lost_share": "infinite" if runaway else max(shares, default=None),
         "lost_share_limit": limit,
+        "residual_mad_sigma": run["residual_mad_sigma"],
         "major_cycles_over_lost_share": over,
     }
 
@@ -480,6 +485,7 @@ def selfcal(root, band, options):
     if not dry:
         from snel import core_ms
 
+        check_quota(quota_text(), GROWTH[band])
         directory.mkdir()
         save(cfg, normal_config(band))  # JSON is valid YAML
     else:
@@ -604,13 +610,14 @@ def b_off(root, band, options):
     total = sum(map(len, kept.values()))
     if len(kept[band]) < 4 or (band == "l" and total < 12):
         counts = {b: len(cuts) for b, cuts in kept.items()}
-        save(root / "stopped.json", {"after": f"{band} references", "kept": counts})
+        save(root / "stopped.json", {"after_references_of": band, "kept": counts})
         print(f"B is not tested: {counts} cuts kept. No off arm of {band} is run.")
         return
     b_images(root, band, OFF, kept[band], False)
 
 
-def reference_stats(restored, residual, rms, connectivity):
+def reference_stats(restored, residual, mad, connectivity):
+    """`mad` is gemclean's own residual_mad_sigma, or None for the plain rms."""
     import numpy as np
 
     require(
@@ -621,12 +628,10 @@ def reference_stats(restored, residual, rms, connectivity):
         np.isfinite(residual).all() and np.isfinite(restored).all(),
         "non-finite reference",
     )
-    if rms == "mad":
-        from snel.qa import robust_rms
-
-        sigma = robust_rms(residual)
-    else:
+    sigma = mad
+    if sigma is None:
         sigma = float(np.sqrt(np.mean(np.square(residual, dtype=np.float64))))
+    require(math.isfinite(sigma) and sigma > 0, f"no noise estimate: {sigma}")
     # Sparse positive mask. Count connected components, not peaks or bright pixels.
     pixels = set(zip(*np.nonzero(restored > 10 * sigma)))
     neighbours = [(1, 0), (-1, 0), (0, 1), (0, -1)]
@@ -667,38 +672,61 @@ def good(row):
     return bool(row) and row["rc"] == 0 and "error" not in row
 
 
-def decide(rows, references):
-    """A failed/missing image cannot silently reduce the denominator."""
+def decide(rows, references, stopped=None):
+    """A failed/missing image cannot silently reduce the denominator.
+
+    Images that the rules leave out are listed as skipped, with the reason, and
+    never as missing. A stopped run is never "tested".
+    """
     kept = dict.fromkeys(INPUT, 0)
-    dropped, hits, invalid = {}, [], []
+    dropped, hits, invalid, skipped = {}, [], [], {}
+    by_reference = {
+        arm: {"mgain": ARMS[arm][2], "cuts": [], "images_over_limit": []}
+        for arm in REFERENCES
+    }
+    last = stopped["after_references_of"] if stopped else None
     for band in INPUT:
         for cut in CUTS:
             name = f"{band}/{cut}"
+            present = any(key[:2] == (band, cut) for key in rows)
+            if last == "uhf" and band == "l" and not present:
+                skipped[name] = "stopped before this band"
+                continue
             ref = reference_row(rows, band, cut)
             if not good(ref) or name not in references:
                 invalid.append(f"{name}/reference")
                 continue
             reasons = drop_reasons(ref, references[name])
-            if reasons:  # its off arms are not run
+            if reasons:
                 dropped[name] = reasons
+                skipped[name] = "off arms: cut dropped"
                 continue
             kept[band] += 1
+            group = by_reference[ref["arm"]]
+            group["cuts"].append(name)
+            if band == last and not any((band, cut, arm) in rows for arm in OFF):
+                skipped[name] = "off arms: stopped after the references"
+                continue
             for arm in OFF:
                 row = rows.get((band, cut, arm))
                 if not good(row):
                     invalid.append(f"{name}/{arm}")
                 elif row["major_cycles_over_lost_share"]:
                     hits.append(f"{name}/{arm}")
+                    group["images_over_limit"].append(f"{name}/{arm}")
     total = sum(kept.values())
-    tested = not invalid and total >= 12 and min(kept.values()) >= 4 and len(hits) >= 3
+    enough = total >= 12 and min(kept.values()) >= 4 and len(hits) >= 3
+    tested = enough and not invalid and not stopped
     return {
         "status": "tested" if tested else "not tested",
         "remaining": total,
         "by_band": kept,
         "dropped": dropped,
         "invalid": invalid,
+        "skipped": skipped,
         "off_over_limit": len(hits),
         "images_over_limit": hits,
+        "by_reference": by_reference,
         "references": references,
     }
 
@@ -734,7 +762,11 @@ def load_images(root, options):
             ]
             references[f"{band}/{cut}"] = {
                 "arm": ref["arm"],
-                **reference_stats(*planes, options.rms, options.connectivity),
+                **reference_stats(
+                    *planes,
+                    ref["residual_mad_sigma"] if options.rms == "mad" else None,
+                    options.connectivity,
+                ),
             }
         except (OSError, ValueError) as exc:
             errors[f"{band}/{cut}"] = str(exc)
@@ -743,13 +775,20 @@ def load_images(root, options):
 
 def count(root, options):
     rows, references, errors = load_images(root, options)
-    result = decide(rows, references)
+    marker = root / "stopped.json"
+    stopped = read(marker) if marker.exists() else None
+    result = decide(rows, references, stopped)
     result.update(rms=options.rms, connectivity=options.connectivity, errors=errors)
-    stopped = root / "stopped.json"
-    if stopped.exists():
-        result["stopped"] = read(stopped)
+    if stopped:
+        result["stopped"] = stopped
     save(root / "count.json", result)
     print(json.dumps(result, indent=2))
+
+
+def quota_text():
+    return subprocess.run(
+        ["quota", "-s", "-w"], check=True, capture_output=True, text=True
+    ).stdout
 
 
 def quota_used(text):
@@ -767,23 +806,37 @@ def quota_used(text):
     return max(usages)
 
 
-def check_quota(text):
+def check_quota(text, growth):
     used = quota_used(text)
-    require(used <= 9500, f"quota over 9500 G: {used}")
+    require(
+        used + growth <= QUOTA,
+        f"quota {used:.0f} G + up to {growth} G is over {QUOTA} G",
+    )
 
 
 def make_room(root, band):
-    """Keep the calibrated MS for step 4 only where L's 250 GB still fit beside it."""
+    """Keep the calibrated MS for step 4 only where L's growth still fits beside it."""
     if not (root / "stopped.json").exists():
-        text = subprocess.run(
-            ["quota", "-s", "-w"], check=True, capture_output=True, text=True
-        ).stdout
-        used = quota_used(text)
-        if used <= 9200:
+        used = quota_used(quota_text())
+        if used + GROWTH["l"] <= QUOTA:
             check_cuts(root / band)
             print(f"{root / band / 'run.ms'} kept for step 4, quota at {used:.0f} G")
             return
     delete_large(root / band)
+
+
+def clean_up(root):
+    """After the count: the large copies serve only step 4, so only a tested B keeps them."""
+    result = read(root / "count.json")
+    large = [band for band in INPUT if (root / band / "run.ms").exists()]
+    if result["status"] == "tested":
+        print(f"kept for step 4: {large}")
+    elif result["invalid"] or result["errors"]:
+        print(f"evidence is missing, so B is undecided; kept: {large}")
+    else:
+        for band in large:
+            delete_large(root / band)
+        print(f"B is not tested; deleted: {large}")
 
 
 RULES = {
@@ -812,6 +865,7 @@ def main():
         "b-ref",
         "b-off",
         "count",
+        "clean-up",
     ):
         sub = actions.add_parser(command)
         sub.add_argument("--dry-run", action="store_true", default=argparse.SUPPRESS)
@@ -858,12 +912,16 @@ def main():
         elif args.action == "delete-large":
             print(
                 f"# delete <{args.band}-large> after checking all 12 cuts, "
-                "or keep it for step 4 with the quota at 9200 G or less"
+                f"or keep it for step 4 where {GROWTH['l']} G more fit in {QUOTA} G"
             )
+        elif args.action == "clean-up":
+            print("# delete the large copies left, unless B is tested or undecided")
         else:
             print("# count -> count.json")
     elif args.action == "count":
         count(root, args)
+    elif args.action == "clean-up":
+        clean_up(root)
     elif args.action == "cuts":
         make_cuts(root / args.band, args)
     else:

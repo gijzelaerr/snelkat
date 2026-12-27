@@ -39,8 +39,8 @@ else
     printf '%s\n' "$quota" | python3 -I -B -c '
 import sys
 sys.path.insert(0, sys.argv[1])
-from plan import RULES, check_quota
-check_quota(sys.stdin.read())
+from plan import GROWTH, RULES, check_quota
+check_quota(sys.stdin.read(), GROWTH["start"])
 import argparse
 p = argparse.ArgumentParser(description="Decisions in README.md")
 for name, choices in RULES.items():
@@ -86,3 +86,4 @@ if [[ ! -e $root/stopped.json ]]; then
     plan 16 16 b-off l
 fi
 plan 2 4 count
+plan 1 1 clean-up

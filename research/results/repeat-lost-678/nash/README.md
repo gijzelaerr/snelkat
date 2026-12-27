@@ -23,7 +23,7 @@ The seven definitions stay switches without a default, so that a run states them
 | Which correlations flag a row? | `--flag any`, `all`, or `stokes-i` (either parallel hand). FLAG_ROW always counts. | `stokes-i` |
 | Where is each band fraction f? | `--grid index` targets zero-based N × f, or `band` targets the frequency between the outside channel edges using CHAN_FREQ and CHAN_WIDTH. | `index` |
 | Which equidistant eligible channel? | `--tie lower` or `upper` by channel index. | `lower` |
-| Which residual rms? | `--rms rms` uses √mean(residual²), or `mad` uses snel.qa's 1.4826 × MAD. Both use the entire residual plane. | `mad` |
+| Which residual rms? | `--rms rms` uses √mean(residual²), or `mad` takes gemclean's `residual_mad_sigma` (1.4826 × MAD) from the image's report. Both are of the entire residual plane. | `mad` |
 | Which restored pixels join an island? | `--connectivity 4` joins edges, `8` joins corners too. Positive pixels strictly above 10 × rms only. | `8` |
 
 ## Commands
@@ -40,8 +40,9 @@ bash "$H/chain.sh" "$R" --dry-run
 python3 "$H/plan.py" --dry-run --root "$R" b-ref l
 ```
 
-Use a fresh root. The chain refuses unparseable quota or usage
-over 9,500 G in `quota -s -w`. It runs the build and each row under
+Use a fresh root. The chain refuses unparseable quota, or usage in
+`quota -s -w` that would pass 9,500 G with the growth still to come: 300 G at the
+start, 75 G before the UHF copy, 260 G before the L copy. It runs the build and each row under
 `python3 ~/Github/rang/tools/heavy_lock.py run --slots N --mem G -- nice -n 19 ionice -c3`.
 It records both commits before building with the checkout's
 [`speed.build("RL", commit)`](../../speed-main-vs-070/speed.py).
@@ -76,6 +77,7 @@ step 4 8 cuts l
 step 16 16 b-ref l
 step 16 16 b-off l
 step 2 4 count
+step 1 1 clean-up
 ```
 
 ## Outputs and estimates
@@ -119,8 +121,11 @@ Allow extra space for retained products beyond the plan's rough 250 GB peak.
   index, frequency, flag counts, ties and rules. The writer checks corrected
   data, flags and weights on readback. `delete-large` checks all twelve
   paths and the recorded copy's path, device and inode. It keeps UHF's
-  `run.ms` for step 4 when the quota is at 9,200 G or less and B can still be
-  tested, and deletes it otherwise. L's stays in place for a possible step 4.
+  `run.ms` for step 4 when 260 G more fit in 9,500 G and B can still be
+  tested, and deletes it otherwise.
+* `clean-up` runs after the count. It keeps the large copies when B is `tested`
+  or when evidence is missing, and deletes both otherwise. A chain that fails
+  earlier leaves them in place.
 * `b-ref` images the reference of all twelve cuts, and then `reference-2`
   (`-mgain 0.15`) of those whose reference has a cycle over its limit; that one
   then counts in its place. `b-off` images the four off arms of the cuts that
@@ -146,12 +151,14 @@ Allow extra space for retained products beyond the plan's rough 250 GB peak.
   five reference islands. Require
   12 remaining, at least four per band, and three remaining off **images**
   over their own limits (normally 0.06 masked fast, 0.10 otherwise).
-  Several cycles in one image count once. Missing evidence cannot produce
-  `tested`. No flux, speed, memory or default verdict is made here.
+  Several cycles in one image count once. Missing evidence (`invalid`) cannot
+  produce `tested`. Images that the rules leave out are under `skipped` with the
+  reason. `by_reference` gives the cuts and their over-limit images apart for
+  reference gains 0.3 and 0.15. No flux, speed, memory or default verdict is made here.
 
 ## Checks
 
-Cloud container, 2026-12-27, with amendment 4: 37 synthetic tests pass. A
+Cloud container, 2026-12-27, with amendment 4: 44 synthetic tests pass. A
 rehearsal on a simulated MS (UHF, 32 channels, one scan of 15 min) flagged the
 held-out channels, wrote and read back the twelve cuts through casacore, and
 imaged four of them with `b-ref`, `b-off` and `count`. For two other snapshots all five arms gave
