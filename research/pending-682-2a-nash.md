@@ -48,3 +48,25 @@ If a rule fails:
 ## Where it runs
 
 On nash, after the PR 667 timing (reader-667-nash), taking its turn in the same queue. The run root is `nash:~/rang-data/outputs/20261227-p2a/`. Before each copy, the quota must leave room for 60 G under 9,500 G. Harness: [results/pending-682-2a/nash/](results/pending-682-2a/nash/).
+
+## Result (nash, 2026-12-27): rule 1 holds, rule 2 fails, 2a does not merge on this evidence
+
+Run root `nash:~/rang-data/outputs/20261227-p2a/`. Six runs with rc 0, B `f0d0b3ca` against P `19451048`; last run ended 01:58 SAST. Scores in [results/pending-682-2a/nash/score.json](results/pending-682-2a/nash/score.json).
+
+| Run | B1 | P1 | P2 | B2 | B3 | P3 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Wall, s | 62.77 | 63.40 | 64.57 | 63.65 | 62.17 | 68.23 |
+
+1. **Identical model: holds.** MODEL_DATA's hashes are equal across all six runs.
+2. **Overhead bound: fails.** B̃ = 62.77 s and P̃ = 64.57 s, so P̃ − B̃ = 1.80 s, 2.87 % of B̃, against a bound of 2 %. P3 (68.23 s) is the slowest run. With P1 alone the overhead would be 1.0 %, but the rule takes the median.
+
+The parts, as the rule requires (medians over P1–P3):
+
+| Part | s |
+| --- | --- |
+| sync | 1.319 |
+| mark, including the selection fingerprint | 0.466 |
+| begin | 0.0014 |
+| finish | 0.0008 |
+
+Sync and mark add up to 1.78 s, which is the whole measured overhead. The CPU medians are B 385.7 s and P 387.6 s. Peak RSS is 3.89 GB in both arms. Under the rule, the cause goes to the writer before any change of design. On 21 GB the final sync costs about 1.3 s and the fingerprint about 0.5 s.
