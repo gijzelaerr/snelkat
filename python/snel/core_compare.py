@@ -265,6 +265,10 @@ def injections_classify(path):
     return "exact"
 
 
+# What `core_injections` records for every case.
+INJ_CHECKS = ("mask_equal", "delta_equal", "data_equal", "metadata_equal")
+
+
 def injections_compare(core, archive):
     report = {"classes": {}, "excluded": 0, "failures": []}
     for key in ("clean_reference", "cases", "post_selection_candidate_recovery"):
@@ -302,8 +306,20 @@ def injections_compare(core, archive):
     ]
     report["injection_checks"] = core.get("injection_checks")
     report["objective_margins"] = core.get("objective_margins")
+    checks = core.get("injection_checks") or {}
+    if not archive["cases"]:
+        report["failures"].append({"path": ["cases"], "reason": "no case to compare"})
+    for case in [c["case"] for c in archive["cases"]]:
+        missing = [k for k in INJ_CHECKS if k not in checks.get(case, {})]
+        if missing:
+            report["failures"].append(
+                {
+                    "path": ["injection_checks", case],
+                    "reason": f"missing {', '.join(missing)}",
+                }
+            )
     report["passed"] = not report["failures"] and all(
-        all(v.values()) for v in (core.get("injection_checks") or {}).values()
+        all(v.values()) for v in checks.values()
     )
     return report
 
@@ -817,6 +833,16 @@ def flags_archive_host(archive_path, host_run, out):
     }
 
 
+def _flags_differing(a, b):
+    """The number of unequal elements, or a message when the shapes differ
+    (`!=` would broadcast)."""
+    import numpy as np
+
+    if a.shape != b.shape:
+        return f"shapes differ: {a.shape} != {b.shape}"
+    return int(np.count_nonzero(a != b))
+
+
 def flags_run(core_run, host_run, oracle_dir, out):
     import numpy as np
 
@@ -831,7 +857,7 @@ def flags_run(core_run, host_run, oracle_dir, out):
         stages = np.load(core_run / label / "stages.npz")
         oracle_stages = np.load(oracle_dir / label / "stages.npz")
         # 1. Final flags, exact.
-        differ = int(np.count_nonzero(core["FLAG"] != after["FLAG"]))
+        differ = _flags_differing(core["FLAG"], after["FLAG"])
         criteria["1"]["detail"][label] = {
             "differences": differ,
             "elements": int(after["FLAG"].size),
@@ -851,14 +877,19 @@ def flags_run(core_run, host_run, oracle_dir, out):
         }
         if not added_equal or added_count != archive_count:
             criteria["2"]["pass"] = False
-        # 3. Stage windows, exact.
+        # 3. Stage windows, exact. Both sides name every step of the strategy.
         stage_detail = {}
-        for name in oracle_stages.files:
-            if name not in stages.files:
-                stage_detail[name] = "missing"
+        if not oracle_stages.files:
+            stage_detail["oracle"] = "no stages"
+            criteria["3"]["pass"] = False
+        for name in sorted(set(oracle_stages.files) | set(stages.files)):
+            if name not in stages.files or name not in oracle_stages.files:
+                stage_detail[name] = (
+                    "missing" if name in oracle_stages.files else "not in the oracle"
+                )
                 criteria["3"]["pass"] = False
                 continue
-            diff = int(np.count_nonzero(stages[name] != oracle_stages[name]))
+            diff = _flags_differing(stages[name], oracle_stages[name])
             stage_detail[name] = diff
             if diff:
                 criteria["3"]["pass"] = False
@@ -948,6 +979,19 @@ W_PADDING = 1.2
 W_SCALE = 8.0 * math.pi / (180.0 * 60.0 * 60.0)
 W_ROBUST = 0.5
 W_RANK_FILTER = (3.0, 16)
+# The 21 runs of `examples/oracle_wsclean_weights.py`: the fifteen archived
+# jobs (`GRID_LABELS`), and for two of them a repeat and the other two classes.
+W_REPEATED = ("clean-full", "caracal-firstpass-rejected")
+W_EXTRA_MODES = ("uniform", "natural")
+
+
+def weights_expected_runs():
+    """The protocol's run names: (archived jobs, repeats, extra classes)."""
+    return (
+        list(GRID_LABELS),
+        [f"{label}--repeat" for label in W_REPEATED],
+        [f"{label}--{mode}" for label in W_REPEATED for mode in W_EXTRA_MODES],
+    )
 
 
 def weights_load_runs(output):
@@ -997,7 +1041,7 @@ def _column_structure(arrays):
         "unselected_rows_zero": bool(not np.any(w[~rows])),
         "selected_rows": int(rows.sum()),
     }
-    checks["pass"] = all(v for k, v in checks.items() if k != "selected_rows")
+    checks["pass"] = all(checks.values())  # without a selected row, no evidence
     return checks
 
 
@@ -1024,7 +1068,9 @@ def weights_oracle_only(runs):
     for name, run in runs.items():
         if not name.endswith("--repeat"):
             continue
-        first = runs[name[: -len("--repeat")]]
+        first = runs.get(name[: -len("--repeat")])
+        if first is None:  # reported in `missing_runs`
+            continue
         pattern, spread = relative_spread(
             run["arrays"]["IMAGING_WEIGHT_SPECTRUM"],
             first["arrays"]["IMAGING_WEIGHT_SPECTRUM"],
@@ -1052,16 +1098,20 @@ def weights_oracle_only(runs):
             "max_relative_weight_difference": spread,
             "max_abs_pixel_difference": pixels,
         }
+    jobs, repeats, extra = weights_expected_runs()
+    missing = [name for name in jobs + repeats + extra if name not in runs]
     report["summary"] = {
+        "missing_runs": missing,
         "worst_image_difference_jy": worst_image,
         "worst_header_relative_difference": worst_header,
         "wsclean_repeat_relative_spread": repeat_spread,
         "derived_tolerance": max(W_FLOAT32_FOUR_ULPS, repeat_spread),
-        "archive_pass": all(v["pass"] for v in report["archive"].values()),
-        "structure_pass": all(v["pass"] for v in report["structure"].values()),
-        "repeat_pattern_pass": all(
-            v["pattern_identical"] for v in report["repeat"].values()
-        ),
+        "archive_pass": all(name in report["archive"] for name in jobs)
+        and all(v["pass"] for v in report["archive"].values()),
+        "structure_pass": not missing
+        and all(v["pass"] for v in report["structure"].values()),
+        "repeat_pattern_pass": all(name in report["repeat"] for name in repeats)
+        and all(v["pattern_identical"] for v in report["repeat"].values()),
     }
     return report
 
@@ -1187,7 +1237,8 @@ def _weights(argv):
             args.output / "precondition.json",
             json.dumps(report["precondition"], indent=2),
         )
-        return 0, report, args.output / "precondition.json"
+        code = 0 if _verdict_weights(report)[0] else 1
+        return code, report, args.output / "precondition.json"
     tolerance = args.tolerance
     if tolerance is None:
         raise SystemExit("--tolerance is the frozen value from the protocol")
@@ -1207,27 +1258,33 @@ def _weights(argv):
         )
     briggs = [j for j in report["jobs"].values() if j["mode"] == "briggs"]
     extra = [j for j in report["jobs"].values() if j["mode"] != "briggs"]
+    # Every criterion is over the protocol's full set of runs.
+    complete = not report["precondition"]["summary"]["missing_runs"]
     report["criteria"] = {
         "1_reproduction": report["precondition"]["summary"]["archive_pass"],
         "2_briggs_weights": all(j["weights_pass"] for j in briggs)
         and report["precondition"]["summary"]["structure_pass"],
-        "3_uniform_natural": all(j["weights_pass"] for j in extra),
-        "4_stokes_i": all(
-            j["stokes_i_exact"] and j["stokes_weight_exact"] for j in briggs
-        ),
-        "5_header_sums": all(j["sums_pass"] for j in briggs),
+        "3_uniform_natural": complete and all(j["weights_pass"] for j in extra),
+        "4_stokes_i": complete
+        and all(j["stokes_i_exact"] and j["stokes_weight_exact"] for j in briggs),
+        "5_header_sums": complete and all(j["sums_pass"] for j in briggs),
         "max_relative_weight_difference": max(
-            j["weights_max_relative_difference"] for j in report["jobs"].values()
+            (j["weights_max_relative_difference"] for j in report["jobs"].values()),
+            default=None,
         ),
         "max_sum_relative_difference": max(
-            v["relative_difference"]
-            for j in report["jobs"].values()
-            for v in j["sums"].values()
+            (
+                v["relative_difference"]
+                for j in report["jobs"].values()
+                for v in j["sums"].values()
+            ),
+            default=None,
         ),
     }
     _write(args.output / "compare.json", json.dumps(report, indent=2))
     print(json.dumps(report["criteria"], indent=2))
-    return 0, report, args.output / "compare.json"
+    code = 0 if _verdict_weights(report)[0] else 1
+    return code, report, args.output / "compare.json"
 
 
 # ---------------------------------------------------------------------------
@@ -1541,6 +1598,9 @@ def _backends_main(reference, candidate, receipt, ignore=""):
         "volatile": Counter(),
         "failures": [],
     }
+    for side, root in (("reference", reference), ("candidate", candidate)):
+        if not root.is_dir():
+            record["failures"].append(f"{side}: {root} is not a directory")
     ours = set(backends_files(reference, ignore))
     theirs = set(backends_files(candidate, ignore))
     for rel in sorted(ours ^ theirs):
@@ -1562,6 +1622,9 @@ def _backends_main(reference, candidate, receipt, ignore=""):
             record["bytes_equal_files"] += 1
         else:
             record["failures"].append(f"{rel}: bytes differ")
+    compared = ("json_leaves", "arrays", "fits_hdus", "bytes_equal_files")
+    if not record["failures"] and not any(record[k] for k in compared):
+        record["failures"].append("nothing to compare in either directory")
     record["volatile"] = dict(sorted(record["volatile"].items()))
     record["pass"] = not record["failures"]
     _write(receipt, json.dumps(record, indent=1) + "\n")
@@ -1649,7 +1712,8 @@ def run(name, argv):
     """Run comparator `name` on its script's arguments; return the verdict.
 
     `{"name", "exit", "passed", "failures", "counts", "receipt"}`; the
-    comparator prints and writes exactly what its frozen script did.
+    comparator prints and writes what its frozen script did. `weights` also
+    returns 1 when a criterion fails; its script always returned 0 (#648).
     """
     function, verdict = COMPARATORS[name]
     code, report, receipt = function(list(argv))

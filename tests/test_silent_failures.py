@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""Reproducers for research/results/silent-failures. Run with --runxfail."""
+"""Reproducers for research/results/silent-failures."""
 
 import json
 from contextlib import nullcontext
@@ -21,7 +21,6 @@ from snel import (
 from snel.formats import flagversions, weightversions
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="empty selection passes")
 def test_check_must_run_a_step(tmp_path, monkeypatch):
     monkeypatch.setattr(check, "host_lock", nullcontext)
     log = tmp_path / "steps.json"
@@ -54,20 +53,82 @@ def test_run_cannot_drop_forced_stage(tmp_path):
     assert code != 0
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="two missing suites pass")
 def test_backends_requires_suites(tmp_path):
     paths = [tmp_path / name for name in ("reference", "candidate", "result.json")]
     verdict = core_compare.run("backends", paths)
     assert not verdict["passed"], verdict
+    for root in paths[:2]:
+        root.mkdir()
+    # A log is excluded, so the two suites still hold nothing to compare.
+    (paths[0] / "run.log").write_text("", encoding="utf-8")
+    assert not core_compare.run("backends", paths)["passed"]
+    for root in paths[:2]:
+        (root / "values.json").write_text('{"tv": 1.0}', encoding="utf-8")
+    assert core_compare.run("backends", paths)["passed"]
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="no weight oracles pass")
+def _weight_runs(tmp_path):
+    """The protocol's 21 oracle records, one selected row each."""
+    oracle = tmp_path / "oracle"
+    oracle.mkdir()
+    weights = np.zeros((1, 1025, 4), np.float32)
+    weights[0, 1024, [0, 3]] = 2.0
+    check = {"max_abs_pixel_difference": 0.0, "header_max_relative_difference": 0.0}
+    jobs, repeats, extra = core_compare.weights_expected_runs()
+    assert len(jobs + repeats + extra) == 21
+    for name in jobs + repeats + extra:
+        label = None if name in extra else name.removesuffix("--repeat")
+        record = {
+            "name": name,
+            "archive_label": label,
+            "archive_checks": {"dirty": check, "psf": check} if label else {},
+        }
+        (oracle / f"{name}.json").write_text(json.dumps(record), encoding="utf-8")
+        np.savez(
+            oracle / f"{name}.npz",
+            IMAGING_WEIGHT_SPECTRUM=weights,
+            FIELD_ID=[0],
+            ANTENNA1=[0],
+            ANTENNA2=[1],
+            DATA_DESC_ID=[0],
+            dirty_pixels=np.ones(2),
+            psf_pixels=np.ones(2),
+        )
+    return oracle
+
+
+@pytest.mark.parametrize(
+    "lost, failed",
+    [
+        (None, set()),
+        ("unit-compact", {"archive_pass", "structure_pass"}),
+        ("clean-full--natural", {"structure_pass"}),
+        ("clean-full--repeat", {"structure_pass", "repeat_pattern_pass"}),
+        ("clean-full", {"archive_pass", "structure_pass", "repeat_pattern_pass"}),
+    ],
+)
+def test_weights_needs_every_run_of_the_protocol(tmp_path, lost, failed):
+    oracle = _weight_runs(tmp_path)
+    if lost:
+        (oracle / f"{lost}.json").unlink()
+    verdict = core_compare.run("weights", [str(tmp_path), "--oracle-only"])
+    assert {k for k, v in verdict["counts"].items() if not v} == failed
+    assert verdict["passed"] is (not failed) and verdict["exit"] == bool(failed)
+    summary = json.loads((tmp_path / "precondition.json").read_text(encoding="utf-8"))
+    assert summary["summary"]["missing_runs"] == ([lost] if lost else [])
+
+
+def test_weights_compare_without_runs_fails(tmp_path):
+    verdict = core_compare.run("weights", [str(tmp_path), "--tolerance", "1e-6"])
+    assert verdict["exit"] == 1 and not verdict["passed"], verdict
+    assert not any(verdict["counts"]["criteria"].values())
+
+
 def test_weights_requires_oracles(tmp_path):
     verdict = core_compare.run("weights", [str(tmp_path), "--oracle-only"])
     assert not verdict["passed"], verdict
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="failed weights exit 0")
 def test_weights_failed_structure_exits_nonzero(tmp_path):
     oracle = tmp_path / "oracle"
     oracle.mkdir()
@@ -86,9 +147,6 @@ def test_weights_failed_structure_exits_nonzero(tmp_path):
     assert verdict["exit"] != 0 and not verdict["passed"], verdict
 
 
-@pytest.mark.xfail(
-    strict=True, raises=AssertionError, reason="absent injection checks pass"
-)
 def test_injections_requires_checks_for_each_case():
     trial = {"case": "burst-s1", "controls": {"selected_policy": {"trial": "clean"}}}
     archive = {
@@ -107,11 +165,19 @@ def test_injections_requires_checks_for_each_case():
     }
     result = core_compare.injections_compare(dict(archive), archive)
     assert not result["passed"], result
+    checks = dict.fromkeys(core_compare.INJ_CHECKS, True)
+    core = {**archive, "injection_checks": {"burst-s1": checks}}
+    assert core_compare.injections_compare(core, archive)["passed"]
+    core["injection_checks"] = {"burst-s1": {**checks, "data_equal": False}}
+    assert not core_compare.injections_compare(core, archive)["passed"]
+    del core["injection_checks"]["burst-s1"]["data_equal"]
+    assert not core_compare.injections_compare(core, archive)["passed"]
+    nothing = {**archive, "cases": []}
+    assert not core_compare.injections_compare(nothing, nothing)["passed"]
 
 
-@pytest.mark.parametrize("fault", ["short_flags", "no_stages"])
-@pytest.mark.xfail(
-    strict=True, raises=AssertionError, reason="missing flag evidence passes"
+@pytest.mark.parametrize(
+    "fault", [None, "short_flags", "no_stages", "short_stage", "extra_stage"]
 )
 def test_flags_requires_matching_shapes_and_stages(tmp_path, fault):
     core, host, oracle = (tmp_path / p for p in ("core", "host", "oracle"))
@@ -127,7 +193,10 @@ def test_flags_requires_matching_shapes_and_stages(tmp_path, fault):
             added=flags,
         )
         np.savez(h / "frozen-proposal.npz", added=flags)
-        np.savez(c / "stages.npz", window=flags)
+        stages = {"window": flags[:1] if fault == "short_stage" else flags}
+        if fault == "extra_stage":
+            stages["other"] = flags
+        np.savez(c / "stages.npz", **stages)
         np.savez(
             o / "stages.npz", **({} if fault == "no_stages" else {"window": flags})
         )
@@ -143,7 +212,8 @@ def test_flags_requires_matching_shapes_and_stages(tmp_path, fault):
     for directory in (core, oracle):
         (directory / "receipt.json").write_text(json.dumps(receipt), encoding="utf-8")
     result = core_compare.flags_run(core, host, oracle, tmp_path)
-    assert not result["pass"], result["criteria"]
+    assert result["pass"] is (fault is None), result["criteria"]
+    json.dumps(result)
 
 
 def test_continuum_reports_underdetermined_pixel(tmp_path):

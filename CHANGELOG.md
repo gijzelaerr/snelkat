@@ -59,6 +59,12 @@ the release notes are the section of this file for that version.
 
 ### Fixed
 
+- Checks no longer pass on missing evidence (#648). `snel check` fails when its options select no step.
+  `tools/check_all.py` fails when it could not send the whole checkout to the Linux leg. `snel research compare` fails
+  on: `backends` with a missing directory or nothing to compare; `weights` with any of the protocol's 21 WSClean runs
+  missing; `injections` with a case that lacks one of its four checks; `flags` with different array shapes, no oracle
+  stages or stages that only one side has. `weights` now also exits with 1 when a criterion fails; it printed the
+  failure and exited 0 before. No calibration, flagging or imaging result changes.
 - GeMClean warns when a major cycle loses more than 10 % of the misfit decrease its minor loop predicted, or more than
   6 % in a run with fast Högbom sub-minor loops and an automatic mask, also in its cycles before the mask is in use
   (#678). With w-gridding the minor loop uses the phase-centre PSF for every source, so a deep cycle on strong

@@ -738,6 +738,9 @@ def main(argv=None, runner=run_step, root=None):
         require_gpu = {REQUIRE_GPU_ENV: "1"}
     records = []
     fail = 0
+    if not chosen:
+        print("FAILED: the options select no step, so nothing was checked", flush=True)
+        fail = 1
     with host_lock():
         env["RANG_CHECKALL_LOCKED"] = "1"
         for name, _, kind, command, extra, label in chosen:
