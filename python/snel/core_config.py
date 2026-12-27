@@ -3602,11 +3602,12 @@ def _separate_multiscale(img, channels_out=1):
     channels = values.get("-channels-out", img.get("channels_out", channels_out))
     return (
         bool(img.get("multiscale") or "-multiscale" in extra)
-        and str(channels) != "1"
+        # -doppler-grid sets the count of channels itself, 2 or more.
+        and (str(channels).lstrip("+0") != "1" or "-doppler-grid" in extra)
         and not (img.get("join_channels") or "-join-channels" in extra)
         and "-predict" not in extra
         and all(
-            str(values.get(f"-{key}", img.get(key))) != "0"
+            str(values.get(f"-{key}", img.get(key))).lstrip("+0")
             for key in ("niter", "nmiter")
         )
     )

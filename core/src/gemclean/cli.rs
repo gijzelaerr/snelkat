@@ -2793,6 +2793,28 @@ fn check_memory(
     Ok(e.to_json(limit))
 }
 
+/// The most the caches of one of several separate runs hold, from each run's
+/// scales and kernel sides. Not `cache_hold` of the longest list with the
+/// widest kernel: of narrower kernels one more can fit, and hold more.
+fn largest_cache_hold(
+    ms: &MultiscaleSettings,
+    n: usize,
+    kc: usize,
+    lists: &[Vec<(f64, usize)>],
+) -> usize {
+    let of = |list: &Vec<(f64, usize)>| {
+        let widest = list.iter().map(|s| s.1).max().unwrap_or(1);
+        multiscale::cache_hold(
+            ms,
+            n,
+            kc,
+            list.len(),
+            multiscale::convolver_bytes(n, widest),
+        )
+    };
+    lists.iter().map(of).max().unwrap_or(0)
+}
+
 /// `-memory-limit` with `-multiscale` and several output channels
 /// (research/multiscale-memlimit.md), from the split channels and before the
 /// first PSF: `ms` with its caches and the loop's budget, planned from the
@@ -2849,7 +2871,7 @@ fn check_memory_multiscale(
         .collect::<Result<Vec<_>, String>>()?;
     // The loop's scales, before any is dropped, as `run_multiscale_masked`.
     // Separate channels can have different lists, and a longer one need not
-    // hold the wider kernel, so each figure takes the largest over the runs.
+    // hold the wider kernel, so each figure is the largest over the runs.
     let lists: Vec<Vec<(f64, usize)>> = beams
         .iter()
         .map(|&beam| {
@@ -2902,9 +2924,8 @@ fn check_memory_multiscale(
         threads,
     };
     let kc = inputs.together();
-    let conv = multiscale::convolver_bytes(n, widest);
     let lane = multiscale::lane_bytes(n);
-    let hold = |ms: &MultiscaleSettings| multiscale::cache_hold(ms, n, kc, scales, conv);
+    let hold = |ms: &MultiscaleSettings| largest_cache_hold(ms, n, kc, &lists);
     // What the limit leaves for the caches and the lanes, the margin aside.
     let usable = (limit * memlimit::GIB - memlimit::with_margin(0.0, threads)) / memlimit::MARGIN;
     let headroom = (usable.max(0.0) as usize)
@@ -6241,6 +6262,31 @@ mod tests {
 
     /// Issue #57: a gemclean worker holds 8 MiB of frames, four times
     /// rayon's default stack, without overflowing.
+    #[test]
+    fn separate_runs_hold_the_largest_of_their_caches() {
+        // Of the narrower kernels of a 4.5-pixel beam one more fits in the
+        // cache than of a 5-pixel beam's, and together they hold more.
+        let ms = MultiscaleSettings {
+            cache: Some(1 << 28),
+            ..Default::default()
+        };
+        let n = 2048;
+        let list = |beam: f64| -> Vec<(f64, usize)> {
+            multiscale::scale_list(beam, n, &ms)
+                .into_iter()
+                .map(|v| (v, multiscale::shape_function(v, n, ms.shape).0))
+                .collect()
+        };
+        let (wide, narrow) = (list(5.0), list(4.5));
+        let alone = |l: &Vec<(f64, usize)>| largest_cache_hold(&ms, n, 1, std::slice::from_ref(l));
+        assert!(wide.last().unwrap().1 > narrow.last().unwrap().1);
+        assert!(alone(&narrow) > alone(&wide));
+        assert_eq!(
+            largest_cache_hold(&ms, n, 1, &[wide, narrow.clone()]),
+            alone(&narrow)
+        );
+    }
+
     #[test]
     fn worker_pool_stacks_hold_deep_frames() {
         #[inline(never)]
