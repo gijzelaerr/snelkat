@@ -487,7 +487,7 @@ def test_a_repeat_needs_enough_major_cycles(tmp_path, options):
         done = g8.run([*argv, "-name", tmp_path / name, "-nmiter", nmiter, *more, ms])
         assert done.returncode == 0, done.stderr
         images = {
-            path.name.removeprefix(name): fits.getdata(path)
+            path.name.removeprefix(name): fits.getdata(path, memmap=False)
             for path in sorted(tmp_path.glob(f"{name}-*.fits"))
         }
         assert any("model" in key for key in images)
