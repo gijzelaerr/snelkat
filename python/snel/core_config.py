@@ -1166,8 +1166,10 @@ SCHEMA = {
             "changrid": _k(
                 "auto",
                 "str",
-                "auto: the grid every row covers (CARACal's rule); or "
-                "'nchan,start,width' with units (Hz or km/s)",
+                "auto: the grid every row covers (CARACal's rule); auto-rms: "
+                "the same span with the channels placed closest to the rows' samples, "
+                "so a nearest regrid moves no line by the track's Doppler drift "
+                "(issue #539; evenly spaced channels only); or 'nchan,start,width' with units (Hz or km/s)",
             ),
             "interpolation": _k(
                 "nearest",
@@ -2757,14 +2759,14 @@ def _line_refusals(line_cfg):
                 "as the regrid reads the MS",
             )
         )
-    if dop["enable"] and dop["changrid"] != "auto":
+    if dop["enable"] and dop["changrid"] not in ("auto", "auto-rms"):
         parts = [p.strip() for p in dop["changrid"].split(",")]
         if len(parts) != 3:
             out.append(
                 Refusal(
                     "line.doppler.changrid",
                     "",
-                    f"auto or 'nchan,start,width', not {dop['changrid']!r}",
+                    f"auto, auto-rms or 'nchan,start,width', not {dop['changrid']!r}",
                 )
             )
         else:

@@ -247,3 +247,48 @@ def test_one_pass_stage_writes_the_same_regridded_ms(tmp_path, capsys):
             ]
         )
     assert "one_pass needs line.doppler.enable" in capsys.readouterr().err
+
+
+@pytest.mark.skipif(
+    not core_ms_write.has_creator(), reason="extension built without the table writer"
+)
+def test_the_stage_regrids_onto_the_auto_rms_grid(tmp_path):
+    """Issue #539: `line.doppler.changrid: auto-rms` in a pipeline run gives
+    the regrid onto `common_grid(align="rms")`; uneven channels are refused
+    before the subtractions touch the MS."""
+    import shutil
+
+    src, _ = lr._chain_ms(tmp_path / "src.ms", True)
+
+    def run(arm, changrid):
+        ms = tmp_path / arm / "in.ms"
+        shutil.copytree(src, ms)
+        if arm == "uneven":
+            with core_ms_write.open_table(ms / "SPECTRAL_WINDOW", readonly=False) as s:
+                width = np.where(np.arange(lr.NCHAN) % 2, 1.25, 1.0) * lr.WIDTH
+                s.putcell("CHAN_FREQ", 0, lr.F0 + np.cumsum(width) - width / 2)
+                s.putcell("CHAN_WIDTH", 0, width)
+        config = tmp_path / arm / "config.yaml"
+        config.write_text(
+            "version: 1\n"
+            "fields: {target: [COSMOS]}\n"
+            "run: {stages: [line]}\n"
+            "line:\n"
+            "  uvlin: {fitspw: '0~20;40~63'}\n"
+            f"  doppler: {{changrid: '{changrid}'}}\n"
+            "  cube: {enable: false}\n"
+            "  qa: false\n",
+            encoding="utf-8",
+        )
+        core_cli.dispatch(["--no-receipt", "run", str(config), str(ms)])
+        return Path(str(ms) + ".snel-run") / "line" / "in.ms.mst"
+
+    grid = line_regrid.common_grid(src, "BARY", [0], "rms")
+    assert grid != line_regrid.common_grid(src, "BARY", [0])
+    lr._same_ms(run("rms", "auto-rms"), run("explicit", ",".join(grid)))
+    with pytest.raises(SystemExit):
+        run("uneven", "auto-rms")
+    before, after = lr._main_columns(src), lr._main_columns(tmp_path / "uneven/in.ms")
+    assert before["MODEL_DATA"].tobytes() == after["MODEL_DATA"].tobytes()
+    assert before["DATA"].tobytes() == after["DATA"].tobytes()
+    assert ("CORRECTED_DATA" in before) == ("CORRECTED_DATA" in after)

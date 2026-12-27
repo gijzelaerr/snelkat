@@ -617,7 +617,7 @@ line:
   doppler:
     enable: true  # regrid to a new MS in `frame` (L6)
     frame: bary  # the output frame
-    changrid: auto  # auto: the grid every row covers (CARACal's rule); or 'nchan,start,width' with units (Hz or km/s)
+    changrid: auto  # auto: the grid every row covers (CARACal's rule); auto-rms: the same span with the channels placed closest to the rows' samples, so a nearest regrid moves no line by the track's Doppler drift (issue #539; evenly spaced channels only); or 'nchan,start,width' with units (Hz or km/s)
     interpolation: nearest  # nearest (CARACal's) or linear in frequency
     one_pass: false  # subtract the model and the uv continuum as the regrid reads each chunk, writing only the regridded MS and leaving the input MS as it is (issue #221; the same output MS as the steps one by one)
   cube:
@@ -1025,6 +1025,7 @@ options:
 ```text
 $ snel line doppler-factors -h
 usage: snel line doppler-factors [-h] [--outframe {BARY,LSRK}] [--field FIELD]
+                                 [--align {extreme,rms}]
                                  ms out
 
 the frame factor of every row, for gemclean -doppler-factors (Doppler
@@ -1041,6 +1042,10 @@ options:
                         (BARY)
   --field FIELD         FIELD_ID whose rows set the common grid (repeat;
                         default every field)
+  --align {extreme,rms}
+                        the common grid's channels: extreme (CARACal's
+                        changrid auto) or closest to the rows' samples (rms,
+                        issue #539; evenly spaced channels only) (extreme)
 ```
 
 ```text
@@ -1250,8 +1255,7 @@ options:
   --name NAME          writes NAME-NNNN-<kind>.fits
   --channels CHANNELS  first~last channel (default every channel)
   --batch BATCH        channels per gemclean process (16)
-  --mask MASK          mask cube, one plane per channel (each channel then
-                       alone)
+  --mask MASK          mask cube, one plane per channel
 
 gemclean's own options (-size, -scale, -weight, -niter, ...) follow --
 ```
@@ -2083,7 +2087,8 @@ Selection and masks (research/g4-masks.md; WSClean's options):
   -taper-edge-tukey <l>     Tukey transition inside the edge
   -minuv-l / -maxuv-l <l>   uv distance range in wavelengths (on the weight grid's cells)
   -minuvw-m / -maxuvw-m <m> baseline |uvw| range in metres (rows)
-  -fits-mask <file>         clean only where the FITS image (same size, one plane) is nonzero
+  -fits-mask <file>         clean only where the FITS image (same size) is nonzero: one plane, or
+                            with -channels-out and no -join-channels one per output channel
                             (with -multiscale: the component centres, at every scale; their
                             scale shapes reach outside the mask, as in WSClean)
   -fits-mask-after-auto     with -fits-mask and -auto-mask: clean unmasked to the auto-mask

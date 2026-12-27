@@ -339,6 +339,12 @@ def stage_line(ctx):
         raise core_pipeline.StageFailed(f"line.restfreq: {exc}") from None
     if kind != "freq":
         raise core_pipeline.StageFailed("line.restfreq: a frequency, such as 1.42GHz")
+    if cfg["doppler"]["enable"] and cfg["doppler"]["changrid"] == "auto-rms":
+        # Before the subtractions change the MS, not after them.
+        try:
+            line_regrid.check_even_channels(*line_regrid._spw(ms)[1:3])
+        except line_regrid.RegridError as exc:
+            raise core_pipeline.StageFailed(f"line.doppler.changrid: {exc}") from exc
     summary = {"field_id": field, "steps": []}
 
     def step(name, record):
@@ -429,13 +435,14 @@ def stage_line(ctx):
         image_ms = ms
         if dop["enable"]:
             frame = dop["frame"].upper()
-            if dop["changrid"] == "auto":
-                nchan, start, width = line_regrid.common_grid(ms, frame, [field])
+            if dop["changrid"] in ("auto", "auto-rms"):
+                align = "rms" if dop["changrid"] == "auto-rms" else "extreme"
+                nchan, start, width = line_regrid.common_grid(ms, frame, [field], align)
             else:
                 parts = [p.strip() for p in dop["changrid"].split(",")]
                 if len(parts) != 3:
                     raise LineStageError(
-                        "line.doppler.changrid: auto or 'nchan,start,width'"
+                        "line.doppler.changrid: auto, auto-rms or 'nchan,start,width'"
                     )
                 nchan, start, width = parts
             image_ms = out_dir / (ms.name + ".mst")

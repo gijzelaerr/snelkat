@@ -60,7 +60,7 @@ def test_all_zero_mask_plane_cleans_zero_components_without_failing(tmp_path):
 
     # Also test direct gemclean with -threshold 0 (no -auto-threshold) on an all-zero mask.
     zero_plane = tmp_path / "zero_plane.fits"
-    line_image._write_plane(h, mask[0], zero_plane)
+    line_image._write_planes(h, mask[:1], zero_plane)
     line_image._gemclean(
         [
             "-name",

@@ -12,11 +12,14 @@ of `batch`, each batch in its own gemclean process (memory follows the
 batch, not the cube), and renames the planes to `<name>-NNNN-<kind>.fits`
 (NNNN counts from the first selected channel) for `line cube`.
 
-With a mask cube (one plane per selected channel, e.g. SoFiA-2's), every
-channel runs alone with its own plane written as a one-plane FITS mask and
-passed as `-fits-mask` (#210): each channel's clean is then the
-one-channel run with that plane, by construction. The MFS images of a
-batch are removed (they describe the batch, not the cube).
+With a mask cube (one plane per selected channel, e.g. SoFiA-2's), each
+batch gets its own planes as one FITS cube, passed as `-fits-mask` (#210):
+gemclean cleans output channel k inside plane k, byte-identical to the
+one-channel run with that plane (tests/test_line_image.py). With
+`-mf-weighting` gemclean makes one weight grid of all channels of a run, so
+masked channels then run one by one: their images do not depend on `batch`.
+The MFS images of a batch are removed (they describe the batch, not the
+cube).
 
 A channel with no weighted visibilities (every row flagged, or zero
 weight) gets empty planes, as WSClean writes them, where gemclean refuses
@@ -40,6 +43,15 @@ import numpy as np
 KINDS = ("dirty", "psf", "model", "residual", "image")
 # gemclean options this step sets itself.
 OWNED = ("-name", "-channel-range", "-channels-out", "-fits-mask", "-join-channels")
+# One weight grid for all channels of a gemclean run, and one per channel (its
+# default without -join-channels); the last one given counts.
+MF_WEIGHTING = ("-mf-weighting", "-no-mf-weighting")
+
+# The coordinate cards of a mask's axes 3 and 4.
+_AXIS_3_4 = re.compile(
+    r"(CTYPE|CRVAL|CDELT|CRPIX|CUNIT|CROTA)[34]"
+    r"|(PC|CD)(\d_[34]|[34]_\d|00\d00[34]|00[34]00\d)|P[VS][34]_\d+"
+)
 
 
 class LineImageError(Exception):
@@ -165,6 +177,11 @@ def _gemclean(args, log, plane=0, count=1):
 def _is_descending_frequency(header):
     ctype = str(header.get("CTYPE3", "")).strip().upper()
     cdelt = float(header.get("CDELT3", 0.0) or 0.0)
+    # A matrix can turn the axis: PC multiplies CDELT, CD replaces it.
+    for key in ("PC3_3", "PC003003"):
+        cdelt *= float(header.get(key, 1.0))
+    for key in ("CD3_3", "CD003003"):
+        cdelt = float(header.get(key, cdelt))
     if ctype.startswith("FREQ"):
         return cdelt < 0.0
     if ctype.startswith(("VRAD", "VELO", "VOPT")):
@@ -186,14 +203,30 @@ def _mask_planes(mask, count):
             f"{mask}: {data.shape[0] if data.ndim == 3 else 1} planes, "
             f"{count} channels selected; give one mask plane per channel"
         )
+    if count == 1:  # one plane, whatever its axes are called
+        return header, data
+    if str(header.get("CTYPE3", "")).strip().upper().startswith("STOKES"):
+        raise LineImageError(f"{mask}: its third axis is STOKES, not the channels")
+    mixed = [
+        key
+        for a, b in [(3, j) for j in (1, 2, 4)] + [(j, 3) for j in (1, 2, 4)]
+        for key in (f"PC{a}_{b}", f"PC{a:03}{b:03}", f"CD{a}_{b}", f"CD{a:03}{b:03}")
+    ]
+    turned = [key for key in [*mixed, "CROTA3"] if float(header.get(key, 0.0))]
+    if turned or str(header.get("CTYPE3", "")).strip().upper().endswith("-TAB"):
+        raise LineImageError(
+            f"{mask}: the direction of its channel axis is not known "
+            f"({turned[0] if turned else header['CTYPE3']}); give planes along a "
+            "plain FREQ axis"
+        )
     if _is_descending_frequency(header):
         data = data[::-1]
     return header, data
 
 
-def _write_plane(header, plane, path):
-    """One plane of the mask cube as gemclean's -fits-mask reads it (NAXIS
-    4, one frequency and one Stokes plane)."""
+def _write_planes(header, planes, path):
+    """Planes (channel, y, x) of the mask cube as gemclean's -fits-mask reads
+    them (NAXIS 4: x, y, frequency, one Stokes plane)."""
     from astropy.io import fits
 
     h = header.copy()
@@ -201,7 +234,13 @@ def _write_plane(header, plane, path):
         h.remove(key, ignore_missing=True)
     for key in [k for k in h if k.startswith("NAXIS")]:
         h.remove(key, ignore_missing=True, remove_all=True)
-    data = np.asarray(plane)[None, None]
+    # The planes are in ascending frequency whatever the cube's own axis was;
+    # gemclean goes by their order and finds the axis by its name.
+    for key in list(h):
+        if _AXIS_3_4.fullmatch(key):
+            h.remove(key)
+    h["CTYPE3"], h["CTYPE4"] = "FREQ", "STOKES"
+    data = np.asarray(planes)[None]
     hdu = fits.PrimaryHDU((data != 0).astype(np.uint8), h)
     hdu.writeto(path, overwrite=True)
 
@@ -233,7 +272,9 @@ def run(
     planes = None
     if mask is not None:
         header, planes = _mask_planes(mask, count)
-        batch = 1
+        weighting = [a for a in gemclean_args if str(a) in MF_WEIGHTING]
+        if weighting and weighting[-1] == MF_WEIGHTING[0]:
+            batch = 1
     name = Path(name)
     name.parent.mkdir(parents=True, exist_ok=True)
     files = {}
@@ -250,7 +291,7 @@ def run(
                 args += ["-channels-out", hi - lo]
             if planes is not None:
                 plane = tmp / f"mask-{lo:05d}.fits"
-                _write_plane(header, planes[lo - start], plane)
+                _write_planes(header, planes[lo - start : hi - start], plane)
                 args += ["-fits-mask", plane]
             say(f"line image: channels {lo}~{hi - 1}")
             nbatch += 1
