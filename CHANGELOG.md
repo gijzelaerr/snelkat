@@ -285,6 +285,13 @@ the release notes are the section of this file for that version.
 
 ### Speed
 
+- **A dirty run makes its PSF at the image's size.** This changes the `-psf` files of gemclean, `snel image` and
+  `snel line image` with `-niter 0`, in their last digits. The dirty images are byte-identical. Until now every run gridded
+  the PSF on twice the image's size, which only CLEAN needs, and then built CLEAN's beam. WSClean also grids it at the image's
+  size. At `-wgridder-accuracy 1e-4`, the default, the new PSF differs from the old by up to 2.3e-5 of the peak in the tests,
+  and is further from a 1e-9 reference than the old one was; at 1e-6 both are within 1.2e-7 of it. The fitted beam moves by less
+  than 1e-5. A dirty run's report has `null` for `f_outside_patch`. No default setting has `-niter 0`, and runs that clean are
+  byte-identical. Not timed on nash yet (`research/dirty-psf-222.md`).
 - Writing a tiled column (MODEL_DATA, CORRECTED_DATA, FLAG) no longer reads each tile before overwriting it: a put of 1 MiB
   or more takes about a third of the time, the files byte-identical (issue #637). The selfcal apply took 0.56 s instead of
   0.69 s on a small synthetic cut with 4 threads; not measured at full size (`research/results/writer-637/README.md`).

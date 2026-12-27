@@ -1410,16 +1410,44 @@ struct Cleaned {
     multiscale: Option<String>,
 }
 
-/// The run's beam from its `2n` PSF: the multiscale loop only convolves with
-/// it ([`Beam::convolving`]), the others need it whole.
+/// Whether a run of at most `niter` components never reads its beam.
+fn beam_unused(args: &Args, niter: usize) -> bool {
+    let certified = matches!(args.cycle_stop, CycleStop::Certified { .. });
+    niter == 0 && args.multiscale.is_none() && !certified
+}
+
+/// The PSF on the `2n` grid, holding `held` w-planes' grids at a time. CLEAN's
+/// beam needs all of it, the written PSF and the restoring-beam fit only its
+/// central `n × n`. With `-niter 0` that part alone is gridded, at the image's
+/// size as in WSClean, and the rest is zero (research/dirty-psf-222.md).
+fn double_psf<T: Real + Send + Sync>(
+    args: &Args,
+    m: &GridMeasurement<T>,
+    held: usize,
+) -> Result<Vec<f64>, String> {
+    let n = args.size;
+    let wgridding = args.wgridding && !args.beam_no_w;
+    if beam_unused(args, args.niter) && args.replay_dump.is_none() {
+        Ok(embed_double(n, &m.psf_image_held(n, wgridding, held)?))
+    } else {
+        m.psf_image_held(2 * n, wgridding, held)
+    }
+}
+
+/// The beam of a run of at most `niter` components from its `2n` PSF: none
+/// when nothing reads it; the multiscale loop only convolves with it
+/// ([`Beam::convolving`]), the others need it whole.
 fn make_beam(
     args: &Args,
     n: usize,
     psf2n: &[f64],
     patch: usize,
     columns: usize,
+    niter: usize,
 ) -> Result<Beam, String> {
-    if let Some(ms) = &args.multiscale {
+    if beam_unused(args, niter) {
+        Beam::unused(n, psf2n, patch)
+    } else if let Some(ms) = &args.multiscale {
         Beam::convolving_in(n, psf2n, patch, columns, ms.single)
     } else {
         Beam::from_double_band(n, psf2n, patch, columns)
@@ -1509,7 +1537,7 @@ fn deconvolve<T: Real + Send + Sync>(
     // With the operator and -beam-no-w the PSF needs no gridding pass of its own.
     let psf2n = match (&gram_operator, args.beam_no_w) {
         (Some(op), true) => op.psf_no_w.clone(),
-        _ => measurement.psf_image_with(2 * n, args.wgridding && !args.beam_no_w)?,
+        _ => double_psf(args, &measurement, PSF_GRIDS_HELD)?,
     };
     let t_psf = t.elapsed().as_secs_f64();
     memory::mark("psf 2n");
@@ -1525,19 +1553,29 @@ fn deconvolve<T: Real + Send + Sync>(
     } else {
         n + 1
     };
-    let beam = make_beam(args, n, &psf2n, args.patch, columns)?;
+    let beam = make_beam(args, n, &psf2n, args.patch, columns, effective_niter(args))?;
     let t_beam = t.elapsed().as_secs_f64();
     let restoring = gemclean::fit_restoring_beam(n, &psf2n, fit_estimate);
     memory::mark("beam");
     let scale_deg = args.scale.to_degrees();
+    let about = if beam.f.is_nan() {
+        format!(
+            "beam: not made (no component to take); peak {:.12}",
+            beam.peak
+        )
+    } else {
+        format!(
+            "beam: peak {:.12}, patch ±{}, f {:.4e} outside the patch; {} of {} spectrum columns, {:.2e} left out",
+            beam.peak,
+            beam.patch,
+            beam.f,
+            beam.columns().0,
+            beam.columns().1,
+            beam.dropped_rms()
+        )
+    };
     println!(
-        "beam: peak {:.12}, patch ±{}, f {:.4e} outside the patch; {} of {} spectrum columns, {:.2e} left out; restoring beam {:.3}\" × {:.3}\" PA {:.2}° ({} pixels fitted); PSF {:.2} s, FFT {:.2} s",
-        beam.peak,
-        beam.patch,
-        beam.f,
-        beam.columns().0,
-        beam.columns().1,
-        beam.dropped_rms(),
+        "{about}; restoring beam {:.3}\" × {:.3}\" PA {:.2}° ({} pixels fitted); PSF {:.2} s, FFT {:.2} s",
         restoring.major * scale_deg * 3600.0,
         restoring.minor * scale_deg * 3600.0,
         restoring.pa.to_degrees(),
@@ -3685,7 +3723,7 @@ fn deconvolve_channels<T: Real + Send + Sync>(
             args.epsilon,
             opts,
         )?;
-        let psf2n = m.psf_image_with(2 * n, args.wgridding && !args.beam_no_w)?;
+        let psf2n = double_psf(args, &m, PSF_GRIDS_HELD)?;
         let m = if args.plan_reuse {
             m.prepare()?
         } else {
@@ -3697,7 +3735,12 @@ fn deconvolve_channels<T: Real + Send + Sync>(
         } else {
             n + 1
         };
-        beams.push(make_beam(args, n, &psf2n, args.patch, columns)?);
+        let niter = if args.join_channels {
+            effective_niter(args)
+        } else {
+            channel_niter(args, k)
+        };
+        beams.push(make_beam(args, n, &psf2n, args.patch, columns, niter)?);
         restoring.push(gemclean::fit_restoring_beam(n, &psf2n, fit_estimates[k]));
         let mut psf = vec![0.0; n * n];
         for i in 0..n {
@@ -3963,7 +4006,7 @@ fn run_replay(args: &Args, wall: Instant) -> Result<(), String> {
     }
     let beams = chans
         .iter()
-        .map(|c| make_beam(args, n, &c.psf2n, c.patch, c.columns))
+        .map(|c| make_beam(args, n, &c.psf2n, c.patch, c.columns, args.niter))
         .collect::<Result<Vec<_>, _>>()?;
     let psfs: Vec<Vec<f64>> = chans
         .iter()
@@ -4771,7 +4814,7 @@ impl<T: Real + Send + Sync> PolBuild<T> {
             } else {
                 PSF_GRIDS_HELD
             };
-            Some(m.psf_image_held(2 * n, args.wgridding && !args.beam_no_w, held)?)
+            Some(double_psf(args, &m, held)?)
         } else {
             None
         };
@@ -4795,7 +4838,8 @@ impl<T: Real + Send + Sync> PolBuild<T> {
                 } else {
                     n + 1
                 };
-                let mut beam = Beam::from_double_band(n, &psf2n, args.patch, columns)?;
+                let niter = effective_niter(args);
+                let mut beam = make_beam(args, n, &psf2n, args.patch, columns, niter)?;
                 // -reorder: the resyncs read the beam's spectrum from the
                 // file (research/iquv-mem2.md).
                 if let Some(f) = &self.vis_file {
