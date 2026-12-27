@@ -1346,7 +1346,14 @@ TERM_KEYS = {
         "the times the term solves on, CASA's gaincal timerange, such as "
         "2026/03/01/20:10:00~20:40:00 or 20:10:00+00:30:00 (default all)",
     ),
-    "calmode": _k(None, "choice?", "ap, p or a", ("ap", "p", "a")),
+    "calmode": _k(
+        None,
+        "choice?",
+        "ap or p; Gpol: p by default, ap for CARACal's strategies 2 and 3, a for the "
+        "amplitudes alone of data averaged over the whole interval, scans included, "
+        "as CARACal's Gxyamp (issue #97); G and F do not take a",
+        ("ap", "p", "a"),
+    ),
     "refant": _k(None, "refant", "overrides calibrate.refant"),
     "refantmode": _k(None, "choice?", "flex or strict", ("flex", "strict")),
     "uvrange": _k(None, "str?", "overrides calibrate.uvrange"),
@@ -1361,10 +1368,28 @@ TERM_KEYS = {
         "(default: the one mode of every table pre-applied in the section "
         "before it, else linear)",
     ),
-    "gainfield": _k([], "strs", "per pre-applied term: a field, nearest or empty"),
+    "gainfield": _k(
+        [],
+        "strs",
+        "Gpol, KCROSS, Xf, Df: per pre-applied term the field whose solutions are "
+        "used: a field, nearest or empty (the solved field's, or every field's when "
+        "the table has none of it). Gains of several fields, none of them the solved "
+        "one, need an entry; all takes every field's, interpolated in time between "
+        "the fields (issue #714)",
+    ),
     "fillgaps": _k(None, "int?", "B: channels bridged (CARACal: 70)"),
-    "solnorm": _k(None, "bool?", "B: normalise"),
-    "smodel": _k(None, "floats?", "F: a point model, such as [1, 0, 0, 0]"),
+    "solnorm": _k(
+        None,
+        "bool?",
+        "Gpol with calmode a: divide the amplitudes by their rms over every antenna, "
+        "hand and interval (issue #97); B: true is not ported",
+    ),
+    "smodel": _k(
+        None,
+        "floats?",
+        "F, Gpol, KCROSS, Xf with poltype Xfparang+QU: solve against a point model "
+        "[I, Q, U, V], such as [1, 0, 0, 0], instead of the model column (issue #97)",
+    ),
     "parang": _k(
         None, "bool?", "apply the parallactic angle while solving (default true)"
     ),
@@ -1417,6 +1442,13 @@ TERM_KEYS = {
         "D_p M D_q^H instead of CASA's linear model (3 fixed-point steps; "
         "matters only on a polarised calibrator; experimental, unmeasured on "
         "real data; issue #418)",
+    ),
+    "scan_from": _k(
+        None,
+        "str?",
+        "KCROSS: solve on the one scan where the named earlier Gpol term has the most "
+        "equal X and Y gain amplitudes, as CARACal does for a calibrator of unknown "
+        "polarisation (issue #97); not with scan",
     ),
     "qu_from": _k(
         None,
@@ -1497,6 +1529,7 @@ ABSENT_TERM_KEYS = frozenset(
     {
         "scan", "timerange", "skip_filled_b", "minuvw_m", "gain_clip", "branch",
         "poltype", "reference", "qu_from", "exact", "solver_step", "start",
+        "scan_from",
     }
 )  # fmt: skip
 # Issue #75 (research/cal-select.md): Xf at solint inf combines scans unless
@@ -1511,9 +1544,9 @@ ALLOWED_TERM_KEYS = {
     "B": _CASA | {"fillgaps", "solnorm"},
     "A": {"type", "name", "field", "strategy", "interp"},
     "F": _CASA | {"calmode", "smodel"},
-    "Gpol": _CASA | {"calmode", "parang", "qu_from"},
-    "KCROSS": _CASA | {"parang", "estimator", "skip_filled_b"},
-    "Xf": _CASA | {"parang", "preavg", "skip_filled_b", "branch", "poltype"},
+    "Gpol": _CASA | {"calmode", "parang", "qu_from", "smodel", "solnorm"},
+    "KCROSS": _CASA | {"parang", "estimator", "skip_filled_b", "smodel", "scan_from"},
+    "Xf": _CASA | {"parang", "preavg", "skip_filled_b", "branch", "poltype", "smodel"},
     "Df": _CASA
     | {
         "parang",
@@ -1976,7 +2009,11 @@ def _terms(path, value, errors):
                 term[name] = _check(f"{where}.{name}", key, raw[name], errors)
             else:
                 term[name] = copy.deepcopy(key.default)
-            if name in ABSENT_TERM_KEYS and term[name] is None:
+            # an F term had smodel, and a B term solnorm, as null, before the
+            # others (#97)
+            had = {"smodel": "F", "solnorm": "B"}
+            absent = name in ABSENT_TERM_KEYS or had.get(name, kind) != kind
+            if absent and term[name] is None:
                 del term[name]
         if kind == "K":
             # Issue #100: left out when not given (the hash as before), and
@@ -3301,16 +3338,22 @@ def _chain_refusals(config, out):
                     f"combine {sorted(combine - COMBINE_OK)}: one field and one "
                     "window per solve (scan and obs are taken)",
                 )
-            if term.get("calmode") == "a":
-                bad(f"{where}.calmode", "calmode a (amplitude only) is not ported")
-            if term.get("solnorm"):
+            if term.get("calmode") == "a" and kind != "Gpol":
+                bad(
+                    f"{where}.calmode",
+                    f"calmode a (amplitude only) is not ported for {kind}; Gpol takes it",
+                )
+            if term.get("solnorm") and kind == "Gpol":
+                if term.get("calmode") != "a":
+                    bad(f"{where}.solnorm", "Gpol normalises with calmode a only")
+            elif term.get("solnorm"):
                 bad(f"{where}.solnorm", "solnorm true is not ported (CARACal: false)")
-            if term["gainfield"] and any(term["gainfield"]):
+            if kind not in POL_TERMS and any(term["gainfield"]):
                 bad(
                     f"{where}.gainfield",
                     "pre-applied tables use the rows of the solved field, or of "
                     "every field when the table has none of it; other field maps "
-                    "are applied by apply.targets only",
+                    "are applied by polcal terms and apply.targets only",
                 )
             for j, name in enumerate(term["preapply"]):
                 if name not in seen:
@@ -3338,12 +3381,6 @@ def _pol_term_errors(where, term, bad):
     """What `snel.cal_pol` cannot run as written in a Gpol, KCROSS, Xf or
     Df term (task C6w, research/c6w-polwire.md)."""
     kind = term["type"]
-    if kind == "Gpol" and term.get("calmode") not in (None, "p"):
-        bad(
-            f"{where}.calmode",
-            "Gpol is phase-only (CARACal's gaincal calmode p); use a G term for "
-            "amplitudes",
-        )
     if kind in ("Xf", "Df") and term.get("parang") is False:
         bad(
             f"{where}.parang",
@@ -3351,6 +3388,20 @@ def _pol_term_errors(where, term, bad):
             "parang argument)",
         )
     poltype = term.get("poltype")
+    smodel = term.get("smodel")
+    if smodel is not None:
+        if len(smodel) != 4 or not smodel[0] > 0:
+            bad(f"{where}.smodel", "[I, Q, U, V] with I above 0, such as [1, 0, 0, 0]")
+        if kind == "Xf" and poltype != "Xfparang+QU":
+            bad(
+                f"{where}.smodel",
+                "Xf with poltype Xfparang+QU only: a plain Xf solves against the "
+                "calibrator's known model (calibrate.polcal.model)",
+            )
+        if term.get("qu_from") is not None:
+            bad(f"{where}.smodel", "smodel or qu_from, not both")
+    if term.get("scan_from") is not None and term.get("scan") is not None:
+        bad(f"{where}.scan_from", "scan or scan_from, not both")
     allowed = {"Xf": ("Xf", "Xfparang+QU"), "Df": ("Df", "Dflls")}.get(kind, ())
     if poltype is not None and poltype not in allowed:
         bad(f"{where}.poltype", f"{kind} takes poltype {' or '.join(allowed)}")

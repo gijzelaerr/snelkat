@@ -22,6 +22,12 @@ limit, not solved (below).
 
 ## Known problems in 0.7.0
 
+**The strategies for a polarisation calibrator of unknown model do not run
+(issue #97).** A calibrate with a Df term of `poltype: Dflls` that pre-applies
+an `Xfparang+QU` table, as the calibration how-to showed, stops with
+`ValueError: tuple.index(x): x not in tuple`. No option avoids it. Fixed in
+0.8.0.
+
 **GeMClean can report `Threshold` at the mask level (issue #675).** This
 affects CLEAN with `-auto-mask` or `-abs-auto-mask` and no `-auto-threshold`,
 with a lower absolute `-threshold` (also called `-abs-threshold`) or with none
@@ -278,8 +284,11 @@ learned stage that you can turn on:
 - **Overwritten weights (issue #540).** snelkat keeps the MS's own weights as
   `snel_original` before it changes them. Weights that rang-core 0.6.0 or
   another tool overwrote are not rebuilt from SIGMA_SPECTRUM.
-- **Unknown-polarisation strategies (issue #97)** match CASA on a simulation;
-  the whole chain on real data is not run.
+- **Unknown-polarisation strategies (issue #97)** match CASA on a simulation,
+  as whole chains too ({gh}`research/polcal-chain-97.md`), with CARACal's X/Y
+  amplitude table for targets ({gh}`research/polcal-target-97.md`). They are not
+  run on real data. CARACal's call for that table loses amplitude when the gain
+  phases differ between scans; translated CARACal files take the phases out first.
 - **Pre-averaging**, off by default. `calibrate.average_time` and
   `selfcal.average_time` average in time before a solve, as CASA does, which
   differs from CubiCal's estimator. Gpol, KCROSS, Xf and Df with the
@@ -290,8 +299,8 @@ learned stage that you can turn on:
   ({gh}`research/e2-acceptance.md`). `calibrate.casa_phase_weights` (needs
   `average_freq`) gives the calmode `p` solves (Gpol) CASA's phase-only
   weighting instead of QuartiCal's ({gh}`research/e2b-misses.md` 9.26).
-- Options refused for now: `solnorm: true`, `calmode: a`, `gainfield` on
-  pre-applied tables, `complex` terms mixed with K, G, B, A, F; complex gains
+- Options refused for now: `solnorm: true` and `calmode: a` on other terms than
+  Gpol, `gainfield` on K, G, B and F terms, `complex` terms mixed with K, G, B, A, F; complex gains
   are never transferred to a target (`snel config check --all CONFIG`
   refuses those the configuration sets, for every stage).
 - **SDP solutions (`sdp-cal`, `sdp.cal` K, B, G).** Validated against katdal

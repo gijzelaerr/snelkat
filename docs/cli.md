@@ -678,7 +678,7 @@ run:
 #   combine: ""  # CASA combine, such as scan (Xf at solint inf: scan unless given, as CASA polcal and CARACal; combine: '' solves per scan)
 #   scan: null  # the scans the term solves on, CASA's gaincal scan: 21, 17,21~23 or a list (default every scan)
 #   timerange: null  # the times the term solves on, CASA's gaincal timerange, such as 2026/03/01/20:10:00~20:40:00 or 20:10:00+00:30:00 (default all)
-#   calmode: null  # ap, p or a
+#   calmode: null  # ap or p; Gpol: p by default, ap for CARACal's strategies 2 and 3, a for the amplitudes alone of data averaged over the whole interval, scans included, as CARACal's Gxyamp (issue #97); G and F do not take a
 #   refant: null  # overrides calibrate.refant
 #   refantmode: null  # flex or strict
 #   uvrange: null  # overrides calibrate.uvrange
@@ -686,10 +686,10 @@ run:
 #   minblperant: null  # overrides calibrate.minblperant
 #   preapply: []  # terms applied while solving, by name
 #   interp: []  # per pre-applied term: linear, nearest, linearvalid or nearestvalid (optionally <time>,<freq>); A: one, for every table it applies (default: the one mode of every table pre-applied in the section before it, else linear)
-#   gainfield: []  # per pre-applied term: a field, nearest or empty
+#   gainfield: []  # Gpol, KCROSS, Xf, Df: per pre-applied term the field whose solutions are used: a field, nearest or empty (the solved field's, or every field's when the table has none of it). Gains of several fields, none of them the solved one, need an entry; all takes every field's, interpolated in time between the fields (issue #714)
 #   fillgaps: null  # B: channels bridged (CARACal: 70)
-#   solnorm: null  # B: normalise
-#   smodel: null  # F: a point model, such as [1, 0, 0, 0]
+#   solnorm: null  # Gpol with calmode a: divide the amplitudes by their rms over every antenna, hand and interval (issue #97); B: true is not ported
+#   smodel: null  # F, Gpol, KCROSS, Xf with poltype Xfparang+QU: solve against a point model [I, Q, U, V], such as [1, 0, 0, 0], instead of the model column (issue #97)
 #   parang: null  # apply the parallactic angle while solving (default true)
 #   preavg: null  # Xf, Df: pre-averaging in seconds (not ported)
 #   clip: null  # Df: amplitude range kept, [-a, a] (default CARACal's [-0.6, 0.6]; [] for none)
@@ -698,6 +698,7 @@ run:
 #   poltype: null  # Xf: Xfparang+QU (CASA's: the cross-hand phase and the calibrator's fractional Q, U from its parallactic-angle coverage, for a calibrator of unknown polarisation); Df: Dflls (CASA's, written as DfLLS and applied by its full inverse). Unset: Xf, Df (issue #97)
 #   reference: null  # Df with poltype Dflls: none solves the leakages with no reference antenna (CARACal's refant=''; a polarised calibrator only). Unset: the refant (issue #97)
 #   exact: null  # Df with poltype Dflls: true solves against the full Jones product D_p M D_q^H instead of CASA's linear model (3 fixed-point steps; matters only on a polarised calibrator; experimental, unmeasured on real data; issue #418)
+#   scan_from: null  # KCROSS: solve on the one scan where the named earlier Gpol term has the most equal X and Y gain amplitudes, as CARACal does for a calibrator of unknown polarisation (issue #97); not with scan
 #   qu_from: null  # Gpol, Df: the name of an earlier Xf term with poltype Xfparang+QU; the solve's model is then the point model [1, Q, U, 0] with that term's fitted Q, U (CARACal's smodel S2; issue #97)
 #   min_data_fraction: null  # Df: flag channels whose unflagged cross-hand fraction is below this (snelkat's rule, CASA has none; default off)
 #   skip_filled_b: null  # Xf, Df: flag the solutions in channels where a pre-applied B is interpolated, not solved (gap-filled); KCROSS: leave those channels out of the delay fit (issue #92; default off)

@@ -988,6 +988,17 @@ def _setjy_problems(config, info):
     return out
 
 
+def _reads_polcal_model(config):
+    """Whether a polcal term solves against `calibrate.polcal.model`: not one
+    with its own point model (`smodel`, `qu_from`; issue #710)."""
+    return any(
+        (term["type"] in ("Gpol", "KCROSS", "Xf") or term.get("poltype") == "Dflls")
+        and term.get("smodel") is None
+        and term.get("qu_from") is None
+        for term in config["calibrate"]["polcal"]["terms"]
+    )
+
+
 def _polcal_problems(config, info):
     """The polcal model's names and column, before anything is written
     (task C6w)."""
@@ -998,7 +1009,11 @@ def _polcal_problems(config, info):
     fields = polcal_fields(config, info)
     if not fields:
         return out
-    if pm["source"] == "column" and pm["column"] not in info["columns"]:
+    if (
+        pm["source"] == "column"
+        and pm["column"] not in info["columns"]
+        and _reads_polcal_model(config)
+    ):
         out.append(f"calibrate.polcal.model.column: {info['ms']} has no {pm['column']}")
     if pm["source"] == "pb2013":
         for field, name in polcal_models(config, info):
@@ -3324,7 +3339,7 @@ def chain_terms(config, info, config_path):
             history.append((name, kind))
             if kind == "F":
                 fields_of[name] = sorted(set(fields) | set(fields_of[spec["base"]]))
-    terms += polcal_terms(config, info, types, primary_model)
+    terms += polcal_terms(config, info, types, primary_model, fields_of)
     return terms
 
 
@@ -3375,7 +3390,35 @@ TABLE_KIND = {
 }
 
 
-def polcal_terms(config, info, types, primary_model):
+def _pooled_gains(where, spec, types, fields_of):
+    """Issue #714: refuse gains of several fields, none of them the solved
+    one, that a polcal term would pre-apply interpolated in time across the
+    fields. Phases that differ between the directions of the fields then go
+    wrong (a primary at 0 deg and a secondary at 20 deg gave the calibrator
+    between them 10 deg); a drift common to them is followed better. Which
+    holds is the user's to say: `gainfield` names a field, `nearest` or
+    `all`."""
+    maps = spec.get("gainfield") or [""] * len(spec["preapply"])
+    for name, text in zip(spec["preapply"], maps):
+        held = fields_of[name]
+        if (
+            str(text).strip()
+            or TABLE_KIND[types[name]] != "G"
+            or len(held) < 2
+            or set(spec["fields"]) <= set(held)
+        ):
+            continue
+        raise Refused(
+            f"{where} ({spec['name']}): {name} holds gains of fields {held} and none "
+            f"of field {sorted(set(spec['fields']) - set(held))}, which this term "
+            "solves. Say in gainfield whose gains to use (one entry per preapply "
+            "entry, empty for the others): a field, nearest, or all to interpolate in "
+            "time between the fields, which gives wrong phases where theirs differ "
+            "(issue #714)"
+        )
+
+
+def polcal_terms(config, info, types, primary_model, fields_of):
     """`snel.cal_chain.run`'s terms for `calibrate.polcal` (task C6w,
     research/c6w-polwire.md): Gpol, KCROSS, Xf and Df in the order given,
     with CASA's defaults where the configuration is silent (`minsnr` 3,
@@ -3471,14 +3514,52 @@ def polcal_terms(config, info, types, primary_model):
                     f"calibrate.polcal.terms[{i}] ({name}): qu_from {src!r} must "
                     "name an earlier Xf term with poltype Xfparang+QU"
                 )
+            fitted = resolve_fields(
+                earlier[src]["field"] or block["field"],
+                config,
+                info,
+                "calibrate.polcal",
+            )
+            if not set(fields) <= set(fitted):
+                raise Refused(
+                    f"calibrate.polcal.terms[{i}] ({name}): qu_from {src!r} fits Q and "
+                    f"U of fields {fitted}, not of field "
+                    f"{sorted(set(fields) - set(fitted))}, which this term solves"
+                )
             spec["model"] = "qu"
             spec["qu_from"] = src
+        if term.get("scan_from") is not None:  # issue #97
+            src = term["scan_from"]
+            gpol = {t["name"]: t for t in block["terms"][:i]}.get(src)
+            if (
+                gpol is None
+                or gpol["type"] != "Gpol"
+                or gpol.get("calmode") != "ap"
+                or gpol["combine"]
+            ):
+                raise Refused(
+                    f"calibrate.polcal.terms[{i}] ({name}): scan_from {src!r} must "
+                    "name an earlier Gpol term with calmode: ap and without combine, "
+                    "whose amplitudes in each scan are compared"
+                )
+            spec["scan_from"] = src
+        if term.get("smodel") is not None:  # issue #97
+            spec["model"] = "point"
+            spec["smodel"] = [float(v) for v in term["smodel"]]
+        if kind == "Gpol" and term.get("calmode") in ("ap", "a"):
+            spec["calmode"] = term["calmode"]  # only when given (p is the default)
+        if kind == "Gpol" and term.get("solnorm"):
+            spec["solnorm"] = True  # issue #97, with calmode a
         if kind == "KCROSS":
             spec["estimator"] = term["estimator"] or "casa"
         if term.get("skip_filled_b"):
             spec["skip_filled_b"] = True  # issue #92: only when on
+        if any(term["gainfield"]):
+            spec["gainfield"] = [str(g) for g in term["gainfield"]]
+        _pooled_gains(f"calibrate.polcal.terms[{i}]", spec, types, fields_of)
         out.append(spec)
         types[name] = kind
+        fields_of[name] = fields
     if block["extendflags"]:
         # Task E0: CARACal's flagdata mode=extend before the polcal solves, on
         # pol_calib (the Gpol, KCROSS, Xf fields), then leakage_calib (Df's).
@@ -5926,8 +6007,9 @@ def execute(
                     ) from exc
                 from . import solver_flags as _sf
 
-                if isinstance(exc, _sf.TripwireFired):
-                    # Issue #58: the re-solve lost solutions.
+                if isinstance(exc, (_sf.TripwireFired, cal_gain.FluxScaleMismatch)):
+                    # Issue #58: the re-solve lost solutions. Issue #97: data
+                    # and model on different flux scales.
                     raise StageFailed(f"{stage}: {exc}") from exc
                 raise
             if profiling:

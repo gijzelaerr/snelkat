@@ -700,8 +700,7 @@ class _PolField:
         lower = [
             i
             for i, t in enumerate(self.tables)
-            if cal_gain.TYPE_ORDER.index(t.kind)
-            < cal_gain.TYPE_ORDER.index(self.solved)
+            if cal_gain.type_rank(t.kind) < cal_gain.type_rank(self.solved)
         ]
         if not lower or not len(ut):
             return None
@@ -1075,10 +1074,12 @@ def gpol(
     model_column="MODEL_DATA",
     model=None,
     receptor_angle=None,
+    calmode="p",
     **solve_options,
 ):
     """CARACal's Gpol: `gaincal(gaintype='G', calmode='p', parang=True)` on
-    the polarised calibrator. The model is rotated by P here and passed to
+    the polarised calibrator, or with `calmode='ap'` amplitude and phase
+    (its strategies 2 and 3, issue #97). The model is rotated by P here and passed to
     `snel.cal_gain.gaincal`, which pre-applies `gaintable` (G is solved
     with B, K and KCROSS correcting the data and G, Df, Xf corrupting the
     model). Returns `(CalTable, GainSolution, info)`. `solve_options`
@@ -1143,7 +1144,7 @@ def gpol(
         field_id=field_id,
         solint=solint,
         combine=combine,
-        calmode="p",
+        calmode=calmode,
         refant=refant,
         refantmode=refantmode,
         minsnr=minsnr,
@@ -1681,7 +1682,9 @@ def xfparang_qu(
     )  # fmt: skip
     if ld.angles is None:
         raise ValueError("Xfparang+QU needs parang (the angles of P)")
+    scale = _check_flux_scale(_flux_sums(ld), f"Xfparang+QU field {field_id}")
     sol = xfparang_qu_solve(ld)
+    sol.settings.update(scale)
     if not sol.ok.any():
         raise cal_gain.NoSolutions(
             f"Xfparang+QU wrote no solutions for field {field_id}: it needs at "
@@ -1701,6 +1704,110 @@ def xfparang_qu(
         "x_mean_deg": float(np.degrees(np.angle(np.mean(sol.x[sol.ok])))),
     })  # fmt: skip
     return table, sol, ld
+
+
+# -- the flux scale of the data and the model ----------------------------------
+
+# The largest departure from 1 of the data's flux scale over the model's
+# (research/polcal-chain-97.md section 2).
+FLUX_SCALE_LIMIT = 0.05
+
+
+def _flux_sums(ld):
+    """`(3, interval, chan)` of loaded arrays: `sum w Re(d conj(m))` and
+    `sum w |m|^2` of the usable parallel hands, and the number of usable
+    cross-hand cells, which are what the leakages are solved from."""
+    out = np.zeros((3, len(ld.keys), ld.data.shape[1]))
+    time_bin = np.asarray(ld.time_bin)
+    for k in range(len(ld.keys)):
+        rows = np.flatnonzero((time_bin == k) & ~ld.flag_row)
+        d, m, w = ld.data[rows], ld.model[rows], ld.weights[rows]
+        live = ~ld.flag[rows] & (w > 0) & np.isfinite(w)
+        live &= np.isfinite(d) & np.isfinite(m)
+        w = np.where(live, w, 0.0)[..., (0, 3)]
+        d, m = (np.where(live, a, 0.0)[..., (0, 3)] for a in (d, m))
+        out[0, k] = (w * (d * np.conj(m)).real).sum((0, 2), dtype=float)
+        out[1, k] = (w * np.abs(m) ** 2).sum((0, 2), dtype=float)
+        out[2, k] = live[..., 1:3].sum((0, 2))
+    return out
+
+
+def _unchecked(sums):
+    """`(interval, chan)`: the channels with usable cross hands and no usable
+    XX or YY. Nothing shows the flux scale of their data, so they get no
+    solution: `df` flags them, and `xfparang_qu_solve` leaves out every cell
+    without XX and YY itself."""
+    return (sums[2] > 0) & ~(sums[1] > 0)
+
+
+def _check_flux_scale(sums, what):
+    """Refuse a solve whose corrected data are not on its model's flux scale,
+    or where that cannot be told (issue #97): the leakage, or Q and U, would
+    be wrong by that factor. `sums` are `_flux_sums`' over the whole field;
+    each interval, which is solved on its own, is checked on its own, by the
+    median of the ratio over its channels. Returns the record: the median
+    furthest from 1, the range over every interval and channel, and the number
+    of `_unchecked` channels, which get no solution."""
+    num, den, cross = sums
+    middles, ends = [], []
+    for k in range(len(num)):
+        used = cross[k] > 0
+        if not used.any():
+            continue  # nothing is solved
+        where = what if len(num) == 1 else f"{what}, interval {k + 1} of {len(num)}"
+        seen = used & ~_unchecked(sums)[k]
+        if 2 * seen.sum() < used.sum():
+            raise cal_gain.FluxScaleMismatch(
+                f"{where}: {int(used.sum() - seen.sum())} of the {int(used.sum())} "
+                "channels to solve have no usable XX or YY (flagged, without weight, "
+                "or without a model), so the flux scale of the data cannot be checked "
+                "against the model's, and a wrong one gives wrong solutions"
+            )
+        ratio = num[k][seen] / den[k][seen]
+        middle = float(np.median(ratio))
+        if not abs(middle - 1) <= FLUX_SCALE_LIMIT:
+            raise cal_gain.FluxScaleMismatch(
+                f"{where}: the corrected data are {middle:.4g} times the model's flux "
+                f"(limit {FLUX_SCALE_LIMIT:.0%} from 1), so the solutions would be "
+                "wrong by that factor. Pre-apply a Gpol term with calmode: ap, solved "
+                "against a model of the same flux: the same smodel, qu_from or model "
+                "column"
+            )
+        middles.append(middle)
+        ends += [float(ratio.min()), float(ratio.max())]
+    if not middles:
+        return {}  # no usable cross hands: the solve itself reports that
+    return {
+        "flux_ratio": max(middles, key=lambda v: abs(v - 1)),
+        "flux_ratio_range": [min(ends), max(ends)],
+        "flux_unchecked_channels": int(_unchecked(sums).sum()),
+    }
+
+
+# -- the scan for KCROSS -----------------------------------------------------
+
+
+def equal_xy_scan(table, field_id):
+    """`(scan, {scan: spread})`: the scan of a Gpol table where the amplitudes
+    of X and Y are most equal, by the rms over the antennas of `|g_x| / |g_y|
+    - 1` (issue #97, CARACal's `select_best_scan`). Solved against an
+    unpolarised model, that ratio follows Q cos 2psi + U sin 2psi, so XY and
+    YX are strongest there. Unlike CARACal's, flagged solutions do not count;
+    the first scan wins a tie."""
+    amp = np.abs(table.params[:, 0, :2]).astype(float)
+    good = ~table.flags[:, 0, :2].any(1) & (amp > 0).all(1) & np.isfinite(amp).all(1)
+    good &= np.asarray(table.main["FIELD_ID"]) == field_id
+    scans = np.asarray(table.main["SCAN_NUMBER"])
+    ratio = amp[good, 0] / amp[good, 1] - 1
+    spread = {
+        int(s): float(np.sqrt(np.mean(ratio[scans[good] == s] ** 2)))
+        for s in np.unique(scans[good])
+    }
+    if not spread:
+        raise cal_gain.NoSolutions(
+            f"scan_from: no unflagged gain on field {field_id} to choose a scan by"
+        )
+    return min(spread, key=spread.get), spread
 
 
 # -- polfromgain ------------------------------------------------------------
@@ -2186,11 +2293,12 @@ def _kept(passes, get):
 
 def _df_chunks(
     fld, chunks, get, refants, order, minsnr, minblperant, min_data_fraction,
-    exact=0,
+    exact=0, flux=None,
 ):  # fmt: skip
     """`df` over chunks: the gauge test over the whole field
     (`snel.cal_chunks.gauge`, three passes over the chunks), then the solve
-    of each chunk. Returns `(DfSolution, data fraction or None, row_w)`."""
+    of each chunk. Returns `(DfSolution, data fraction or None, row_w)`.
+    `flux`: None, or the array that takes the whole field's `_flux_sums`."""
     from . import cal_chunks
 
     def cells():
@@ -2233,6 +2341,9 @@ def _df_chunks(
             _place(raw[key], c, value)
         if frac is not None:
             _place(frac, c, data_fraction(c_ld))
+        if flux is not None:
+            for total, value in zip(flux, _flux_sums(c_ld)):
+                _place(total, c, value)
     sol = _df_finish(raw, fld.settings, refants, order, degenerate, minsnr, minblperant)
     return sol, frac, row_w
 
@@ -2251,6 +2362,7 @@ def df(
     average_time=False,
     poltype="Df",
     exact=False,
+    check_flux=None,
     **load_options,
 ):
     """CARACal's Df: `polcal(poltype='Df')` on the (unpolarised) leakage
@@ -2274,7 +2386,10 @@ def df(
     (CARACal's `refant=''`), for a polarised calibrator only. `exact`
     (issue #418, research/df-exact-418.md; Dflls only, whose table is
     applied by its full inverse): the solve against the full Jones product,
-    `EXACT_ITERATIONS` fixed-point steps from the linear answer."""
+    `EXACT_ITERATIONS` fixed-point steps from the linear answer. `check_flux`
+    refuses data that are not on the model's flux scale (`_check_flux_scale`,
+    research/polcal-chain-97.md); None: with `poltype='Dflls'`. A model of
+    unit flux (`qu_from`) needs it whatever the poltype."""
     if poltype not in DF_POLTYPES:
         raise ValueError(f"Df poltype {poltype!r}: one of {DF_POLTYPES}")
     if exact and poltype != "Dflls":
@@ -2290,7 +2405,14 @@ def df(
         field_id=field_id, solved="Df", solint=solint, combine=combine,
         average_time=average_time, gauge_model=average_time, **load_options,
     )  # fmt: skip
+    if check_flux is None:
+        check_flux = poltype == "Dflls"
+    what = f"{poltype} field {field_id}"
+    scale, flux = {}, None
     if parts is None:
+        if check_flux:  # issue #97
+            flux = _flux_sums(ld)
+            scale = _check_flux_scale(flux, what)
         sol = df_solve(
             ld, refant=refant, minsnr=minsnr, minblperant=minblperant, exact=iterations
         )
@@ -2299,6 +2421,8 @@ def df(
         from . import cal_chunks
 
         fld, (chunks, get) = ld, parts
+        if check_flux:
+            flux = np.zeros((3, len(fld.keys), len(fld.freq)))
         refants, order = _refant_order(fld.names, fld.positions, refant)
         # Issue #478: Df reads its chunks four times (the gauge test's three
         # passes, then the solve). Averaged chunks are compact, so the first
@@ -2311,12 +2435,17 @@ def df(
         try:
             sol, frac, row_w = _df_chunks(
                 fld, chunks, get if passes is None else _kept(passes, get), refants,
-                order, minsnr, minblperant, min_data_fraction, iterations,
+                order, minsnr, minblperant, min_data_fraction, iterations, flux,
             )  # fmt: skip
         finally:
             if passes is not None:
                 passes.close()
         ld = fld.loaded({"row_w": row_w})
+        if flux is not None:
+            scale = _check_flux_scale(flux, what)
+    if flux is not None:
+        sol.flags = sol.flags | _unchecked(flux)[:, :, None, None]
+    sol.settings.update(scale)
     if min_data_fraction is not None:
         low = frac < float(min_data_fraction)
         sol.flags = sol.flags | low[:, :, None, None]
