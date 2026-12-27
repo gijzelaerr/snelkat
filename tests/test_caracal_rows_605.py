@@ -2,11 +2,14 @@
 """The arithmetic and the configurations of research/results/caracal-rows-605 (issue #605)."""
 
 import importlib.util
+import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import numpy as np
 import pytest
+from test_heavy_lock_msys import git_bash
 
 HERE = Path(__file__).resolve().parents[1] / "research/results/caracal-rows-605"
 
@@ -88,7 +91,7 @@ def test_the_frozen_reading(r605):
     assert "not with CARACal" in t(False, True) and "find the cause" in t(False, False)
 
 
-def test_only_own_measurement_sets_are_removed(r605, tmp_path, monkeypatch):
+def test_only_own_measurement_sets_are_removed(r605, tmp_path, monkeypatch, symlink):
     monkeypatch.setattr(r605, "T", tmp_path / "root")
     mine, other = tmp_path / "root/R/cal.ms", tmp_path / "1752418159.ms"
     for p in (mine, other):
@@ -96,7 +99,7 @@ def test_only_own_measurement_sets_are_removed(r605, tmp_path, monkeypatch):
     for bad in (other, tmp_path / "root/K", tmp_path / "root/../1752418159.ms"):
         with pytest.raises(AssertionError):
             r605.remove(str(bad))
-    (tmp_path / "root/link.ms").symlink_to(other)
+    symlink(tmp_path / "root/link.ms", other)
     with pytest.raises(AssertionError):
         r605.remove(str(tmp_path / "root/link.ms"))
     r605.remove(str(mine))
@@ -128,4 +131,10 @@ def test_the_configurations_are_valid_and_change_only_what_the_note_says(
 
 @pytest.mark.parametrize("name", ["chain.sh", "r605.sh", "../caracal-compare-430/k.sh"])
 def test_the_shell_scripts_parse(name):
-    subprocess.run(["bash", "-n", str(HERE / name)], check=True)
+    # On Windows a bare `bash` can be WSL's launcher in System32.
+    bash = (
+        git_bash()
+        if sys.platform == "win32"
+        else shutil.which("bash") or pytest.skip("bash unavailable")
+    )
+    subprocess.run([bash, "-n", str(HERE / name)], check=True)
