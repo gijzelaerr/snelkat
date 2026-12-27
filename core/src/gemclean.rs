@@ -1653,16 +1653,18 @@ impl SubMinor {
         Ok(SubMinor { n, px, r })
     }
 
-    /// [`Self::new`] from the maps' values `at` the ascending pixels `from`,
-    /// which hold every pixel of the set.
-    fn of_pixels(set: &[bool], from: &[usize], at: &[Vec<f64>], n: usize) -> SubMinor {
-        let slots: Vec<usize> = (0..from.len()).filter(|&i| set[from[i]]).collect();
-        debug_assert_eq!(slots.len(), set.iter().filter(|&&v| v).count());
-        let px = slots.iter().map(|&i| from[i]).collect();
-        let r = at
-            .iter()
-            .map(|m| slots.iter().map(|&i| m[i]).collect())
-            .collect();
+    /// [`Self::new`] from the maps' values `r` at the ascending pixels `px`,
+    /// which hold every pixel of the set. Thinned in place: a dense mask's
+    /// pixels are not held twice.
+    fn of_pixels(set: &[bool], mut px: Vec<usize>, mut r: Vec<Vec<f64>>, n: usize) -> SubMinor {
+        for m in &mut r {
+            let mut kept = px.iter().map(|&i| set[i]);
+            m.retain(|_| kept.next().expect("one value per pixel"));
+            m.shrink_to_fit();
+        }
+        px.retain(|&i| set[i]);
+        px.shrink_to_fit();
+        debug_assert_eq!(px.len(), set.iter().filter(|&&v| v).count());
         SubMinor { n, px, r }
     }
 
