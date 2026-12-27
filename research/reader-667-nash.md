@@ -56,3 +56,20 @@ Neither PR's share can be separated from the runs that already exist:
 - **658** (zeroing new work grids on all threads, `aae93f51`). The only runs that contain it are fast-subminor-674's at `c5f9e261` and `9a7c0288`. They use R0s with `-auto-mask-nmiter 12`, which speed-main-vs-070's `fdd42285` runs do not, and 66 other commits lie between them. Their gridder rows (grid+FFT 2,741 s, degrid 1,130 s CPU, R arm) therefore can't be set against `fdd42285`'s.
 
 So both are recorded as **not separately timed**, with no figure. Their effect is part of main's total in the later main against 0.7.0 run on R0s (item 3 of the coordinator's list), which includes both. Nothing more is owed for them.
+
+## Result (nash, 2026-12-27): all three rules hold, PR 667 merges
+
+Run root `nash:~/rang-data/outputs/20261226-r667/`, harness `115af9f1`; prep 22:37 SAST, last run 01:22. Six valid runs, none invalid. Summary in [results/reader-667-nash/compare.json](results/reader-667-nash/compare.json).
+
+| Measure | V (`fc0e33ea`) | M (`ed2e6777`) | M/V |
+| --- | --- | --- | --- |
+| Wall, s (r1, r2, r3) | 1,253.4, 1,268.1, 1,263.9 | 1,205.1, 1,207.3, 1,208.2 | 0.961, 0.952, 0.956 |
+| Wall median, s | 1,263.9 | 1,207.3 | 0.955 |
+| CPU median, s | 13,703.2 | 13,719.2 | 1.0012 |
+| Peak RSS median, GB | 29.21 | 29.21 | 1.000 |
+
+1. **Identical outputs: holds.** 144 files, none differ between arms, and each arm is identical to itself across its rounds.
+2. **Faster: holds.** w̃ = 0.956, so 1 − w̃ = 0.044 against a spread of 0.961 − 0.952 = 0.0095; all three wᵢ are below 1.
+3. **No real CPU cost: holds.** 1.0012 ≤ 1.010. By stage, gemclean's CPU is 1.002 and selfcal's calibration 0.996.
+
+The saving is 57 s of 1,264 s (4.5 %), near the 3–5 % the reader README estimated. In batch 69, PR 667 meets main's #682 step 1 (`SNEL_PENDING` checks) for the first time. The only conflict was the `use` lines of `core/src/ms.rs`. The pending checks are in the public read calls, before the tiled reader that 667 splits across threads.
