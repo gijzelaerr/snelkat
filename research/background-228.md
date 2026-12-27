@@ -123,4 +123,19 @@ Estimated from the kernel's speed in the cloud container (0.6e9 samples a second
 
 ## 8. Amendments
 
-(none)
+**A1 (2026-12-27, before the script was written and before any reading).** The coordinator named the data, from metadata only.
+
+- **Development:** `~/rang-data/outputs/20261222-batch/eso137-l/defaults/eso137-lband-B.ms` on nash, field ESO137-001, L band, 512
+  channels, exactly 450 target integrations. It is the field of TS-P2 and TS-P3 and probably the same scan, so its offsets
+  at 12 positions have been read before; that does not matter for development data. The field holds bright extended radio
+  galaxies, which may favour a background reference. A gain here therefore says little about other fields, and rule 5 stands.
+- **The model.** That chain ended in selfcal, whose final image writes no MODEL_DATA, so the column does not match the data
+  and rule "void" would apply. The script predicts the final image's model in memory instead (`core_model.ModelRows`, as
+  `gemclean -predict` would write it). The MS stays untouched.
+- **Held out:** the copy of block 1752217944 numbers its 19 scans 1 to 19. Its target scans 7, 9 and 14 (375 integrations each)
+  are the archive's scans 19, 23 and 33: the selection of #430's amendment 5 in order, and its scan 11 is the archive's
+  27, J0408-6545. So they are the scans that #430 and the -fast-subminor runs imaged. Section 5 asked for scans that no run had
+  used. **This is relaxed:** scans **7 and 9** of the copy are read. They are held out for this question only: no light curve,
+  no residual offset and no background was read from them, and no choice in this plan rests on them. Those runs compared
+  images, fluxes and timings. The self-calibrated copies were deleted, so the chain has to run again first, and only if
+  the development data show a gain.
