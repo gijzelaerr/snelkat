@@ -911,7 +911,8 @@ struct Working {
 /// Deterministic work counts of a run (they do not depend on the host).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Work {
-    /// Working-map pixels updated by patch subtractions.
+    /// Working-map pixels updated by patch subtractions; 0 in the joined
+    /// sub-minor loop, which keeps no working map (issue #32).
     pub pixels_subtracted: u64,
     /// Working-map pixels read by tile rescans.
     pub pixels_rescanned: u64,
@@ -1645,6 +1646,26 @@ impl SubMinor {
         SubMinor { n, px, r }
     }
 
+    /// [`Self::new`] from images that may be in a file, one held at a time.
+    fn of_images(set: &[bool], images: &[narrow::Image], n: usize) -> Result<SubMinor, String> {
+        let px: Vec<usize> = (0..set.len()).filter(|&i| set[i]).collect();
+        let r = pixels_of(images, &px)?;
+        Ok(SubMinor { n, px, r })
+    }
+
+    /// [`Self::new`] from the maps' values `at` the ascending pixels `from`,
+    /// which hold every pixel of the set.
+    fn of_pixels(set: &[bool], from: &[usize], at: &[Vec<f64>], n: usize) -> SubMinor {
+        let slots: Vec<usize> = (0..from.len()).filter(|&i| set[from[i]]).collect();
+        debug_assert_eq!(slots.len(), set.iter().filter(|&&v| v).count());
+        let px = slots.iter().map(|&i| from[i]).collect();
+        let r = at
+            .iter()
+            .map(|m| slots.iter().map(|&i| m[i]).collect())
+            .collect();
+        SubMinor { n, px, r }
+    }
+
     /// The first pixel of largest `|Σ a_k r_k|` over S, that value, and the
     /// slot; `usize::MAX` when S is empty.
     pub(crate) fn argmax(&self, a: &[f64]) -> (usize, f64, usize) {
@@ -1681,6 +1702,17 @@ impl SubMinor {
                 });
         }
     }
+}
+
+/// Each image at the pixels `px`, one image held at a time.
+fn pixels_of(images: &[narrow::Image], px: &[usize]) -> Result<Vec<Vec<f64>>, String> {
+    images
+        .iter()
+        .map(|m| {
+            let m = m.dense()?;
+            Ok(px.iter().map(|&i| m[i]).collect())
+        })
+        .collect()
 }
 
 /// radler's first threshold of a minor loop (`GenericClean::
@@ -4791,7 +4823,10 @@ mod tests {
                     assert_eq!(a.outside_picks, 0, "{what}");
                 }
                 if which != Loop::Multiscale {
-                    assert!(r.work.pixels_subtracted > 0 && o.work.pixels_subtracted > 0);
+                    // The joined sub-minor loop subtracts on no map (issue #32).
+                    let maps = which != Loop::Joined || !subminor_set;
+                    assert_eq!(r.work.pixels_subtracted > 0, maps, "{what}");
+                    assert_eq!(o.work.pixels_subtracted > 0, maps, "{what}");
                 }
             }
         }
