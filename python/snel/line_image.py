@@ -99,9 +99,20 @@ def _write_empty(template, path, df_hz):
 _GROUP = re.compile(r", (?:channel (?:group )?\d+|polarization group \[[\d, ]*\])")
 
 
-def _affected(report, count):
-    """The planes of a batch of `count` whose CLEAN run lost a cycle or
-    diverged (issue #678), from its report; every plane when that is unknown."""
+def _affected(report, count, line=""):
+    """The planes of a batch of `count` that gemclean's warning `line` is for
+    (issue #678), from the batch's report: those whose CLEAN run diverged,
+    those that ended on -nmiter after a repeat, or else those that kept a lost
+    cycle. Every plane when that is unknown."""
+
+    def meant(run):
+        if " Diverged in report cycle " in line:
+            return run["stop"] == "Diverged"
+        if " ended on -nmiter " in line:
+            repeated = run.get("rejected", {}).get("major_cycles", 0)
+            return run["stop"] == "MajorCycles" and repeated
+        return run["major_cycles_over_lost_share"]
+
     try:
         r = json.loads(Path(report).read_text(encoding="utf-8"))
         if "runs" in r:  # per polarisation (or joined ones), then per channel
@@ -110,11 +121,7 @@ def _affected(report, count):
             runs = [(0, r["run"])]
         else:
             runs = [(c["index"], c["run"]) for c in r["channels"]]
-        found = {
-            k
-            for k, o in runs
-            if o["stop"] == "Diverged" or o["major_cycles_over_lost_share"]
-        }
+        found = {k for k, o in runs if meant(o)}
     except (OSError, ValueError, KeyError, TypeError):
         found = None
     return sorted(found) if found else list(range(count))
@@ -147,11 +154,10 @@ def _gemclean(args, log, plane=0, count=1):
         for line in done.stderr.splitlines()
         if line.startswith("warning: gemclean ")
     ]
-    if warnings:
-        found = _affected(f"{args[1]}-report.json", count)
+    for line in warnings:
+        found = _affected(f"{args[1]}-report.json", count, line)
         planes = ", ".join(str(plane + k) for k in found)
-        for line in warnings:
-            log(f"{_GROUP.sub('', line)}; output plane {planes}")
+        log(f"{_GROUP.sub('', line)}; output plane {planes}")
     last = done.stdout.strip().splitlines()[-1:] or [""]
     log(last[0])
 

@@ -64,18 +64,34 @@ the release notes are the section of this file for that version.
 
 ### Fixed
 
-- GeMClean warns when a major cycle loses more than 10 % of the misfit decrease its minor loop predicted (#678). With
-  w-gridding the minor loop uses the phase-centre PSF for every source, so a deep cycle on strong sidelobes can fit that
-  error and end with wrong fluxes, exit status 0 and stop `Threshold`. One 8 s MeerKAT snapshot of a single 1 MHz
-  channel came out up to 18 % too faint at the default settings. `snel image` and `snel selfcal` repeat the warning and
-  keep it in their summaries; `snel line image` repeats it with the output planes of the cube. The report has
-  `lost_share` and `over_lost_share` for each cycle, and `major_cycles_over_lost_share`. A `lost_share` of null means
-  that the cycle predicted no decrease or, when `over_lost_share` is true, that the misfit or the share was too large to
-  measure. The 10 % was chosen on simulated snapshots with the full pixel search. There it flagged all 31 bad images
-  of 155 and gave 19 false alarms. It was chosen before fast Högbom sub-minor loops became the default (#659). With
-  fast loops and an automatic mask it misses some bad images: 2 of 14 simulated masked images, 5-10 % low in model
-  flux, lost 6.5 % and 9.5 %. Silence does not mean the fluxes are right. Images, models and exit status are
-  unchanged, and the warning does not cure the error.
+- GeMClean warns when a major cycle loses more than 10 % of the misfit decrease its minor loop predicted, or more than
+  6 % in a run with fast Högbom sub-minor loops and an automatic mask, also in its cycles before the mask is in use
+  (#678). With w-gridding the minor loop uses the phase-centre PSF for every source, so a deep cycle on strong
+  sidelobes can fit that error and end with wrong fluxes, exit status 0 and stop `Threshold`. One 8 s MeerKAT snapshot
+  of a single 1 MHz channel came out up to 18 % too faint at the default settings. `snel image` and `snel selfcal`
+  repeat the warning and keep it in their summaries; `snel line image` repeats it with the output planes of the cube.
+  The report has `lost_share` and `over_lost_share` for each cycle, `major_cycles_over_lost_share`, and the limit as
+  `lost_share_limit`. A `lost_share` of null means that the cycle predicted no decrease or, when `over_lost_share` is
+  true, that the misfit or the share was too large to measure. The 10 % was chosen on simulated snapshots with the
+  full pixel search. There it flagged all 31 bad images of 155 and gave 19 false alarms. Fast loops, the default since
+  #659, take fewer components in a cycle and lose about 0.6 of that share for the same flux error, so with an
+  automatic mask they have their own limit. On 100 simulated masked snapshots it flagged 24 of 25 bad images and gave
+  11 false alarms; 10 % flagged 21 and gave 4. Silence does not mean the fluxes are right. Images, models and exit
+  status are unchanged, and the warning does not cure the error.
+- `gemclean -repeat-lost-cycles` reduces that error (#678). On simulated snapshots the brightest source came back to
+  within 2.2 % of the truth in all 24 masked images that the warning found. Without a mask 26 of 31 did, and five
+  stayed up to 5.9 % low; a fainter source can stay further off. A major cycle that loses more than that limit is
+  taken back and repeated half as deep, up to eight times. A cycle that raises the misfit even then ends the run as
+  `Diverged` with the model of the last good cycle. Cycles taken back count for `-nmiter`, and shallower cycles need
+  more of them. So a cycle that lowered the misfit is kept, with the warning, when fewer than 8 are left, and with
+  `-nmiter` 8 or less the option does nothing. If no cycle that cleans anything is good, the run adds no component (the
+  model is empty, or the `-start-model` given) and ends as `Diverged` with a warning. The repeats can cost depth: of the 22 unmasked snapshots that ended on the default
+  `-nmiter` 20, five had a higher residual rms than without the option, up to 2.37 times, though the bright sources
+  were closer to the truth in all 22. Such a run warns. A larger `-nmiter` does not always help: with 40, one of the
+  three worst came below the rms without the option and two stayed 1.6 and 1.8 times above it. It works with every CLEAN route, holds the residuals twice, and is
+  off by default until it has been measured on real data. Off, and in runs without such a cycle, images are
+  byte-identical. With the option the report lists the cycles taken back, and the work spent on them, under
+  `rejected`; its other counts leave them out.
 - GeMClean now reports `Diverged` when the multiscale loop detects divergence (#681).
   The log, run and final cycle previously could disagree. A warning gives the cycle, channel
   group and Q before and after the cycle. Exit status, images and models are unchanged.
