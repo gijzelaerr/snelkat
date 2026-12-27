@@ -170,6 +170,12 @@ Stokes (`-pol IQUV`, `-join-polarizations`) and channels (`-channels-out`,
 `-join-channels`) follow WSClean 3.7; the refused options are on
 {doc}`../limits`.
 
+For short data with few channels (seconds to minutes, one channel to some tens
+of MHz), add a mask: `-mgain 0.8 -auto-mask 5`, or `image.mgain: 0.8` and
+`image.auto_mask: 5` for `snel image`. Without one, all sources come out too
+faint, by about 3 to 4 times the image noise in simulated 4 s single-channel data
+(issue #724, {doc}`../limits`).
+
 With `-mgain` or `-minor-to-threshold` as the stopping rule, Högbom CLEAN
 now selects candidate pixels at the start of each minor loop and allows up
 to 12 major cycles after making an automatic mask. To search all allowed

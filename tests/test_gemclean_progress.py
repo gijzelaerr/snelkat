@@ -262,7 +262,20 @@ def test_the_advice_fits_the_cycle_rule(tmp_path, rule):
     done = g8.run([*argv, *rule.split(), ms])
     assert done.returncode == 0, done.stderr
     assert "A smaller -mgain" not in done.stderr
-    assert "use -mgain in place of the cycle rule given (#678)" in done.stderr
+    assert "use -mgain in place of the cycle rule given." in done.stderr
+
+
+@pytest.mark.parametrize("masked", [False, True])
+def test_the_advice_adds_a_mask_where_there_is_none(tmp_path, masked):
+    ms = g8.tiny_ms(tmp_path / "tiny.ms")
+    _offset_sky(ms, 20)
+    argv = [g8.script(), "-name", tmp_path / "img", *WIDE, "-scale", "20asec"]
+    done = g8.run([*argv, *(["-abs-auto-mask", 0.1] if masked else []), ms])
+    assert done.returncode == 0, done.stderr
+    (said,) = [x for x in done.stderr.splitlines() if x.startswith("warning: gemclean")]
+    assert "A smaller -mgain makes the cycles shallower" in said
+    assert ("also use a mask, such as -auto-mask 5" in said) is not masked
+    assert said.endswith(" (#678)")
 
 
 @pytest.mark.parametrize("options", ["", "-channels-out 2", "-multiscale", "-pol I,Q"])
