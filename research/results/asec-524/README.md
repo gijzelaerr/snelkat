@@ -27,12 +27,17 @@ The order follows from the MS alone, so two runs write in the same order.
 `SNEL_FLAG_AHEAD=0` gives the plain order as before.
 
 **Why the bytes stay.** Each output cell depends on its own row only, and every
-row is written once. A new CORRECTED_DATA is written with `init="deferred"` and
+row is written once: `applycal` refuses an order that leaves out or repeats a
+row before it writes anything. The files stay equal too as long as writing a
+cell does not place it. In an existing CORRECTED_DATA without cells it does
+(StandardStMan allocates each array when it is first written), so there the
+rows are written in ascending order as before, without the gain. Codex found
+that case in review: the first version gave the same cells in other bytes. A new CORRECTED_DATA is written with `init="deferred"` and
 stays marked as unfinished until every row is written, so an interrupted run is
 initialised again as before. The flag backup is saved before the first write, in
 the session's own chunk size.
 
-**Checked here** (`tests/test_asec_521.py`, 26 passed; 585 passed and 19 skipped
+**Checked here** (`tests/test_asec_521.py`, 34 passed; 593 passed and 19 skipped
 in every test file that uses `applycal` or `cal_chain`): the A step against
 main's `flag_corrected` for eleven chunk sizes, selections and memory limits,
 and for alternating scans, with every column, every file of the MS and its flag
@@ -45,13 +50,23 @@ the three cuts (the pipeline only asks whether there was any write).
 Decision rule, written before any run:
 
 - **Identity (required).** `tools/dev_bench.py dev-cal`, main twice and the
-  branch once against main-1: `differences: []`. The calibrate tables, FLAG,
-  every column and the list of MS files equal in every timing run
-  (`asec-521/nash.sh time`, `mscols.py`). Anything else: not merged.
+  branch once against main-1: `differences: []`. And over the six timing runs,
+  `check524.py compare` must print `IDENTICAL`. It needs, for every run, a clean
+  exit of `snel calibrate` (its `rc` file), a complete `check524.py hash` record,
+  the same calibration tables, the same cells in every column (a column that
+  cannot be read stops the hash, unless not one of its rows has a cell), the same
+  list of MS files, and the same bytes in every MS file that is equal in the
+  three main runs. Files that differ between main's own runs are printed, not
+  dropped silently. Anything else: not merged.
 - **Timing.** `snel calibrate` alone on a fresh dev-cal copy, 3 runs per arm
-  in the order main, branch, branch, main, main, branch, heavy lock 10 slots
-  and 24 GB, nice 19, ionice -c3, `RAYON_NUM_THREADS=8`. Same wheel in both
-  arms with the branch's `python/snel/*.py` over it (no Rust changes).
+  in the order main, branch, branch, main, main, branch. Each run takes the
+  **exclusive** heavy lock (`heavy_lock.py run -- ...`, no `--slots`), nice 19,
+  ionice -c3, `RAYON_NUM_THREADS=8`. The time is `Elapsed (wall clock)` of
+  `/usr/bin/time -v` started inside the lock, so waiting for the lock is not
+  in it. The copy of the MS and the hashes are outside the timed command. Same
+  wheel in both arms with the branch's `python/snel/*.py` over it (no Rust
+  changes). A run with a non-zero exit is void and is said so, not replaced
+  silently.
 - **Faster**: mean wall at least 2 % lower and the ranges apart: merge.
   **Slower**: at least 2 % higher with the ranges apart: not merged.
   **Null**: anything else. Then it is not worth the extra code either.
@@ -67,8 +82,16 @@ has changed since (glibc malloc, #523), so the older estimate of up to 15 s may
 be nearer. Asec cannot shorten calibrate by more than the gap to the parent
 lane (68 s then).
 
-`asec-521/nash.sh` and `drive.sh` still carry the old names (`rang-core`,
-`python/rang`, the 2026-12-14 run root) and need those replaced.
+After each run, in its directory `D` (with the exit code in `D/rc`):
+
+```
+check524.py hash D/dev-cal.ms D/run/calibrate D/hash.json
+check524.py compare main-1 branch-1 branch-2 main-2 main-3 branch-3
+```
+
+The MS copy may go once its `hash.json` is written. `asec-521/nash.sh` still
+carries the old names (`rang-core`, `python/rang`), a shared lock and a `wall`
+with the lock wait in it: do not reuse its `time` phase as it is.
 
 ## Lead (d): the apply kernel's set-up
 

@@ -1080,6 +1080,23 @@ def disjoint(ms, fields):
     return True
 
 
+def _ordered(order, chunks):
+    """`order(chunks)`, refused unless it covers the rows of `chunks` once."""
+    out = [(int(start), int(n)) for start, n in order(list(chunks))]
+    at = 0
+    for start, n in sorted(out):
+        if n <= 0 or start != at:
+            raise ApplyError(
+                f"apply: the order of the chunks has ({start}, {n}) where row {at} "
+                "should start; it must cover every row once"
+            )
+        at += n
+    nrows = sum(n for _, n in chunks)
+    if at != nrows:
+        raise ApplyError(f"apply: the order of the chunks covers {at} of {nrows} rows")
+    return out
+
+
 def applycal_groups(
     ms,
     groups,
@@ -1115,8 +1132,12 @@ def applycal_groups(
     (issue #521): the rows of each chunk of the pass when not `chunk_rows`,
     which stays the session's (its flag backup is saved in those). `order`
     (issue #524): `order(chunks)` gives the pass's `(start, n)` chunks in the
-    order to read, correct and write them; it may split a chunk and must
-    cover the same rows once. Every output cell depends on its own row only."""
+    order to read, correct and write them; it may split a chunk, and one that
+    does not cover the same rows once is refused before anything is written.
+    Every output cell depends on its own row only. An existing `column`
+    without cells is written in row order whatever `order` says: its storage
+    manager (StandardStMan, for one) places each cell when it is first
+    written, so another order would give the same cells in other bytes."""
     from pathlib import Path
 
     from . import cal_pol
@@ -1241,6 +1262,8 @@ def applycal_groups(
         w.begin()
     summaries = [p[-1] for p in prepared]
     try:
+        chunks = list(w.chunks(pass_rows or chunk_rows))
+        ordered = chunks if order is None else _ordered(order, chunks)
         # Before the first write: these reads can fail (a FEED, a phase centre).
         angle_tables = {}
         if parang:
@@ -1287,9 +1310,8 @@ def applycal_groups(
             )
             for _, tables, interp, maps, fields, weighted, _ in prepared
         ]
-        chunks = list(w.chunks(pass_rows or chunk_rows))
-        if order is not None:
-            chunks = list(order(chunks))
+        if added or not fresh:  # else cells are placed as they are written
+            chunks = ordered
         executor = executor or core_tasks.INLINE
         paths = (
             [[str(t) for t in p[0]] for p in prepared]

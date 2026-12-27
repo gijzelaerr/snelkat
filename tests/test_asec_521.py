@@ -631,3 +631,47 @@ def test_the_apply_works_while_the_flagger_runs(src, tmp_path, monkeypatch):
     _, _, ahead = a_step(ms, tables, "ahead", fields=(1,), chunk_rows=10, max_rows=60)
     assert ahead.taken == 4
     assert len(during) == 12 and all(during)
+
+
+def test_a_column_without_cells_keeps_its_bytes(src, tmp_path):
+    """An existing CORRECTED_DATA without cells: its storage manager places a
+    cell when it is first written, so the rows are written in ascending order
+    and the files, not only the cells, equal main's."""
+    ms0, tables = src
+    base = Path(shutil.copytree(ms0, tmp_path / "base" / "x.ms"))
+    with core_ms_write.open_table(base, readonly=False) as t:
+        desc = core_ms_write.makearrcoldesc(
+            "CORRECTED_DATA", 0j, ndim=2, valuetype="complex",
+            datamanagertype="StandardStMan", datamanagergroup="Corrected",
+        )  # fmt: skip
+        t.addcols(desc, {"TYPE": "StandardStMan", "NAME": "Corrected"})
+        assert not t.iscelldefined("CORRECTED_DATA", 0)
+    out = {}
+    for how in ("main", "ahead"):
+        ms = Path(shutil.copytree(base, tmp_path / how / "x.ms"))
+        applied, flagged, _ = a_step(ms, tables, how, fields=(1,), chunk_rows=10)
+        out[how] = (ms, stable((applied, flagged), tmp_path / how))
+    assert out["ahead"][1] == out["main"][1]
+    same_ms(out["main"][0], out["ahead"][0])
+
+
+@pytest.mark.parametrize(
+    "order",
+    [
+        lambda chunks: chunks[1:],
+        lambda chunks: chunks[:-1],
+        lambda chunks: chunks[:3] + chunks[4:],
+        lambda chunks: [*chunks, chunks[0]],
+        lambda chunks: [*chunks, (240, 0)],
+        lambda chunks: [(0, 25), *chunks[2:]],
+        lambda chunks: [],
+    ],
+)
+def test_an_order_that_misses_or_repeats_rows_is_refused(src, tmp_path, order):
+    ms0, tables = src
+    ms = Path(shutil.copytree(ms0, tmp_path / "x.ms"))
+    with pytest.raises(applycal.ApplyError, match="order of the chunks"):
+        applycal.applycal(ms, tables, chunk_rows=10, order=order)
+    with core_ms.open_table(ms) as t, core_ms.open_table(ms0) as t0:
+        assert t.colnames() == t0.colnames()
+        assert t.getcol("FLAG").tobytes() == t0.getcol("FLAG").tobytes()
