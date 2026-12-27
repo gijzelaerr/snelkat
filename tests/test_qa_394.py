@@ -290,6 +290,39 @@ def test_no_flux_where_the_peak_is_at_the_island_threshold(tmp_path):
     assert src.flux[np.argmin(src.peak)] == pytest.approx(5.01, rel=0.2)
 
 
+def test_no_flux_from_one_pixel_of_a_narrow_beam(tmp_path):
+    """The second review's case: a beam of 2.4 pixels and a centred source of 8
+    sigma, both thresholds at 5. One pixel is left, which gave 3.27 for 8."""
+    img = gaussians(tmp_path, [(128, 128, 8.0, 1.0)], fwhm=2.4)
+    src = qa.find_sources(img, 1.0, thresh_isl=5.0, thresh_pix=5.0)
+    assert list(src.npix) == [1] and np.isnan(src.flux[0])
+
+
+def test_no_reported_flux_is_beyond_the_promised_error(monkeypatch, capsys):
+    """A short run of the note's scan: beams, angles, widths, peaks, positions
+    and thresholds of noiseless Gaussians. Exit 1 for an error over a third."""
+    import importlib.util
+
+    where = Path(__file__).parents[1] / "research/results/qa-394/scan394.py"
+    spec = importlib.util.spec_from_file_location("scan394", where)
+    scan = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(scan)
+    monkeypatch.setattr(scan, "IMAGES", 60)
+    assert scan.main(101) == 0, capsys.readouterr().out
+
+
+def test_missing_fluxes_of_a_source_list_are_the_lists(tmp_path, capsys):
+    image = make_image(tmp_path / "a-image.fits")
+    srl = tmp_path / "s.csv"
+    srl.write_text(
+        "RA,DEC,Total_flux\n150.01,-29.99,0.5\n149.985,-30.012,nan\n", encoding="utf-8"
+    )
+    core_cli.main(["--no-receipt", "qa", str(image), "--sources", str(srl)])
+    said = capsys.readouterr().out
+    assert f"1 of 2 sources have no flux in {srl}" in said
+    assert "threshold" not in said
+
+
 def test_a_source_without_a_flux_is_matched_and_reported(tmp_path, capsys):
     img = gaussians(tmp_path, [(128, 128, 5.2, 1.0)], noise=1.0, seed=1)
     peak = img.data[126:131, 126:131].max()

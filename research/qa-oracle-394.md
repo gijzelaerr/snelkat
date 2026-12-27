@@ -79,16 +79,55 @@ applies: an island peaks above 5 sigma, where the expected error is at most
 0.33. It applies when `--thresh-isl` is close to `--thresh-pix`, or the beam is
 undersampled.
 
-**Development.** 57,600 single Gaussians (`guard394.py`; beams 2-6 pixels, 1-2 beams wide, any
+**Development.** 57,600 single Gaussians (`guard394.py` in commit 67548c5b; beams 2-6 pixels, 1-2 beams wide, any
 sub-pixel centre, four threshold pairs, with and without noise), and seeds 1-3
 again. Largest flux over truth without noise: 1,319 before the guard, 1.4 of
-those that keep a flux; with noise 2.8 (`guard.txt`).
+those that keep a flux; with noise 2.8 (`guard.txt` there).
 
 **Limits (frozen).** New images, seeds 21-24, each at thresholds (3, 5), (4, 5)
 and (5, 5), PyBDSF at the same ones. Q1 and Q2 as above at all three, Q3 at the
 default (at the others the faint sources are partly without flux; reported).
 Q4: no flux over 3 times the catalogue's for a source with no other catalogue
 source within 16" (two beams). All must pass, or the correction does not go in.
+
+### Amendment 2 (2026-12-27, after the second review, before its images were made)
+
+**What the review found.** Amendment 1's pixel term compared one edge pixel
+with the integral of the continuous Gaussian, not with the sum the pixels give.
+A centred source of the beam's size (FWHM 2.4 pixels, peak 8 sigma, both
+thresholds at 5) keeps one pixel. The guard expected a 33 % error; the flux was
+3.27 for 8. Amendment 1's pixel term is withdrawn. Its claim that the rule "does
+not select high or low fluxes" is withdrawn too: the guard acts as a higher peak
+limit, and as with any such limit, sources lifted over it by noise are kept more
+often. With a 5 sigma island threshold and a round beam of 4 pixels, a flux
+needs a peak of 7.9 sigma.
+
+**Guard now.** Two conditions, each at a third of the flux:
+
+- *pixels*: `qa.highest_edge` samples a source of the image's beam at 121
+  sub-pixel positions, forms its island as the finder does, applies the
+  correction, and finds the highest t/P up to which no position gives an error
+  above a third. The island's sum changes only where a pixel joins, and between
+  two such levels the flux is known in closed form, so the limit is solved for,
+  not read from a grid. (A first version used a grid of 120 levels. The scan
+  below found errors of 37 % between them.)
+- *noise* on the peak: rms t / (P (P - t)), as before.
+
+What it promises: for one noiseless Gaussian, at least as wide as the beam, no
+reported flux is more than a third off. It promises nothing for blends.
+
+At the default thresholds a round beam of 4 pixels or more loses no flux. With
+fewer pixels the peak needed is above 5 sigma: 5.3 at 3.5 pixels, 6.3 at 3, 8.3
+at 2.4, 6.8 at 2.
+
+**Scan** (`scan394.py`, seeds 1-16, development): noiseless Gaussians, beams
+1.5-14 pixels, axis ratio to 2, any angle, 1-4 beams wide, peaks 1.001-40 times
+the threshold, any position with half on the symmetric ones, ten threshold
+pairs. Of 603,571 islands, 328,230 got a flux. **Largest error 0.333 (0.3328),
+limit 0.3333; none beyond it.**
+
+**Limits (frozen).** As amendment 1 (Q1, Q2, Q4 at three threshold pairs, Q3 at
+the default), on new images, seeds 31-34.
 
 ## Measured result
 
