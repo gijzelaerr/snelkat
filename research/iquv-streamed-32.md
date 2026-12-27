@@ -37,8 +37,15 @@ Unchanged: `-no-fast-subminor`, runs without `-mgain` or `-minor-to-threshold`, 
 them), so it keeps them. The single-image fast loop, one channel and one polarisation, still
 subtracts on its one map; not looked at here.
 
-**Counts in `-report.json`.** For these runs `work.pixels_subtracted` is now 0, `resyncs` counts 0,
-and `work.full_scans` drops by the resyncs left out; the log line's `resyncs` too. Nothing in
+A mask so dense that its pixels and their indices would take more than whole maps (more than
+kc/(kc + 1) of the image, with kc entries) gets whole maps for the continued stage's start, freed
+once the candidates are copied. Below that the values are thinned to the candidates in place.
+
+**Counts in `-report.json`.** For these runs `work.pixels_subtracted` is now 0 and `resyncs` counts
+0, in the log line too. With `-eager-tiles`, `work.pixels_rescanned` and `work.tile_rescans` are 0
+as well, since a step touches no tile. `work.full_scans` drops by the resyncs left out; it stays the
+same where the resync at the end of a cycle or stage takes the place of one before a stop at the
+threshold. Nothing in
 snelkat, its tests or its gates compares them. Research scripts read `resyncs` and `full_scans`
 (`compact-subminor-633/step1.py`, `fast-subminor-r3/r3rf.py`, `cpu-430/attrib.py`,
 `gemclean-joined-487/glacier/run.py`, `g1_beam_band_analyse.py`): compare these counts only between
@@ -79,6 +86,10 @@ The peak is no longer in the minor cycles: the end of the clean and the writing 
 cuts have to be made there. #32's reference, WSClean 3.7's 1.40 GB on nash, is of other data and
 WSClean does not run in this container, so no ratio to it is given.
 
+**Dense masks.** `-fits-mask` with `-fits-mask-after-auto`, joined Stokes I on the same data
+(`-niter 3000`), peak heap in the minor cycles: a mask of every pixel 2.899 GB (main 2.904), one
+of 80 % 2.879 GB (main 2.904). Images identical.
+
 **Time** was not measured: the host was shared with test runs. Timing on nash is owed.
 
 **Identity.** Every FITS file and the mask of main and of this change, compared by SHA-256, at
@@ -89,6 +100,8 @@ WSClean does not run in this container, so no ratio to it is given.
 | no mask | same | same |
 | automatic mask, continued stage | same | same |
 | `-fits-mask`; with `-fits-mask-after-auto` | same | refused by gemclean |
+| a mask of every pixel, with `-fits-mask-after-auto` | same | refused by gemclean |
+| `-eager-tiles` | same | not run |
 | `-start-model` | same | refused by gemclean |
 | `-minor-to-threshold` | same | same |
 | `-repeat-lost-cycles`, no mask, cycles taken back | same (4) | same (4) |
