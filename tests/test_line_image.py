@@ -108,8 +108,8 @@ def test_masked_channels_do_not_depend_on_the_batch_with_mf_weighting(tmp_path):
             line_image._write_planes(fits.Header(), mask[k : k + 1], plane)
             one_channel(ms, tmp_path / f"s{c}", c, ["-fits-mask", plane, *extra])
             for kind in line_image.KINDS:
-                got = fits.getdata(tmp_path / f"c-{k:04d}-{kind}.fits")
-                want = fits.getdata(tmp_path / f"s{c}-{kind}.fits")
+                got = fits.getdata(tmp_path / f"c-{k:04d}-{kind}.fits", memmap=False)
+                want = fits.getdata(tmp_path / f"s{c}-{kind}.fits", memmap=False)
                 assert got.tobytes() == want.tobytes(), (extra, c, kind)
 
 
