@@ -970,7 +970,37 @@ mod tests {
                     s.map(|x| (x.sum.to_bits(), x.cells, x.invalid, x.nonfinite))
                 };
                 assert_eq!(stat_bits(&stats), stat_bits(&expected_stats));
-                assert!(got.bits() == expected.bits(), "threads {threads}");
+                {
+                    let (g, e) = (got.bits(), expected.bits());
+                    let nres = got.residuals.len();
+                    let nsc = got.scores.len();
+                    let nh = got.h.len();
+                    let bad: Vec<usize> = (0..g.len()).filter(|&i| g[i] != e[i]).collect();
+                    if !bad.is_empty() {
+                        let cpu = std::fs::read_to_string("/proc/cpuinfo").unwrap_or_default();
+                        eprintln!(
+                            "DEBUG cpu {:?}",
+                            cpu.lines().find(|l| l.starts_with("model name"))
+                        );
+                        eprintln!(
+                            "DEBUG threads {threads} mismatches {} of {} (res {nres} sc {nsc} h {nh} b {} counts {})",
+                            bad.len(),
+                            g.len(),
+                            got.b.len(),
+                            got.counts.len()
+                        );
+                        for &i in bad.iter().take(12) {
+                            eprintln!(
+                                "DEBUG i {i} got {:e} exp {:e} gotbits {:x} expbits {:x}",
+                                f64::from_bits(g[i]),
+                                f64::from_bits(e[i]),
+                                g[i],
+                                e[i]
+                            );
+                        }
+                    }
+                    assert!(bad.is_empty(), "threads {threads}");
+                }
                 // Products not requested are skipped in both.
                 let mut residuals = vec![0.; 8 * cells];
                 let partial = run(
