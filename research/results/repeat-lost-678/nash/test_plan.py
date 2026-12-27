@@ -3,6 +3,7 @@
 
 import json
 import shlex
+import sys
 from contextlib import nullcontext
 from pathlib import Path
 from types import SimpleNamespace
@@ -13,28 +14,43 @@ import pytest
 from astropy.io import fits
 
 
-def test_times_strictly_after_unsorted_and_same_scan():
-    # Marks 100, 300, 500. Starts on the marks do not qualify.
-    times = np.array([600, 100, 0, 101, 101, 109, 300, 302, 421, 422, 500, 501, 307.0])
-    scans = np.array([1, 2, 9, 6, 6, 6, 3, 5, 5, 5, 4, 1, 7])
-    slices = plan.choose_times(times, scans, np.full_like(times, 4), "centres")
-    assert [rows.tolist() for rows, _ in slices.values()] == [[3, 4], [7, 8], [11]]
-    assert [info["scan"] for _, info in slices.values()] == [6, 5, 1]
+def scan(number, start, stop, step=4.0):
+    times = np.arange(start + step / 2, stop, step)
+    return times, np.full(times.size, number)
+
+
+def choose(*scans, track="edges"):
+    times, numbers = map(np.concatenate, zip(*scans))
+    order = np.random.default_rng(1).permutation(np.repeat(np.arange(times.size), 2))
+    times, numbers = times[order], numbers[order]
+    return times, plan.choose_times(times, numbers, np.full(times.size, 4.0), track)
+
+
+def test_one_scan_is_cut_inside_at_each_mark():
+    # The case of R0s. 1,800 s: marks at 300, 900 and 1,500 s, on an edge.
+    times, choices = choose(scan(4, 0, 1800))
+    assert [info["start_s"] for _, info in choices.values()] == [300, 900, 1500]
+    assert [info["integrations"] for _, info in choices.values()] == [1, 30, 1]
+    assert [info["rows"] for _, info in choices.values()] == [2, 60, 2]
+    assert set(times[choices[3][0]]) == set(np.arange(902, 1022, 4.0))
+
+
+def test_three_scans_of_r3_and_a_mark_in_a_gap():
+    # Scans 19, 23 and 33, seconds after 08:58:27 (archive listing).
+    r3 = scan(19, 0, 1496), scan(23, 1659, 3155), scan(33, 4554, 6050)
+    _, choices = choose(*r3)
+    assert [info["scan"] for _, info in choices.values()] == [19, 23, 33]
+    for t, (_, info) in choices.items():
+        assert 0 <= info["start_s"] - t * 6050 / 6 < 4
+    # 1/6 of 1,200 s is in the gap: the next scan, from its first integration.
+    _, choices = choose(scan(1, 0, 100), scan(2, 400, 1200))
+    assert [info["start_s"] for _, info in choices.values()] == [400, 600, 1000]
 
 
 @pytest.mark.parametrize("track", ["centres", "edges"])
-@pytest.mark.parametrize(
-    "times, scans, missing",
-    [
-        ([0, 8, 16], [4, 4, 4], "1/6, 3/6, 5/6"),
-        ([0, 1660, 4554, 6049], [19, 23, 33, 33], "5/6"),
-    ],
-)
-def test_no_fallback_for_missing_starts(times, scans, missing, track):
-    with pytest.raises(ValueError, match=missing):
-        plan.choose_times(
-            np.array(times), np.array(scans), np.full(len(times), 4), track
-        )
+def test_two_minutes_must_fit_in_the_scan(track):
+    with pytest.raises(ValueError, match="within two minutes"):
+        choose(scan(1, 0, 660), scan(2, 700, 1200), track=track)
 
 
 def test_row_flags_and_correlations():
@@ -82,7 +98,7 @@ def test_cut_manifest_scopes(tmp_path, monkeypatch, scope, expected_channel):
     flags = np.zeros((7, 16, 4), bool)
     flags[1, 2] = True
     columns = {
-        "TIME": np.array([0, 110, 310, 314, 430, 510, 600.0]),
+        "TIME": np.array([0, 100, 300, 304, 420, 500, 600.0]),
         "INTERVAL": np.full(7, 4.0),
         "SCAN_NUMBER": np.array([0, 1, 2, 2, 2, 3, 3]),
         "FIELD_ID": np.zeros(7, int),
@@ -146,7 +162,8 @@ def test_normal_receipt_gives_three_normal_images(band, tmp_path):
 )
 def test_dry_run_commands(tmp_path, capsys, band, side, pixel):
     plan.selfcal(tmp_path, band, SimpleNamespace(dry_run=True))
-    plan.b_off(tmp_path, band, True)
+    plan.b_ref(tmp_path, band, SimpleNamespace(dry_run=True))
+    plan.b_off(tmp_path, band, SimpleNamespace(dry_run=True))
     output = capsys.readouterr().out
     assert not list(tmp_path.iterdir())
     assert ".ms" not in output and "-repeat-lost-cycles" not in output
@@ -156,8 +173,18 @@ def test_dry_run_commands(tmp_path, capsys, band, side, pixel):
         if line.startswith("/usr/bin/time ")
         and (args := shlex.split(line.replace("\\", "/")))[4].endswith("/gemclean")
     ]
-    assert len(commands) == 60
-    for i, cmd in enumerate(commands):
+    assert len(commands) == 72
+    arms = ["reference"] * 12 + ["reference-2"] * 12 + plan.OFF * 12
+    cuts = plan.CUTS * 2 + [cut for cut in plan.CUTS for _ in plan.OFF]
+    flags = {
+        "reference": ["-no-fast-subminor", "-mgain", "0.3", "-nmiter", "200"],
+        "reference-2": ["-no-fast-subminor", "-mgain", "0.15", "-nmiter", "200"],
+        "default": ["-no-fast-subminor"],
+        "fast": ["-fast-subminor", "-mgain", "0.95"],
+        "mask": ["-mgain", "0.9", "-auto-mask", "5", "-no-fast-subminor"],
+        "masked-fast": ["-mgain", "0.9", "-auto-mask", "5"],
+    }
+    for cmd, arm, cut in zip(commands, arms, cuts, strict=True):
         assert cmd[0:3] == ["/usr/bin/time", "-v", "-o"]
         assert cmd[cmd.index("-size") + 1 : cmd.index("-scale") + 2] == [
             side,
@@ -166,18 +193,10 @@ def test_dry_run_commands(tmp_path, capsys, band, side, pixel):
             pixel,
         ]
         assert cmd[cmd.index("-data-column") + 1] == "CORRECTED_DATA"
+        assert cmd[cmd.index("-j") + 1] == "4"
         assert "-no-update-model-required" in cmd
-        assert cmd[-1] == f"<{band}-{plan.CUTS[i // 5]}>"
-        assert (
-            cmd[cmd.index("-niter") + 2 : -1]
-            == [
-                ["-no-fast-subminor", "-mgain", "0.3", "-nmiter", "200"],
-                ["-no-fast-subminor"],
-                ["-fast-subminor", "-mgain", "0.95"],
-                ["-mgain", "0.9", "-auto-mask", "5", "-no-fast-subminor"],
-                ["-mgain", "0.9", "-auto-mask", "5"],
-            ][i % 5]
-        )
+        assert cmd[-1] == f"<{band}-{cut}>"
+        assert cmd[cmd.index("-niter") + 2 : -1] == flags[arm]
 
 
 def report(limit, *shares):
@@ -256,7 +275,7 @@ def fixture(uhf=4, l=8, hits=3):
     for band, n in [("uhf", uhf), ("l", l)]:
         for i, cut in enumerate(plan.CUTS):
             refs[f"{band}/{cut}"] = {"islands": 5 if i < n else 4}
-            for arm in plan.ARMS:
+            for arm in ["reference", *plan.OFF]:
                 limit = 0.06 if arm == "masked-fast" else 0.1
                 # One surviving cut has up to three over-limit images. On a
                 # dropped cut all four images exceed their limit, twice.
@@ -303,6 +322,7 @@ def test_drop_both_reasons_and_missing_evidence():
     rows, refs = fixture(12, 12)
     for name in ("t1-c1", "t1-c3"):
         rows["l", name, "reference"].update(plan.metrics(report(0.1, 0.10001)))
+        rows["l", name, "reference-2"] = dict(rows["l", name, "reference"])
     refs["l/t1-c3"]["islands"] = 4
     answer = plan.decide(rows, refs)
     assert answer["status"] == "not tested" and answer["off_over_limit"] == 0
@@ -310,7 +330,116 @@ def test_drop_both_reasons_and_missing_evidence():
     assert len(answer["dropped"]["l/t1-c1"]) == 1
     rows, refs = fixture(12, 12)
     del rows["uhf", "t1-c1", "default"]
-    assert plan.decide(rows, refs)["status"] == "not tested"
+    answer = plan.decide(rows, refs)
+    assert answer["status"] == "not tested"
+    assert answer["invalid"] == ["uhf/t1-c1/default"]
+
+
+def test_a_second_reference_replaces_one_over_its_limit(tmp_path, monkeypatch):
+    rows, refs = fixture(12, 12)
+    first = rows["l", "t1-c1", "reference"]
+    first.update(plan.metrics(report(0.1, 0.2)))
+    answer = plan.decide(rows, refs)
+    assert answer["invalid"] == ["l/t1-c1/reference"]
+    second = {**first, "arm": "reference-2", **plan.metrics(report(0.1, 0.09))}
+    rows["l", "t1-c1", "reference-2"] = second
+    assert plan.reference_row(rows, "l", "t1-c1") is second
+    assert plan.reference_row(rows, "l", "t1-c3")["arm"] == "reference"
+    answer = plan.decide(rows, refs)
+    assert answer["status"] == "tested" and not answer["dropped"]
+    calls = []
+    monkeypatch.setattr(plan, "b_images", lambda *args: calls.append(args[2:4]))
+    monkeypatch.setattr(plan, "load_rows", lambda root: rows)
+    plan.b_ref(tmp_path, "l", SimpleNamespace(dry_run=False))
+    assert calls == [(["reference"], plan.CUTS), (["reference-2"], ["t1-c1"])]
+
+
+def test_off_arms_of_a_dropped_cut_are_not_needed():
+    rows, refs = fixture(4, 8)
+    for band, n in [("uhf", 4), ("l", 8)]:
+        for cut in plan.CUTS[n:]:
+            for arm in plan.OFF:
+                del rows[band, cut, arm]
+    answer = plan.decide(rows, refs)
+    assert answer["status"] == "tested" and not answer["invalid"]
+
+
+@pytest.mark.parametrize(
+    "band,uhf,l,runs",
+    [
+        ("uhf", 3, 0, None),
+        ("uhf", 4, 0, 4),
+        ("l", 4, 7, None),
+        ("l", 12, 3, None),
+        ("l", 8, 4, 4),
+    ],
+)
+def test_off_arms_stop_when_b_cannot_be_tested(
+    tmp_path, monkeypatch, band, uhf, l, runs
+):
+    rows, refs = fixture(uhf, l)
+    seen = [b for b in plan.INPUT if b == "uhf" or band == "l"]
+    rows = {k: v for k, v in rows.items() if k[0] in seen and k[2] == "reference"}
+    calls = []
+    monkeypatch.setattr(plan, "load_images", lambda *_: (rows, refs, {}))
+    monkeypatch.setattr(plan, "b_images", lambda *args: calls.append(args))
+    plan.b_off(tmp_path, band, SimpleNamespace(dry_run=False))
+    assert (tmp_path / "stopped.json").exists() == (runs is None)
+    if runs is None:
+        assert not calls
+    else:
+        assert calls == [(tmp_path, band, plan.OFF, plan.CUTS[:runs], False)]
+
+
+def test_images_side_by_side_and_a_failure(tmp_path, monkeypatch):
+    monkeypatch.setattr(plan, "check_cuts", lambda directory: None)
+    done = []
+
+    def timed(root, out, cmd, band, arm, dry, cut):
+        assert out.is_dir()
+        done.append((cut, arm))
+        plan.require(cut != "t1-c5", "failed")
+
+    monkeypatch.setattr(plan, "timed", timed)
+    plan.b_images(tmp_path, "l", plan.OFF, ["t1-c1", "t3-c3"], False)
+    assert sorted(done) == sorted((c, a) for c in ("t1-c1", "t3-c3") for a in plan.OFF)
+    with pytest.raises(ValueError, match="failed"):
+        plan.b_images(tmp_path, "uhf", plan.OFF, ["t1-c5"], False)
+
+
+def test_held_out_channels_are_the_recorded_ones(tmp_path, monkeypatch):
+    from snel import core_ms
+
+    spw = SimpleNamespace(getcol=lambda name: np.array([1024]))
+    monkeypatch.setattr(core_ms, "open_table", lambda path: nullcontext(spw))
+    calls = []
+    held_out = lambda n: np.isin(np.arange(n) % 8, (3, 4, 5, 6))
+    fake = SimpleNamespace(
+        held_out=held_out, flag_channels=lambda ms, mask: calls.append((ms, mask))
+    )
+    monkeypatch.setitem(sys.modules, "prep", fake)
+    assert plan.flag_held_out(tmp_path) == {"channels": 1024, "held_out": 512}
+    ((ms, mask),) = calls
+    assert ms == tmp_path and mask[3:7].all() and not mask[[0, 1, 2, 7, 8]].any()
+
+
+@pytest.mark.parametrize(
+    "used,stopped,kept",
+    [(9200, False, True), (9201, False, False), (9000, True, False)],
+)
+def test_uhf_stays_for_step_4_only_with_room(
+    tmp_path, monkeypatch, used, stopped, kept
+):
+    if stopped:
+        plan.save(tmp_path / "stopped.json", {})
+    monkeypatch.setattr(
+        plan.subprocess, "run", lambda *a, **k: SimpleNamespace(stdout=f"/d {used}G")
+    )
+    monkeypatch.setattr(plan, "check_cuts", lambda directory: None)
+    deleted = []
+    monkeypatch.setattr(plan, "delete_large", deleted.append)
+    plan.make_room(tmp_path, "uhf")
+    assert deleted == ([] if kept else [tmp_path / "uhf"])
 
 
 def test_count_from_synthetic_fits(tmp_path):
@@ -337,7 +466,11 @@ def test_count_from_synthetic_fits(tmp_path):
     plan.count(tmp_path, SimpleNamespace(rms="rms", connectivity="4"))
     result = plan.read(tmp_path / "count.json")
     assert result["status"] == "tested" and result["remaining"] == 24
-    assert result["references"]["uhf/t1-c1"] == {"islands": 5, "residual_rms": 1}
+    assert result["references"]["uhf/t1-c1"] == {
+        "arm": "reference",
+        "islands": 5,
+        "residual_rms": 1,
+    }
 
 
 def test_time_and_quota(tmp_path):

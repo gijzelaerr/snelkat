@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MIT
-# #678, amendment 1 steps 1-3. No step 4 even if count says "tested".
+# #678, steps 1-3 as in amendment 4. No step 4 even if count says "tested".
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 dry=0
@@ -10,6 +10,7 @@ root=${root%/}
 shift
 if [[ ${1:-} == --dry-run ]]; then dry=1; shift; fi
 rules=("$@")
+commit=3ad97fdc568539d7c44698ad51437066ea6a43b8  # one build for everything, amendment 4
 lock=(python3 "$HOME/Github/rang/tools/heavy_lock.py" run)
 export LC_ALL=C UV_INDEX_URL=https://pypi.org/simple PYTHONDONTWRITEBYTECODE=1
 unset PYTHONPATH UV_EXTRA_INDEX_URL UV_INDEX
@@ -29,9 +30,8 @@ if src.exists():
 speed.build("RL", commit)'
 
 if (( dry )); then
-    commit='<checked-out-HEAD>'
     echo 'quota -s -w'
-    echo "# read git rev-parse HEAD and write $root/commits.json"
+    echo "# write the build $commit and the harness's HEAD to $root/commits.json"
 else
     [[ $root =~ ^/home/gijs/rang-data/outputs/[0-9]{8}-rl678$ ]] ||
         { echo "unsafe run root: $root" >&2; exit 2; }
@@ -46,9 +46,9 @@ p = argparse.ArgumentParser(description="Decisions in README.md")
 for name, choices in RULES.items():
     p.add_argument("--" + name, choices=choices, required=True)
 p.parse_args(sys.argv[2:])' "$here" "${rules[@]}"
-    commit=$(git -C "$here" rev-parse --verify HEAD)
+    harness=$(git -C "$here" rev-parse --verify HEAD)
     mkdir "$root"  # never reuse a run or clobber a receipt
-    printf '{"build":"%s","harness":"%s"}\n' "$commit" "$commit" > "$root/commits.json"
+    printf '{"build":"%s","harness":"%s"}\n' "$commit" "$harness" > "$root/commits.json"
     printf '%s\n' "$quota" > "$root/quota.txt"
     exec >> "$root/chain.log" 2>&1
 fi
@@ -75,9 +75,14 @@ plan() {
 step 16 24 env SPEED_T="$root" python3 -I -B -c "$build" "$here/../../speed-main-vs-070" "$commit"
 plan 16 56 selfcal-uhf
 plan 4 8 cuts uhf
+plan 16 16 b-ref uhf
+plan 16 16 b-off uhf
 plan 1 1 delete-large uhf
-plan 16 8 b-off uhf
-plan 16 120 selfcal-l
-plan 4 8 cuts l
-plan 16 8 b-off l
+# b-off writes stopped.json when too few cuts are left for B to be tested.
+if [[ ! -e $root/stopped.json ]]; then
+    plan 16 120 selfcal-l
+    plan 4 8 cuts l
+    plan 16 16 b-ref l
+    plan 16 16 b-off l
+fi
 plan 2 4 count

@@ -517,3 +517,89 @@ too. Check it in each recorded final command before the run:
 residual rms of `on` and `off`. These are not gated.
 
 The pass limits of A, B and C are as above.
+
+### Amendment 4 (2026-12-27, before any run)
+
+The harness of steps 1 to 3
+([results/repeat-lost-678/nash](results/repeat-lost-678/nash/README.md)) showed
+that the plan could not run as written, and left seven words open. This settles
+both, before any snapshot of either field exists. The pass limits of A, B and C
+and the counts for "tested" are as above.
+
+**The three times.** "The first scan that starts after" a mark assumed many scans.
+The UHF data are one scan of 30 minutes, so no scan starts after any mark. The L
+data are three scans, and the last one starts before 5/6 of the track. A cut now
+begins at the **first integration that begins at or after the mark**, whatever the
+scan. Where the mark is in a gap that is the start of the next scan, as before.
+B needs snapshots at three separate times, and nothing in it depends on the start
+of a scan. By the archive's listing the L marks fall in scans 19, 23 and 33, so the
+cuts now come from all three scans; the old rule would have taken only the last
+two. The second time keeps its two minutes: the integrations of that scan that
+begin less than 120 s after the first one. The scan must last at least that long
+after the cut begins. By the listing it does in both bands (about 8 s to spare in
+L). The harness checks this on the copy, before the selfcal, and stops otherwise.
+
+**Held-out channels.** They are flagged before the selfcal, as in both recorded
+arms, with the same script (`selfcal-caracal-65/prep.py`: channel c is flagged
+where c mod 8 is 3, 4, 5 or 6). A rests on those two arms being right, and they
+had these flags. The cuts of B avoid the channels by the 50 % rule.
+
+**One build.** `3ad97fdc` for everything, the selfcals included. This replaces
+amendment 1's "main commit that this patch is rebased on". Section 4 asked for one
+build, and the selfcals do not use the option. The harness's own commit is
+recorded beside it.
+
+**Seven definitions**, for both bands and for every later step:
+
+| switch | value | why |
+|---|---|---|
+| `--track` | `edges` | the track is the time in which data were taken, and does not depend on the integration length |
+| `--scope` | `cut` | the 50 % rule is there so that the image has data; only the cut's own rows are imaged |
+| `--flag` | `stokes-i` | gemclean gives Stokes I no weight when either parallel hand is flagged |
+| `--grid` | `index` | the marks are then channels, not the edge between two |
+| `--tie` | `lower` | arbitrary, and fixed here |
+| `--rms` | `mad` | gemclean's own noise estimate (1.4826 MAD) for `-auto-threshold`; sources and sidelobes left in the residual hardly raise it, so they cannot loosen the flux rule |
+| `--connectivity` | `8` | pixels that touch at a corner are one source; with 4, a narrow slanted beam could count as several of the five |
+
+"Residual rms" in the flux rule and in "nowhere worse" is this `mad` too, over the
+whole residual image of the reference, and the five brightest islands are those of
+the count.
+
+**A second reference.** A cut is dropped when its reference has a cycle over the
+limit. A rehearsal of the harness on simulated data showed that this can drop
+good references. All four snapshots of a simulated UHF field (2°, 30 s, one
+channel) had one or more cycles over 10 % in the reference (worst 0.11 to 0.26).
+In the two of them that were compared with the truth, the five brightest sources
+were within 1 % at 3 arcsec. So were they in case 15 of section 3, dropped for one
+cycle at 0.115. With `-mgain 0.15` all five references stay under the limit (worst
+0.06 to 0.10), with those sources within 1.1 % of the truth. Six other
+cases of up to 2° pass with 0.3. One, a 2° L field, has eight cycles over it
+and ends on `-niter`; it was not tried with 0.15.
+
+So a cut whose reference (`-mgain 0.3`) has a cycle over the limit is imaged once
+more with `-mgain 0.15`, all else the same, and that image is then its reference.
+The cut is dropped only if that one has a cycle over the limit too. This is
+decided on the references alone. Without it B could end as "not tested" for want
+of a reference.
+
+**Less time on nash, with the same images judged.**
+
+- *Four images of B at once*, with 4 threads each, instead of one with 16. B's
+  rules read pixels and reports, not time.
+- *The reference first.* The `off` arms, and later the `on` arms, are run only for
+  the cuts that their reference keeps. The others could not count.
+- *Stop as soon as B cannot be tested.* With fewer than four UHF cuts kept, no
+  `off` arm is run and the L band is not calibrated. The same holds for the L `off`
+  arms with fewer than four L cuts, or twelve in all. The answer is "not tested"
+  either way.
+- *One UHF selfcal instead of two*, where there is room: its MS stays for A if the
+  quota is at 9,200 G or less when the L band starts, and is deleted otherwise.
+  Then two large MSs are on disk, about 300 GB. If the run stops early it is
+  deleted.
+- *C in the same four lanes.* The `off` and `on` run of one cut and arm follow each
+  other in one lane, and which one is first alternates. C stays the summed wall
+  time of `on` over that of `off`, now at 4 threads. Every `off` image must be
+  byte-identical to the one of steps 1 and 2.
+
+A stays as it is, one image at a time on 16 cores, because its rule is on wall
+time.
