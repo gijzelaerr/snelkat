@@ -1932,6 +1932,109 @@ def _inputs_changed(entry, inputs, config_path):
     ]
 
 
+def _calibrator_fields(config, info):
+    """{calibrator role: FIELD ids}, None for a role that does not resolve
+    (issue #705)."""
+    out = {}
+    for role in CALIBRATOR_ROLES:
+        tokens = config["fields"][role]
+        if role == "bpcal" and not tokens:
+            tokens = config["fields"]["fcal"]
+        try:
+            out[role] = resolve_fields(tokens, config, info, f"fields.{role}")
+        except (Refused, KeyError):
+            out[role] = None
+    return out
+
+
+def _edits_since(entry, config, stage, info, release):
+    """What was edited since the finished `stage` (its state `entry`) ran
+    (issue #705): `(edited, certain)`, two lists of names. `edited` may name
+    a setting that the stage does not read. `certain` is the part that
+    surely changes what calibrate solves from: its own section and the
+    calibrator fields, both as recorded by this `release`, and the contents of
+    its input files."""
+    made_by = (entry.get("code") or {}).get("snelkat")
+    edited, certain = [], []
+    if not core_config.stage_hash_matches(
+        config,
+        stage,
+        entry.get("config_sha256"),
+        made_by or core_config.UNRECORDED_VERSION,
+    ):
+        if "config" not in entry:  # made before the settings were recorded
+            return [f"a setting of {STAGE_SECTIONS_TEXT[stage]}"], []
+        old, new = dict(entry["config"]), core_config.stage_part(config, stage)
+        old_fields, new_fields = old.pop("fields"), new.pop("fields")
+        edited = core_config.edits(old, new) if old != new else []
+        certain = [name for name in edited if name.startswith("calibrate.")]
+        was, now = entry["calibrators"], _calibrator_fields(config, info)
+        for role in core_config.ROLES:
+            if was.get(role) is not None and now.get(role) is not None:
+                if was[role] != now[role]:
+                    edited.append(f"fields.{role}")
+                    certain.append(f"fields.{role}")
+            elif old_fields.get(role) != new_fields.get(role):
+                edited.append(f"fields.{role}")
+        if made_by != release:
+            certain = []  # another release's defaults can differ
+    for key, item in (entry.get("inputs") or {}).items():
+        # The file as it was found then: nothing is looked up or fetched, and
+        # one that is gone is no edit.
+        now = _input_digest(Path(item["path"]))
+        if None not in (now, item["sha256"]) and now != item["sha256"]:
+            edited.append(f"the contents of {key} ({item['path']})")
+            if not now.startswith("size="):  # else a copy looks like an edit
+                certain.append(edited[-1])
+    return edited, certain
+
+
+def _earlier_edits(config, state, stages, running, info, release):
+    """The edits made since the finished stages that `running` starts from and
+    that this run (`stages`) leaves out (issue #705): `(warnings, refusals)`.
+    Only apply is refused, and only on calibrate's `certain` edits
+    (`_edits_since`), as it would apply the solutions of another
+    configuration. This check itself never stops a run."""
+    outdated, refusals = [], []
+    for stage in core_config.STAGES:
+        entry = state["stages"].get(stage, {})
+        users = [s for s in running if _starts_from(s, stage)]
+        if stage in stages or not users or entry.get("status") != "done":
+            continue
+        try:
+            edited, certain = _edits_since(entry, config, stage, info, release)
+        except (AttributeError, KeyError, TypeError, ValueError):
+            # a state that another release wrote, or damaged by hand
+            edited, certain = [f"a setting of {STAGE_SECTIONS_TEXT[stage]}"], []
+        if stage == "calibrate" and "apply" in users and certain:
+            refusals.append(
+                f"apply: calibrate was made before an edit of {', '.join(certain)}, "
+                "so apply would use the old solutions. Run `snel calibrate ... "
+                "--force` first, which restores the flags saved before it, or undo "
+                "the edit"
+            )
+        elif edited:
+            outdated.append((stage, edited))
+    if not outdated:
+        return [], refusals
+    first = outdated[0][0]
+    users = [s for s in running if any(_starts_from(s, o) for o, _ in outdated)]
+    made = "; ".join(f"{s}, made before an edit of {', '.join(e)}" for s, e in outdated)
+    text = (
+        f"{', '.join(users)}: earlier stages may be out of date: {made}. If the edit "
+        f"matters there, run `snel {first} ... --force` and the stages after it"
+    )
+    return [text], refusals
+
+
+def _starts_from(stage, earlier):
+    """Whether `stage` starts from what the stage `earlier` left behind. Image
+    writes nothing that selfcal reads; line can subtract its model."""
+    if earlier == "image":
+        return stage == "line"
+    return core_config.STAGES.index(earlier) < core_config.STAGES.index(stage)
+
+
 def code_identity():
     """What code makes a stage (issue #272): the snelkat distribution
     version, `git describe` of the checkout (None for an installed wheel)
@@ -5672,7 +5775,9 @@ def execute(
     files (`stage_inputs`, issue #274) changed. A stage made
     by other code (`code_identity`) is a warning, and is marked stale (it
     runs again) when a release in `core_config.BEHAVIOUR_CHANGES` changed
-    it, unless `keep_stale_code` (issue #272).
+    it, unless `keep_stale_code` (issue #272). A stage that runs without an
+    earlier one whose settings were edited since is a warning; an apply on
+    tables that calibrate made with other settings is refused (issue #705).
 
     Issue #276: each stage records the MS's fingerprint (`ms_fingerprint`)
     when it finishes; before the first stage that runs, a fingerprint that
@@ -5786,6 +5891,17 @@ def execute(
                 changed += core_config.behaviour_changes_if(*versions, stage, config)
                 if changed:
                     _mark_stale(entry, stage, changed, log)
+        running = [
+            s
+            for s in stages
+            if s in force or state["stages"].get(s, {}).get("status") != "done"
+        ]
+        warnings, refusals = _earlier_edits(
+            config, state, stages, running, info, code["snelkat"]
+        )
+        for text in warnings:
+            log(f"snel: warning: {text}")
+        conflicts += refusals
         if not store and any(
             state["stages"].get(s, {}).get("status") != "done" or s in force
             for s in stages
@@ -5831,6 +5947,8 @@ def execute(
                 "status": "running",
                 "config_sha256": digest,
                 "sections": list(core_config.STAGE_SECTIONS[stage]),
+                "config": core_config.stage_part(config, stage),
+                "calibrators": _calibrator_fields(config, info),
                 "inputs": inputs[stage],
                 "code": code,
                 "started": _iso(),
