@@ -7,6 +7,7 @@
 # fixture; nothing else is deleted.
 set -u
 COMMIT=${1:?COMMIT}
+export K94_COMMIT=$COMMIT  # timing94.py refuses another commit's build and runs
 T=/home/gijs/rang-data/outputs/20261228-kzero94
 HERE=$(cd "$(dirname "$0")" && pwd)
 PY=/home/gijs/rang-data/outputs/20261214-caracal-compare-S0/venv/bin/python
@@ -19,6 +20,7 @@ trap 'echo "$(date -Is) $why" >> "$T/DONE"' EXIT
 step() { local t=$1 rc; shift; log "start $t"; "$@" >> "$T/logs/$t.log" 2>&1; rc=$?; log "end $t rc=$rc"; return $rc; }
 log "KZERO94-START commit $COMMIT harness $(git -C "$HERE" rev-parse HEAD)"
 git -C /home/gijs/Github/rang fetch -q origin >> "$T/logs/fetch.log" 2>&1
+[ -x /usr/bin/time ] || { why="STOPPED: no /usr/bin/time, so no peak memory"; exit 1; }
 step build $LOCK --slots 16 --mem 24 -- timeout 7200 $NI env SPEED_T="$T" $PY -I -c \
   "import sys; sys.path.insert(0, '$HERE/../speed-main-vs-070'); import speed; speed.need(70); speed.build('K94', '$COMMIT')" \
   || { why="STOPPED: build failed"; exit 1; }
