@@ -41,7 +41,10 @@ def test_environment_takes_the_old_name_over_once():
         "RANG_CHECKALL_LOCKED": "1",
         "ORANGE_X": "1",
     }
-    with pytest.warns(FutureWarning, match="RANG_SOLVE_OPTIONS: rang is now snelkat"):
+    with pytest.warns(
+        FutureWarning,
+        match=r"RANG_SOLVE_OPTIONS: rang is now snelkat.*stop working in 0\.9\.0",
+    ):
         assert legacy.environment(env) == ["RANG_SOLVE_OPTIONS"]
     assert env["SNEL_SOLVE_OPTIONS"] == "anderson=2" and env["SNEL_TRACE"] == "new"
     assert not any(
