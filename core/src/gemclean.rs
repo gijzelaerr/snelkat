@@ -726,6 +726,32 @@ impl Beam {
         })
     }
 
+    /// The stand-in for a plain dirty run (`-niter 0`): the loops need a beam
+    /// only from the first component on. It holds
+    /// the peak; no exterior, no patch values and no spectrum, and `f` is NaN,
+    /// `null` in the report (research/dirty-psf-222.md).
+    pub fn unused(n: usize, psf2n: &[f64], patch: usize) -> Result<Beam, String> {
+        if n < 2 || psf2n.len() != 4 * n * n {
+            return Err("the PSF must be 2n × 2n with n ≥ 2".into());
+        }
+        let peak = psf2n[2 * n * n + n];
+        if !(peak > 0.0 && peak.is_finite()) {
+            return Err(format!("the PSF peak must be positive, not {peak}"));
+        }
+        let mut point = [0.0; 16];
+        point[10] = 1.0;
+        Ok(Beam {
+            n,
+            peak,
+            patch: patch.min(n - 1),
+            patch_values: Vec::new(),
+            ring: Vec::new(),
+            exterior: narrow::Image::default(),
+            f: f64::NAN,
+            convolver: Convolver::with_band_in(2, &point, 3, false)?,
+        })
+    }
+
     /// Spectrum columns the resyncs transform, and their number without the band limit.
     pub fn columns(&self) -> (usize, usize) {
         self.convolver.columns()
