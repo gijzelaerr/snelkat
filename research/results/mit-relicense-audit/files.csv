@@ -930,3 +930,4 @@ tests/test_bench_history.py,191,a,-,-,-,0,-,-
 tests/test_grid_align_539.py,96,a,-,-,-,0,-,-
 tests/test_tsm_order.py,189,a,-,-,-,0,-,-
 tools/oracles/tsm-order/fixture.py,122,a,-,-,-,0,-,-
+tools/check_747.py,40,a,-,-,-,0,-,-

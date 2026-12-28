@@ -689,3 +689,4 @@ tools/wheel/run_installed.py,a,MIT
 tools/wheel/smoke.py,a,MIT
 tools/wheel/test.py,a,MIT
 tools/wheel/test.sh,a,MIT
+tools/check_747.py,a,MIT
