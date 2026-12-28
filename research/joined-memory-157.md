@@ -125,3 +125,28 @@ this loop since #32. Half exteriors (the PSF is symmetric) could save at most 0.
   than without it.
 - `reorder_and_temp_dir_warn_where_they_do_not_act`: where `-reorder` acts and where it warns, `-replay` and
   `-predict` included.
+
+## 6. Review of v5 (2026-12-28)
+
+Codex reviewed v5 (`0f9aaf75b`, `c6a2e6eab`) on glacier (Windows, `-j 2`, three repeats, peak heap):
+- Both earlier failures are fixed, and all 64 standard cases pass.
+- All 11,808 product comparisons over three matrices are byte-identical with `1ce04885e`.
+- `-double` runs grow by a few bytes, reproducibly and with zero spread over five repeats. PSF entries go from
+  24 to 56 bytes. Joined `-double -no-reorder` adds 64 bytes for two channels and 128 for four, and multiscale
+  adds 48 to 120 bytes.
+
+The strict no-regression rule would reject that. The coordinator's reading (2026-12-28) is that growth of 24 to
+128 bytes isn't a regression that matters next to savings of megabytes: the rule is there for memory a user can
+notice. The change goes ahead with these figures recorded.
+
+Peak heap in MB, glacier, 200 iterations at size 512, before → after:
+
+| Case | Before | After |
+|---|---|---|
+| I | 70.88 | 68.78 |
+| I -reorder | 70.88 | 45.74 |
+| IQUV | 111.03 | 111.03 |
+| IQUV -reorder | 69.12 | 69.12 |
+
+The full table is in the review's hand-back. No nash memory figures yet. A separate, older bug turned up in the
+same review (`convolver_body.rs:95` panics on a parked spectrum that can't be read back): issue #745.

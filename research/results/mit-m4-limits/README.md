@@ -27,3 +27,12 @@ Reading: both tools meet the proposed limits with a margin of about 10 at every 
 with thousands of w turns both miss by the same amount, which points to the reference: the direct sum's phase
 reaches about 5e4 radians there, so its own rounding (about 1e-16 x 5e4 = 5e-12 relative) is above the target.
 That case needs a reference in higher precision, or a stated rounding floor, before it can gate.
+
+**2026-12-28, later the same day: the reading above was wrong.** A 50-digit reference
+([`widew_hp.py`](widew_hp.py), [`widew_hp.json`](widew_hp.json): decimal arithmetic on 64 pixels, corners
+included, and 240 visibilities of the wide-w case) puts the float64 direct sum itself within 1.21 eps (image) and
+1.28 eps (visibilities) at 1e-12. Against it, both snelkat 0.7.0 and ducc0 0.42.0 still miss at 1e-12: largest
+error 3.33 eps (image) and 3.23 eps (visibilities), rms 3.52 eps and 3.02 eps on that subset, the same for both
+tools. So the miss is real for both, not the reference's. Its cause is not known (issue #744). In the same case
+1e-9, 1e-6 and 1e-4 pass (at 1e-9: 0.07 and 0.03 eps largest). For cases with thousands of w turns at 1e-10 and
+below, the gate uses the 50-digit reference, and the new gridder's miss is reported against 0.7.0's.
