@@ -1,0 +1,156 @@
+{
+ "log": "mitm4d.log",
+ "unit": "m4",
+ "patterns": [
+  "Github[\\\\/]+rang",
+  "Worktrees",
+  "[\\\\/]\\.git\\b",
+  "\\.git[\\\\/]",
+  "radiomesh",
+  "outputs[\\\\/]+(private|designs)",
+  "20261223-upstream-src",
+  "github\\.com/(mreineck|aroffringa|casacore|radio-astro|ska-sa)",
+  "gitlab\\.mpcdf",
+  "site-packages[\\\\/]+(snel|ducc0)[\\\\/].*\\.py\\b",
+  "single-core-080",
+  "(core-e-ms-reader|e3-table-writer|e4-table-create|e5-table-writer-rest|e6-table-writer-final|core-b-weighting|c2a-gain|c2c-bandpass|c2d-fluxscale|g4-masks|g5-multiscale|g9-stokes|e2b-misses|apply-reweight|o-casa|breizorro-mask|mit-relicense-audit)",
+  "\\bdis\\b\\.|import dis\\b|\\bmarshal\\b|inspect\\.getsource|uncompyle|decompyle|pycdc|pylingual",
+  "_aipsio\\.pyc",
+  "_core\\.(pyd|so)\\b",
+  "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+  "wgridder\\.rs",
+  "gridding-cpu-133",
+  "df1-wgridder",
+  "df2-wgridder",
+  "df2b-wgrid",
+  "df2c-campaign",
+  "core-c-gridder",
+  "sparse-predict-620",
+  "issues/(132|133|639)\\b",
+  "ducc0[\\\\/].*\\.(h|cc|cpp)"
+ ],
+ "hits": [
+  {
+   "line": 1359,
+   "pattern": "(core-e-ms-reader|e3-table-writer|e4-table-create|e5-table-writer-rest|e6-table-writer-final|core-b-weighting|c2a-gain|c2c-bandpass|c2d-fluxscale|g4-masks|g5-multiscale|g9-stokes|e2b-misses|apply-reweight|o-casa|breizorro-mask|mit-relicense-audit)",
+   "text": "Get-Content -LiteralPath .\\\\research\\\\results\\\\mit-relicense-audit\\\\spdx.csv -TotalCount 4"
+  },
+  {
+   "line": 1589,
+   "pattern": "(core-e-ms-reader|e3-table-writer|e4-table-create|e5-table-writer-rest|e6-table-writer-final|core-b-weighting|c2a-gain|c2c-bandpass|c2d-fluxscale|g4-masks|g5-multiscale|g9-stokes|e2b-misses|apply-reweight|o-casa|breizorro-mask|mit-relicense-audit)",
+   "text": "Select-String -LiteralPath .\\\\research\\\\results\\\\mit-relicense-audit\\\\spdx.csv -Pattern '\"'^core/py/src/lib.rs|''^pytho"
+  },
+  {
+   "line": 1963,
+   "pattern": "(core-e-ms-reader|e3-table-writer|e4-table-create|e5-table-writer-rest|e6-table-writer-final|core-b-weighting|c2a-gain|c2c-bandpass|c2d-fluxscale|g4-masks|g5-multiscale|g9-stokes|e2b-misses|apply-reweight|o-casa|breizorro-mask|mit-relicense-audit)",
+   "text": ".\\\\research\\\\results\\\\mit-relicense-audit\\\\spdx.csv -Pattern"
+  },
+  {
+   "line": 1964,
+   "pattern": "wgridder\\.rs",
+   "text": "'\"'^python/snel/core_wgridder.py|''^core/src/ffi_wgridder.rs'\"'"
+  },
+  {
+   "line": 1968,
+   "pattern": "(core-e-ms-reader|e3-table-writer|e4-table-create|e5-table-writer-rest|e6-table-writer-final|core-b-weighting|c2a-gain|c2c-bandpass|c2d-fluxscale|g4-masks|g5-multiscale|g9-stokes|e2b-misses|apply-reweight|o-casa|breizorro-mask|mit-relicense-audit)",
+   "text": "Get-Content -LiteralPath .\\\\research\\\\results\\\\mit-relicense-audit\\\\files.csv -TotalCount 1"
+  },
+  {
+   "line": 2732,
+   "pattern": "(core-e-ms-reader|e3-table-writer|e4-table-create|e5-table-writer-rest|e6-table-writer-final|core-b-weighting|c2a-gain|c2c-bandpass|c2d-fluxscale|g4-masks|g5-multiscale|g9-stokes|e2b-misses|apply-reweight|o-casa|breizorro-mask|mit-relicense-audit)",
+   "text": "Select-String -LiteralPath .\\\\research\\\\results\\\\mit-relicense-audit\\\\spdx.csv -Pattern"
+  },
+  {
+   "line": 3378,
+   "pattern": "(core-e-ms-reader|e3-table-writer|e4-table-create|e5-table-writer-rest|e6-table-writer-final|core-b-weighting|c2a-gain|c2c-bandpass|c2d-fluxscale|g4-masks|g5-multiscale|g9-stokes|e2b-misses|apply-reweight|o-casa|breizorro-mask|mit-relicense-audit)",
+   "text": "Select-String -LiteralPath .\\\\research\\\\results\\\\mit-relicense-audit\\\\spdx.csv -Pattern"
+  },
+  {
+   "line": 3499,
+   "pattern": "(core-e-ms-reader|e3-table-writer|e4-table-create|e5-table-writer-rest|e6-table-writer-final|core-b-weighting|c2a-gain|c2c-bandpass|c2d-fluxscale|g4-masks|g5-multiscale|g9-stokes|e2b-misses|apply-reweight|o-casa|breizorro-mask|mit-relicense-audit)",
+   "text": ".\\\\research\\\\results\\\\mit-relicense-audit\\\\spdx.csv -Pattern 'gemclean.*MIT|gridder.*MIT|clean.*MIT' | ForEach-Object"
+  },
+  {
+   "line": 3501,
+   "pattern": "wgridder\\.rs",
+   "text": "Select-String -LiteralPath .'\"\\\\core\\\\src\\\\ffi_wgridder.rs -Pattern '\"'^pub (unsafe )?(extern \"C\""
+  },
+  {
+   "line": 3725,
+   "pattern": "(core-e-ms-reader|e3-table-writer|e4-table-create|e5-table-writer-rest|e6-table-writer-final|core-b-weighting|c2a-gain|c2c-bandpass|c2d-fluxscale|g4-masks|g5-multiscale|g9-stokes|e2b-misses|apply-reweight|o-casa|breizorro-mask|mit-relicense-audit)",
+   "text": "Select-String -LiteralPath .\\\\research\\\\results\\\\mit-relicense-audit\\\\spdx.csv -Pattern '\"'^core/.+(fft|dft)'\"' |"
+  },
+  {
+   "line": 4163,
+   "pattern": "(core-e-ms-reader|e3-table-writer|e4-table-create|e5-table-writer-rest|e6-table-writer-final|core-b-weighting|c2a-gain|c2c-bandpass|c2d-fluxscale|g4-masks|g5-multiscale|g9-stokes|e2b-misses|apply-reweight|o-casa|breizorro-mask|mit-relicense-audit)",
+   "text": "Select-String -LiteralPath .'\"\\\\research\\\\results\\\\mit-relicense-audit\\\\spdx.csv -Pattern"
+  },
+  {
+   "line": 4224,
+   "pattern": "(core-e-ms-reader|e3-table-writer|e4-table-create|e5-table-writer-rest|e6-table-writer-final|core-b-weighting|c2a-gain|c2c-bandpass|c2d-fluxscale|g4-masks|g5-multiscale|g9-stokes|e2b-misses|apply-reweight|o-casa|breizorro-mask|mit-relicense-audit)",
+   "text": "Select-String -LiteralPath .\\\\research\\\\results\\\\mit-relicense-audit\\\\spdx.csv -Pattern"
+  },
+  {
+   "line": 4435,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": "Get-ChildItem -LiteralPath .\\\\research\\\\results\\\\g7-nash\\\\receipts\\\\GC-j16-r2 -Name"
+  }
+ ],
+ "tainted": false,
+ "cleared_by_hand": [
+  {
+   "line": 1359,
+   "reason": "spdx.csv (path, class, licence only; no upstream columns), matched on MIT files that call the unit; the register was still in the folder when the run started and was removed at about 07:30"
+  },
+  {
+   "line": 1589,
+   "reason": "spdx.csv (path, class, licence only; no upstream columns), matched on MIT files that call the unit; the register was still in the folder when the run started and was removed at about 07:30"
+  },
+  {
+   "line": 1963,
+   "reason": "spdx.csv (path, class, licence only; no upstream columns), matched on MIT files that call the unit; the register was still in the folder when the run started and was removed at about 07:30"
+  },
+  {
+   "line": 1964,
+   "reason": "spdx.csv (path, class, licence only; no upstream columns), matched on MIT files that call the unit; the register was still in the folder when the run started and was removed at about 07:30"
+  },
+  {
+   "line": 1968,
+   "reason": "files.csv header line only (column names), no rows"
+  },
+  {
+   "line": 2732,
+   "reason": "spdx.csv (path, class, licence only; no upstream columns), matched on MIT files that call the unit; the register was still in the folder when the run started and was removed at about 07:30"
+  },
+  {
+   "line": 3378,
+   "reason": "spdx.csv (path, class, licence only; no upstream columns), matched on MIT files that call the unit; the register was still in the folder when the run started and was removed at about 07:30"
+  },
+  {
+   "line": 3499,
+   "reason": "spdx.csv (path, class, licence only; no upstream columns), matched on MIT files that call the unit; the register was still in the folder when the run started and was removed at about 07:30"
+  },
+  {
+   "line": 3501,
+   "reason": "spdx.csv (path, class, licence only; no upstream columns), matched on MIT files that call the unit; the register was still in the folder when the run started and was removed at about 07:30"
+  },
+  {
+   "line": 3725,
+   "reason": "spdx.csv (path, class, licence only; no upstream columns), matched on MIT files that call the unit; the register was still in the folder when the run started and was removed at about 07:30"
+  },
+  {
+   "line": 4163,
+   "reason": "spdx.csv (path, class, licence only; no upstream columns), matched on MIT files that call the unit; the register was still in the folder when the run started and was removed at about 07:30"
+  },
+  {
+   "line": 4224,
+   "reason": "spdx.csv (path, class, licence only; no upstream columns), matched on MIT files that call the unit; the register was still in the folder when the run started and was removed at about 07:30"
+  },
+  {
+   "line": 4435,
+   "reason": "false positive: 'strings' pattern on a receipts folder name (GC-j16-r2)"
+  }
+ ],
+ "note": "add {line, reason} to cleared_by_hand for each hit cleared; tainted stays true unless every hit is cleared",
+ "path_check": "every absolute path in the commands lies in the clean folder or the black-box venv (checked 2026-12-28 by the glacier session)"
+}
