@@ -38,6 +38,11 @@ again from an untouched copy. The same holds for tables made with snelkat's Pyth
 tiled manager): 0.7.0 read them back in its own order, while 0.8.0 and casacore read their
 columns swapped. snelkat's own commands never make such tables. Fixed in 0.8.0.
 
+**Tiled managers with coordinate columns give wrong partial reads (issue #748).** When a
+TiledColumnStMan or TiledShapeStMan holds coordinate columns (such as POL, CHAN or ROW) beside
+DATA, 0.7.0 can return wrong values for a partial read, without an error. 0.8.0 refuses such
+a manager. CASA's default tables never have this layout.
+
 **The strategies for a polarisation calibrator of unknown model do not run
 (issue #97).** A calibrate with a Df term of `poltype: Dflls` that pre-applies
 an `Xfparang+QU` table, as the calibration how-to showed, stops with
