@@ -122,3 +122,34 @@ times WSClean's CPU and 5 to 8 times its memory, the direction section 1 expects
 
 In those runs snelkat still made the double-size PSF in job D. [dirty-psf-222.md](dirty-psf-222.md) has the change
 that followed. `setup` was run on a simulated MS with the same steps.
+
+## 8. Why small dirty images differ more: aliases of sources outside the image
+
+Added 2026-12-28, before the run on nash. The limits of section 4 are unchanged. A test in the cloud container with an emptied channel, at
+512 x 512, missed D's limit: 7.5e-7 of the peak against 3e-7. The 1024 x 1024 test gave 1.8e-7.
+
+**Cause: the error of both gridders at the accuracy asked for (1e-6), on bright sources outside the small image.** It is not a fault of
+one tool. A gridder works on a grid somewhat larger than the image, `N` pixels wide. A source outside the image comes back
+faintly, `N` pixels from its true place. The kernel damps that alias to about the accuracy times the source's flux. The limit is
+set against the peak *inside* the image, so it is missed when a source outside is much brighter than that peak. The evidence, one
+channel of the simulated field ([`alias.py`](results/cube-222/alias.py), [record](results/cube-222/alias.json)):
+
+- **Place.** At 512 pixels the largest errors lie on the column or row of two sources outside the image, 0.60 and 0.47 Jy, where the
+  image's own peak is 0.059 Jy. Both give the same `N`: 900 for snelkat. WSClean's is 924. The tools choose different grids, so
+  their aliases fall in different places and do not cancel.
+- **Size.** A 1 Jy source alone at the first place gives 7.0e-8 Jy (snelkat) and 3.9e-8 Jy (WSClean). Times 0.60 that is what the
+  whole field shows, 4.1e-8 and 2.2e-8 Jy.
+- **Without the outside sources**, taken from the visibilities, both errors fall to 1.2e-7 of the peak, about the rounding of the FITS
+  file's `f32`.
+- **Accuracy.** Both tools go to the same image: at 1e-7 their errors are at most 1.1e-7 of the peak at 512, 768 and 1024 pixels.
+- **Reference.** Direct sums over the visibilities at eight pixels agree with the 1e-10 run to 2e-8 of the peak.
+- **Why not at 1024 pixels:** the grid is larger, and the aliases of all this field's sources fall outside the image.
+
+Ruled out: the weights and the padding (the same in both tools, which agree at 1e-7), single precision (snelkat grids in double at
+1e-6), and the emptied channel (the unflagged data give the same).
+
+**For job D on nash** this is not expected to matter, but it is not excluded. At 1800 pixels a test source 1500 pixels out had its alias
+about 2353 pixels away in both tools, at 7.3e-8 of its flux. Only sources more than about 0.8 degree from the centre can alias into that image, and to
+use up the limit alone one must appear about four times brighter than the image's peak. The primary beam and the
+continuum subtraction make that unlikely; December's cube of the same data gave 2.4e-7. If D does miss its limit, look first whether the largest
+difference is one compact spot, `N` pixels from a bright source.
