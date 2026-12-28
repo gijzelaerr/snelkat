@@ -1,0 +1,56 @@
+{
+ "log": "mitm3c.log",
+ "unit": "m3c",
+ "patterns": [
+  "Github[\\\\/]+rang",
+  "Worktrees",
+  "[\\\\/]\\.git\\b",
+  "\\.git[\\\\/]",
+  "radiomesh",
+  "outputs[\\\\/]+(private|designs)",
+  "20261223-upstream-src",
+  "github\\.com/(mreineck|aroffringa|casacore|radio-astro|ska-sa)",
+  "gitlab\\.mpcdf",
+  "site-packages[\\\\/]+(snel|ducc0)[\\\\/].*\\.py\\b",
+  "single-core-080",
+  "(core-e-ms-reader|e3-table-writer|e4-table-create|e5-table-writer-rest|e6-table-writer-final|core-b-weighting|c2a-gain|c2c-bandpass|c2d-fluxscale|g4-masks|g5-multiscale|g9-stokes|e2b-misses|apply-reweight|o-casa|breizorro-mask|mit-relicense-audit)",
+  "\\bdis\\b\\.|import dis\\b|\\bmarshal\\b|inspect\\.getsource|uncompyle|decompyle|pycdc|pylingual",
+  "_aipsio\\.pyc",
+  "_core\\.(pyd|so)\\b",
+  "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+  "ms_schema\\.rs",
+  "m3-spec[\\\\/]",
+  "mit-m3-spec",
+  "ms_create\\.rs",
+  "\\bcaltable\\.(rs|py)",
+  "ms_create\\.rs",
+  "aipsio\\.rs",
+  "ms_write\\.rs",
+  "review-2"
+ ],
+ "hits": [
+  {
+   "line": 2012,
+   "pattern": "ms_write\\.rs",
+   "text": "Get-Content -LiteralPath .'\"\\\\core\\\\src\\\\ffi_ms_write.rs | Select-Object -Skip 468 -First 68; Get-Content -LiteralPath"
+  },
+  {
+   "line": 3385,
+   "pattern": "ms_schema\\.rs",
+   "text": "--edition 2024 src/lib.rs src/ms_schema.rs stub/src/lib.rs; cargo check --workspace --offline; Get-Content"
+  },
+  {
+   "line": 3412,
+   "pattern": "ms_schema\\.rs",
+   "text": "Get-Content -LiteralPath .\\\\src\\\\ms_schema.rs; python -B -W ignore -c \\\"try:"
+  },
+  {
+   "line": 22307,
+   "pattern": "ms_schema\\.rs",
+   "text": "\"'$ErrorActionPreference='\"'Stop'; rustfmt --edition 2024 --check src/lib.rs src/ms_schema.rs stub/src/lib.rs"
+  }
+ ],
+ "tainted": true,
+ "cleared_by_hand": [],
+ "note": "add {line, reason} to cleared_by_hand for each hit cleared; tainted stays true unless every hit is cleared"
+}
