@@ -1,5 +1,7 @@
 # M3 frozen specification for MS v2 and NewCalTable
 
+> **VOID (2026-12-28).** This specification must not be used. Its folder still held GPL files of other units, and its runs read the bodies of core/src/ms_create.rs and core/src/caltable.rs (c-src: casacore's default subtables and CASA's calibration-table layout), so no row can be shown to come from public sources and black boxes alone. A fresh run in a folder without all 68 GPL files writes the spec again from nothing. Keep this note, its probes and its outputs away from every later spec and code run of M3.
+
 **Issue #257 · 2026-12-28 · specification only.** The target is the empty-table
 schema emitted by snelkat 0.7.0, as requested for the MIT rewrite. The supplied
 main export still has callers for 14 MS definitions and one calibration
