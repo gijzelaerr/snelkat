@@ -511,7 +511,7 @@ releases stay under the licence they were released with.
 - the files with no SPDX line (notebooks, examples, docs) stamped `MIT`;
 - repository-only GPL copies marked or removed: `research/results/` CARACal strategy YAMLs (with
   `CARACAL-LICENSE.txt`), `data/kat7|vla-c|wsrt.itrf.txt`, and whatever M28 keeps;
-- the expert's review recorded in this note before the push.
+- the expert's review recorded in this note before the push (since 2026-12-28 advice to the owner, not a gate; section 9).
 
 ## 8. Issues
 
@@ -561,6 +561,23 @@ Tracking issue: **#326** "MIT: rewrite every non-MIT part" (v0.8.0, with checkbo
 | M29 | #308 | `area: infrastructure` | v0.8.0 |
 
 ## 9. Owner decisions
+
+**2026-12-28, post hoc, replaces decision 4 below and changes decision 3 and the speed gate:**
+- Every GPL unit is rewritten; nothing is dropped. M5 (the w-stacking path) and M25 (the EIDOS control) are
+  rewritten too (owner: "lets rewrite them also"), and M23 in full. The work runs on the branch
+  `mit/integration`; no MIT unit merges to `main` until the whole set is done.
+- The licensing expert's review is no longer a gate for any unit. A legal check before the licence of the
+  package changes (section 7) stays as advice to the owner, who decides whether and when to ask anyone.
+- Speed: a new part replaces the present GPL part when it is correct and no slower on nash beyond the spread of
+  the repeats (the rule of 2026-12-21). "Faster" is required only for optional speed switches; for M2 and M4 it
+  is the aim, not the condition for replacing.
+- M4's accuracy gate (section 5): the agreement with ducc0 to 1e-12 of the peak cannot be met by an independently
+  designed kernel and is replaced. Errors are measured against a direct Fourier sum, eps being the accuracy asked
+  for: rms error at most 1 eps of the direct rms, largest error at most 3 eps of the direct peak; for cancelling
+  inputs, largest error at most 3 eps of the summed absolute input; against ducc0, only where a direct sum is too
+  big, at most 2 eps rms and 6 eps largest. The gate also reports the new kernel against 0.7.0's. Adjointness,
+  equal hashes at every thread count and the per-fixture image tolerances stay. Measured for 0.7.0 and ducc0 0.42.0
+  in `research/results/mit-m4-limits/`.
 
 **2026-12-21, replaces decision 5 below and adds to the unit gates:** the rewrite is its own track (milestone
 "MIT rewrite"), tied to no release. A unit is bit-equal with the current code where it can be; where it cannot, it has

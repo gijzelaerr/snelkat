@@ -41,7 +41,7 @@ use crate::gemclean::multiscale::{self, MultiscaleSettings};
 use crate::gemclean::narrow::{self, Image};
 use crate::gemclean::predict;
 use crate::gemclean::replay;
-use crate::gemclean::scratch::{self, TempFile};
+use crate::gemclean::scratch::{self, OwnedFile, TempFile};
 use crate::gemclean::spectral::{self, PolynomialFit};
 use crate::gemclean::stale_bound::{BoundKind, StaleBound, StopBound};
 use crate::gemclean::stokes::{self, Pol};
@@ -148,7 +148,7 @@ const USAGE: &str = "usage: gemclean [options] <ms> [<ms> ...]
                             leaves them (<name>-*.tmp, *.spill)
   -no-reorder               keep all of that in memory, also with -join-polarizations
   -temp-dir <dir>           where -reorder's files and the joined runs' dirty-image spill files
-                            (<name>-dirty-<n>.spill) go (default: the directory of -name)
+                            go (default: the directory of -name)
   -beam-no-w                the 2n beam without the w-term (the major cycle keeps it)
   -beam-band                resyncs use the beam's spectrum only as far as the longest baseline and
                             the w-term reach; what is left out is logged
@@ -2244,19 +2244,20 @@ fn temp_warnings(args: &Args) -> Vec<String> {
     out
 }
 
-/// The file a joined run's dirty images wait in (research/gemclean-memory.md):
-/// beside `-name`, or in `-temp-dir` when given (B-11).
-fn spill_path(args: &Args, run: usize) -> PathBuf {
-    let file = format!("{}-dirty-{run}.spill", args.name);
+/// The start of the path of the files a joined run's dirty images wait in
+/// (research/gemclean-memory.md): `-name`, or its file name in `-temp-dir`
+/// when given (B-11). Each run makes a file of its own there
+/// ([`OwnedFile::create`]).
+fn spill_prefix(args: &Args) -> PathBuf {
     match &args.temp_dir {
         Some(dir) => {
             let stem = Path::new(&args.name)
                 .file_name()
                 .map(|s| s.to_string_lossy().into_owned())
                 .unwrap_or_else(|| "gemclean".into());
-            dir.join(format!("{stem}-dirty-{run}.spill"))
+            dir.join(stem)
         }
-        None => PathBuf::from(file),
+        None => PathBuf::from(&args.name),
     }
 }
 
@@ -4915,16 +4916,6 @@ impl<T: Real + Send + Sync> PolBuild<T> {
     }
 }
 
-/// A file removed when this is dropped, if it is still there (`-reorder`'s
-/// kept dirty images, also after an error).
-struct RemoveOnDrop(PathBuf);
-
-impl Drop for RemoveOnDrop {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_file(&self.0);
-    }
-}
-
 fn deconvolve_pols<T: Real + Send + Sync>(
     args: &Args,
     built: PolBuild<T>,
@@ -5034,7 +5025,7 @@ fn deconvolve_pols<T: Real + Send + Sync>(
     let mut outcomes: Vec<gemclean::Outcome> = Vec::new();
     // With -reorder the dirty images stay in their files until the
     // measurements and beams are dropped (research/gemclean-memory2.md).
-    let mut kept_dirty: Vec<(RemoveOnDrop, Vec<usize>)> = Vec::new();
+    let mut kept_dirty: Vec<(OwnedFile, Vec<usize>)> = Vec::new();
     let mut lost = LostCycles::default();
     for (members, gpol) in groups {
         let label = format!("polarization group {members:?}");
@@ -5083,7 +5074,7 @@ fn deconvolve_pols<T: Real + Send + Sync>(
             // pixels, as radler's (research/e2b-misses.md, arm A5).
             // The dirty images wait in a file beside the outputs
             // (research/gemclean-memory.md).
-            let spill = spill_path(args, runs_json.len());
+            let mut spill = OwnedFile::create(&spill_prefix(args))?;
             let (mut integrated, auto, images) = if args.reorder {
                 let j = run_joined_spill_kept(
                     &pairs,
@@ -5093,9 +5084,9 @@ fn deconvolve_pols<T: Real + Send + Sync>(
                     fit.as_ref(),
                     &settings,
                     masking,
-                    &spill,
+                    &mut spill,
                 );
-                kept_dirty.push((RemoveOnDrop(spill), members.clone()));
+                kept_dirty.push((spill, members.clone()));
                 let j = j?;
                 (j.integrated, j.auto, (j.dirty, j.model, j.residual))
             } else {
@@ -5107,7 +5098,7 @@ fn deconvolve_pols<T: Real + Send + Sync>(
                     fit.as_ref(),
                     &settings,
                     masking,
-                    Some(&spill),
+                    Some(&mut spill),
                 )?;
                 // One image widened at a time, then compacted as before
                 // (the same forms and values): widening them all at once
@@ -5148,11 +5139,9 @@ fn deconvolve_pols<T: Real + Send + Sync>(
         drop(measurements);
         drop(beams);
         memory::mark("measurements and beams dropped");
-        for (path, members) in kept_dirty {
-            for (e, d) in members
-                .iter()
-                .zip(spill_read(&path.0, members.len(), n * n)?)
-            {
+        for (mut spill, members) in kept_dirty {
+            let images = spill_read(&mut spill, members.len(), n * n)?;
+            for (e, d) in members.iter().zip(images) {
                 dirty[*e] = d;
             }
         }
@@ -5226,11 +5215,8 @@ impl Reordered {
                 }
             }
         }
-        let file = TempFile::create(scratch::temp_path(
-            args.temp_dir.as_deref(),
-            &args.name,
-            "read",
-        ))?;
+        let path = scratch::temp_prefix(args.temp_dir.as_deref(), &args.name);
+        let file = TempFile::create(&path)?;
         let mut at = vec![vec![Vec::new(); groups.len()]; npol];
         let (mut uvw, mut flag_row) = (Vec::new(), Vec::new());
         let mut vis = Vec::new();
@@ -5527,11 +5513,8 @@ fn run_polarizations(
     macro_rules! build {
         ($t:ty) => {{
             let vis_file = if args.reorder {
-                Some(Arc::new(TempFile::create(scratch::temp_path(
-                    args.temp_dir.as_deref(),
-                    &args.name,
-                    "vis",
-                ))?))
+                let path = scratch::temp_prefix(args.temp_dir.as_deref(), &args.name);
+                Some(Arc::new(TempFile::create(&path)?))
             } else {
                 None
             };
@@ -6903,12 +6886,47 @@ mod tests {
     fn spill_files_go_to_temp_dir_when_given() {
         // v0.3.0 review B-11: beside -name by default, else in -temp-dir.
         let a = args_of("-size 64 64 -scale 2asec -name out/img x.ms");
-        assert_eq!(spill_path(&a, 2), PathBuf::from("out/img-dirty-2.spill"));
+        assert_eq!(spill_prefix(&a), PathBuf::from("out/img"));
         let a = args_of("-size 64 64 -scale 2asec -name out/img -temp-dir scratch x.ms");
-        assert_eq!(
-            spill_path(&a, 0),
-            Path::new("scratch").join("img-dirty-0.spill")
-        );
+        assert_eq!(spill_prefix(&a), Path::new("scratch").join("img"));
+    }
+
+    /// A run's files are in the directory they were in before (issue #735),
+    /// also for a `-name` that ends in a separator, begin with `-name`, and
+    /// their names are no longer than they were, so what fitted still does.
+    #[test]
+    fn the_runs_files_are_where_they_were() {
+        let dir = std::env::temp_dir().join(format!("snel-spill-place-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("out")).unwrap();
+        std::fs::create_dir_all(dir.join("tmp")).unwrap();
+        let long = "n".repeat(232);
+        for (name, temp, parent, stem) in [
+            ("out/i", false, "out", "i"),
+            ("out/i.v1", false, "out", "i.v1"),
+            ("out/", false, "out", ""),
+            ("out/", true, "tmp", "out"),
+            ("out/i", true, "tmp", "i"),
+            (&format!("out/{long}"), false, "out", &long[..]),
+        ] {
+            let mut a = args_of("-size 64 64 -scale 2asec x.ms");
+            a.name = format!("{}{}{name}", dir.display(), std::path::MAIN_SEPARATOR);
+            a.temp_dir = temp.then(|| dir.join("tmp"));
+            let spill = OwnedFile::create(&spill_prefix(&a)).unwrap();
+            // A cycle's residuals are named after the spill.
+            let residual = TempFile::create(&spill.path().with_extension("")).unwrap();
+            for (path, before) in [
+                (spill.path(), "-dirty-0.spill"),
+                (residual.path(), "-dirty-0.residual-0.tmp"),
+            ] {
+                assert_eq!(path.parent(), Some(dir.join(parent).as_path()), "{name}");
+                let file = path.file_name().unwrap().to_str().unwrap();
+                assert!(file.starts_with(&format!("{stem}-")), "{file}");
+                assert!(file.len() <= stem.len() + before.len(), "{file}");
+            }
+            drop((spill, residual));
+            assert_eq!(std::fs::read_dir(dir.join(parent)).unwrap().count(), 0);
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

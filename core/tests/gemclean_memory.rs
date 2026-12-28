@@ -491,7 +491,12 @@ const IMAGE_SIDE: usize = 512;
 /// residuals in a file of their own the case peaks at 38.27 images
 /// (80,248,959 bytes); the residuals coming back to the heap (8 images as
 /// `f32`) exceed 44.
-const IMAGE_BOUND_IMAGES: f64 = 44.0;
+///
+/// Lowered again on 2026-12-27 to 34 (research/iquv-streamed-32.md): the
+/// fast sub-minor loop, the default here, holds no working maps, and the case
+/// peaks at 29.48 images (Linux, `HugePageAlloc`, 61,820,112 bytes; main
+/// `1887024e` 36.76). The maps coming back (16 images) exceed 34.
+const IMAGE_BOUND_IMAGES: f64 = 34.0;
 
 /// The gemclean binary under test: this build's, or `GEMCLEAN_MEMORY_BIN`
 /// (to measure another build on the same case).
@@ -545,7 +550,7 @@ fn joined_clean_images_stay_under_the_frozen_bound() {
     assert!(
         images <= IMAGE_BOUND_IMAGES,
         "the clean's peak heap is {images:.2} images, over the frozen bound \
-         {IMAGE_BOUND_IMAGES} (research/gemclean-memory3.md)\n{stdout}"
+         {IMAGE_BOUND_IMAGES} (research/iquv-streamed-32.md)\n{stdout}"
     );
     std::fs::remove_dir_all(&dir).unwrap();
 }
@@ -677,4 +682,181 @@ fn reorder_with_a_grid_of_every_polarisation_keeps_the_bytes() {
         assert!(a == b, "-reorder changed {name}");
     }
     std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// Two jobs that clean at the same moment with one file name in `-name` and
+/// one `-temp-dir` write what each writes alone. Before, the dirty images and
+/// each cycle's residuals went to files named after `-name` only: one job
+/// stopped with an error, and the other could finish with the wrong models.
+#[test]
+fn two_jobs_share_a_temp_dir_without_sharing_files() {
+    let dir = fresh_dir("gemclean-two-jobs");
+    let ms = dir.join("case.ms");
+    write_case(&ms, NANT, DUMPS, NCHAN);
+    let side = SIDE.to_string();
+    let start = |out: &str, robust: &str, tmp: &str, extra: &[&str]| {
+        let (out, tmp) = (dir.join(out), dir.join(tmp));
+        std::fs::create_dir_all(&out).unwrap();
+        std::fs::create_dir_all(&tmp).unwrap();
+        Command::new(env!("CARGO_BIN_EXE_gemclean"))
+            .args(["-name", out.join("g").to_str().unwrap()])
+            .args(["-size", &side, &side, "-scale", "4asec"])
+            .args(["-weight", "briggs", robust, "-niter", "2000"])
+            .args(["-mgain", "0.8", "-auto-threshold", "3"])
+            .args(["-pol", "IQUV", "-join-polarizations"])
+            .args(["-channels-out", "2", "-join-channels"])
+            .args(["-data-column", "DATA", "-no-update-model-required"])
+            .args(["-j", "2", "-temp-dir", tmp.to_str().unwrap()])
+            .args(extra)
+            .arg(&ms)
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped())
+            .spawn()
+            .unwrap()
+    };
+    let finish = |job: std::process::Child, out: &str| -> Vec<(String, Vec<u8>)> {
+        let done = job.wait_with_output().unwrap();
+        assert!(
+            done.status.success(),
+            "{out}: {}{}",
+            String::from_utf8_lossy(&done.stdout),
+            String::from_utf8_lossy(&done.stderr)
+        );
+        let mut files: Vec<(String, Vec<u8>)> = std::fs::read_dir(dir.join(out))
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            .filter(|p| p.extension().is_some_and(|x| x == "fits"))
+            .map(|p| {
+                (
+                    p.file_name().unwrap().to_string_lossy().into_owned(),
+                    std::fs::read(&p).unwrap(),
+                )
+            })
+            .collect();
+        files.sort();
+        files
+    };
+    for (mode, extra) in [
+        ("reorder", &["-reorder"][..]),
+        ("memory", &["-no-reorder"][..]),
+    ] {
+        let name = |job: &str| format!("{mode}-{job}");
+        let alone = [("a0", "0"), ("b0", "1")]
+            .map(|(job, robust)| finish(start(&name(job), robust, &name(job), extra), &name(job)));
+        assert!(alone[0].len() >= 40, "{} FITS files", alone[0].len());
+        let shared = name("tmp");
+        let a = start(&name("a"), "0", &shared, extra);
+        let b = start(&name("b"), "1", &shared, extra);
+        for (job, out, want) in [(a, name("a"), &alone[0]), (b, name("b"), &alone[1])] {
+            let got = finish(job, &out);
+            assert_eq!(got.len(), want.len(), "{out}");
+            for ((n, x), (m, y)) in got.iter().zip(want) {
+                assert_eq!(n, m);
+                assert!(x == y, "{out}: {n} is not what the job writes alone");
+            }
+        }
+        let left: Vec<_> = std::fs::read_dir(dir.join(&shared)).unwrap().collect();
+        assert!(left.is_empty(), "{mode} left temporary files: {left:?}");
+    }
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// Files as a version of the fix for issue #735 named them; it reused such
+/// names, and truncated what had them.
+const NOT_OURS: [&str; 3] = ["snel-0-0.tmp", "snel-0-1.tmp", "snel-0-2.spill"];
+
+/// A small joined IQUV job in `<dir>`, with `-temp-dir <dir>/tmp`, runs to
+/// its end while `others` keeps what it returns, and leaves the files that
+/// were in `tmp` as they were.
+fn runs_beside<T>(dir: &std::path::Path, others: impl Fn(&std::path::Path) -> T) {
+    let ms = dir.join("case.ms");
+    write_case(&ms, NANT, DUMPS, NCHAN);
+    let tmp = dir.join("tmp");
+    std::fs::create_dir_all(&tmp).unwrap();
+    let held = others(&tmp);
+    let there = |tmp: &std::path::Path| {
+        let mut files: Vec<_> = std::fs::read_dir(tmp)
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            // A file in removal can't be read.
+            .map(|p| (std::fs::read(&p).unwrap_or_default(), p))
+            .collect();
+        files.sort();
+        files
+    };
+    let before = there(&tmp);
+    let done = Command::new(env!("CARGO_BIN_EXE_gemclean"))
+        .args(["-name", dir.join("g").to_str().unwrap()])
+        .args(["-size", "64", "64", "-scale", "4asec", "-niter", "100"])
+        .args(["-mgain", "0.8", "-pol", "IQUV", "-join-polarizations"])
+        .args(["-data-column", "DATA", "-no-update-model-required"])
+        .args(["-j", "2", "-temp-dir", tmp.to_str().unwrap()])
+        .arg(&ms)
+        .output()
+        .unwrap();
+    let said = String::from_utf8_lossy(&done.stderr);
+    assert!(done.status.success(), "{said}");
+    assert_eq!(there(&tmp), before);
+    drop(held);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+/// Files in `-temp-dir` that are not the job's stay as they were.
+#[test]
+fn a_job_leaves_files_it_did_not_make_alone() {
+    runs_beside(&fresh_dir("gemclean-not-ours"), |tmp| {
+        for name in NOT_OURS {
+            std::fs::write(tmp.join(name), name).unwrap();
+        }
+    });
+}
+
+/// Also while a reader keeps them open without sharing their removal, as
+/// after a job whose files could not be removed.
+#[cfg(windows)]
+#[test]
+fn a_job_runs_beside_files_a_reader_holds() {
+    use std::os::windows::fs::OpenOptionsExt;
+    runs_beside(&fresh_dir("gemclean-held"), |tmp| {
+        NOT_OURS.map(|name| {
+            std::fs::write(tmp.join(name), name).unwrap();
+            let mut open = std::fs::OpenOptions::new();
+            open.read(true).share_mode(1).open(tmp.join(name)).unwrap()
+        })
+    });
+}
+
+/// And while the lock file of another job, in that version, is being removed:
+/// Windows then refuses its name with "access denied".
+#[cfg(windows)]
+#[test]
+fn a_job_starts_while_another_ones_file_is_removed() {
+    runs_beside(&fresh_dir("gemclean-going"), |tmp| {
+        in_removal(&tmp.join("snel-0.lock"))
+    });
+}
+
+/// The name of `file` in removal until `file` is closed, as while Windows
+/// deletes it: `FileDispositionInfo` with `DeleteFile` set.
+#[cfg(windows)]
+fn in_removal(path: &std::path::Path) -> std::fs::File {
+    use std::os::windows::{fs::OpenOptionsExt, io::AsRawHandle};
+    unsafe extern "system" {
+        fn SetFileInformationByHandle(
+            file: *mut std::ffi::c_void,
+            class: i32,
+            info: *const std::ffi::c_void,
+            size: u32,
+        ) -> i32;
+    }
+    std::fs::write(path, b"x").unwrap();
+    const DELETE: u32 = 0x0001_0000;
+    let mut open = std::fs::OpenOptions::new();
+    let file = open.access_mode(DELETE).open(path).unwrap();
+    let on = 1u8;
+    // SAFETY: an open handle, and one byte of the size given.
+    let done =
+        unsafe { SetFileInformationByHandle(file.as_raw_handle(), 4, (&raw const on).cast(), 1) };
+    assert_ne!(done, 0, "{}", std::io::Error::last_os_error());
+    file
 }

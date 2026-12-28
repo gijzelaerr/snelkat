@@ -74,6 +74,14 @@ the release notes are the section of this file for that version.
 
 ### Fixed
 
+- Two GeMClean jobs with the same file name in `-name` and the same `-temp-dir` no longer share temporary files (#735; in 0.7.0
+  too). In joined imaging of several polarisations, the dirty images and each cycle's residuals went to files named after
+  `-name` only. In pairs of simulated IQUV jobs one always failed, and the other could finish with exit status 0 and wrong
+  dirty images, models and restored images. Each job now makes new files with random names
+  (`<name>-xxxx.tmp`, `<name>-xxxx.spill`), opens none that exists, writes them through the handles they were made with, and
+  removes only its own. For Rust code that builds on the `snelkat-core` source (the crate is not published):
+  `gemclean::scratch::temp_path` is now `temp_prefix(temp_dir, name)`, `TempFile::create` takes the start of the name
+  (`&Path`) instead of the whole path, and so does the `spill` argument of `gemclean::joined::run_joined_spilling`.
 - GeMClean now marks the model column in MAIN before the first write and clears the mark after the last, both for
   `-predict` and for the model update after imaging (#682). After an interruption, snelkat refuses to read the marked
   column until the same command finishes. With the original inputs, the rerun writes a model column byte-identical
@@ -267,6 +275,15 @@ the release notes are the section of this file for that version.
 
 ### Memory
 
+- The joined CLEAN needs less memory with the fast sub-minor loop, the default for Högbom with `-mgain` or
+  `-minor-to-threshold` (issue #32). It held a working map per output channel and polarisation, and updated them all for
+  every component without reading them again; they are gone. Every image is byte-identical. On simulated data at
+  2,048² with 8 channels, peak memory went from 2.22 to 1.66 GB for joined IQUV; for Stokes I it stayed at 3.13 GB, since
+  its peak lies outside the minor cycles. Not yet measured at full size.
+  In `-report.json` the `resyncs` counts and `work.pixels_subtracted` of these runs are now 0, with `-eager-tiles` also
+  `work.pixels_rescanned` and `work.tile_rescans`, and `work.full_scans` can be lower, because that work is no longer
+  done, so compare them only between runs of one version. `-radler-residual` reads the maps and keeps them
+  (`research/iquv-streamed-32.md`).
 - Multiscale with the Fourier resync and f32 transforms (the default) keeps each scale's `2n` shape spectrum in f32, the
   precision its products were already rounded to: half the bytes per cached scale, every image byte-identical (issue #157;
   peak heap 5.07 to 4.87 GB on a 2,048² cut with 8 joined channels, `research/imaging-profile-157.md`).

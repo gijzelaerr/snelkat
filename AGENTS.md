@@ -202,8 +202,8 @@ the owner's instruction. They do not apply to contributors.
 | The owner | Goals, science choices, releases, and anything sent or published in the owner's name. |
 | The project coordinator (Claude) | Planning, priorities, the paper, literature, drafts of outgoing messages, and reviewing Codex's designs. |
 | The host coordinator (Claude, on the owner's workstation) | Every run on the shared hosts, full checks and merges, and briefing Codex. |
-| Codex | The larger code work of the current milestone, and reviewing Claude's code. |
-| Antigravity | The GPL-to-MIT rewrite, when it has capacity (not started). |
+| Codex | The larger code work of the current milestone, reviewing Claude's code, and the GPL-to-MIT rewrite in its idle time (owner, 2026-12-28): one fresh run per role and unit, the spec author never writes the code, and no unit merges before v0.8.0 is released. |
+| Antigravity | Parked since 2026-12-23. |
 
 1. Every issue has one owner, set in the GitHub project's Owner field, so no
    two agents touch the same files.

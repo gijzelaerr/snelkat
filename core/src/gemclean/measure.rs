@@ -1158,8 +1158,9 @@ mod tests {
             // a plan shared by two measurements written once, nothing of the
             // plan and weights held after a release.
             let dir = std::env::temp_dir();
-            let path = crate::gemclean::scratch::temp_path(Some(&dir), "park-test", "p");
-            let file = Arc::new(TempFile::create(path.clone()).unwrap());
+            let path = crate::gemclean::scratch::temp_prefix(Some(&dir), "park-test");
+            let file = Arc::new(TempFile::create(&path).unwrap());
+            let path = file.path().to_path_buf();
             let mut pa = unprepared(va2, wgt.clone());
             pa = pa.prepare().unwrap().compacted().unwrap().releasing_grids();
             pa.park(&file).unwrap();

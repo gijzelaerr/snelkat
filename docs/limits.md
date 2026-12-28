@@ -28,6 +28,16 @@ an `Xfparang+QU` table, as the calibration how-to showed, stops with
 `ValueError: tuple.index(x): x not in tuple`. No option avoids it. Fixed in
 0.8.0.
 
+**Two GeMClean jobs can write into each other's temporary files (issue #735).**
+This needs joined imaging of several polarisations (`-pol IQUV -join-polarizations`, or
+several polarisations with `-join-channels`), run at the same time with the
+same file name in `-name` and the same `-temp-dir`. One job usually stops with
+`No such file or directory`. The other can finish with exit status 0 and wrong
+dirty images. When both clean at the same moment, its models, residuals and
+restored images can be wrong too. Give each job its own `-temp-dir` or file
+name. Without `-temp-dir` the files sit beside `-name`, so jobs with different
+output directories are safe. Fixed in 0.8.0.
+
 **GeMClean can report `Threshold` at the mask level (issue #675).** This
 affects CLEAN with `-auto-mask` or `-abs-auto-mask` and no `-auto-threshold`,
 with a lower absolute `-threshold` (also called `-abs-threshold`) or with none
