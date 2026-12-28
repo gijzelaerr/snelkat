@@ -505,6 +505,7 @@ tests/test_spdx_headers.py,a,MIT
 tests/test_t1_casacure_oracle.py,a,MIT
 tests/test_ts_p1_lightcurve.py,a,MIT
 tests/test_ts_p2_dynspec.py,a,MIT
+tests/test_tsm_order.py,a,MIT
 tests/test_uncertainty.py,a,MIT
 tests/test_v030_fix.py,a,MIT
 tests/test_v3_intro.py,a,MIT
@@ -653,6 +654,7 @@ tools/oracles/ts-p2/e2a_replay.py,a,MIT
 tools/oracles/ts-p2/split_scan10.sh,a,MIT
 tools/oracles/ts-p2/wsclean_dynspec.sh,a,MIT
 tools/oracles/ts-p3/unit_copy.sh,a,MIT
+tools/oracles/tsm-order/fixture.py,a,MIT
 tools/oracles/w1/compare.py,a,MIT
 tools/oracles/w1/m3.sh,a,MIT
 tools/oracles/w1/oracle.py,a,MIT
@@ -687,3 +689,4 @@ tools/wheel/run_installed.py,a,MIT
 tools/wheel/smoke.py,a,MIT
 tools/wheel/test.py,a,MIT
 tools/wheel/test.sh,a,MIT
+tools/check_747.py,a,MIT

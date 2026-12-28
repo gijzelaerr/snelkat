@@ -12,6 +12,18 @@ the release notes are the section of this file for that version.
 
 ### Behaviour changes (changes results)
 
+- **Columns of equal element size that share one tiled storage manager are read and written in casacore's order** (#747).
+  0.7.0 and earlier could silently read or overwrite the wrong column when equal-size columns (for example DATA, MODEL_DATA and
+  CORRECTED_DATA) shared a TiledColumnStMan, TiledShapeStMan or TiledCellStMan: a read returned another column's values, and a write to one
+  column changed another. casacore stores equal sizes in reverse of the table description's order. Measurement Sets with one
+  column per tiled manager, which is what CASA, the SARAO archive and snelkat write, were never affected; none of the 150 MSs
+  checked on nash had a multi-column tiled manager. To check an MS, run `python tools/check_747.py MS` (needs python-casacore);
+  it lists only the columns at risk, TiledCellStMan included. If the check lists columns: results that 0.7.0 or earlier made from that MS may come from
+  the wrong column, and any step that wrote to it (apply, predict, flags, weights) may have overwritten another
+  column, including DATA. Updating does not repair the file. Start again from an untouched copy. The same holds for
+  tables made with snelkat's Python table writer (`snel.core_ms_write.create_table` with a `dminfo` that puts several
+  equal-size columns in one tiled manager): 0.7.0 read them back in its own order, while 0.8.0 and casacore read their
+  columns swapped. snelkat's own commands never make such tables.
 - **Bandpass solves with `calibrate.average_time` now divide the data by the model before averaging** (#94), as CASA does:
   `calibrate.bandpass_model_divided` is on by default where `average_time` is. The bandpass no longer picks up the drift of
   K and G inside its interval. In simulation its error fell to as little as 0.37 of the old default's and was never higher

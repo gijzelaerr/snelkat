@@ -22,6 +22,22 @@ limit, not solved (below).
 
 ## Known problems in 0.7.0
 
+**Columns of equal size in one tiled storage manager are swapped (issue #747).** 0.7.0 and
+earlier read and write the wrong column, without an error or a warning, when two or more
+columns of the same element size (for example DATA, MODEL_DATA and CORRECTED_DATA, all complex)
+share one TiledColumnStMan, TiledShapeStMan or TiledCellStMan. A read returns another column's
+values; a write to one column, such as an apply into CORRECTED_DATA, overwrites another, such
+as DATA. Tables with one column per tiled manager, as CASA, the SARAO archive and snelkat write
+them, are not affected; none of the 150 Measurement Sets we checked has a manager with several
+columns. To check an MS, run `python tools/check_747.py MS` (needs python-casacore); it lists
+only the columns at risk. If it lists columns: results that 0.7.0 or earlier made from that MS
+may come from the wrong column, and any step that wrote to it (apply, predict, flags, weights)
+may have overwritten another column, including DATA. Updating does not repair the file. Start
+again from an untouched copy. The same holds for tables made with snelkat's Python table writer
+(`snel.core_ms_write.create_table` with a `dminfo` that puts several equal-size columns in one
+tiled manager): 0.7.0 read them back in its own order, while 0.8.0 and casacore read their
+columns swapped. snelkat's own commands never make such tables. Fixed in 0.8.0.
+
 **The strategies for a polarisation calibrator of unknown model do not run
 (issue #97).** A calibrate with a Df term of `poltype: Dflls` that pre-applies
 an `Xfparang+QU` table, as the calibration how-to showed, stops with
