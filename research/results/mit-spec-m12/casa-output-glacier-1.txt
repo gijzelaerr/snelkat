@@ -1,0 +1,321 @@
+M12 version [6, 7, 6, 14]
+M12 fixture (4, 4, 90) [15 15 15 15 15 15]
+M12 dropGf3m000 0 012345 000000000000 [0.0, 7.0, 14.0, 21.0, 28.0, 35.0]
+M12 dropGf3m000 1 012345 110000000000 [7.0, 7.0, 17.0, 27.0, 37.0, 47.0]
+M12 dropGf3m000 2 012345 111100000000 [17.0, 17.0, 17.0, 30.0, 43.0, 56.0]
+M12 dropGf3m000 3 012345 110000000000 [1.0, 1.0, 17.0, 33.0, 49.0, 65.0]
+M12 dropGf3m000 4 012345 000000000000 [-21.0, -2.0, 17.0, 36.0, 55.0, 74.0]
+M12 dropGf3m000 5 012345 000000000000 [-21.0, 1.0, 23.0, 45.0, 67.0, 89.0]
+M12 dropGf3m000m005m001 0 012345 000000000000 [0.0, 7.0, 14.0, 21.0, 28.0, 35.0]
+M12 dropGf3m000m005m001 1 012345 110000000000 [-5.0, -5.0, 5.0, 15.0, 25.0, 35.0]
+M12 dropGf3m000m005m001 2 012345 111100000000 [-4.0, -4.0, -4.0, 9.0, 22.0, 35.0]
+M12 dropGf3m000m005m001 3 012345 110000000000 [-29.0, -29.0, -13.0, 3.0, 19.0, 35.0]
+M12 dropGf3m000m005m001 4 012345 000000000000 [-60.0, -41.0, -22.0, -3.0, 16.0, 35.0]
+M12 dropGf3m000m005m001 5 012345 000000000000 [-60.0, -38.0, -16.0, 6.0, 28.0, 50.0]
+M12 dropGf3 0 012345 000000000000 [0.0, 7.0, 14.0, 21.0, 28.0, 35.0]
+M12 dropGf3 1 012345 110000000000 [0.0, 0.0, 10.0, 20.0, 30.0, 40.0]
+M12 dropGf3 2 012345 111100000000 [0.0, 0.0, 0.0, 13.0, 26.0, 39.0]
+M12 dropGf3 3 012345 110000000000 [0.0, 0.0, 16.0, 32.0, 48.0, 64.0]
+M12 dropGf3 4 012345 000000000000 [0.0, 19.0, 38.0, 57.0, 76.0, 95.0]
+M12 dropGf3 5 012345 000000000000 [0.0, 22.0, 44.0, 66.0, 88.0, 110.0]
+M12 exhaustGf3m000m005 0 012345 000000000000 [0.0, 7.0, 14.0, 21.0, 28.0, 35.0]
+M12 exhaustGf3m000m005 1 012345 110000000000 [-5.0, -5.0, 5.0, 15.0, 25.0, 35.0]
+M12 exhaustGf3m000m005 2 012345 110000000011 [-11.0, -11.0, 2.0, 15.0, 28.0, -11.0]
+M12 exhaustGf3m000m005 3 012345 110000000000 [-17.0, -17.0, -1.0, 15.0, 31.0, 47.0]
+M12 exhaustGf3m000m005 4 012345 000000000000 [-42.0, -23.0, -4.0, 15.0, 34.0, 53.0]
+M12 exhaustGf3m000m005 5 012345 000000000000 [-42.0, -20.0, 2.0, 24.0, 46.0, 68.0]
+M12 chanGf4m000 0 012345 000000000000 [0.0, 7.0, 14.0, 21.0, 28.0, 35.0]
+M12 chanGf4m000 1 012345 000000000000 [0.0, 10.0, 20.0, 30.0, 40.0, 50.0]
+M12 chanGf4m000 2 012345 000000000000 [0.0, 13.0, 26.0, 39.0, 52.0, 65.0]
+M12 chanGf4m000 3 012345 000000000000 [0.0, 16.0, 32.0, 48.0, 64.0, 80.0]
+M12 chanGf4m000 4 012345 000000000000 [0.0, 19.0, 38.0, 57.0, 76.0, 95.0]
+M12 chanGf4m000 5 012345 000000000000 [0.0, 22.0, 44.0, 66.0, 88.0, 110.0]
+ Insufficient unflagged antennas to proceed with this solve.
+   (time=2020/01/01/00:00:52.0 field=0 spw=0 chan=0)
+ Insufficient unflagged antennas to proceed with this solve.
+   (time=2020/01/01/00:01:02.0 field=0 spw=0 chan=0)
+M12 cellsGf5m000 0 012345 000000000000 [0.0, 7.0, 14.0, 21.0, 28.0, 35.0]
+M12 cellsGf5m000 3 012345 000000000000 [-0.0, 16.002, 32.001, 48.001, 64.001, 80.001]
+M12 cellsGf5m000 4 012345 000000000000 [-0.0, 19.0, 38.0, 57.0, 76.0, 95.0]
+M12 cellsGf5m000 5 012345 000000000000 [-0.0, 22.0, 44.0, 66.0, 88.0, 110.0]
+CHI2 IS SPURIOUSLY ZERO!*************************************
+   (time=2020/01/01/00:00:52.0 field=0 spw=0 chan=0)
+Reached iteration limit: 50 iterations.  
+   (time=2020/01/01/00:01:02.0 field=0 spw=0 chan=0)
+Reached iteration limit: 50 iterations.  
+   (time=2020/01/01/00:01:12.0 field=0 spw=0 chan=0)
+Reached iteration limit: 50 iterations.  
+   (time=2020/01/01/00:01:22.0 field=0 spw=0 chan=0)
+M12 graphGf1m000 0 012345 000000000000 [0.0, 7.0, 14.0, 21.0, 28.0, 35.0]
+M12 graphGf1m000 5 012345 000000000000 [0.0, 22.0, 44.0, 66.0, 88.0, 110.0]
+ Insufficient unflagged antennas to proceed with this solve.
+   (time=2020/01/01/00:00:52.0 field=0 spw=0 chan=0)
+ Insufficient unflagged antennas to proceed with this solve.
+   (time=2020/01/01/00:01:02.0 field=0 spw=0 chan=0)
+M12 graphGf2m000 0 012345 000000000000 [0.0, 7.0, 14.0, 21.0, 28.0, 35.0]
+M12 graphGf2m000 3 012345 000000111111 [0.0, 16.0, 32.0, 0.0, 0.0, 0.0]
+M12 graphGf2m000 4 012345 000000001111 [0.0, 19.0, 38.0, 57.0, 0.0, 0.0]
+M12 graphGf2m000 5 012345 000000000000 [0.0, 22.0, 44.0, 66.0, 88.0, 110.0]
+ Insufficient unflagged antennas to proceed with this solve.
+   (time=2020/01/01/00:00:52.0 field=0 spw=0 chan=0)
+ Insufficient unflagged antennas to proceed with this solve.
+   (time=2020/01/01/00:01:02.0 field=0 spw=0 chan=0)
+ Insufficient unflagged antennas to proceed with this solve.
+   (time=2020/01/01/00:01:12.0 field=0 spw=0 chan=0)
+M12 graphGf3m000 0 012345 000000000000 [0.0, 7.0, 14.0, 21.0, 28.0, 35.0]
+M12 graphGf3m000 4 012345 000000001111 [0.0, 19.0, 38.0, 57.0, 0.0, 0.0]
+M12 graphGf3m000 5 012345 000000000000 [0.0, 22.0, 44.0, 66.0, 88.0, 110.0]
+M12 noiseGf3m000 a 3 snr 27.141807556152344 flag 0 mask 000000000000
+9 of 12 solutions flagged due to SNR < 27.1418056488 in spw=0 at 2020/01/01/00:00:42.0
+12 of 12 solutions flagged due to SNR < 27.1418056488 in spw=0 at 2020/01/01/00:00:52.0
+12 of 12 solutions flagged due to SNR < 27.1418056488 in spw=0 at 2020/01/01/00:01:02.0
+10 of 12 solutions flagged due to SNR < 27.1418056488 in spw=0 at 2020/01/01/00:01:12.0
+7 of 12 solutions flagged due to SNR < 27.1418056488 in spw=0 at 2020/01/01/00:01:22.0
+12 of 12 solutions flagged due to SNR < 27.1418056488 in spw=0 at 2020/01/01/00:01:32.0
+M12 noiseGf3m000below a 3 snr 27.141807556152344 flag 1 mask 111111111111
+10 of 12 solutions flagged due to SNR < 27.1418075562 in spw=0 at 2020/01/01/00:00:42.0
+12 of 12 solutions flagged due to SNR < 27.1418075562 in spw=0 at 2020/01/01/00:00:52.0
+12 of 12 solutions flagged due to SNR < 27.1418075562 in spw=0 at 2020/01/01/00:01:02.0
+10 of 12 solutions flagged due to SNR < 27.1418075562 in spw=0 at 2020/01/01/00:01:12.0
+7 of 12 solutions flagged due to SNR < 27.1418075562 in spw=0 at 2020/01/01/00:01:22.0
+12 of 12 solutions flagged due to SNR < 27.1418075562 in spw=0 at 2020/01/01/00:01:32.0
+M12 noiseGf3m000equal a 3 snr 27.141807556152344 flag 1 mask 111111111111
+10 of 12 solutions flagged due to SNR < 27.1418094635 in spw=0 at 2020/01/01/00:00:42.0
+12 of 12 solutions flagged due to SNR < 27.1418094635 in spw=0 at 2020/01/01/00:00:52.0
+12 of 12 solutions flagged due to SNR < 27.1418094635 in spw=0 at 2020/01/01/00:01:02.0
+10 of 12 solutions flagged due to SNR < 27.1418094635 in spw=0 at 2020/01/01/00:01:12.0
+7 of 12 solutions flagged due to SNR < 27.1418094635 in spw=0 at 2020/01/01/00:01:22.0
+12 of 12 solutions flagged due to SNR < 27.1418094635 in spw=0 at 2020/01/01/00:01:32.0
+M12 noiseGf3m000above a 3 snr 27.141807556152344 flag 1 mask 111111111111
+M12 dropBf3m000 0 012345 000000000000/000000000000/000000000000/000000000000 [0.0, 7.0, 14.0, 21.0, 28.0, 35.0]
+M12 dropBf3m000 1 012345 110000000000/110000000000/110000000000/110000000000 [7.0, 7.0, 17.0, 27.0, 37.0, 47.0]
+M12 dropBf3m000 2 012345 111100000000/111100000000/111100000000/111100000000 [17.0, 17.0, 17.0, 30.0, 43.0, 56.0]
+M12 dropBf3m000 3 012345 110000000000/110000000000/110000000000/110000000000 [1.0, 1.0, 17.0, 33.0, 49.0, 65.0]
+M12 dropBf3m000 4 012345 000000000000/000000000000/000000000000/000000000000 [-21.0, -2.0, 17.0, 36.0, 55.0, 74.0]
+M12 dropBf3m000 5 012345 000000000000/000000000000/000000000000/000000000000 [-21.0, 1.0, 23.0, 45.0, 67.0, 89.0]
+M12 dropBf3m000m005m001 0 012345 000000000000/000000000000/000000000000/000000000000 [0.0, 7.0, 14.0, 21.0, 28.0, 35.0]
+M12 dropBf3m000m005m001 1 012345 110000000000/110000000000/110000000000/110000000000 [-5.0, -5.0, 5.0, 15.0, 25.0, 35.0]
+M12 dropBf3m000m005m001 2 012345 111100000000/111100000000/111100000000/111100000000 [-4.0, -4.0, -4.0, 9.0, 22.0, 35.0]
+M12 dropBf3m000m005m001 3 012345 110000000000/110000000000/110000000000/110000000000 [-29.0, -29.0, -13.0, 3.0, 19.0, 35.0]
+M12 dropBf3m000m005m001 4 012345 000000000000/000000000000/000000000000/000000000000 [-60.0, -41.0, -22.0, -3.0, 16.0, 35.0]
+M12 dropBf3m000m005m001 5 012345 000000000000/000000000000/000000000000/000000000000 [-60.0, -38.0, -16.0, 6.0, 28.0, 50.0]
+M12 dropBf3 0 012345 000000000000/000000000000/000000000000/000000000000 [0.0, 7.0, 14.0, 21.0, 28.0, 35.0]
+M12 dropBf3 1 012345 110000000000/110000000000/110000000000/110000000000 [0.0, 0.0, 10.0, 20.0, 30.0, 40.0]
+M12 dropBf3 2 012345 111100000000/111100000000/111100000000/111100000000 [0.0, 0.0, 0.0, 13.0, 26.0, 39.0]
+M12 dropBf3 3 012345 110000000000/110000000000/110000000000/110000000000 [0.0, 0.0, 16.0, 32.0, 48.0, 64.0]
+M12 dropBf3 4 012345 000000000000/000000000000/000000000000/000000000000 [0.0, 19.0, 38.0, 57.0, 76.0, 95.0]
+M12 dropBf3 5 012345 000000000000/000000000000/000000000000/000000000000 [0.0, 22.0, 44.0, 66.0, 88.0, 110.0]
+M12 exhaustBf3m000m005 0 012345 000000000000/000000000000/000000000000/000000000000 [0.0, 7.0, 14.0, 21.0, 28.0, 35.0]
+M12 exhaustBf3m000m005 1 012345 110000000000/110000000000/110000000000/110000000000 [-5.0, -5.0, 5.0, 15.0, 25.0, 35.0]
+M12 exhaustBf3m000m005 2 012345 110000000011/110000000011/110000000011/110000000011 [-11.0, -11.0, 2.0, 15.0, 28.0, -11.0]
+M12 exhaustBf3m000m005 3 012345 110000000000/110000000000/110000000000/110000000000 [-17.0, -17.0, -1.0, 15.0, 31.0, 47.0]
+M12 exhaustBf3m000m005 4 012345 000000000000/000000000000/000000000000/000000000000 [-42.0, -23.0, -4.0, 15.0, 34.0, 53.0]
+M12 exhaustBf3m000m005 5 012345 000000000000/000000000000/000000000000/000000000000 [-42.0, -20.0, 2.0, 24.0, 46.0, 68.0]
+M12 chanBf4m000 0 012345 000000000011/000000000000/000000000000/000000000000 [0.0, 7.0, 14.0, 21.0, 28.0, 0.0]
+M12 chanBf4m000 1 012345 000000000011/000000000000/000000000000/000000000000 [0.0, 10.0, 20.0, 30.0, 40.0, 0.0]
+M12 chanBf4m000 2 012345 000000000011/000000000000/000000000000/000000000000 [0.0, 13.0, 26.0, 39.0, 52.0, 0.0]
+M12 chanBf4m000 3 012345 000000000011/000000000000/000000000000/000000000000 [0.0, 16.0, 32.0, 48.0, 64.0, 0.0]
+M12 chanBf4m000 4 012345 000000000011/000000000000/000000000000/000000000000 [0.0, 19.0, 38.0, 57.0, 76.0, 0.0]
+M12 chanBf4m000 5 012345 000000000011/000000000000/000000000000/000000000000 [0.0, 22.0, 44.0, 66.0, 88.0, -0.0]
+ Insufficient unflagged antennas to proceed with this solve.
+   (time=2020/01/01/00:00:52.0 field=0 spw=0 chan=3)
+ Insufficient unflagged antennas to proceed with this solve.
+   (time=2020/01/01/00:00:52.0 field=0 spw=0 chan=2)
+ Insufficient unflagged antennas to proceed with this solve.
+   (time=2020/01/01/00:00:52.0 field=0 spw=0 chan=1)
+ Insufficient unflagged antennas to proceed with this solve.
+   (time=2020/01/01/00:00:52.0 field=0 spw=0 chan=0)
+ Insufficient unflagged antennas to proceed with this solve.
+   (time=2020/01/01/00:01:02.0 field=0 spw=0 chan=3)
+ Insufficient unflagged antennas to proceed with this solve.
+   (time=2020/01/01/00:01:02.0 field=0 spw=0 chan=2)
+ Insufficient unflagged antennas to proceed with this solve.
+   (time=2020/01/01/00:01:02.0 field=0 spw=0 chan=1)
+ Insufficient unflagged antennas to proceed with this solve.
+   (time=2020/01/01/00:01:02.0 field=0 spw=0 chan=0)
+ Insufficient unflagged antennas to proceed with this solve.
+   (time=2020/01/01/00:01:32.0 field=0 spw=0 chan=3)
+ Insufficient unflagged antennas to proceed with this solve.
+   (time=2020/01/01/00:01:32.0 field=0 spw=0 chan=2)
+ Insufficient unflagged antennas to proceed with this solve.
+   (time=2020/01/01/00:01:32.0 field=0 spw=0 chan=1)
+M12 cellsBf5m000 0 012345 000000000000/000000000000/000000000000/000000000000 [0.0, 7.0, 14.0, 21.0, 28.0, 35.0]
+M12 cellsBf5m000 3 012345 000000000000/000000000000/000000000000/000000000000 [0.0, 16.0, 32.0, 48.0, 64.0, 80.0]
+M12 cellsBf5m000 4 012345 000000000000/000000000000/000000000000/000000000000 [0.0, 19.0, 38.0, 57.0, 76.0, 95.0]
+M12 cellsBf5m000 5 012345 000000000000/111111111111/111111111111/111111111111 [0.0, 22.0, 44.0, 66.0, 88.0, 110.0]
+CHI2 IS SPURIOUSLY ZERO!*************************************
+   (time=2020/01/01/00:00:52.0 field=0 spw=0 chan=3)
+CHI2 IS SPURIOUSLY ZERO!*************************************
+   (time=2020/01/01/00:00:52.0 field=0 spw=0 chan=2)
+CHI2 IS SPURIOUSLY ZERO!*************************************
+   (time=2020/01/01/00:00:52.0 field=0 spw=0 chan=1)
+CHI2 IS SPURIOUSLY ZERO!*************************************
+   (time=2020/01/01/00:00:52.0 field=0 spw=0 chan=0)
+Reached iteration limit: 50 iterations.  
+   (time=2020/01/01/00:01:02.0 field=0 spw=0 chan=3)
+Reached iteration limit: 50 iterations.  
+   (time=2020/01/01/00:01:12.0 field=0 spw=0 chan=3)
+Reached iteration limit: 50 iterations.  
+   (time=2020/01/01/00:01:12.0 field=0 spw=0 chan=2)
+Reached iteration limit: 50 iterations.  
+   (time=2020/01/01/00:01:22.0 field=0 spw=0 chan=3)
+M12 graphBf1m000 0 012345 000000000000/000000000000/000000000000/000000000000 [0.0, 7.0, 14.0, 21.0, 28.0, 35.0]
+M12 graphBf1m000 2 012345 000000000000/000000000000/000000000000/000000000000 [-0.0, 13.0, 26.0, 39.0, 52.0, 65.0]
+M12 graphBf1m000 3 012345 000000000000/000000000000/000000000000/000000000000 [0.0, 16.0, 32.0, 48.0, 64.0, 80.0]
+M12 graphBf1m000 4 012345 000000000000/000000000000/000000000000/000000000000 [0.0, 19.0, 38.0, 57.0, 76.0, 95.0]
+M12 graphBf1m000 5 012345 000000000000/000000000000/000000000000/000000000000 [0.0, 22.0, 44.0, 66.0, 88.0, 110.0]
+ Insufficient unflagged antennas to proceed with this solve.
+   (time=2020/01/01/00:00:52.0 field=0 spw=0 chan=3)
+ Insufficient unflagged antennas to proceed with this solve.
+   (time=2020/01/01/00:00:52.0 field=0 spw=0 chan=2)
+ Insufficient unflagged antennas to proceed with this solve.
+   (time=2020/01/01/00:00:52.0 field=0 spw=0 chan=1)
+ Insufficient unflagged antennas to proceed with this solve.
+   (time=2020/01/01/00:00:52.0 field=0 spw=0 chan=0)
+ Insufficient unflagged antennas to proceed with this solve.
+   (time=2020/01/01/00:01:02.0 field=0 spw=0 chan=3)
+ Insufficient unflagged antennas to proceed with this solve.
+   (time=2020/01/01/00:01:02.0 field=0 spw=0 chan=2)
+ Insufficient unflagged antennas to proceed with this solve.
+   (time=2020/01/01/00:01:02.0 field=0 spw=0 chan=1)
+ Insufficient unflagged antennas to proceed with this solve.
+   (time=2020/01/01/00:01:02.0 field=0 spw=0 chan=0)
+M12 graphBf2m000 0 012345 000000000000/000000000000/000000000000/000000000000 [0.0, 7.0, 14.0, 21.0, 28.0, 35.0]
+M12 graphBf2m000 3 012345 000000111111/000000111111/000000111111/000000111111 [0.0, 16.0, 32.0, 0.0, 0.0, 0.0]
+M12 graphBf2m000 4 012345 000000001111/000000001111/000000001111/000000001111 [0.0, 19.0, 38.0, 57.0, 0.0, 0.0]
+M12 graphBf2m000 5 012345 000000000000/000000000000/000000000000/000000000000 [0.0, 22.0, 44.0, 66.0, 88.0, 110.0]
+ Insufficient unflagged antennas to proceed with this solve.
+   (time=2020/01/01/00:00:52.0 field=0 spw=0 chan=3)
+ Insufficient unflagged antennas to proceed with this solve.
+   (time=2020/01/01/00:00:52.0 field=0 spw=0 chan=2)
+ Insufficient unflagged antennas to proceed with this solve.
+   (time=2020/01/01/00:00:52.0 field=0 spw=0 chan=1)
+ Insufficient unflagged antennas to proceed with this solve.
+   (time=2020/01/01/00:00:52.0 field=0 spw=0 chan=0)
+ Insufficient unflagged antennas to proceed with this solve.
+   (time=2020/01/01/00:01:02.0 field=0 spw=0 chan=3)
+ Insufficient unflagged antennas to proceed with this solve.
+   (time=2020/01/01/00:01:02.0 field=0 spw=0 chan=2)
+ Insufficient unflagged antennas to proceed with this solve.
+   (time=2020/01/01/00:01:02.0 field=0 spw=0 chan=1)
+ Insufficient unflagged antennas to proceed with this solve.
+   (time=2020/01/01/00:01:02.0 field=0 spw=0 chan=0)
+ Insufficient unflagged antennas to proceed with this solve.
+   (time=2020/01/01/00:01:12.0 field=0 spw=0 chan=3)
+ Insufficient unflagged antennas to proceed with this solve.
+   (time=2020/01/01/00:01:12.0 field=0 spw=0 chan=2)
+ Insufficient unflagged antennas to proceed with this solve.
+   (time=2020/01/01/00:01:12.0 field=0 spw=0 chan=1)
+ Insufficient unflagged antennas to proceed with this solve.
+   (time=2020/01/01/00:01:12.0 field=0 spw=0 chan=0)
+M12 graphBf3m000 0 012345 000000000000/000000000000/000000000000/000000000000 [0.0, 7.0, 14.0, 21.0, 28.0, 35.0]
+M12 graphBf3m000 4 012345 000000001111/000000001111/000000001111/000000001111 [0.0, 19.0, 38.0, 57.0, 0.0, 0.0]
+M12 graphBf3m000 5 012345 000000000000/000000000000/000000000000/000000000000 [0.0, 22.0, 44.0, 66.0, 88.0, 110.0]
+M12 noiseBf3m000 a 3 snr 16.150545120239258 flag 0 mask 000000000000/000000000000/000000000000/000000000000
+12 of 12 solutions flagged due to SNR < 16.1505432129 in spw=0 (chan=3) at 2020/01/01/00:00:42.0
+12 of 12 solutions flagged due to SNR < 16.1505432129 in spw=0 (chan=2) at 2020/01/01/00:00:42.0
+12 of 12 solutions flagged due to SNR < 16.1505432129 in spw=0 (chan=1) at 2020/01/01/00:00:42.0
+5 of 12 solutions flagged due to SNR < 16.1505432129 in spw=0 (chan=0) at 2020/01/01/00:00:42.0
+12 of 12 solutions flagged due to SNR < 16.1505432129 in spw=0 (chan=3) at 2020/01/01/00:00:52.0
+12 of 12 solutions flagged due to SNR < 16.1505432129 in spw=0 (chan=2) at 2020/01/01/00:00:52.0
+12 of 12 solutions flagged due to SNR < 16.1505432129 in spw=0 (chan=1) at 2020/01/01/00:00:52.0
+12 of 12 solutions flagged due to SNR < 16.1505432129 in spw=0 (chan=0) at 2020/01/01/00:00:52.0
+12 of 12 solutions flagged due to SNR < 16.1505432129 in spw=0 (chan=3) at 2020/01/01/00:01:02.0
+10 of 12 solutions flagged due to SNR < 16.1505432129 in spw=0 (chan=2) at 2020/01/01/00:01:02.0
+12 of 12 solutions flagged due to SNR < 16.1505432129 in spw=0 (chan=1) at 2020/01/01/00:01:02.0
+11 of 12 solutions flagged due to SNR < 16.1505432129 in spw=0 (chan=0) at 2020/01/01/00:01:02.0
+12 of 12 solutions flagged due to SNR < 16.1505432129 in spw=0 (chan=3) at 2020/01/01/00:01:12.0
+12 of 12 solutions flagged due to SNR < 16.1505432129 in spw=0 (chan=2) at 2020/01/01/00:01:12.0
+12 of 12 solutions flagged due to SNR < 16.1505432129 in spw=0 (chan=1) at 2020/01/01/00:01:12.0
+12 of 12 solutions flagged due to SNR < 16.1505432129 in spw=0 (chan=0) at 2020/01/01/00:01:12.0
+12 of 12 solutions flagged due to SNR < 16.1505432129 in spw=0 (chan=3) at 2020/01/01/00:01:22.0
+12 of 12 solutions flagged due to SNR < 16.1505432129 in spw=0 (chan=2) at 2020/01/01/00:01:22.0
+12 of 12 solutions flagged due to SNR < 16.1505432129 in spw=0 (chan=1) at 2020/01/01/00:01:22.0
+12 of 12 solutions flagged due to SNR < 16.1505432129 in spw=0 (chan=0) at 2020/01/01/00:01:22.0
+12 of 12 solutions flagged due to SNR < 16.1505432129 in spw=0 (chan=3) at 2020/01/01/00:01:32.0
+11 of 12 solutions flagged due to SNR < 16.1505432129 in spw=0 (chan=2) at 2020/01/01/00:01:32.0
+12 of 12 solutions flagged due to SNR < 16.1505432129 in spw=0 (chan=1) at 2020/01/01/00:01:32.0
+12 of 12 solutions flagged due to SNR < 16.1505432129 in spw=0 (chan=0) at 2020/01/01/00:01:32.0
+M12 noiseBf3m000below a 3 snr 16.150545120239258 flag 0 mask 010001010110/111111111111/111111111111/111111111111
+12 of 12 solutions flagged due to SNR < 16.1505451202 in spw=0 (chan=3) at 2020/01/01/00:00:42.0
+12 of 12 solutions flagged due to SNR < 16.1505451202 in spw=0 (chan=2) at 2020/01/01/00:00:42.0
+12 of 12 solutions flagged due to SNR < 16.1505451202 in spw=0 (chan=1) at 2020/01/01/00:00:42.0
+6 of 12 solutions flagged due to SNR < 16.1505451202 in spw=0 (chan=0) at 2020/01/01/00:00:42.0
+12 of 12 solutions flagged due to SNR < 16.1505451202 in spw=0 (chan=3) at 2020/01/01/00:00:52.0
+12 of 12 solutions flagged due to SNR < 16.1505451202 in spw=0 (chan=2) at 2020/01/01/00:00:52.0
+12 of 12 solutions flagged due to SNR < 16.1505451202 in spw=0 (chan=1) at 2020/01/01/00:00:52.0
+12 of 12 solutions flagged due to SNR < 16.1505451202 in spw=0 (chan=0) at 2020/01/01/00:00:52.0
+12 of 12 solutions flagged due to SNR < 16.1505451202 in spw=0 (chan=3) at 2020/01/01/00:01:02.0
+10 of 12 solutions flagged due to SNR < 16.1505451202 in spw=0 (chan=2) at 2020/01/01/00:01:02.0
+12 of 12 solutions flagged due to SNR < 16.1505451202 in spw=0 (chan=1) at 2020/01/01/00:01:02.0
+11 of 12 solutions flagged due to SNR < 16.1505451202 in spw=0 (chan=0) at 2020/01/01/00:01:02.0
+12 of 12 solutions flagged due to SNR < 16.1505451202 in spw=0 (chan=3) at 2020/01/01/00:01:12.0
+12 of 12 solutions flagged due to SNR < 16.1505451202 in spw=0 (chan=2) at 2020/01/01/00:01:12.0
+12 of 12 solutions flagged due to SNR < 16.1505451202 in spw=0 (chan=1) at 2020/01/01/00:01:12.0
+12 of 12 solutions flagged due to SNR < 16.1505451202 in spw=0 (chan=0) at 2020/01/01/00:01:12.0
+12 of 12 solutions flagged due to SNR < 16.1505451202 in spw=0 (chan=3) at 2020/01/01/00:01:22.0
+12 of 12 solutions flagged due to SNR < 16.1505451202 in spw=0 (chan=2) at 2020/01/01/00:01:22.0
+12 of 12 solutions flagged due to SNR < 16.1505451202 in spw=0 (chan=1) at 2020/01/01/00:01:22.0
+12 of 12 solutions flagged due to SNR < 16.1505451202 in spw=0 (chan=0) at 2020/01/01/00:01:22.0
+12 of 12 solutions flagged due to SNR < 16.1505451202 in spw=0 (chan=3) at 2020/01/01/00:01:32.0
+11 of 12 solutions flagged due to SNR < 16.1505451202 in spw=0 (chan=2) at 2020/01/01/00:01:32.0
+12 of 12 solutions flagged due to SNR < 16.1505451202 in spw=0 (chan=1) at 2020/01/01/00:01:32.0
+12 of 12 solutions flagged due to SNR < 16.1505451202 in spw=0 (chan=0) at 2020/01/01/00:01:32.0
+M12 noiseBf3m000equal a 3 snr 16.150545120239258 flag 1 mask 010001110110/111111111111/111111111111/111111111111
+12 of 12 solutions flagged due to SNR < 16.1505470276 in spw=0 (chan=3) at 2020/01/01/00:00:42.0
+12 of 12 solutions flagged due to SNR < 16.1505470276 in spw=0 (chan=2) at 2020/01/01/00:00:42.0
+12 of 12 solutions flagged due to SNR < 16.1505470276 in spw=0 (chan=1) at 2020/01/01/00:00:42.0
+6 of 12 solutions flagged due to SNR < 16.1505470276 in spw=0 (chan=0) at 2020/01/01/00:00:42.0
+12 of 12 solutions flagged due to SNR < 16.1505470276 in spw=0 (chan=3) at 2020/01/01/00:00:52.0
+12 of 12 solutions flagged due to SNR < 16.1505470276 in spw=0 (chan=2) at 2020/01/01/00:00:52.0
+12 of 12 solutions flagged due to SNR < 16.1505470276 in spw=0 (chan=1) at 2020/01/01/00:00:52.0
+12 of 12 solutions flagged due to SNR < 16.1505470276 in spw=0 (chan=0) at 2020/01/01/00:00:52.0
+12 of 12 solutions flagged due to SNR < 16.1505470276 in spw=0 (chan=3) at 2020/01/01/00:01:02.0
+10 of 12 solutions flagged due to SNR < 16.1505470276 in spw=0 (chan=2) at 2020/01/01/00:01:02.0
+12 of 12 solutions flagged due to SNR < 16.1505470276 in spw=0 (chan=1) at 2020/01/01/00:01:02.0
+11 of 12 solutions flagged due to SNR < 16.1505470276 in spw=0 (chan=0) at 2020/01/01/00:01:02.0
+12 of 12 solutions flagged due to SNR < 16.1505470276 in spw=0 (chan=3) at 2020/01/01/00:01:12.0
+12 of 12 solutions flagged due to SNR < 16.1505470276 in spw=0 (chan=2) at 2020/01/01/00:01:12.0
+12 of 12 solutions flagged due to SNR < 16.1505470276 in spw=0 (chan=1) at 2020/01/01/00:01:12.0
+12 of 12 solutions flagged due to SNR < 16.1505470276 in spw=0 (chan=0) at 2020/01/01/00:01:12.0
+12 of 12 solutions flagged due to SNR < 16.1505470276 in spw=0 (chan=3) at 2020/01/01/00:01:22.0
+12 of 12 solutions flagged due to SNR < 16.1505470276 in spw=0 (chan=2) at 2020/01/01/00:01:22.0
+12 of 12 solutions flagged due to SNR < 16.1505470276 in spw=0 (chan=1) at 2020/01/01/00:01:22.0
+12 of 12 solutions flagged due to SNR < 16.1505470276 in spw=0 (chan=0) at 2020/01/01/00:01:22.0
+12 of 12 solutions flagged due to SNR < 16.1505470276 in spw=0 (chan=3) at 2020/01/01/00:01:32.0
+11 of 12 solutions flagged due to SNR < 16.1505470276 in spw=0 (chan=2) at 2020/01/01/00:01:32.0
+12 of 12 solutions flagged due to SNR < 16.1505470276 in spw=0 (chan=1) at 2020/01/01/00:01:32.0
+12 of 12 solutions flagged due to SNR < 16.1505470276 in spw=0 (chan=0) at 2020/01/01/00:01:32.0
+M12 noiseBf3m000above a 3 snr 16.150545120239258 flag 1 mask 010001110110/111111111111/111111111111/111111111111
+M12 dropGs3m000m005 0 012345 000000000000 [0.0, 7.0, 14.0, 21.0, 28.0, 35.0]
+M12 dropGs3m000m005 1 012345 111111111111 [0.0, 0.0, 10.0, 20.0, 30.0, 40.0]
+M12 dropGs3m000m005 2 012345 111111111111 [0.0, 0.0, 0.0, 13.0, 26.0, 39.0]
+M12 dropGs3m000m005 3 012345 111111111111 [0.0, 0.0, 16.0, 32.0, 48.0, 64.0]
+M12 dropGs3m000m005 4 012345 000000000000 [0.0, 19.0, 38.0, 57.0, 76.0, 95.0]
+M12 dropGs3m000m005 5 012345 000000000000 [0.0, 22.0, 44.0, 66.0, 88.0, 110.0]
+M12 startGf3m000 0 012345 110000000000 [0.0, 0.0, 7.0, 14.0, 21.0, 28.0]
+M12 startGf3m000 1 012345 000000000000 [-10.0, 0.0, 10.0, 20.0, 30.0, 40.0]
+M12 startGf3m000 2 012345 000000000000 [-10.0, 3.0, 16.0, 29.0, 42.0, 55.0]
+M12 startGf3m000 3 012345 000000000000 [-10.0, 6.0, 22.0, 38.0, 54.0, 70.0]
+M12 startGf3m000 4 012345 000000000000 [-10.0, 9.0, 28.0, 47.0, 66.0, 85.0]
+M12 startGf3m000 5 012345 000000000000 [-10.0, 12.0, 34.0, 56.0, 78.0, 100.0]
+Found no unflagged data at:   (time=2020/01/01/00:01:02.0 field=0 spw=0 chan=0)
+M12 gapGf3m000 0 012345 000000000000 [0.0, 7.0, 14.0, 21.0, 28.0, 35.0]
+M12 gapGf3m000 1 012345 110000000000 [7.0, 7.0, 17.0, 27.0, 37.0, 47.0]
+M12 gapGf3m000 3 012345 000000000000 [-9.0, 7.0, 23.0, 39.0, 55.0, 71.0]
+M12 gapGf3m000 4 012345 000000000000 [-9.0, 10.0, 29.0, 48.0, 67.0, 86.0]
+M12 gapGf3m000 5 012345 000000000000 [-9.0, 13.0, 35.0, 57.0, 79.0, 101.0]
+CHI2 IS SPURIOUSLY ZERO!*************************************
+   (time=2020/01/01/00:00:52.0 field=0 spw=0 chan=0)
+M12 disjointGf2m000 0 012345 000000111111 [0.0, 7.0, 14.0, 0.0, 0.0, 0.0]
+M12 disjointGf2m000 2 012345 000000000000 [0.0, 13.0, 26.0, 39.0, 52.0, 65.0]
+M12 disjointGf2m000 3 012345 000000000000 [0.0, 16.0, 32.0, 48.0, 64.0, 80.0]
+M12 disjointGf2m000 4 012345 000000000000 [0.0, 19.0, 38.0, 57.0, 76.0, 95.0]
+M12 disjointGf2m000 5 012345 000000000000 [0.0, 22.0, 44.0, 66.0, 88.0, 110.0]
+M12 partialBf3m000 0 012345 000000000000/000000000000/000000000000/000000000000 [0.0, 7.0, 14.0, 21.0, 28.0, 35.0]
+M12 partialBf3m000 1 012345 110000000000/000000000000/000000000000/000000000000 [0.0, 10.0, 20.0, 30.0, 40.0, 50.0]
+M12 partialBf3m000 2 012345 000000000000/000000000000/000000000000/000000000000 [0.0, 13.0, 26.0, 39.0, 52.0, 65.0]
+M12 partialBf3m000 3 012345 000000000000/000000000000/000000000000/000000000000 [0.0, 16.0, 32.0, 48.0, 64.0, 80.0]
+M12 partialBf3m000 4 012345 000000000000/000000000000/000000000000/000000000000 [0.0, 19.0, 38.0, 57.0, 76.0, 95.0]
+M12 partialBf3m000 5 012345 000000000000/000000000000/000000000000/000000000000 [0.0, 22.0, 44.0, 66.0, 88.0, 110.0]
+M12 done
