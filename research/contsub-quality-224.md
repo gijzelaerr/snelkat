@@ -91,6 +91,7 @@ All on nash, in one chain (section 8), every step in a shared hold. **Nothing ha
 | Three real runs, 4096² × 96, M and MU imaged together: clean model, MODEL_DATA, CASA's MU | 8 | 24 GB | 0.5 to 0.8 h each | small: only the discs' figures are kept |
 | `line subtract` on a copy, CASA's `uvcontsub`, contsub on the stamp | 1 to 4 | up to 32 GB | 0.3 h | 14 GB and 7 GB copies |
 | Simulation, 400 channels of 2880² | 8 | 24 GB | 2 to 3 h | small |
+| Score, including the trial's oracle checks | 1 | 4 GB | unmeasured | small |
 
 **About 6 h in all (5 to 7), and 25 GB of disk at the most;** about 5 GB stays. The build step stops if 60 GB would go over the quota.
 How they were got, on a cloud container with 4 cores: one channel of M and MU at 4096² with 867,000 rows took 7.2 s and 1.6 GB; the recipes on one of the 20 discs took 15 s;
@@ -118,6 +119,12 @@ setsid nohup nice -n 19 ionice -c3 bash chain.sh COMMIT < /dev/null > /dev/null 
 
 `COMMIT` is the `main` commit to measure; its wheel is built as for #94 and #222 (`speed.build`). The run root is `~/rang-data/outputs/20261229-contsub224`. `DONE` there ends in
 `CHAIN-DONE` or in `STOPPED at <step>`, and `chain.log` has every step's time and peak memory. The same command goes on where it stopped, and refuses another commit or a changed cut.
+
+Leave the run root absent on the first start. The chain creates it and checks its `.chain-224` marker on restart.
+It refuses an existing unmarked directory, including one from an older harness. An interrupted copy that leaves
+an unexpected `.part` path needs inspection before retrying. The chain checks the quota on every start
+(`speed.need(60)`, 9,500 GiB ceiling). On restart it checks the build receipt, wheel and installed extension
+hashes and executables under a shared hold of one slot and 4 GB.
 
 **The trial comes first.** [smoke.py](results/contsub-quality-224/smoke.py) is `recipes.py` with small images, on the first ten integrations of the target. It goes through every step, CASA
 and contsub included, and the chain goes on only if both checks pass. Its figures for the recipes are not a reading and decide nothing.
@@ -180,3 +187,19 @@ simulation. CASA's MU and `snel`'s gave the same r for MUI to 1e-7 in the trial.
 start, so that it was not read) and contsub, whose container could not be fetched there: `snel`'s own spline stood in for it. The trial on nash is contsub's first run on this stamp.
 
 `tests/test_contsub_quality_224_chain.py` runs the chain with stand-ins: the order, the stop at a failure, the restart, and what is deleted.
+
+## For the coordinator (2026-12-28, review of a800eb2fd)
+
+The chain inferred ownership from names and accepted a zero score exit even when an oracle had no value.
+It also lost failures in the cut pipeline, cleanup and fetch. Both scores bypassed the shared hold and
+`done/build` skipped all checks on restart. The chain now checks the identity of each copy before deletion,
+stops on those errors and requires both trial ratios to pass `recipes.within` and contsub to report true.
+The full run still accepts a void score. The Git fixture now uses a private directory and a stand-in.
+
+On glacier, 22 new regression cases and the expanded end-to-end test failed on the original chain.
+The old fixture failed the Git isolation assertion before any fetch. All 33 cases passed in a Git Bash rehearsal
+with four pytest workers. WSL was unavailable. The rehearsal adapted Windows paths and the case collision
+between `DONE` and `done`, and used stand-ins for Linux permissions, flock, ionice and time.
+Removing just the trial container call failed `test_the_whole_chain` at `smoke-contsub`. Removing both
+trial contsub steps failed it at `smoke-score`. The Linux run, live build, quota, bookings and oracles
+remain for the host coordinator. This review used no observational data.
