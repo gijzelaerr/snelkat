@@ -402,3 +402,13 @@ differ from a rule above, they win. The code starts from the spec with these ame
 The glacier outputs of the three wheel scripts on Windows are saved beside them as `*-output-glacier-windows.txt`; Linux outputs come with the code run.
 
 **Gate, added by the coordinator (2026-12-28):** #104's calibration-table hashes (`tools/gain_hash_gate.py`, rounds 1 to 3) pass unchanged, and the code is no slower than 0.7.0 on nash beyond the spread of the repeats.
+
+
+## Amendments from code review 1 (2026-12-28), binding
+
+Written by the coordinator from code review 1 (Claude, clean room; `research/results/mit-code-review-m12.md`) and copied here word for word by the glacier session, which writes no spec text of its own. Where it differs from a rule above, it wins.
+
+- W7: *both parallel weights are nonzero and their sum is greater than zero.* Tests for (-1, 5), (5, -1), (-1, 1), (0, 5) and (NaN, 1).
+- W17: *the first hand must always have an unflagged channel. The second hand must have one only if any antenna and channel in the window has an unflagged second hand.* The code already does this.
+- P2: when a time bin comes back after another bin, the new code keeps only the last group and 0.7.0 adds them up. The solves never do that. Write the precondition down and check it in debug builds, or handle it.
+- probe.rs is for tests only and stays out of the core.
