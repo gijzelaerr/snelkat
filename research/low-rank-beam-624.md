@@ -107,3 +107,20 @@ transform counts, not a timing, and holds only for joined multiscale runs, which
 - **Close as null:** otherwise.
 
 Arm W has the same width of band, so the expected outcome is null.
+
+## Real case: result (nash, 2026-12-28)
+
+**Null, by the frozen rule. Close the idea.** Over 79 loops, the share of loops with r_b r_c <= 4 at 0.01 T is **0.139**, against
+the 0.5 the rule asks for. The validity check holds: in the checked loop, all 8 channels' computed maps equal the run's own
+change to at worst 3.1e-7 of each channel's peak (limit 1e-4). The outcome is the one expected from arm W.
+
+| Tolerance T | pair r_b r_c <= 4 | map rank <= 4 | map rank <= 6 |
+|---|---:|---:|---:|
+| 0.1 | 0.620 | 0.823 | 0.975 |
+| **0.01 (the rule)** | **0.139** | 0.215 | 0.342 |
+| 0.001 | 0.000 | 0.000 | 0.076 |
+
+Run: [`nash.sh`](results/low-rank-624/nash.sh) on nash, main `cf8c5883` with `trace.patch`, ESO 137-006 (`dev-img-eso-src`,
+823,500 rows, 512 channels into 8), shared hold, started 06:21 SAST and ended 09:33 (3 h 12 min wall, 21.3 GB peak RSS;
+not a timing). Receipts in [`results/low-rank-624/nash-20261228/`](results/low-rank-624/nash-20261228/): `score.json` (per
+loop and per scale), `score.log`, `img-mask.json`. Run root on nash: `~/rang-data/outputs/20261228-r624`.
