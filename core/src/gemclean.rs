@@ -3380,7 +3380,7 @@ mod tests {
         let own = Convolver::new(GRID.n, &double(&psf)).unwrap();
         let mut parked = Convolver::new(GRID.n, &double(&psf)).unwrap();
         let path = std::env::temp_dir().join(format!("snel-parked-{}.tmp", std::process::id()));
-        let file = Arc::new(scratch::TempFile::create(path.clone()).unwrap());
+        let file = Arc::new(scratch::TempFile::create(&path).unwrap());
         parked.park_spectrum(&file).unwrap();
         assert!(parked.held_bytes().0 == 0 && parked.parked_bytes() > 0);
         let mut rng = Rng(11);
@@ -3401,7 +3401,6 @@ mod tests {
         }
         drop(parked);
         drop(file);
-        let _ = std::fs::remove_file(path);
     }
 
     /// Timing only (research/iquv-mem2.md): convolutions of a sparse image
@@ -3416,7 +3415,7 @@ mod tests {
         let mut parked = Convolver::new(n, &kernel).unwrap();
         drop(kernel);
         let path = std::env::temp_dir().join(format!("snel-timing-{}.tmp", std::process::id()));
-        let file = Arc::new(scratch::TempFile::create(path.clone()).unwrap());
+        let file = Arc::new(scratch::TempFile::create(&path).unwrap());
         parked.park_spectrum(&file).unwrap();
         let mut model = vec![0.0; n * n];
         for _ in 0..200 {
@@ -3443,7 +3442,6 @@ mod tests {
         time(&parked, "parked");
         drop(parked);
         drop(file);
-        let _ = std::fs::remove_file(path);
     }
 
     #[test]
@@ -5073,8 +5071,8 @@ mod tests {
         let s = sampling(160, 17);
         let wide = double(&clean::psf(&s, &GRID));
         let narrow: Vec<f64> = wide.iter().map(|&x| x as f32 as f64).collect();
-        let path = scratch::temp_path(Some(&std::env::temp_dir()), "exterior-test", "beam");
-        let file = Arc::new(scratch::TempFile::create(path).unwrap());
+        let path = scratch::temp_prefix(Some(&std::env::temp_dir()), "exterior-test");
+        let file = Arc::new(scratch::TempFile::create(&path).unwrap());
         let n = GRID.n as isize;
         for psf in [&wide, &narrow] {
             let mut beam = Beam::from_double(GRID.n, psf, 5).unwrap();

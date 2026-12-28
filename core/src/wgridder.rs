@@ -5330,7 +5330,7 @@ mod tests {
         assert!(keys.windows(2).all(|p| p[0] <= p[1]));
         assert_eq!(wide.bytes(), 2 * narrow.bytes());
         let path = std::env::temp_dir().join(format!("snel-wide-order-{}.bin", std::process::id()));
-        let file = Arc::new(TempFile::create(path.clone()).expect("temporary file"));
+        let file = Arc::new(TempFile::create(&path).expect("temporary file"));
         for o in [&narrow, &wide] {
             let (h, is_wide) = o.write(&file).expect("park");
             let back = VisOrder::read(&h, is_wide).expect("restore");
@@ -5348,7 +5348,6 @@ mod tests {
             serial_sum(w, &stored, term).to_bits()
         );
         drop(file);
-        let _ = std::fs::remove_file(path);
     }
     use super::*;
 
