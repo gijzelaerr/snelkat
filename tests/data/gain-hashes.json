@@ -1,6 +1,6 @@
 {
   "provenance": {
-    "base": "cf8c58839",
+    "base": "4362541ca",
     "recorded_on": "win32-amd64-ucrt10.0.26100",
     "python": "3.14.11",
     "numpy": "2.5.5",
@@ -17,7 +17,18 @@
     "KCROSS": "070cdb10f692de51d02c4d69f91bc180489c475406f38fc403cd05f5b8898f07",
     "Xf": "5ca88464af8c9efcdf4847583790a9566dcd4eef71659f4197f7677802c25070",
     "Df": "40f26b31f5cec162a5168918ecbc195936b12012201c30aa4285e6f08c2673f9",
-    "Sd": "aca1241eda89b9254a83d696bae4066989a334634ecfa9d427cc33344a027551"
-  },
-  "platforms": {}
+    "Sd": "aca1241eda89b9254a83d696bae4066989a334634ecfa9d427cc33344a027551",
+    "F-record": "e36f8d0676b4567dc5d74cb851dded0ad1d9b5374e49da87fb25d98b97febb70",
+    "F-multi-record": "6add2d21f735072e2319505795428734d58ba8fd409911b6c17bd94f1986d78a",
+    "apply": "dcdeca160946d103e9e7f7243ce156278958e57e271095cad8e2f7f66d451321",
+    "F-multi": "422e199eb2f910ec6ed0dd1d220988b659d2c7657bb95036861f1f014c6c6461",
+    "K-delay": "92c1c31ac9ad7fed799b329eaf0813ac7434b56ca94b90d21fdbe16ad8b54cd4",
+    "B-filled": "512eb28f8b4ed12b67a38a29fd26c247c984e7d1b368a95f7a5a3083617c7073",
+    "G-flex": "149f261e9c56e71bafe2fe4317764d0b70d216137c16e57e4a4d9accce74ec6f",
+    "G-strict": "262b5a4ff798ca3822bbb6bf57b5fd7a5dda3137786be0c7ce67f1aff4b8ae71",
+    "G-unit": "6ca36fac0241993429ffb2332dc2666ad8e40be5cec2db2f01848ed861344d9d",
+    "Gpol-parang": "8056257dfa1a59021ac3a98d1be8b31d747ee617bad1c1ae6bb5841c88b4a890",
+    "Df-parang": "9c73aac730888fddb961b93de8cb9abc1387b772bcc12829c73dc7875759ded5",
+    "G-preapplied": "793bf9eaabb76a13be29a5d58e317d7b383dc2077c159dafa90ec05f462456d3"
+  }
 }
