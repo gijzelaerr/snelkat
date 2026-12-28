@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 //! Baseline eligibility before a solve and phase referencing afterwards.
-//! Compatibility contract: research/mit-spec-m12.md, including review 3.
+//! Compatibility contract: research/mit-spec-m12.md with both amendments.
 
 use crate::jones::C64;
 use crate::solve::Problem;
@@ -10,9 +10,13 @@ use crate::solve::Problem;
 fn measured(p: &Problem<'_>, cell: usize) -> bool {
     let i = cell * 4;
     let d = i * 2;
+    let xx = p.weights[i];
+    let yy = p.weights[i + 3];
+    // W7 permits a negative weight when the other hand outweighs it.
     p.flag[i..i + 4] == [0; 4]
-        && p.weights[i] > 0.0
-        && p.weights[i + 3] > 0.0
+        && xx != 0.0
+        && yy != 0.0
+        && xx + yy > 0.0
         && (p.data[d] != 0.0 || p.data[d + 1] != 0.0)
         && (p.data[d + 6] != 0.0 || p.data[d + 7] != 0.0)
 }
@@ -54,7 +58,9 @@ fn peel(
 }
 
 /// Return the surviving antennas in time, frequency, antenna order.
-/// The caller supplies a validated problem, with rows grouped by time bin.
+/// The caller supplies a validated problem. Solves group rows by time bin,
+/// but direct calls can interleave bins. Collect all edges of a bin before
+/// testing degrees, even when the bin occurs in several runs.
 pub fn minblperant_ok(p: &Problem<'_>, minblperant: usize) -> Vec<bool> {
     let n = p.nant;
     let per_time = p.nfreq_bins * n;
@@ -63,6 +69,21 @@ pub fn minblperant_ok(p: &Problem<'_>, minblperant: usize) -> Vec<bool> {
         return ok;
     }
 
+    let rows = 0..p.nrow;
+    if p.time_bin.is_sorted() {
+        fill_masks(p, minblperant, rows, &mut ok);
+    } else {
+        // Only reorder indices. Within a bin the edge set is order independent.
+        let mut order: Vec<_> = rows.collect();
+        order.sort_unstable_by_key(|&row| p.time_bin[row]);
+        fill_masks(p, minblperant, order.into_iter(), &mut ok);
+    }
+    ok
+}
+
+fn fill_masks(p: &Problem<'_>, cut: usize, rows: impl Iterator<Item = usize>, ok: &mut [bool]) {
+    let n = p.nant;
+    let per_time = p.nfreq_bins * n;
     // One symmetric bit matrix per frequency bin, reused across times.
     // Multiple observations of the same edge set the same two bits.
     let width = n.div_ceil(64);
@@ -70,13 +91,11 @@ pub fn minblperant_ok(p: &Problem<'_>, minblperant: usize) -> Vec<bool> {
     let mut edges = vec![0u64; p.nfreq_bins * stride];
     let mut degree = vec![0; n];
     let mut queue = Vec::with_capacity(n);
-    let mut r = 0;
-    while r < p.nrow {
-        let time = p.time_bin[r];
+    let mut rows = rows.peekable();
+    while let Some(&first) = rows.peek() {
+        let time = p.time_bin[first];
         edges.fill(0);
-        while r < p.nrow && p.time_bin[r] == time {
-            let row = r;
-            r += 1;
+        while let Some(row) = rows.next_if(|&r| p.time_bin[r] == time) {
             let a = p.antenna1[row] as usize;
             let b = p.antenna2[row] as usize;
             if p.flag_row[row] != 0 || a == b {
@@ -100,10 +119,9 @@ pub fn minblperant_ok(p: &Problem<'_>, minblperant: usize) -> Vec<bool> {
         let start = time as usize * per_time;
         let masks = ok[start..start + per_time].chunks_exact_mut(n);
         for (graph, mask) in edges.chunks_exact(stride).zip(masks) {
-            peel(graph, width, minblperant, mask, &mut degree, &mut queue);
+            peel(graph, width, cut, mask, &mut degree, &mut queue);
         }
     }
-    ok
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -231,7 +249,7 @@ pub fn apply_refant(
     }
 
     let span = npar * nchan;
-    // W17 boundary from the public 0.7.0 probe (replay.py, hand_sweep):
+    // W17 applies to the input window, before any failures change its flags:
     // hand 0 is mandatory. Hand 1 participates in selection if present
     // anywhere in the input window. Rotation always covers both.
     let second = npar == 2

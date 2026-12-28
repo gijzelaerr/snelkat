@@ -81,7 +81,7 @@ fn qualification_is_local_to_one_cell() {
         assert_eq!(check(&d, &w, &f, &[0, 0]), [false; 4]);
     }
     for i in [0, 3] {
-        for invalid in [0.0, -1.0, f32::NAN] {
+        for invalid in [0.0, f32::NEG_INFINITY, f32::NAN] {
             let mut bad = w;
             bad[i] = invalid;
             assert_eq!(check(&d, &bad, &[0; 8], &[0, 0]), [false; 4]);
@@ -91,6 +91,65 @@ fn qualification_is_local_to_one_cell() {
     assert_eq!(check(&d, &w, &[0; 8], &[0, 0]), [false; 4]);
     d[15] = 1.0;
     assert_eq!(check(&d, &w, &[0; 8], &[0, 0]), [true, true, false, false]);
+}
+
+#[test]
+fn parallel_weights_must_be_nonzero_with_positive_sum() {
+    // W7. The opposite hand can outweigh a negative weight, but never a zero.
+    for (xx, yy, accepted) in [
+        (-1.0, 5.0, true),
+        (5.0, -1.0, true),
+        (-1.0, 1.0, false),
+        (-5.0, 1.0, false),
+        (0.0, 5.0, false),
+        (5.0, -0.0, false),
+        (f32::NAN, 1.0, false),
+        (-1.0, f32::INFINITY, true),
+    ] {
+        let p = Problem {
+            nrow: 1,
+            nchan: 1,
+            ntime_bins: 1,
+            nfreq_bins: 1,
+            nant: 2,
+            data: &[1.0; 8],
+            weights: &[xx, 1.0, 1.0, yy],
+            model: Model::Scalar(&[1.0]),
+            flag: &[0; 4],
+            flag_row: &[0],
+            antenna1: &[0],
+            antenna2: &[1],
+            time_bin: &[0],
+            freq_bin: &[0],
+        };
+        assert_eq!(minblperant_ok(&p, 1), [accepted; 2], "({xx}, {yy})");
+    }
+}
+
+#[test]
+fn interleaved_time_bins_collect_edges_before_peeling() {
+    // Only bin 2 forms a triangle. Bin 0 has one reversed duplicate and
+    // no third edge. No contiguous group alone survives a cut of two.
+    let p = Problem {
+        nrow: 6,
+        nchan: 1,
+        ntime_bins: 3,
+        nfreq_bins: 1,
+        nant: 3,
+        data: &[1.0; 48],
+        weights: &[1.0; 24],
+        model: Model::Scalar(&[1.0]),
+        flag: &[0; 24],
+        flag_row: &[0; 6],
+        antenna1: &[0, 0, 1, 1, 2, 1],
+        antenna2: &[1, 1, 2, 2, 0, 0],
+        time_bin: &[2, 0, 2, 0, 2, 0],
+        freq_bin: &[0],
+    };
+    assert_eq!(
+        minblperant_ok(&p, 2),
+        [false, false, false, false, false, false, true, true, true]
+    );
 }
 
 #[test]
@@ -325,6 +384,27 @@ fn second_hand_presence_is_window_wide() {
             let result =
                 apply_refant(&mut z, &mut flags, 2, 1, 2, 1, &[0.0; 3], &[0], mode).unwrap();
             assert_eq!(result.refant, expected);
+        }
+    }
+}
+
+#[test]
+fn one_second_hand_channel_on_another_antenna_changes_the_whole_window() {
+    // W17. At the second time antenna 1 has hand 0 on channel 0.
+    // Unflagging hand 1 there on channel 1 also disqualifies antenna 0
+    // at the first time, in both modes.
+    for (mode, last) in [(Mode::Flex, 1), (Mode::Strict, -1)] {
+        for (absent, ids) in [(true, [0, 0]), (false, [-1, last])] {
+            let mut flags = [true; 16];
+            flags[0] = false;
+            flags[8] = false;
+            flags[12] = false;
+            flags[15] = absent;
+            let mut gains = [C64::new(1.0, 0.0); 16];
+            let out =
+                apply_refant(&mut gains, &mut flags, 2, 2, 2, 2, &[0.0; 6], &[0], mode).unwrap();
+            assert_eq!(out.refant, ids);
+            assert_eq!(out.used_alternate, ids[1] == 1);
         }
     }
 }

@@ -12,8 +12,12 @@ members = ["stub"]
 [dependencies]
 stub = { path = "stub" }
 
-[lib]
-crate-type = ["rlib", "cdylib"]
-
 [features]
 probe = []
+
+# The Python replay driver loads this test adapter separately from the library.
+[[example]]
+name = "probe"
+path = "src/probe.rs"
+crate-type = ["cdylib"]
+required-features = ["probe"]

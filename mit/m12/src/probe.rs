@@ -2,10 +2,10 @@
 //! Test-only adapter for the synthetic probes. Keep pointer conversion and
 //! the Python bridge's input/output copies out of the calibration module.
 
-use crate::cal::reference::{Mode, apply_refant, minblperant_ok};
-use crate::fused::Model;
-use crate::jones::C64;
-use crate::solve::Problem;
+use m12::cal::reference::{Mode, apply_refant, minblperant_ok};
+use m12::fused::Model;
+use m12::jones::C64;
+use m12::solve::Problem;
 use std::slice::{from_raw_parts, from_raw_parts_mut};
 
 /// # Safety

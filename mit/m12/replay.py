@@ -41,10 +41,12 @@ class Candidate:
     """Test-only Python array bridge to the standalone Rust build."""
 
     def __init__(self):
-        name = {"win32": "m12.dll", "linux": "libm12.so", "darwin": "libm12.dylib"}[
-            sys.platform
-        ]
-        lib = ct.CDLL(str(HERE / "target" / "release" / name))
+        name = {
+            "win32": "probe.dll",
+            "linux": "libprobe.so",
+            "darwin": "libprobe.dylib",
+        }[sys.platform]
+        lib = ct.CDLL(str(HERE / "target" / "release" / "examples" / name))
         size = ct.c_size_t
 
         def array(dtype, write=False):
@@ -265,6 +267,7 @@ def amendments(compare):
 
 def random_cases(compare):
     rng = np.random.default_rng(SEED)
+    mixed = np.random.default_rng(SEED + 1)
     for i in range(256):
         a = int(rng.choice([1, 2, 5, 6, 17, 63, 64, 65, 66, 129]))
         shape = (
@@ -296,7 +299,15 @@ def random_cases(compare):
         row = rng.random(r) < 0.12
         args = baseline_args(a, fb, d, m, w, fl, row, p, q, tb, i % 7)
         compare.cal_gain_minblperant(*args)
+
+        # Keep the original sequence intact. Also exercise mixed signs
+        # and returning bins together, with independent frequency masks.
+        mixed.shuffle(tb)
+        w = mixed.integers(-2, 6, d.shape).astype(np.float32)
+        args = baseline_args(a, fb, d, m, w, fl, row, p, q, tb, 1 + i % 4)
+        compare.cal_gain_minblperant(*args)
     print("random: 256 windows and 256 graphs passed, seed", SEED)
+    print("random: 256 shuffled, mixed-weight graphs passed, seed", SEED + 1)
 
 
 class SolveProbe:
@@ -382,6 +393,72 @@ class SolveProbe:
         )
         self.staged += 1
         return observed
+
+
+def code_review_one(compare, g, b):
+    # W7. One changed edge on K5 decides the entire mask at cut four.
+    # Exercise the public binding directly, then both staged solve paths.
+    p, q = np.triu_indices(5, 1)
+    tb = np.zeros(len(p), int)
+    pos = np.c_[np.arange(5), np.zeros((5, 2))]
+    m = np.zeros((len(p), 2, 4), np.complex64)
+    m[..., [0, 3]] = 1
+    rng = np.random.default_rng(SEED)
+    d = m.copy()
+    d += 0.2 * (rng.normal(size=m.shape) + 1j * rng.normal(size=m.shape))
+    fl = np.zeros(d.shape, bool)
+    row = np.zeros(len(p), bool)
+    for xx, yy, expected in [
+        (-1, 5, True),
+        (5, -1, True),
+        (-1, 1, False),
+        (0, 5, False),
+        (np.nan, 1, False),
+    ]:
+        w = np.ones(d.shape, np.float32)
+        w[0, :, 0] = xx
+        w[0, :, 3] = yy
+        inputs = d, m, w, fl, row, p, q, tb
+        args = baseline_args(5, np.arange(2), *inputs, 4)
+        compare.cal_gain_minblperant(*args)
+        check(np.all(args[-1] == expected), f"W7 ({xx}, {yy})")
+        for kind in (g, b):
+            kind.solve(*inputs, nant=5, positions=pos, minblperant=4, minsnr=0)
+        print("W7", (xx, yy), "mask", args[-1].tolist(), "G and B passed")
+
+    # With a clean second channel G can keep an edge that B drops in
+    # channel zero. Vary which edge and which parallel hand is negative.
+    for seed in (SEED, SEED + 1):
+        rng = np.random.default_rng(seed)
+        for i in range(32):
+            order = rng.permutation(len(p))
+            w = rng.uniform(1, 5, d.shape).astype(np.float32)
+            w[0, 0, 3 * (i % 2)] = -0.5 if i % 4 < 2 else -6
+            inputs = d[order], m[order], w, fl, row, p[order], q[order], tb
+            for kind in (g, b):
+                kind.solve(*inputs, nant=5, positions=pos, minblperant=4, minsnr=0)
+        print(
+            "W7 shuffled rows, one negative channel: 32 G and 32 B passed, seed", seed
+        )
+
+    # Review P2. The three nonconsecutive edges in bin 2 form a triangle.
+    d = np.ones((6, 1, 4), np.complex64)
+    args = baseline_args(
+        3,
+        np.arange(1),
+        d,
+        d.copy(),
+        np.ones(d.shape, np.float32),
+        np.zeros(d.shape, bool),
+        np.zeros(6, bool),
+        [0, 0, 1, 1, 2, 1],
+        [1, 1, 2, 2, 0, 0],
+        np.array([2, 0, 2, 0, 2, 0]),
+        2,
+    )
+    compare.cal_gain_minblperant(*args)
+    check(args[-1].tolist() == [0] * 6 + [1] * 3, "interleaved bins")
+    print("P2 interleaved bins passed")
 
 
 def casa_cases(g, b):
@@ -627,7 +704,9 @@ def main():
     b = SolveProbe(compare, cal_bandpass)
     replay("solve", {"cal_bandpass": b, "cal_gain": g})
     print("staged", g.staged, "G and", b.staged, "B")
+    code_review_one(compare, g, b)
     casa_cases(g, b)
+    print("staged total", g.staged, "G and", b.staged, "B")
     print(
         "checked",
         compare.baselines,

@@ -1,5 +1,10 @@
 # SPDX-License-Identifier: MIT
-# M12 round 1 · issue #275 · 2026-12-28
+# M12 · issue #275 · 2026-12-28
+
+**[Round 2 results and current rule table](RULES.md)** cover both binding
+amendments. The build commands below are current. The original W17 question,
+counts and timings below record round 1. Code review 1 resolved W17 and
+identified a gap in the original W7 cases.
 
 The main export still has both MIT callers. The licence boundary requires a
 new implementation. The compatibility target is the supplied 0.7.0 wheel.
@@ -22,19 +27,18 @@ integration or science change was made here.
   [replay.py](replay.py) compares the release library with public wheel calls.
   No new production Python entry point is required.
 - Contract and fixtures come from [the frozen specification](../../research/mit-spec-m12.md)
-  including review 3 and [the supplied probes](../../research/results/mit-spec-m12/).
+  including both amendments and [the supplied probes](../../research/results/mit-spec-m12/).
   Interface evidence comes from the export's `core/py/src/cal_gain.rs`,
   `core/src/cal/mod.rs` and type declarations in `core/src/{solve,fused,jones}.rs`.
   The additional controlled solve settings come from the MIT tests
   `tests/test_cal_gain.py` and `tests/test_cal_bandpass.py`.
 
-## W17 question for the coordinator
+## Round 1 W17 question (resolved)
 
-**Should W17 require the second hand only if any second-hand cell in the
-input window is unflagged?** The literal rule and review 3's same-platform
-random equality requirement disagree. The candidate implements the measured
-wheel behavior pending clarification. This is the only literal rule failure
-in the table. The reason for the wheel's asymmetry is unknown.
+The original W17 required both hands even when the second hand was absent
+throughout the window. This disagreed with review 3's same-platform random
+equality requirement. Code review 1 confirmed the measured wheel behavior
+already implemented in round 1. The reason for the asymmetry is unknown.
 
 With H=2, A=2, C=1, references [0], a single slot with mask `0101`
 (antenna then hand, 1 bad) returns ID 0 in both modes. With masks
@@ -57,10 +61,12 @@ Rotation covers both hands even when hand 1 is wholly flagged.
 
 Run in `mit/m12` with the supplied Windows export. All Cargo commands use
 the local workspace. The ignored target directory is the only build output.
+Build the test adapter as a separate example before replaying the probes.
 
 ```powershell
 $env:CARGO_BUILD_JOBS = '4'
 $env:RAYON_NUM_THREADS = '4'
+$env:RUST_TEST_THREADS = '4'
 $env:CARGO_TARGET_DIR = Join-Path (Get-Location) 'target'
 $env:OPENBLAS_NUM_THREADS = '1'
 $env:OMP_NUM_THREADS = '1'
@@ -70,19 +76,19 @@ cargo fmt --all --check
 cargo clippy --offline --locked --workspace --all-targets --all-features -- -D warnings
 cargo test --offline --locked --workspace
 cargo test --offline --locked --workspace --release --all-features
-cargo build --offline --locked --release --features probe
+cargo build --offline --locked --release --features probe --example probe
 ruff check --no-cache .\replay.py
 ruff format --check --no-cache .\replay.py
 & $bbox -I -B -W ignore .\replay.py
 & $bbox -I -B -W ignore .\replay.py --time
 ```
 
+## Round 1 probe results
+
 Windows, rustc and Cargo 1.99.1, inherited x86-64-v3 settings, Python
 3.12.12, NumPy 2.5.5, Ruff 0.16.8. Debug and release each passed all 11
 Rust tests. Formatting, Clippy and Ruff passed. Early lint failures on
 pair slicing in the adapter and the Python driver were corrected.
-
-## Probe results
 
 L, R and Q denote `limits.py`, `reference.py` and `solve.py`. All 48, 149
 and 116 lines respectively matched fresh wheel stdout and the corresponding
@@ -120,7 +126,7 @@ bindings only in the local probe text.
   comparisons on matching shapes and dtypes, including signed zeros.
   Expected errors use exact messages and unchanged output bytes.
 
-## Rule table
+## Round 1 rule table (superseded)
 
 **44 passed, 16 not standalone, 1 failed as written.** A caller-level rule
 remains outside standalone coverage even when its observable effect was
@@ -191,7 +197,7 @@ missing boundary.
 | W46 | Not standalone | Q noisy needs Python SNR default |
 | W47 | Not standalone | Q disabled path bypasses both M12 functions |
 
-## Indicative timings only
+## Round 1 indicative timings only
 
 Glacier, Windows, 16 hardware threads, shared host, the caps above. The
 driver alternates the order of public Python calls and the ctypes adapter,
@@ -213,9 +219,9 @@ Seed 120275. Degree cut 4, 8 times × 2,016 pairs, 64 antennas, 64 channels,
 development timing before the W17 correction had M12 medians 0.3674, 3.7213,
 1.7456 ms and wheel medians 4.1140, 5.5854, 2.0059 ms in the same order.
 
-## For the coordinator
+## Round 1 handoff
 
-Resolve W17 before integration. The clean export has no Git metadata.
+W17 was open at the end of round 1. The clean export has no Git metadata.
 No installed source line appeared and no file required stopping. No tests
 ran against a rebuilt full extension. Pytest was unavailable in the isolated
 interpreter and on PATH. Linux outputs, integration pytest for gain, bandpass
