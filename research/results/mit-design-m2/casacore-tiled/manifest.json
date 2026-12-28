@@ -1,0 +1,425 @@
+{
+ "python-casacore": "3.8.1",
+ "tables": [
+  {
+   "name": "tcol-c8.tab",
+   "manager": "TiledColumnStMan",
+   "dtype": "complex",
+   "rows": 12,
+   "row_shapes": [
+    [
+     4,
+     16
+    ],
+    [
+     4,
+     16
+    ],
+    [
+     4,
+     16
+    ],
+    [
+     4,
+     16
+    ],
+    [
+     4,
+     16
+    ],
+    [
+     4,
+     16
+    ],
+    [
+     4,
+     16
+    ],
+    [
+     4,
+     16
+    ],
+    [
+     4,
+     16
+    ],
+    [
+     4,
+     16
+    ],
+    [
+     4,
+     16
+    ],
+    [
+     4,
+     16
+    ]
+   ],
+   "tile_shape": [
+    4,
+    8,
+    5
+   ],
+   "readback_ok": true,
+   "files": [
+    "table.dat",
+    "table.f0",
+    "table.f0_TSM0",
+    "table.info",
+    "table.lock"
+   ]
+  },
+  {
+   "name": "tcol-f4.tab",
+   "manager": "TiledColumnStMan",
+   "dtype": "float",
+   "rows": 12,
+   "row_shapes": [
+    [
+     4,
+     16
+    ],
+    [
+     4,
+     16
+    ],
+    [
+     4,
+     16
+    ],
+    [
+     4,
+     16
+    ],
+    [
+     4,
+     16
+    ],
+    [
+     4,
+     16
+    ],
+    [
+     4,
+     16
+    ],
+    [
+     4,
+     16
+    ],
+    [
+     4,
+     16
+    ],
+    [
+     4,
+     16
+    ],
+    [
+     4,
+     16
+    ],
+    [
+     4,
+     16
+    ]
+   ],
+   "tile_shape": [
+    2,
+    16,
+    3
+   ],
+   "readback_ok": true,
+   "files": [
+    "table.dat",
+    "table.f0",
+    "table.f0_TSM0",
+    "table.info",
+    "table.lock"
+   ]
+  },
+  {
+   "name": "tcol-b.tab",
+   "manager": "TiledColumnStMan",
+   "dtype": "boolean",
+   "rows": 12,
+   "row_shapes": [
+    [
+     4,
+     16
+    ],
+    [
+     4,
+     16
+    ],
+    [
+     4,
+     16
+    ],
+    [
+     4,
+     16
+    ],
+    [
+     4,
+     16
+    ],
+    [
+     4,
+     16
+    ],
+    [
+     4,
+     16
+    ],
+    [
+     4,
+     16
+    ],
+    [
+     4,
+     16
+    ],
+    [
+     4,
+     16
+    ],
+    [
+     4,
+     16
+    ],
+    [
+     4,
+     16
+    ]
+   ],
+   "tile_shape": [
+    4,
+    16,
+    4
+   ],
+   "readback_ok": true,
+   "files": [
+    "table.dat",
+    "table.f0",
+    "table.f0_TSM0",
+    "table.info",
+    "table.lock"
+   ]
+  },
+  {
+   "name": "tcol-c16.tab",
+   "manager": "TiledColumnStMan",
+   "dtype": "dcomplex",
+   "rows": 9,
+   "row_shapes": [
+    [
+     2,
+     7
+    ],
+    [
+     2,
+     7
+    ],
+    [
+     2,
+     7
+    ],
+    [
+     2,
+     7
+    ],
+    [
+     2,
+     7
+    ],
+    [
+     2,
+     7
+    ],
+    [
+     2,
+     7
+    ],
+    [
+     2,
+     7
+    ],
+    [
+     2,
+     7
+    ]
+   ],
+   "tile_shape": [
+    2,
+    7,
+    4
+   ],
+   "readback_ok": true,
+   "files": [
+    "table.dat",
+    "table.f0",
+    "table.f0_TSM0",
+    "table.info",
+    "table.lock"
+   ]
+  },
+  {
+   "name": "tshape-c8.tab",
+   "manager": "TiledShapeStMan",
+   "dtype": "complex",
+   "rows": 10,
+   "row_shapes": [
+    [
+     4,
+     8
+    ],
+    [
+     4,
+     12
+    ],
+    [
+     4,
+     16
+    ],
+    [
+     4,
+     8
+    ],
+    [
+     4,
+     12
+    ],
+    [
+     4,
+     16
+    ],
+    [
+     4,
+     8
+    ],
+    [
+     4,
+     12
+    ],
+    [
+     4,
+     16
+    ],
+    [
+     4,
+     8
+    ]
+   ],
+   "tile_shape": [
+    4,
+    8,
+    4
+   ],
+   "readback_ok": true,
+   "files": [
+    "table.dat",
+    "table.f0",
+    "table.f0_TSM1",
+    "table.f0_TSM2",
+    "table.f0_TSM3",
+    "table.info",
+    "table.lock"
+   ]
+  },
+  {
+   "name": "tcell-f8.tab",
+   "manager": "TiledCellStMan",
+   "dtype": "double",
+   "rows": 6,
+   "row_shapes": [
+    [
+     3,
+     5
+    ],
+    [
+     3,
+     5
+    ],
+    [
+     3,
+     5
+    ],
+    [
+     3,
+     5
+    ],
+    [
+     3,
+     5
+    ],
+    [
+     3,
+     5
+    ]
+   ],
+   "tile_shape": [
+    3,
+    5
+   ],
+   "readback_ok": true,
+   "files": [
+    "table.dat",
+    "table.f0",
+    "table.f0_TSM0",
+    "table.info",
+    "table.lock"
+   ]
+  },
+  {
+   "name": "tshape-f4-fixed.tab",
+   "manager": "TiledShapeStMan",
+   "dtype": "float",
+   "rows": 7,
+   "row_shapes": [
+    [
+     4,
+     32
+    ],
+    [
+     4,
+     32
+    ],
+    [
+     4,
+     32
+    ],
+    [
+     4,
+     32
+    ],
+    [
+     4,
+     32
+    ],
+    [
+     4,
+     32
+    ],
+    [
+     4,
+     32
+    ]
+   ],
+   "tile_shape": [
+    4,
+    32,
+    2
+   ],
+   "readback_ok": true,
+   "files": [
+    "table.dat",
+    "table.f0",
+    "table.f0_TSM1",
+    "table.info",
+    "table.lock"
+   ]
+  }
+ ]
+}
