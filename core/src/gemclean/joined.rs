@@ -22,7 +22,7 @@
 //! of weight one the picks and components are those of [`super::run`].
 
 use super::narrow::{self, Image};
-use super::scratch::{OwnedFile, TempFile};
+use super::scratch::{BLOCK, OwnedFile, TempFile};
 use super::spectral::PolynomialFit;
 use super::{
     Beam, Cycle, CycleStop, MinorStop, Outcome, Resyncs, Settings, Since, StopReason, Timings,
@@ -374,7 +374,8 @@ impl Touched {
 fn spill_write(spill: &OwnedFile, images: &[Image]) -> Result<(), String> {
     use std::io::Write;
     let path = spill.path();
-    let mut out = std::io::BufWriter::with_capacity(1 << 22, spill.file()?);
+    let bytes = images.iter().map(|i| 8 * i.len()).sum::<usize>();
+    let mut out = std::io::BufWriter::with_capacity(bytes.min(BLOCK), spill.file()?);
     for img in images {
         let values = img.dense()?;
         for chunk in values.chunks(1 << 16) {
@@ -399,12 +400,10 @@ pub(crate) fn spill_read(
     let mut file = spill.file()?;
     file.rewind()
         .map_err(|e| format!("{}: {e}", path.display()))?;
-    let mut input = std::io::BufReader::with_capacity(1 << 22, file);
     let mut images = Vec::with_capacity(count);
     let mut bytes = vec![0u8; 8 * len];
     for _ in 0..count {
-        input
-            .read_exact(&mut bytes)
+        file.read_exact(&mut bytes)
             .map_err(|e| format!("{}: {e}", path.display()))?;
         images.push(Image::from_vec(
             bytes

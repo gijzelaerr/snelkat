@@ -53,6 +53,20 @@ channels, `-replay` or one image it is still ignored, with a warning.
 
 "This change" includes #32's.
 
+**Small images.** The first form of this change needed more heap than main with `-reorder` on small images (review,
+2026-12-28), because each read and write of the temporary files used a 4 MiB buffer whatever its size. The buffers are now
+as large as the data, 4 MiB at most, and the dirty images are read back without one. Peak heap in MB, 4 channels,
+automatic mask, two small simulated sets, against main `864b3b1a` on 2026-12-28 (largest of 3 runs for 64² and 128²):
+
+| size | main | this change | with `-reorder` | `-reorder`, first form |
+| --- | ---: | ---: | ---: | ---: |
+| 48² | 2.00 | 1.96 | 1.22 | |
+| 64² | 2.47 | 2.39 | 1.62 | 5.44 |
+| 96² | 5.06 | 5.06 | 2.98 | |
+| 128² | 7.72 | 7.34 | 4.57 | 7.58 |
+| 200² | 17.86 | 17.22 | 9.87 | |
+| 256² | 26.55 | 25.84 | 14.32 | 15.34 |
+
 **Time** was not measured: the container was shared with other runs. Timing on nash, with and
 without `-reorder`, is owed before anyone proposes it as a default.
 
@@ -107,5 +121,7 @@ this loop since #32. Half exteriors (the PSF is symmetric) could save at most 0.
 
 - `joined_stokes_i_reorder_keeps_the_bytes_and_lowers_the_peak_heap`: the same FITS files with and
   without `-reorder`, masks included, no temporary file left, and a bound on either peak.
+- `joined_stokes_i_reorder_holds_no_more_on_small_images`: at 64² and 128² the peak heap with `-reorder` is no larger
+  than without it.
 - `reorder_and_temp_dir_warn_where_they_do_not_act`: where `-reorder` acts and where it warns, `-replay` and
   `-predict` included.

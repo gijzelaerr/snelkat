@@ -759,6 +759,48 @@ fn joined_stokes_i_reorder_keeps_the_bytes_and_lowers_the_peak_heap() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
+/// The most `-reorder` may add to a small run's peak heap: the peak moves by
+/// about 1 % from run to run with the order the threads work in.
+const SMALL_SLACK: f64 = 1.02;
+
+/// On small images and few visibilities `-reorder` holds no more than the run
+/// without it: its buffers are no larger than what they read or write. With
+/// buffers of 4 MiB the first case needed more than twice the heap.
+#[test]
+fn joined_stokes_i_reorder_holds_no_more_on_small_images() {
+    let dir = fresh_dir("gemclean-small");
+    let ms = dir.join("case.ms");
+    write_case(&ms, 10, 10, 16);
+    for side in ["64", "128"] {
+        let peak = |tag: &str| {
+            let name = dir.join(format!("{tag}-{side}"));
+            let out = Command::new(gemclean_binary())
+                .args(["-name", name.to_str().unwrap()])
+                .args(["-size", side, side, "-scale", "8asec"])
+                .args(["-weight", "briggs", "0", "-niter", "2000", "-mgain", "0.9"])
+                .args(["-auto-threshold", "3", "-auto-mask", "5"])
+                .args(["-channels-out", "4", "-join-channels"])
+                .args(["-data-column", "DATA", "-no-update-model-required"])
+                .args(["-memory-report", "-j", "2", tag])
+                .arg(&ms)
+                .output()
+                .unwrap();
+            let said = String::from_utf8_lossy(&out.stderr);
+            assert!(out.status.success(), "{said}");
+            let report = format!("{}-report.json", name.display());
+            peaks(&std::fs::read_to_string(report).unwrap()).0
+        };
+        let (plain, reorder) = (peak("-no-reorder"), peak("-reorder"));
+        println!("{side}²: peak heap {plain} bytes, {reorder} with -reorder");
+        assert!(plain > 0, "the binary's allocator does not count");
+        assert!(
+            reorder as f64 <= SMALL_SLACK * plain as f64,
+            "{side}²: {reorder} bytes with -reorder, {plain} without"
+        );
+    }
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
 /// Two jobs that clean at the same moment with one file name in `-name` and
 /// one `-temp-dir` write what each writes alone. Before, the dirty images and
 /// each cycle's residuals went to files named after `-name` only: one job
