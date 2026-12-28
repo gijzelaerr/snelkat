@@ -18,6 +18,9 @@
   "_aipsio\\.pyc",
   "_core\\.(pyd|so)\\b",
   "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+  "\\bgrid\\.rs",
+  "core_grid\\.py",
+  "shader\\.rs",
   "wgridder\\.rs",
   "gridding-cpu-133",
   "df1-wgridder",
@@ -152,5 +155,11 @@
   }
  ],
  "note": "add {line, reason} to cleared_by_hand for each hit cleared; tainted stays true unless every hit is cleared",
- "path_check": "every absolute path in the commands lies in the clean folder or the black-box venv (checked 2026-12-28 by the glacier session)"
+ "path_check": "every absolute path in the commands lies in the clean folder or the black-box venv (checked 2026-12-28 by the glacier session)",
+ "rerun": {
+  "when": "2026-12-28 08:45 SAST",
+  "added": "grid.rs, core_grid.py, shader.rs (M5 files)",
+  "new_hits": 0
+ },
+ "coordinator": "spdx.csv read accepted as not tainted (2026-12-28): paths, classes and licences only"
 }
