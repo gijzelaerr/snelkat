@@ -420,13 +420,14 @@ def setup_qc_avg(tmp_path, monkeypatch, *, break_model=False):
         stores[path][0], stores[path][1], lay["bin_time"], np.array([1e9]), lay["bin_scan"]))  # fmt: skip
     cmap = np.full(NCHAN, -1)
     cmap[mapped] = 0
-    monkeypatch.setattr(_core, "gemclean_channel_map", lambda *a: cmap)
-    monkeypatch.setattr(_core, "gemclean_block_rows", lambda nchan: 13)
+    # The recorded script calls the extension by its names of then.
+    monkeypatch.setattr(_core, "gemclean_channel_map", lambda *a: cmap, raising=False)
+    monkeypatch.setattr(_core, "gemclean_block_rows", lambda nchan: 13, raising=False)
 
     def predict(name, nout, rng_, avg, eps, wg, single, phase_dir, uvw, freq, out):
         out[...] = fake_predict(name, uvw, len(freq))
 
-    monkeypatch.setattr(_core, "gemclean_predict", predict)
+    monkeypatch.setattr(_core, "gemclean_predict", predict, raising=False)
     monkeypatch.setattr(core_pipeline, "_gridder_single", lambda img, extra: True)
     monkeypatch.setattr(post, "QC_SUB", 5)
     return ms, cols, keep, lay, flag0, frow0, bad, names, mapped, (a, b)

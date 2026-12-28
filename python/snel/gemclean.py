@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: MIT
+"""The old name of `snel.snelclean`: the command `gemclean` and
+`python -m snel.gemclean` run SnelClean, after one line on stderr. Options,
+output, files and exit codes are those of `snelclean`."""
+
+import sys
+
+from snel import legacy, snelclean
+
+
+def main(argv=None):
+    """`snel.snelclean.main`, after the notice."""
+    print(
+        f"{legacy.OLD_IMAGER} is now {legacy.IMAGER}; the old name stops working "
+        f"in {legacy.IMAGER_UNTIL}",
+        file=sys.stderr,
+        flush=True,
+    )
+    return snelclean.main(argv)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

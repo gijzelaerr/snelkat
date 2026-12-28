@@ -45,6 +45,8 @@ from pathlib import Path
 
 import numpy as np
 
+from . import legacy
+
 KINDS = ("dirty", "psf", "model", "residual", "image")
 # snelclean options this step sets itself.
 OWNED = ("-name", "-channel-range", "-channels-out", "-fits-mask", "-join-channels")
@@ -186,7 +188,7 @@ def _snelclean(args, log, plane=0, count=1):
     warnings = [
         line
         for line in done.stderr.splitlines()
-        if line.startswith("warning: snelclean ")
+        if line.startswith(legacy.IMAGER_WARNINGS)
     ]
     for line in warnings:
         found = _affected(f"{args[1]}-report.json", count, line)

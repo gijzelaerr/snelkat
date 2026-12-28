@@ -242,6 +242,7 @@ python/snel/formats/killms.py,190,c-src,killMS,GPL-2.0,"killMS 3.3.0 kMS.py, Mer
 python/snel/formats/quartical_store.py,387,c,-,-,QuartiCal and dask-ms layout,0,-,-
 python/snel/formats/sky.py,1160,b-copyleft,Tigger,GPL-2.0-or-later,"Tigger ModelClasses.renderAttrMarkup, ModelHTML.save (writer); readers c-src from Tigger, Crystalball 0.4.3, DDFacet 1.0, killMS 3.3.0 (GPL-2.0); two regexes from codex-africanus 0.4.4 (BSD-3-Clause)",170,"Tigger HTML writer (renderAttrMarkup, ModelHTML.save, b); Tigger, Crystalball, DDFacet, killMS readers (c-src); two africanus regexes",-
 python/snel/gauge.py,98,a,-,-,-,0,-,-
+python/snel/gemclean.py,27,a,-,-,-,0,-,-
 python/snel/snelclean.py,33,a,-,-,-,0,-,-
 python/snel/ingest.py,535,c,-,-,"katdal 0.24 mvftoms.py and ms_extra.py MS values (BSD-3-Clause; read as a specification, no code)",0,-,-
 python/snel/learned.py,537,a,-,-,-,0,-,-
@@ -451,6 +452,7 @@ tests/test_pointing_example.py,37,a,-,-,-,0,-,-
 tests/test_pointing_sim.py,89,a,-,-,-,0,-,-
 tests/test_projector.py,106,a,-,-,-,0,-,-
 tests/test_provenance_check.py,107,a,-,-,-,0,-,-
+tests/test_rename_snelclean.py,172,a,-,-,-,0,-,-
 tests/test_rename_snelkat.py,179,a,-,-,-,0,-,-
 tests/test_rv1_revalidate.py,130,a,-,-,-,0,-,-
 tests/test_selfcal_arms.py,171,a,-,-,-,0,-,-

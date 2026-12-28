@@ -71,11 +71,6 @@ gain calibrator
   A compact source near the target, observed between target scans, that
   tracks the gains in time (role `gcal`).
 
-SnelClean
-  snelkat's reference imager (`snelclean`): WSClean-style options, Högbom minor
-  cycles with the exact image-domain value at each step
-  ({gh}`research/gemclean.md`).
-
 gridding
   Resampling visibilities onto a regular uv grid so that an FFT gives the
   image; the w-stacking gridder and the wgridder correct for the w term.
@@ -151,6 +146,11 @@ run directory
 self-calibration
   Calibration against a model made from the target's own image, in rounds
   (`snel selfcal`; terms Sp, Sa, Sd).
+
+SnelClean
+  snelkat's reference imager (`snelclean`): WSClean-style options, Högbom minor
+  cycles with the exact image-domain value at each step
+  ({gh}`research/gemclean.md`). SnelClean was called GeMClean up to 0.7.0.
 
 solution interval
   The time (and frequency) span over which one solution of a term is fitted

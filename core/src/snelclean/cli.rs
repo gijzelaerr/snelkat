@@ -2334,7 +2334,8 @@ fn run_parsed(mut args: Args, raw: &[String], wall: Instant) -> Result<(), Strin
                     && args.model_column == "CORRECTED_DATA"
                     && let Some((ms, a)) = source.first_pending(&args.model_column)
                     && a.operation.starts_with("model update ")
-                    && a.model_command() == Some(model_command(raw).as_str())
+                    && a.model_command()
+                        .is_some_and(|c| crate::legacy::same_command(c, &model_command(raw)))
                 {
                     return a.interrupted_with_hint(
                         ms,
@@ -6161,7 +6162,8 @@ fn retry_imaged_data(args: &Args, raw: &[String]) -> Result<bool, String> {
         let table = crate::ms::Table::open(ms).map_err(|e| e.0)?;
         if let Some(a) = table.pending().and_then(|p| p.attempt(&args.model_column))
             && a.operation.starts_with("model init ")
-            && a.model_command() == Some(command.as_str())
+            && a.model_command()
+                .is_some_and(|c| crate::legacy::same_command(c, &command))
         {
             return Ok(true);
         }

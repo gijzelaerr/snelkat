@@ -5140,7 +5140,7 @@ def _snelclean_warnings(log, where, say):
     said and returned with `where` in front. Snelclean exits 0 with them."""
     found = []
     for line in Path(log).read_text(encoding="utf-8", errors="replace").splitlines():
-        if line.startswith("warning: snelclean "):
+        if line.startswith(legacy.IMAGER_WARNINGS):
             found.append(f"{where}: {line.removeprefix('warning: ')}")
             say(f"snel: warning: {found[-1]}")
     return found
@@ -5177,7 +5177,7 @@ def _image_stage_reuse(ctx, field, argv, column, same_column, binary):
     path = run.path / "image" / "summary.json"
     if not path.is_file():
         return None
-    summary = json.loads(path.read_text(encoding="utf-8"))
+    summary = legacy.modern(json.loads(path.read_text(encoding="utf-8")))
     if summary.get("selfcal_attempts_before") != 0:
         return None
     # The argv is the same for two releases of the installed extension (#674).
@@ -5208,7 +5208,7 @@ def _image_stage_reuse(ctx, field, argv, column, same_column, binary):
         p = where / name
         if not p.is_file() or _sha256_file(p) != digest:
             return None
-    if not (where / "snelclean.log").is_file():
+    if not legacy.imager_log(where).is_file():
         return None
     return where, record, imaged
 
@@ -5337,7 +5337,7 @@ def _selfcal_image(
             if not name.startswith(old):
                 raise StageFailed(f"selfcal: image file {name} lacks prefix {old}")
             shutil.copyfile(source / name, where / (prefix.name + name[len(old) :]))
-        shutil.copyfile(source / "snelclean.log", log)
+        shutil.copyfile(legacy.imager_log(source), log)
         files = sorted(p for p in where.iterdir() if p.is_file() and p != log)
         return prefix, {
             "image": k,

@@ -10,6 +10,21 @@ the release notes are the section of this file for that version.
 
 ## Unreleased
 
+### GeMClean is now SnelClean
+
+snelkat's imager is renamed; the images do not change. What had the old name:
+
+- the command `gemclean` is `snelclean`. `gemclean` and `python -m snel.gemclean` still run it, with one line on stderr;
+- the configuration key `image.gemclean` is `image.snelclean`, and `image.imager` takes `snelclean`. The old spellings are read,
+  with a warning; stage hashes are as before, so a run of 0.7.0 resumes;
+- `SNEL_GEMCLEAN_*` environment variables are `SNEL_CLEAN_*`. The old names are read, with a warning;
+- `gemclean.log` in a run directory is `snelclean.log`, the keys `gemclean` and `gemclean_sha256` of its `summary.json` are
+  `snelclean` and `snelclean_sha256`, and FITS images have `ORIGIN = 'snelclean (snelkat)'`. Runs with the old names are read;
+- the MCP tools `gemclean` and `gemclean_options` are `snelclean` and `snelclean_options`, without an alias;
+- a source build's binary is `core/target/release/snelclean`, without an alias, and the Rust module is `snelkat_core::snelclean`.
+
+The old names stop working in 0.10.0. Entries for 0.7.0 and earlier, and the research notes and results, keep the old name.
+
 ### Behaviour changes (changes results)
 
 - **Bandpass solves with `calibrate.average_time` now divide the data by the model before averaging** (#94), as CASA does:
