@@ -1,0 +1,940 @@
+
+WSClean version 3.7 (2026-02-16)
+This software package is released under the GPL version 3.
+Author: André Offringa (offringa@gmail.com).
+
+=== IMAGING TABLE ===
+       # Pol Ch JG ²G FG FI In Freq(MHz)
+| Independent group:
++-+-J- 0  I   0  0  0  0  0  0  1199-1199 (1)
+| Independent group:
++-+-J- 1  I   1  1  1  1  0  0  1199-1199 (1)
+| Independent group:
++-+-J- 2  I   2  2  2  2  0  0  1199-1199 (1)
+| Independent group:
++-+-J- 3  I   3  3  3  3  0  0  1199-1199 (1)
+| Independent group:
++-+-J- 4  I   4  4  4  4  0  0  1199-1199 (1)
+| Independent group:
++-+-J- 5  I   5  5  5  5  0  0  1199-1199 (1)
+| Independent group:
++-+-J- 6  I   6  6  6  6  0  0  1199-1199 (1)
+| Independent group:
++-+-J- 7  I   7  7  7  7  0  0  1199-1199 (1)
+| Independent group:
++-+-J- 8  I   8  8  8  8  0  0  1199-1199 (1)
+| Independent group:
++-+-J- 9  I   9  9  9  9  0  0  1199-1199 (1)
+| Independent group:
++-+-J-10  I  10 10 10 10  0  0  1199-1199 (1)
+| Independent group:
++-+-J-11  I  11 11 11 11  0  0  1199-1199 (1)
+| Independent group:
++-+-J-12  I  12 12 12 12  0  0  1199-1199 (1)
+| Independent group:
++-+-J-13  I  13 13 13 13  0  0  1199-1199 (1)
+| Independent group:
++-+-J-14  I  14 14 14 14  0  0  1199-1199 (1)
+| Independent group:
++-+-J-15  I  15 15 15 15  0  0  1199-1199 (1)
+| Independent group:
++-+-J-16  I  16 16 16 16  0  0  1199-1199 (1)
+| Independent group:
++-+-J-17  I  17 17 17 17  0  0  1199-1199 (1)
+| Independent group:
++-+-J-18  I  18 18 18 18  0  0  1199-1199 (1)
+| Independent group:
++-+-J-19  I  19 19 19 19  0  0  1199-1199 (1)
+| Independent group:
++-+-J-20  I  20 20 20 20  0  0  1199-1199 (1)
+| Independent group:
++-+-J-21  I  21 21 21 21  0  0  1199-1199 (1)
+| Independent group:
++-+-J-22  I  22 22 22 22  0  0  1199-1199 (1)
+| Independent group:
++-+-J-23  I  23 23 23 23  0  0  1199-1199 (1)
+| Independent group:
++-+-J-24  I  24 24 24 24  0  0  1199-1199 (1)
+| Independent group:
++-+-J-25  I  25 25 25 25  0  0  1199-1199 (1)
+| Independent group:
++-+-J-26  I  26 26 26 26  0  0  1199-1199 (1)
+| Independent group:
++-+-J-27  I  27 27 27 27  0  0  1199-1199 (1)
+| Independent group:
++-+-J-28  I  28 28 28 28  0  0  1199-1199 (1)
+| Independent group:
++-+-J-29  I  29 29 29 29  0  0  1199-1199 (1)
+| Independent group:
++-+-J-30  I  30 30 30 30  0  0  1199-1199 (1)
+| Independent group:
++-+-J-31  I  31 31 31 31  0  0  1199-1199 (1)
+| Independent group:
++-+-J-32  I  32 32 32 32  0  0  1199-1199 (1)
+| Independent group:
++-+-J-33  I  33 33 33 33  0  0  1199-1199 (1)
+| Independent group:
++-+-J-34  I  34 34 34 34  0  0  1199-1199 (1)
+| Independent group:
++-+-J-35  I  35 35 35 35  0  0  1199-1199 (1)
+| Independent group:
++-+-J-36  I  36 36 36 36  0  0  1199-1199 (1)
+| Independent group:
++-+-J-37  I  37 37 37 37  0  0  1199-1199 (1)
+| Independent group:
++-+-J-38  I  38 38 38 38  0  0  1199-1199 (1)
+| Independent group:
++-+-J-39  I  39 39 39 39  0  0  1199-1199 (1)
+| Independent group:
++-+-J-40  I  40 40 40 40  0  0  1199-1199 (1)
+| Independent group:
++-+-J-41  I  41 41 41 41  0  0  1199-1199 (1)
+| Independent group:
++-+-J-42  I  42 42 42 42  0  0  1199-1199 (1)
+| Independent group:
++-+-J-43  I  43 43 43 43  0  0  1199-1199 (1)
+Reordering x.ms into 44 x 1 parts.
+Reordering: 0%....10%....20%....30%....40%....50%....60%....70%....80%....90%....100%
+Precalculating weights for natural weighting...
+Opening reordered part 0 for x.ms
+ == Constructing PSF ==
+Detected 43.1 GB of system memory, usage not limited.
+Opening reordered part 0 for x.ms
+Determining min and max w & theoretical beam size... DONE (w=[0:0] lambdas, maxuvw=390.978 lambda)
+Theoretic beam = 8.79'
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 4, effective count after weighting: 4.000000
+Fitting beam... major=4.08', minor=3.69', PA=3.65 deg, theoretical=8.79'.
+Writing psf image... DONE
+ == Constructing image ==
+Opening reordered part 0 for x.ms
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 4, effective count after weighting: 4.000000
+Writing dirty image...
+Rendering sources to restored image (beam=3.69'-4.08', PA=3.65 deg)... DONE
+Writing restored image... DONE
+Inversion: 00:00:00.442617, prediction: 00:00:00, deconvolution: 00:00:00
+Precalculating weights for natural weighting...
+Opening reordered part 1 for x.ms
+ == Constructing PSF ==
+Opening reordered part 1 for x.ms
+Determining min and max w & theoretical beam size... DONE (w=[0:0] lambdas, maxuvw=390.979 lambda)
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 4, effective count after weighting: 4.000000
+Fitting beam... major=4.08', minor=3.69', PA=3.65 deg, theoretical=8.79'.
+Writing psf image... DONE
+ == Constructing image ==
+Opening reordered part 1 for x.ms
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 4, effective count after weighting: 4.000000
+Writing dirty image...
+Rendering sources to restored image (beam=3.69'-4.08', PA=3.65 deg)... DONE
+Writing restored image... DONE
+Inversion: 00:00:00.902125, prediction: 00:00:00, deconvolution: 00:00:00
+Precalculating weights for natural weighting...
+Opening reordered part 2 for x.ms
+ == Constructing PSF ==
+Opening reordered part 2 for x.ms
+Determining min and max w & theoretical beam size... DONE (w=[0:0] lambdas, maxuvw=390.979 lambda)
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 4, effective count after weighting: 4.000000
+Fitting beam... major=4.08', minor=3.69', PA=3.65 deg, theoretical=8.79'.
+Writing psf image... DONE
+ == Constructing image ==
+Opening reordered part 2 for x.ms
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 4, effective count after weighting: 4.000000
+Writing dirty image...
+Rendering sources to restored image (beam=3.69'-4.08', PA=3.65 deg)... DONE
+Writing restored image... DONE
+Inversion: 00:00:01.398168, prediction: 00:00:00, deconvolution: 00:00:00
+Precalculating weights for natural weighting...
+Opening reordered part 3 for x.ms
+ == Constructing PSF ==
+Opening reordered part 3 for x.ms
+Determining min and max w & theoretical beam size... DONE (w=[0:0] lambdas, maxuvw=390.979 lambda)
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 4, effective count after weighting: 4.000000
+Fitting beam... major=4.08', minor=3.69', PA=3.65 deg, theoretical=8.79'.
+Writing psf image... DONE
+ == Constructing image ==
+Opening reordered part 3 for x.ms
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 4, effective count after weighting: 4.000000
+Writing dirty image...
+Rendering sources to restored image (beam=3.69'-4.08', PA=3.65 deg)... DONE
+Writing restored image... DONE
+Inversion: 00:00:01.880496, prediction: 00:00:00, deconvolution: 00:00:00
+Precalculating weights for natural weighting...
+Opening reordered part 4 for x.ms
+ == Constructing PSF ==
+Opening reordered part 4 for x.ms
+Determining min and max w & theoretical beam size... DONE (w=[0:0] lambdas, maxuvw=390.98 lambda)
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 4, effective count after weighting: 4.000000
+Fitting beam... major=4.08', minor=3.69', PA=3.65 deg, theoretical=8.79'.
+Writing psf image... DONE
+ == Constructing image ==
+Opening reordered part 4 for x.ms
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 4, effective count after weighting: 4.000000
+Writing dirty image...
+Rendering sources to restored image (beam=3.69'-4.08', PA=3.65 deg)... DONE
+Writing restored image... DONE
+Inversion: 00:00:02.341024, prediction: 00:00:00, deconvolution: 00:00:00
+Precalculating weights for natural weighting...
+Opening reordered part 5 for x.ms
+ == Constructing PSF ==
+Opening reordered part 5 for x.ms
+Determining min and max w & theoretical beam size... DONE (w=[0:0] lambdas, maxuvw=390.98 lambda)
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 4, effective count after weighting: 4.000000
+Fitting beam... major=4.08', minor=3.69', PA=3.65 deg, theoretical=8.79'.
+Writing psf image... DONE
+ == Constructing image ==
+Opening reordered part 5 for x.ms
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 4, effective count after weighting: 4.000000
+Writing dirty image...
+Rendering sources to restored image (beam=3.69'-4.08', PA=3.65 deg)... DONE
+Writing restored image... DONE
+Inversion: 00:00:02.821149, prediction: 00:00:00, deconvolution: 00:00:00
+Precalculating weights for natural weighting...
+Opening reordered part 6 for x.ms
+ == Constructing PSF ==
+Opening reordered part 6 for x.ms
+Determining min and max w & theoretical beam size... DONE (w=[0:0] lambdas, maxuvw=390.98 lambda)
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 4, effective count after weighting: 4.000000
+Fitting beam... major=4.08', minor=3.69', PA=3.65 deg, theoretical=8.79'.
+Writing psf image... DONE
+ == Constructing image ==
+Opening reordered part 6 for x.ms
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 4, effective count after weighting: 4.000000
+Writing dirty image...
+Rendering sources to restored image (beam=3.69'-4.08', PA=3.65 deg)... DONE
+Writing restored image... DONE
+Inversion: 00:00:03.271223, prediction: 00:00:00, deconvolution: 00:00:00
+Precalculating weights for natural weighting...
+Opening reordered part 7 for x.ms
+ == Constructing PSF ==
+Opening reordered part 7 for x.ms
+Determining min and max w & theoretical beam size... DONE (w=[0:0] lambdas, maxuvw=390.981 lambda)
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 5, effective count after weighting: 4.146447
+Fitting beam... major=4.22', minor=3.73', PA=4.27 deg, theoretical=8.79'.
+Writing psf image... DONE
+ == Constructing image ==
+Opening reordered part 7 for x.ms
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 5, effective count after weighting: 4.146447
+Writing dirty image...
+Rendering sources to restored image (beam=3.73'-4.22', PA=4.27 deg)... DONE
+Writing restored image... DONE
+Inversion: 00:00:03.764071, prediction: 00:00:00, deconvolution: 00:00:00
+Precalculating weights for natural weighting...
+Opening reordered part 8 for x.ms
+ == Constructing PSF ==
+Opening reordered part 8 for x.ms
+Determining min and max w & theoretical beam size... DONE (w=[0:0] lambdas, maxuvw=390.981 lambda)
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 5, effective count after weighting: 4.146447
+Fitting beam... major=4.22', minor=3.72', PA=3.9 deg, theoretical=8.79'.
+Writing psf image... DONE
+ == Constructing image ==
+Opening reordered part 8 for x.ms
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 5, effective count after weighting: 4.146447
+Writing dirty image...
+Rendering sources to restored image (beam=3.72'-4.22', PA=3.9 deg)... DONE
+Writing restored image... DONE
+Inversion: 00:00:04.226820, prediction: 00:00:00, deconvolution: 00:00:00
+Precalculating weights for natural weighting...
+Opening reordered part 9 for x.ms
+ == Constructing PSF ==
+Opening reordered part 9 for x.ms
+Determining min and max w & theoretical beam size... DONE (w=[0:0] lambdas, maxuvw=390.981 lambda)
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 5, effective count after weighting: 4.500000
+Fitting beam... major=4.58', minor=3.73', PA=5.4 deg, theoretical=8.79'.
+Writing psf image... DONE
+ == Constructing image ==
+Opening reordered part 9 for x.ms
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 5, effective count after weighting: 4.500000
+Writing dirty image...
+Rendering sources to restored image (beam=3.73'-4.58', PA=5.4 deg)... DONE
+Writing restored image... DONE
+Inversion: 00:00:04.679157, prediction: 00:00:00, deconvolution: 00:00:00
+Precalculating weights for natural weighting...
+Opening reordered part 10 for x.ms
+ == Constructing PSF ==
+Opening reordered part 10 for x.ms
+Determining min and max w & theoretical beam size... DONE (w=[0:0] lambdas, maxuvw=390.982 lambda)
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 5, effective count after weighting: 4.853553
+Fitting beam... major=5.01', minor=3.66', PA=7.1 deg, theoretical=8.79'.
+Writing psf image... DONE
+ == Constructing image ==
+Opening reordered part 10 for x.ms
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 5, effective count after weighting: 4.853553
+Writing dirty image...
+Rendering sources to restored image (beam=3.66'-5.01', PA=7.1 deg)... DONE
+Writing restored image... DONE
+Inversion: 00:00:05.137003, prediction: 00:00:00, deconvolution: 00:00:00
+Precalculating weights for natural weighting...
+Opening reordered part 11 for x.ms
+ == Constructing PSF ==
+Opening reordered part 11 for x.ms
+Determining min and max w & theoretical beam size... DONE (w=[0:0] lambdas, maxuvw=390.982 lambda)
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 5, effective count after weighting: 5.000000
+Fitting beam... major=5.23', minor=3.55', PA=8.25 deg, theoretical=8.79'.
+Writing psf image... DONE
+ == Constructing image ==
+Opening reordered part 11 for x.ms
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 5, effective count after weighting: 5.000000
+Writing dirty image...
+Rendering sources to restored image (beam=3.55'-5.23', PA=8.25 deg)... DONE
+Writing restored image... DONE
+Inversion: 00:00:05.573503, prediction: 00:00:00, deconvolution: 00:00:00
+Precalculating weights for natural weighting...
+Opening reordered part 12 for x.ms
+ == Constructing PSF ==
+Opening reordered part 12 for x.ms
+Determining min and max w & theoretical beam size... DONE (w=[0:0] lambdas, maxuvw=390.982 lambda)
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 5, effective count after weighting: 5.000000
+Fitting beam... major=5.25', minor=3.46', PA=9.1 deg, theoretical=8.79'.
+Writing psf image... DONE
+ == Constructing image ==
+Opening reordered part 12 for x.ms
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 5, effective count after weighting: 5.000000
+Writing dirty image...
+Rendering sources to restored image (beam=3.46'-5.25', PA=9.1 deg)... DONE
+Writing restored image... DONE
+Inversion: 00:00:06.018301, prediction: 00:00:00, deconvolution: 00:00:00
+Precalculating weights for natural weighting...
+Opening reordered part 13 for x.ms
+ == Constructing PSF ==
+Opening reordered part 13 for x.ms
+Determining min and max w & theoretical beam size... DONE (w=[0:0] lambdas, maxuvw=390.983 lambda)
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 5, effective count after weighting: 5.000000
+Fitting beam... major=5.3', minor=3.31', PA=10.97 deg, theoretical=8.79'.
+Writing psf image... DONE
+ == Constructing image ==
+Opening reordered part 13 for x.ms
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 5, effective count after weighting: 5.000000
+Writing dirty image...
+Rendering sources to restored image (beam=3.31'-5.3', PA=10.97 deg)... DONE
+Writing restored image... DONE
+Inversion: 00:00:06.457574, prediction: 00:00:00, deconvolution: 00:00:00
+Precalculating weights for natural weighting...
+Opening reordered part 14 for x.ms
+ == Constructing PSF ==
+Opening reordered part 14 for x.ms
+Determining min and max w & theoretical beam size... DONE (w=[0:0] lambdas, maxuvw=452.023 lambda)
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 5, effective count after weighting: 5.000000
+Fitting beam... major=5.39', minor=3.18', PA=13.12 deg, theoretical=7.61'.
+Writing psf image... DONE
+ == Constructing image ==
+Opening reordered part 14 for x.ms
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 5, effective count after weighting: 5.000000
+Writing dirty image...
+Rendering sources to restored image (beam=3.18'-5.39', PA=13.12 deg)... DONE
+Writing restored image... DONE
+Inversion: 00:00:06.897365, prediction: 00:00:00, deconvolution: 00:00:00
+Precalculating weights for natural weighting...
+Opening reordered part 15 for x.ms
+ == Constructing PSF ==
+Opening reordered part 15 for x.ms
+Determining min and max w & theoretical beam size... DONE (w=[0:0] lambdas, maxuvw=390.983 lambda)
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 5, effective count after weighting: 5.000000
+Fitting beam... major=5.46', minor=3.13', PA=14.28 deg, theoretical=8.79'.
+Writing psf image... DONE
+ == Constructing image ==
+Opening reordered part 15 for x.ms
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 5, effective count after weighting: 5.000000
+Writing dirty image...
+Rendering sources to restored image (beam=3.13'-5.46', PA=14.28 deg)... DONE
+Writing restored image... DONE
+Inversion: 00:00:07.348656, prediction: 00:00:00, deconvolution: 00:00:00
+Precalculating weights for natural weighting...
+Opening reordered part 16 for x.ms
+ == Constructing PSF ==
+Opening reordered part 16 for x.ms
+Determining min and max w & theoretical beam size... DONE (w=[0:0] lambdas, maxuvw=390.984 lambda)
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 5, effective count after weighting: 5.000000
+Fitting beam... major=5.55', minor=3.08', PA=15.48 deg, theoretical=8.79'.
+Writing psf image... DONE
+ == Constructing image ==
+Opening reordered part 16 for x.ms
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 5, effective count after weighting: 5.000000
+Writing dirty image...
+Rendering sources to restored image (beam=3.08'-5.55', PA=15.48 deg)... DONE
+Writing restored image... DONE
+Inversion: 00:00:07.820219, prediction: 00:00:00, deconvolution: 00:00:00
+Precalculating weights for natural weighting...
+Opening reordered part 17 for x.ms
+ == Constructing PSF ==
+Opening reordered part 17 for x.ms
+Determining min and max w & theoretical beam size... DONE (w=[0:0] lambdas, maxuvw=390.984 lambda)
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 5, effective count after weighting: 5.000000
+Fitting beam... major=5.66', minor=3.03', PA=16.7 deg, theoretical=8.79'.
+Writing psf image... DONE
+ == Constructing image ==
+Opening reordered part 17 for x.ms
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 5, effective count after weighting: 5.000000
+Writing dirty image...
+Rendering sources to restored image (beam=3.03'-5.66', PA=16.7 deg)... DONE
+Writing restored image... DONE
+Inversion: 00:00:08.291844, prediction: 00:00:00, deconvolution: 00:00:00
+Precalculating weights for natural weighting...
+Opening reordered part 18 for x.ms
+ == Constructing PSF ==
+Opening reordered part 18 for x.ms
+Determining min and max w & theoretical beam size... DONE (w=[0:0] lambdas, maxuvw=390.984 lambda)
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 5, effective count after weighting: 5.000000
+Fitting beam... major=5.79', minor=2.98', PA=17.93 deg, theoretical=8.79'.
+Writing psf image... DONE
+ == Constructing image ==
+Opening reordered part 18 for x.ms
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 5, effective count after weighting: 5.000000
+Writing dirty image...
+Rendering sources to restored image (beam=2.98'-5.79', PA=17.93 deg)... DONE
+Writing restored image... DONE
+Inversion: 00:00:08.770122, prediction: 00:00:00, deconvolution: 00:00:00
+Precalculating weights for natural weighting...
+Opening reordered part 19 for x.ms
+ == Constructing PSF ==
+Opening reordered part 19 for x.ms
+Determining min and max w & theoretical beam size... DONE (w=[0:0] lambdas, maxuvw=390.985 lambda)
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 5, effective count after weighting: 5.000000
+Fitting beam... major=5.96', minor=2.94', PA=19.14 deg, theoretical=8.79'.
+Writing psf image... DONE
+ == Constructing image ==
+Opening reordered part 19 for x.ms
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 5, effective count after weighting: 5.000000
+Writing dirty image...
+Rendering sources to restored image (beam=2.94'-5.96', PA=19.14 deg)... DONE
+Writing restored image... DONE
+Inversion: 00:00:09.246906, prediction: 00:00:00, deconvolution: 00:00:00
+Precalculating weights for natural weighting...
+Opening reordered part 20 for x.ms
+ == Constructing PSF ==
+Opening reordered part 20 for x.ms
+Determining min and max w & theoretical beam size... DONE (w=[0:0] lambdas, maxuvw=390.985 lambda)
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 5, effective count after weighting: 5.000000
+Fitting beam... major=6.16', minor=2.9', PA=20.32 deg, theoretical=8.79'.
+Writing psf image... DONE
+ == Constructing image ==
+Opening reordered part 20 for x.ms
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 5, effective count after weighting: 5.000000
+Writing dirty image...
+Rendering sources to restored image (beam=2.9'-6.16', PA=20.32 deg)... DONE
+Writing restored image... DONE
+Inversion: 00:00:09.845687, prediction: 00:00:00, deconvolution: 00:00:00
+Precalculating weights for natural weighting...
+Opening reordered part 21 for x.ms
+ == Constructing PSF ==
+Opening reordered part 21 for x.ms
+Determining min and max w & theoretical beam size... DONE (w=[0:0] lambdas, maxuvw=390.985 lambda)
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 5, effective count after weighting: 5.000000
+Fitting beam... major=6.41', minor=2.86', PA=21.46 deg, theoretical=8.79'.
+Writing psf image... DONE
+ == Constructing image ==
+Opening reordered part 21 for x.ms
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 5, effective count after weighting: 5.000000
+Writing dirty image...
+Rendering sources to restored image (beam=2.86'-6.41', PA=21.46 deg)... DONE
+Writing restored image... DONE
+Inversion: 00:00:10.370287, prediction: 00:00:00, deconvolution: 00:00:00
+Precalculating weights for natural weighting...
+Opening reordered part 22 for x.ms
+ == Constructing PSF ==
+Opening reordered part 22 for x.ms
+Determining min and max w & theoretical beam size... DONE (w=[0:0] lambdas, maxuvw=390.986 lambda)
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 5, effective count after weighting: 5.000000
+Fitting beam... major=7.54', minor=2.75', PA=24.45 deg, theoretical=8.79'.
+Writing psf image... DONE
+ == Constructing image ==
+Opening reordered part 22 for x.ms
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 5, effective count after weighting: 5.000000
+Writing dirty image...
+Rendering sources to restored image (beam=2.75'-7.54', PA=24.45 deg)... DONE
+Writing restored image... DONE
+Inversion: 00:00:10.907230, prediction: 00:00:00, deconvolution: 00:00:00
+Precalculating weights for natural weighting...
+Opening reordered part 23 for x.ms
+ == Constructing PSF ==
+Opening reordered part 23 for x.ms
+Determining min and max w & theoretical beam size... DONE (w=[0:0] lambdas, maxuvw=390.986 lambda)
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 5, effective count after weighting: 5.000000
+Fitting beam... major=8.08', minor=2.72', PA=25.28 deg, theoretical=8.79'.
+Writing psf image... DONE
+ == Constructing image ==
+Opening reordered part 23 for x.ms
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 5, effective count after weighting: 5.000000
+Writing dirty image...
+Rendering sources to restored image (beam=2.72'-8.08', PA=25.28 deg)... DONE
+Writing restored image... DONE
+Inversion: 00:00:11.406163, prediction: 00:00:00, deconvolution: 00:00:00
+Precalculating weights for natural weighting...
+Opening reordered part 24 for x.ms
+ == Constructing PSF ==
+Opening reordered part 24 for x.ms
+Determining min and max w & theoretical beam size... DONE (w=[0:0] lambdas, maxuvw=390.986 lambda)
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 5, effective count after weighting: 5.000000
+Fitting beam... major=8.74', minor=2.7', PA=26.02 deg, theoretical=8.79'.
+Writing psf image... DONE
+ == Constructing image ==
+Opening reordered part 24 for x.ms
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 5, effective count after weighting: 5.000000
+Writing dirty image...
+Rendering sources to restored image (beam=2.7'-8.74', PA=26.02 deg)... DONE
+Writing restored image... DONE
+Inversion: 00:00:11.880326, prediction: 00:00:00, deconvolution: 00:00:00
+Precalculating weights for natural weighting...
+Opening reordered part 25 for x.ms
+ == Constructing PSF ==
+Opening reordered part 25 for x.ms
+Determining min and max w & theoretical beam size... DONE (w=[0:0] lambdas, maxuvw=390.987 lambda)
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 5, effective count after weighting: 5.000000
+Fitting beam... major=9.53', minor=2.67', PA=26.66 deg, theoretical=8.79'.
+Writing psf image... DONE
+ == Constructing image ==
+Opening reordered part 25 for x.ms
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 5, effective count after weighting: 5.000000
+Writing dirty image...
+Rendering sources to restored image (beam=2.67'-9.53', PA=26.66 deg)... DONE
+Writing restored image... DONE
+Inversion: 00:00:12.351848, prediction: 00:00:00, deconvolution: 00:00:00
+Precalculating weights for natural weighting...
+Opening reordered part 26 for x.ms
+ == Constructing PSF ==
+Opening reordered part 26 for x.ms
+Determining min and max w & theoretical beam size... DONE (w=[0:0] lambdas, maxuvw=390.987 lambda)
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 5, effective count after weighting: 5.000000
+Fitting beam... major=10.44', minor=2.65', PA=27.19 deg, theoretical=8.79'.
+Writing psf image... DONE
+ == Constructing image ==
+Opening reordered part 26 for x.ms
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 5, effective count after weighting: 5.000000
+Writing dirty image...
+Rendering sources to restored image (beam=2.65'-10.44', PA=27.19 deg)... DONE
+Writing restored image... DONE
+Inversion: 00:00:12.802760, prediction: 00:00:00, deconvolution: 00:00:00
+Precalculating weights for natural weighting...
+Opening reordered part 27 for x.ms
+ == Constructing PSF ==
+Opening reordered part 27 for x.ms
+Determining min and max w & theoretical beam size... DONE (w=[0:0] lambdas, maxuvw=390.987 lambda)
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 5, effective count after weighting: 5.000000
+Fitting beam... major=11.44', minor=2.64', PA=27.62 deg, theoretical=8.79'.
+Writing psf image... DONE
+ == Constructing image ==
+Opening reordered part 27 for x.ms
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 5, effective count after weighting: 5.000000
+Writing dirty image...
+Rendering sources to restored image (beam=2.64'-11.44', PA=27.62 deg)... DONE
+Writing restored image... DONE
+Inversion: 00:00:13.291748, prediction: 00:00:00, deconvolution: 00:00:00
+Precalculating weights for natural weighting...
+Opening reordered part 28 for x.ms
+ == Constructing PSF ==
+Opening reordered part 28 for x.ms
+Determining min and max w & theoretical beam size... DONE (w=[0:0] lambdas, maxuvw=390.988 lambda)
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 5, effective count after weighting: 5.000000
+Fitting beam... major=12.43', minor=2.63', PA=27.92 deg, theoretical=8.79'.
+Writing psf image... DONE
+ == Constructing image ==
+Opening reordered part 28 for x.ms
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 5, effective count after weighting: 5.000000
+Writing dirty image...
+Rendering sources to restored image (beam=2.63'-12.43', PA=27.92 deg)... DONE
+Writing restored image... DONE
+Inversion: 00:00:13.810440, prediction: 00:00:00, deconvolution: 00:00:00
+Precalculating weights for natural weighting...
+Opening reordered part 29 for x.ms
+ == Constructing PSF ==
+Opening reordered part 29 for x.ms
+Determining min and max w & theoretical beam size... DONE (w=[0:0] lambdas, maxuvw=390.988 lambda)
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 5, effective count after weighting: 5.000000
+Fitting beam... major=13.19', minor=2.62', PA=28.11 deg, theoretical=8.79'.
+Writing psf image... DONE
+ == Constructing image ==
+Opening reordered part 29 for x.ms
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 5, effective count after weighting: 5.000000
+Writing dirty image...
+Rendering sources to restored image (beam=2.62'-13.19', PA=28.11 deg)... DONE
+Writing restored image... DONE
+Inversion: 00:00:14.328007, prediction: 00:00:00, deconvolution: 00:00:00
+Precalculating weights for natural weighting...
+Opening reordered part 30 for x.ms
+ == Constructing PSF ==
+Opening reordered part 30 for x.ms
+Determining min and max w & theoretical beam size... DONE (w=[0:0] lambdas, maxuvw=390.988 lambda)
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 5, effective count after weighting: 5.000000
+Fitting beam... major=12.53', minor=2.63', PA=27.95 deg, theoretical=8.79'.
+Writing psf image... DONE
+ == Constructing image ==
+Opening reordered part 30 for x.ms
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 5, effective count after weighting: 5.000000
+Writing dirty image...
+Rendering sources to restored image (beam=2.63'-12.53', PA=27.95 deg)... DONE
+Writing restored image... DONE
+Inversion: 00:00:14.803346, prediction: 00:00:00, deconvolution: 00:00:00
+Precalculating weights for natural weighting...
+Opening reordered part 31 for x.ms
+ == Constructing PSF ==
+Opening reordered part 31 for x.ms
+Determining min and max w & theoretical beam size... DONE (w=[0:0] lambdas, maxuvw=390.989 lambda)
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 5, effective count after weighting: 5.000000
+Fitting beam... major=13.25', minor=2.62', PA=28.13 deg, theoretical=8.79'.
+Writing psf image... DONE
+ == Constructing image ==
+Opening reordered part 31 for x.ms
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 5, effective count after weighting: 5.000000
+Writing dirty image...
+Rendering sources to restored image (beam=2.62'-13.25', PA=28.13 deg)... DONE
+Writing restored image... DONE
+Inversion: 00:00:15.272703, prediction: 00:00:00, deconvolution: 00:00:00
+Precalculating weights for natural weighting...
+Opening reordered part 32 for x.ms
+ == Constructing PSF ==
+Opening reordered part 32 for x.ms
+Determining min and max w & theoretical beam size... DONE (w=[0:0] lambdas, maxuvw=390.989 lambda)
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 5, effective count after weighting: 5.000000
+Fitting beam... major=6.31', minor=2.89', PA=58.12 deg, theoretical=8.79'.
+Writing psf image... DONE
+ == Constructing image ==
+Opening reordered part 32 for x.ms
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 5, effective count after weighting: 5.000000
+Writing dirty image...
+Rendering sources to restored image (beam=2.89'-6.31', PA=58.12 deg)... DONE
+Writing restored image... DONE
+Inversion: 00:00:15.733497, prediction: 00:00:00, deconvolution: 00:00:00
+Precalculating weights for natural weighting...
+Opening reordered part 33 for x.ms
+ == Constructing PSF ==
+Opening reordered part 33 for x.ms
+Determining min and max w & theoretical beam size... DONE (w=[0:0] lambdas, maxuvw=390.989 lambda)
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 5, effective count after weighting: 5.000000
+Fitting beam... major=7.86', minor=2.85', PA=55 deg, theoretical=8.79'.
+Writing psf image... DONE
+ == Constructing image ==
+Opening reordered part 33 for x.ms
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 5, effective count after weighting: 5.000000
+Writing dirty image...
+Rendering sources to restored image (beam=2.85'-7.86', PA=55 deg)... DONE
+Writing restored image... DONE
+Inversion: 00:00:16.197603, prediction: 00:00:00, deconvolution: 00:00:00
+Precalculating weights for natural weighting...
+Opening reordered part 34 for x.ms
+ == Constructing PSF ==
+Opening reordered part 34 for x.ms
+Determining min and max w & theoretical beam size... DONE (w=[0:0] lambdas, maxuvw=390.99 lambda)
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 5, effective count after weighting: 5.000000
+Fitting beam... major=4.22', minor=2.25', PA=137.1 deg, theoretical=8.79'.
+Writing psf image... DONE
+ == Constructing image ==
+Opening reordered part 34 for x.ms
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 5, effective count after weighting: 5.000000
+Writing dirty image...
+Rendering sources to restored image (beam=2.25'-4.22', PA=137.1 deg)... DONE
+Writing restored image... DONE
+Inversion: 00:00:16.649945, prediction: 00:00:00, deconvolution: 00:00:00
+Precalculating weights for natural weighting...
+Opening reordered part 35 for x.ms
+ == Constructing PSF ==
+Opening reordered part 35 for x.ms
+Determining min and max w & theoretical beam size... DONE (w=[0:0] lambdas, maxuvw=390.99 lambda)
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 5, effective count after weighting: 5.000000
+Fitting beam... major=4.21', minor=2.26', PA=135.99 deg, theoretical=8.79'.
+Writing psf image... DONE
+ == Constructing image ==
+Opening reordered part 35 for x.ms
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 5, effective count after weighting: 5.000000
+Writing dirty image...
+Rendering sources to restored image (beam=2.26'-4.21', PA=135.99 deg)... DONE
+Writing restored image... DONE
+Inversion: 00:00:17.132995, prediction: 00:00:00, deconvolution: 00:00:00
+Precalculating weights for natural weighting...
+Opening reordered part 36 for x.ms
+ == Constructing PSF ==
+Opening reordered part 36 for x.ms
+Determining min and max w & theoretical beam size... DONE (w=[0:0] lambdas, maxuvw=390.99 lambda)
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 5, effective count after weighting: 5.000000
+Fitting beam... major=4.02', minor=2.46', PA=140.6 deg, theoretical=8.79'.
+Writing psf image... DONE
+ == Constructing image ==
+Opening reordered part 36 for x.ms
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 5, effective count after weighting: 5.000000
+Writing dirty image...
+Rendering sources to restored image (beam=2.46'-4.02', PA=140.6 deg)... DONE
+Writing restored image... DONE
+Inversion: 00:00:17.614611, prediction: 00:00:00, deconvolution: 00:00:00
+Precalculating weights for natural weighting...
+Opening reordered part 37 for x.ms
+ == Constructing PSF ==
+Opening reordered part 37 for x.ms
+Determining min and max w & theoretical beam size... DONE (w=[0:0] lambdas, maxuvw=390.991 lambda)
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 5, effective count after weighting: 4.001511
+Fitting beam... major=4.08', minor=3.69', PA=3.66 deg, theoretical=8.79'.
+Writing psf image... DONE
+ == Constructing image ==
+Opening reordered part 37 for x.ms
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 5, effective count after weighting: 4.001511
+Writing dirty image...
+Rendering sources to restored image (beam=3.69'-4.08', PA=3.66 deg)... DONE
+Writing restored image... DONE
+Inversion: 00:00:18.101445, prediction: 00:00:00, deconvolution: 00:00:00
+Precalculating weights for natural weighting...
+Opening reordered part 38 for x.ms
+ == Constructing PSF ==
+Opening reordered part 38 for x.ms
+Determining min and max w & theoretical beam size... DONE (w=[0:0] lambdas, maxuvw=390.991 lambda)
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 5, effective count after weighting: 5.000000
+Fitting beam... major=4.21', minor=2.22', PA=137.09 deg, theoretical=8.79'.
+Writing psf image... DONE
+ == Constructing image ==
+Opening reordered part 38 for x.ms
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 5, effective count after weighting: 5.000000
+Writing dirty image...
+Rendering sources to restored image (beam=2.22'-4.21', PA=137.09 deg)... DONE
+Writing restored image... DONE
+Inversion: 00:00:18.572565, prediction: 00:00:00, deconvolution: 00:00:00
+Precalculating weights for natural weighting...
+Opening reordered part 39 for x.ms
+ == Constructing PSF ==
+Opening reordered part 39 for x.ms
+Determining min and max w & theoretical beam size... DONE (w=[0:0] lambdas, maxuvw=390.991 lambda)
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 5, effective count after weighting: 5.000000
+Fitting beam... major=4.21', minor=2.23', PA=136.67 deg, theoretical=8.79'.
+Writing psf image... DONE
+ == Constructing image ==
+Opening reordered part 39 for x.ms
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 5, effective count after weighting: 5.000000
+Writing dirty image...
+Rendering sources to restored image (beam=2.23'-4.21', PA=136.67 deg)... DONE
+Writing restored image... DONE
+Inversion: 00:00:19.072094, prediction: 00:00:00, deconvolution: 00:00:00
+Precalculating weights for natural weighting...
+Opening reordered part 40 for x.ms
+ == Constructing PSF ==
+Opening reordered part 40 for x.ms
+Determining min and max w & theoretical beam size... DONE (w=[0:0] lambdas, maxuvw=390.992 lambda)
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 4, effective count after weighting: 4.000000
+Fitting beam... major=4.08', minor=3.69', PA=3.65 deg, theoretical=8.79'.
+Writing psf image... DONE
+ == Constructing image ==
+Opening reordered part 40 for x.ms
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 4, effective count after weighting: 4.000000
+Writing dirty image...
+Rendering sources to restored image (beam=3.69'-4.08', PA=3.65 deg)... DONE
+Writing restored image... DONE
+Inversion: 00:00:19.546893, prediction: 00:00:00, deconvolution: 00:00:00
+Precalculating weights for natural weighting...
+Opening reordered part 41 for x.ms
+ == Constructing PSF ==
+Opening reordered part 41 for x.ms
+Determining min and max w & theoretical beam size... DONE (w=[0:0] lambdas, maxuvw=390.992 lambda)
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 4, effective count after weighting: 4.000000
+Fitting beam... major=4.08', minor=3.69', PA=3.65 deg, theoretical=8.79'.
+Writing psf image... DONE
+ == Constructing image ==
+Opening reordered part 41 for x.ms
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 4, effective count after weighting: 4.000000
+Writing dirty image...
+Rendering sources to restored image (beam=3.69'-4.08', PA=3.65 deg)... DONE
+Writing restored image... DONE
+Inversion: 00:00:20.031196, prediction: 00:00:00, deconvolution: 00:00:00
+Precalculating weights for natural weighting...
+Opening reordered part 42 for x.ms
+ == Constructing PSF ==
+Opening reordered part 42 for x.ms
+Determining min and max w & theoretical beam size... DONE (w=[0:0] lambdas, maxuvw=390.992 lambda)
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 4, effective count after weighting: 4.000000
+Fitting beam... major=4.08', minor=3.69', PA=3.65 deg, theoretical=8.79'.
+Writing psf image... DONE
+ == Constructing image ==
+Opening reordered part 42 for x.ms
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 4, effective count after weighting: 4.000000
+Writing dirty image...
+Rendering sources to restored image (beam=3.69'-4.08', PA=3.65 deg)... DONE
+Writing restored image... DONE
+Inversion: 00:00:20.499185, prediction: 00:00:00, deconvolution: 00:00:00
+Precalculating weights for natural weighting...
+Opening reordered part 43 for x.ms
+ == Constructing PSF ==
+Opening reordered part 43 for x.ms
+Determining min and max w & theoretical beam size... DONE (w=[0:0] lambdas, maxuvw=390.993 lambda)
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 4, effective count after weighting: 4.000000
+Fitting beam... major=4.08', minor=3.69', PA=3.65 deg, theoretical=8.79'.
+Writing psf image... DONE
+ == Constructing image ==
+Opening reordered part 43 for x.ms
+Loading data in memory...
+Gridding 47 rows...
+Gridded visibility count: 4, effective count after weighting: 4.000000
+Writing dirty image...
+Rendering sources to restored image (beam=3.69'-4.08', PA=3.65 deg)... DONE
+Writing restored image... DONE
+Inversion: 00:00:20.960808, prediction: 00:00:00, deconvolution: 00:00:00
+Cleaning up temporary files...
+Fitting beam... major=4.6', minor=3.33', PA=16.85 deg, theoretical=7.61'.
+Writing w-MFS-psf.fits...
+Writing w-MFS-dirty.fits...
+Writing w-MFS-image.fits...

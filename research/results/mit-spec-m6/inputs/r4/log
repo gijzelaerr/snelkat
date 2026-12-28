@@ -1,0 +1,31 @@
+
+WSClean version 3.7 (2026-02-16)
+This software package is released under the GPL version 3.
+Author: André Offringa (offringa@gmail.com).
+
+=== IMAGING TABLE ===
+       # Pol Ch JG ²G FG FI In Freq(MHz)
+| Independent group:
++-+-J- 0  I   0  0  0  0  0  0  1199-1199 (1)
+Precalculating weights for uniform weighting...
+Opening x.ms, spw 0 with contiguous MS reader.
+ == Constructing PSF ==
+Detected 43.1 GB of system memory, usage not limited.
+Opening x.ms, spw 0 with contiguous MS reader.
+Determining min and max w & theoretical beam size... DONE (w=[0:0] lambdas, maxuvw=120.93 lambda)
+Theoretic beam = 28.43'
+Loading data in memory...
+Adding imaging weight spectrum column... DONE
+Gridding 4 rows...
+Gridded visibility count: 4
+Fitting beam... major=45.81', minor=10.74', PA=132.82 deg, theoretical=28.43'.
+Writing psf image... DONE
+ == Constructing image ==
+Opening x.ms, spw 0 with contiguous MS reader.
+Loading data in memory...
+Gridding 4 rows...
+Gridded visibility count: 4
+Writing dirty image...
+Rendering sources to restored image (beam=10.74'-45.81', PA=132.82 deg)... DONE
+Writing restored image... DONE
+Inversion: 00:00:00.903246, prediction: 00:00:00, deconvolution: 00:00:00

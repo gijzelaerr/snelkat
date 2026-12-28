@@ -1,0 +1,97 @@
+
+WSClean version 3.7 (2026-02-16)
+This software package is released under the GPL version 3.
+Author: André Offringa (offringa@gmail.com).
+
+=== IMAGING TABLE ===
+       # Pol Ch JG ²G FG FI In Freq(MHz)
+| Independent group:
++-+-J- 0  YY   0  0  0  0  0  0  1199-1199 (1)
+| Independent group:
++-+-J- 1  YY   1  1  1  1  0  0  1199-1199 (1)
+| Independent group:
++-+-J- 2  YY   2  2  2  2  0  0  1199-1199 (1)
+| Independent group:
++-+-J- 3  YY   3  3  3  3  0  0  1199-1199 (1)
+Reordering x.ms into 4 x 1 parts.
+Reordering: 0%....10%....20%....30%....40%....50%....60%....70%....80%....90%....100%
+Precalculating MF weights for uniform weighting...
+Opening reordered part 0 for x.ms
+Opening reordered part 1 for x.ms
+Opening reordered part 2 for x.ms
+Opening reordered part 3 for x.ms
+ == Constructing PSF ==
+Detected 43.1 GB of system memory, usage not limited.
+Opening reordered part 0 for x.ms
+Determining min and max w & theoretical beam size... DONE (w=[0:0] lambdas, maxuvw=525.601 lambda)
+Theoretic beam = 6.54'
+Loading data in memory...
+Gridding 8 rows...
+Gridded visibility count: 8
+Fitting beam... major=6.87', minor=3.1', PA=176.37 deg, theoretical=6.54'.
+Writing psf image... DONE
+ == Constructing image ==
+Opening reordered part 0 for x.ms
+Loading data in memory...
+Gridding 8 rows...
+Gridded visibility count: 8
+Writing dirty image...
+Rendering sources to restored image (beam=3.1'-6.87', PA=176.37 deg)... DONE
+Writing restored image... DONE
+Inversion: 00:00:00.383309, prediction: 00:00:00, deconvolution: 00:00:00
+ == Constructing PSF ==
+Opening reordered part 1 for x.ms
+Determining min and max w & theoretical beam size... DONE (w=[0:0] lambdas, maxuvw=525.601 lambda)
+Loading data in memory...
+Gridding 8 rows...
+Gridded visibility count: 8
+Fitting beam... major=33.7', minor=111.7'', PA=170.63 deg, theoretical=6.54'.
+Writing psf image... DONE
+ == Constructing image ==
+Opening reordered part 1 for x.ms
+Loading data in memory...
+Gridding 8 rows...
+Gridded visibility count: 8
+Writing dirty image...
+Rendering sources to restored image (beam=111.7''-33.7', PA=170.63 deg)... DONE
+Writing restored image... DONE
+Inversion: 00:00:01.199872, prediction: 00:00:00, deconvolution: 00:00:00
+ == Constructing PSF ==
+Opening reordered part 2 for x.ms
+Determining min and max w & theoretical beam size... DONE (w=[0:0] lambdas, maxuvw=525.602 lambda)
+Loading data in memory...
+Gridding 8 rows...
+Gridded visibility count: 8
+Fitting beam... major=118.91'', minor=97.04'', PA=-139.04 deg, theoretical=6.54'.
+Writing psf image... DONE
+ == Constructing image ==
+Opening reordered part 2 for x.ms
+Loading data in memory...
+Gridding 8 rows...
+Gridded visibility count: 8
+Writing dirty image...
+Rendering sources to restored image (beam=97.04''-118.91'', PA=-139.04 deg)... DONE
+Writing restored image... DONE
+Inversion: 00:00:01.697306, prediction: 00:00:00, deconvolution: 00:00:00
+ == Constructing PSF ==
+Opening reordered part 3 for x.ms
+Determining min and max w & theoretical beam size... DONE (w=[0:0] lambdas, maxuvw=525.602 lambda)
+Loading data in memory...
+Gridding 8 rows...
+Gridded visibility count: 8
+Fitting beam... major=91.66'', minor=3.34'', PA=-177.87 deg, theoretical=6.54'.
+Writing psf image... DONE
+ == Constructing image ==
+Opening reordered part 3 for x.ms
+Loading data in memory...
+Gridding 8 rows...
+Gridded visibility count: 8
+Writing dirty image...
+Rendering sources to restored image (beam=3.34''-91.66'', PA=-177.87 deg)... DONE
+Writing restored image... DONE
+Inversion: 00:00:02.202432, prediction: 00:00:00, deconvolution: 00:00:00
+Cleaning up temporary files...
+Fitting beam... major=117.03'', minor=96.18'', PA=-138.86 deg, theoretical=6.54'.
+Writing w-MFS-psf.fits...
+Writing w-MFS-dirty.fits...
+Writing w-MFS-image.fits...
