@@ -1,5 +1,7 @@
 # M12 · Reference antennas and solve limits (#275)
 
+> **VOID (2026-12-28).** This specification must not be used. Its folder still held GPL files of other units, and its runs read the bodies of python/snel/cal_gain.py (c-src: the refant and SNR rules taken from CASA), and of python/snel/cal_bandpass.py, so no row can be shown to come from public sources and black boxes alone. A fresh run in a folder without all 68 GPL files writes the spec again from nothing. Keep this note, its probes and its outputs away from every later spec and code run of M12.
+
 2026-12-28 · Clean-room specification for the MIT replacement · **Frozen after comparison with CASA 6.7.6.14.**
 
 The compatibility target is the behaviour visible at the snelkat 0.7.0 wheel boundary.
