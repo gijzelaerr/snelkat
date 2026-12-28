@@ -153,14 +153,17 @@ that nobody has read.** That is the evidence for a claim to replace CARACal.
 
 **32 of 63 left on J1609+2641, 61 on J1939-6342.** The first field totals after the flag worker
 already differ, **71.09% versus 34.91% flagged**. On J1609 the first delay application adds
-9.77 percentage points and the secondary tfcrop with extension adds 13.15. **The first step
-that separates the 31 lost antennas from the 32 kept is unknown.** The first receipt naming
-the two sets is the count after the final apply. At least 19 of the 31 still had a delay
-solution in round one (below). The 50-antenna stop stands. Row C stays off.
+9.77 percentage points and the secondary tfcrop with extension adds 13.15. **The first
+solution table to separate the 31 lost antennas from the 32 kept over the whole field
+is the appended G, before fluxscale.** Of the 31, two lack any solution in primary B1
+and secondary K0, three in G0, 21 in K1 and all 31 in appended G and F0. When each
+antenna lost its last unflagged visibility remains unknown. The 50-antenna stop stands.
+**Row C stays off.**
 
 This is a reading of the UHF D smoke, `cf8c58839`, `~/rang-data/outputs/20261229-rows605-smoke`
-on nash, from the copy in `D:\rang\tmp\605-smoke-logs`. No tables or Measurement Sets were
-read here. `chain.log` lines 1–26 and `result.json` lines 287–289 record the run and the
+on nash, from the copy in `D:\rang\tmp\605-smoke-logs`. The first reading used logs and
+summaries. The [second reading](#second-reading-2026-12-28) adds counts from the saved
+flags and tables. `chain.log` lines 1–26 and `result.json` lines 287–289 record the run and the
 report-only verdict. The smoke still tested the target split and flag copy (`chain.log`
 28–43, [chain.sh](results/caracal-rows-605/chain.sh) 91–108). The later `flag__2` was on
 the target (`K/run.yml` 202–228). It cannot account for a calibrator loss.
@@ -230,7 +233,7 @@ and [caltable.py](../python/snel/formats/caltable.py) 567–608.
 | J1609 K0 (Ks1) | 4/4 | 98/504 (19.44%) | S 117–125, X 5750–5767 |
 | J1609 G0 (Gs1) | 4/4 | at most 106/504 (21.03%) | S 87–95, X 5866–5883 |
 | J1609 K1 (Ks2) | 3/4 | 200/378 (52.91%) | S 127–135, X 6200–6215 |
-| J1609 G appended to primary G1, then F0 (F) | 3/4 appended | J1609 share unknown, F includes both fields | S 57–65, X 6315–6338, 6374–6386 |
+| J1609 G appended to primary G1, then F0 (F) | 3/4 appended | F includes both fields in S. Native counts below separate them. | S 57–65, X 6315–6338, 6374–6386 |
 
 The B solves report insufficient antennas on 625 and 679 of 4,096 channels in scans 1
 and 10, then 633 in the combined solve (count the pairs of lines in X 1217–2466,
@@ -240,7 +243,7 @@ That is a missing interval, separate from the 200 flagged hands. The appended G 
 SNR below 3 for 8/38 (21.05%) in scan 3 and 2/58 (3.45%) in scan 5 (X 6323–6324, O 13–14).
 Those denominators cover candidates for that test. Neither line names an antenna.
 
-**Bound on when the losses occurred.** Secondary K0 has 406 available hands out of 504.
+**Bound from S alone.** Secondary K0 has 406 available hands out of 504.
 The eventual 32 survivors can supply at most 32 × 4 × 2 = 256. The other 150 or more
 require at least 19 of the 31. Even G0 has at least 398 available hands, requiring at
 least 18 of the 31. After the secondary auto-flagging step, K1 has only 178 available
@@ -266,7 +269,7 @@ m000 using the last three columns of O 39–101. There is no m005 (O 43–44).
 | 044 046 051 058 060 | >1 km | 100% | <100% |
 | 045 | >1 km | 100% | 100% |
 
-**Mechanism not decidable.** [R2](caracal-compare-430.md) lines 1081–1116 tied the
+**No radius split here.** [R2](caracal-compare-430.md) lines 1081–1116 tied the
 primary's second delay failures exactly to the 42 short m000 baselines. Here the primary
 keeps 61, and J1609 loses 25/43 short and 6/19 long partners. Even m002 at 29 m survives,
 while m058 at 4,037 m goes (O 39, 41, 96). The L-band trigger and exact radius split
@@ -303,30 +306,95 @@ meets all limits (S 5–15). R started even its first solve on K's **final** fla
 differ. A causal attribution of the value differences would require matched solve inputs
 and a comparison with and without the loss. The smoke has no such control.
 
-### For the coordinator
+### Second reading, 2026-12-28
 
-**The saved NPZ should be the flag worker output.** At the smoke commit, `chain.sh`
+**The saved NPZ matches the flag worker output.** At the smoke commit, `chain.sh`
 81–83 passes `flags.*_flag_after` to `save-flags --table` (`rows605.py` 322–340, W 7467).
 It runs after crosscal in wall time (`chain.log` 21–22) but reads the earlier version.
-The [reader](results/caracal-rows-605/antenna_loss.py) checks both field totals against
-the two logged snapshots before labelling the file. Use the smoke root and its snelkat Python
-with the reader from this branch.
+Both field totals match the first apply **inputs** above. The coordinator ran the
+[reader](results/caracal-rows-605/antenna_loss.py) from `4e4d3a367` under the lock on
+nash with the smoke's snelkat Python, from the smoke root.
 
 ```sh
-reader=~/Github/rang/research/results/caracal-rows-605/antenna_loss.py
+reader=read-4e4d3a367/antenna_loss.py
 python "$reader" K/output/caltables post/K-flags-cal.npz --scans
 python "$reader" K/output/caltables post/K-flags-cal.npz --groups post/antennas.json
 ```
 
-The first prints cross-pair counts per antenna, m000-link flags and dumps with over 80%
-of channels flagged in any correlation, then per-field native solution FLAG counts by
-table and stored scan. The second groups both fields by final J1609 membership, counting
-each endpoint and wholly flagged antennas. Compare the groups at the worker, primary B1,
-secondary K0, G0, K1, appended G if retained, and F0. These readings are pending.
+The receipts [scans.txt](results/caracal-rows-605/reader-20261228/scans.txt) and
+[groups.txt](results/caracal-rows-605/reader-20261228/groups.txt) match the two files in
+`D:\rang\tmp\605-smoke-logs\reader-4e4d3a367` byte for byte. Summing the scan counts
+by antenna and grouping by A's **final J1609** membership reproduces all 83 group rows.
+For the worker flags, the reader counts each cross-pair once for the field and once
+at each endpoint for the groups. A wholly flagged antenna has no unflagged correlation at the worker or
+no unflagged solution in any written interval of the named table.
 
-To decide the R2 sequence requires m000 and other live pair counts per antenna, hand
-and scan **entering and leaving** secondary tfcrop, with the flags just before extension
-to isolate its effect, and the effective support after B1 and G0 entering K1. Per-table
-apply snapshots would locate the last surviving cell. The saved solution flags can
-locate a failed solve but cannot reconstruct those visibility masks. No setting, limit
-or run status changes from this reading.
+| Step | Unit flagged | Lost (31) | Kept (32) | Wholly flagged, lost / kept |
+|---|---|---:|---:|---:|
+| J1609 worker | correlations at endpoints | 71.68% | 70.52% | 0 / 0 |
+| J1939 primary B1 | channel–hands | 52,858/253,952 | 40,214/262,144 | 2 / 0 |
+| J1609 secondary K0 | hands | 90/248 | 8/256 | 2 / 0 |
+| G0 | hands | 98/248 | 8/256 | 3 / 0 |
+| K1 | hands | 164/186 | 36/192 | 21 / 0 |
+| Appended G (`primary_append-0.G1`, J1609 only) | hands | 186/186 | 42/192 | 31 / 0 |
+| F0 (J1609 only) | hands | 186/186 | 42/192 | 31 / 0 |
+
+**Worker.** All 63 antennas still had data in every scan on both fields. The difference
+on J1609 was larger on the links to m000, **78.39% flagged for lost partners against
+67.17% for kept**. On 767/1,240 versus 567/1,240 link dumps, over 80% of channels had a
+flag in at least one correlation. Each group has 31 partners because m000 survived.
+No link exceeded that threshold in all 40 dumps. Even m002, over it in 37, survived.
+
+**Primary.** In J1939 scan 10 the worker left no data to m000 for m027 and m045.
+Only those two were wholly flagged in that scan's K0, G0 and B0. Both still had
+solutions in scan 1. Primary K1 and G1 lost the pair in both scans, plus m036 in
+scan 10 only. The combined B1 lost just m027 and m045, exactly the final J1939 losses.
+Excluding that pair, B1 flagged 36,474/237,568 channel–hands (15.35%) for the other
+29 J1609 losses, against 15.34% for the 32 survivors.
+
+**Secondary by scan.** Each K, G and F entry counts antennas with both hands flagged.
+Every written antenna–scan had either zero or two flagged hands. Scan 6 was already
+95.58% flagged at the worker, still had 36 antennas with G0 solutions, then had
+**no rows** in K1, appended G or F0 (X 6206, 6325).
+
+| J1609 scan | Worker, wholly flagged m000 links | K0 | G0 | K1 | Appended G | F0 |
+|---|---:|---:|---:|---:|---:|---:|
+| 3 | 8 | 10 | 10 | 38 | 48 | 48 |
+| 5 | 0 | 2 | 6 | 31 | 35 | 35 |
+| 6 | 26 | 27 | 27 | — | — | — |
+| 8 | 8 | 10 | 10 | 31 | 31 | 31 |
+
+- **K0.** In each scan the antennas without delays are exactly those with a wholly
+  flagged m000 link at the worker or a wholly flagged B1 (K0 uses B1, X 5726).
+  Only m027 in scan 6 meets both conditions. This accounts for all 49 failed
+  antenna–scans. **29 of the 31** had a delay solution in at least one scan.
+- **G0** adds four failures in scan 5 only (m004, m008, m019 and m032). That was
+  m008's only good K0 scan, leaving **28 of the 31** with a gain in at least one scan.
+- **K1** after the first apply and tfcrop with extension loses **18 more** across
+  the field. Omitting scan 6 alone would leave the same three wholly flagged in G0.
+  Scan 8 already separates the two groups exactly at K1. In scans 3 and 5, seven
+  and four of the lost group still have delays, with m060 in both.
+- **Appended G** loses those last **ten** (m007, m009, m015, m018, m022, m030, m044,
+  m046, m058, m060). Of the 28 additional flagged hands relative to K1, 22 belong
+  to them and six to eventual survivors in scan 3. **F0** and appended G have the
+  same flag counts for every field, scan and antenna (228/378 hands flagged on
+  J1609). Fluxscale adds no antenna loss. The copied J1939 flag counts in both
+  tables match primary G1 (10/252 hands flagged).
+
+### For the coordinator
+
+**The cause of the later failures remains open.** The match at K0 does not establish
+R2's extension mechanism at K1. In scans 3, 5 and 8 the worker left 30 antenna–scans
+with the m000 link above 80% in every dump. All 30 fail K1, as do 70 others.
+The counts cannot separate the incoming flags from AOFlagger, tfcrop from extension,
+or a missing reference link from wider loss after the first apply. The appended G
+log names no antennas for the ten low-SNR hands. It cannot assign the losses to SNR,
+the uv cut or too few usable baselines.
+
+The next reading would count usable m000 and other baselines per antenna, hand and
+scan before and after secondary tfcrop and just before extension, then after B1 and
+G0 entering K1. For appended G, check support after B1, K1 and the uv selection,
+then the baseline and SNR rejections by antenna. To locate the last live correlation
+for each antenna we would also need visibility counts after each table application.
+The receipts contain no such snapshots. Row C stays off, with the limits and
+settings unchanged.
