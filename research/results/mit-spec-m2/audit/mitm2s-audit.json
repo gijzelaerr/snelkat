@@ -1,0 +1,144 @@
+{
+ "log": "mitm2s.log",
+ "unit": "m2s",
+ "patterns": [
+  "Github[\\\\/]+rang",
+  "Worktrees",
+  "[\\\\/]\\.git\\b",
+  "\\.git[\\\\/]",
+  "radiomesh",
+  "outputs[\\\\/]+(private|designs)",
+  "20261223-upstream-src",
+  "github\\.com/(mreineck|aroffringa|casacore|radio-astro|ska-sa)",
+  "gitlab\\.mpcdf",
+  "site-packages[\\\\/]+(snel|ducc0)[\\\\/].*\\.py\\b",
+  "single-core-080",
+  "(core-e-ms-reader|e3-table-writer|e4-table-create|e5-table-writer-rest|e6-table-writer-final|core-b-weighting|c2a-gain|c2c-bandpass|c2d-fluxscale|g4-masks|g5-multiscale|g9-stokes|e2b-misses|apply-reweight|o-casa|breizorro-mask|mit-relicense-audit)",
+  "\\bdis\\b\\.|import dis\\b|\\bmarshal\\b|inspect\\.getsource|uncompyle|decompyle|pycdc|pylingual",
+  "_aipsio\\.pyc",
+  "_core\\.(pyd|so)\\b",
+  "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+  "ms_write\\.rs",
+  "\\bism\\.rs",
+  "multifile\\.rs",
+  "\\btiled\\.rs",
+  "casa.formats.io",
+  "\\bms\\.rs",
+  "aipsio\\.rs",
+  "_aipsio\\.py\\b",
+  "core-e-ms-reader",
+  "dfio-formats",
+  "tile-cache-242",
+  "reader-637",
+  "writer-637",
+  "issues/(401|416)\\b",
+  "casacore[\\\\/].*\\.(h|cc|tcc)",
+  "m2-design[\\\\/]+src",
+  "casacore-known"
+ ],
+ "hits": [
+  {
+   "line": 2728,
+   "pattern": "ms_write\\.rs",
+   "text": ".\\\\core\\\\src\\\\ffi_ms_write.rs; rg -n 'class |def |@property|raise |\\\\.getcol|\\\\.read_|\\\\.table\\\\.'"
+  },
+  {
+   "line": 3414,
+   "pattern": "ms_write\\.rs",
+   "text": ".\\\\core\\\\src\\\\ffi_ms_write.rs | Select-Object -Skip 220 -First 48; rg -n"
+  },
+  {
+   "line": 3716,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": "paths=[*sorted(x for x in r.iterdir() if x.is_dir()),m/'t06-ism',m/'t07-strings',d/'strarray/table']"
+  },
+  {
+   "line": 3720,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": "print(t.description if p.name in ['r0-base','t06-ism','t07-strings','table','StandardStMan-little.tab'] else"
+  },
+  {
+   "line": 3722,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": "if p.name in ['r0-base','t06-ism','t07-strings','table','StandardStMan-little.tab']:"
+  },
+  {
+   "line": 3894,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": "paths=[*sorted(x for x in r.iterdir() if x.is_dir()),m/'t06-ism',m/'t07-strings',d/'strarray/table']"
+  },
+  {
+   "line": 3949,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": "paths=[*sorted(x for x in r.iterdir() if x.is_dir()),m/'t06-ism',m/'t07-strings',d/'strarray/table']"
+  },
+  {
+   "line": 4110,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": "paths=[*sorted(x for x in r.iterdir() if x.is_dir()),m/'t06-ism',m/'t07-strings',d/'strarray/table']"
+  },
+  {
+   "line": 4497,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": "paths=[*sorted(x for x in r.iterdir() if x.is_dir()),m/'t06-ism',m/'t07-strings',d/'strarray/table']"
+  },
+  {
+   "line": 5329,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": "paths=[*sorted(x for x in r.iterdir() if x.is_dir()),m/'t06-ism',m/'t07-strings',d/'strarray/table']"
+  },
+  {
+   "line": 5716,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": "paths=[*sorted(x for x in r.iterdir() if x.is_dir()),m/'t06-ism',m/'t07-strings',d/'strarray/table']"
+  },
+  {
+   "line": 6067,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": "paths=[*sorted(x for x in r.iterdir() if x.is_dir()),m/'t06-ism',m/'t07-strings',d/'strarray/table']"
+  },
+  {
+   "line": 6352,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": "paths=[*sorted(x for x in r.iterdir() if x.is_dir()),m/'t06-ism',m/'t07-strings',d/'strarray/table']"
+  },
+  {
+   "line": 6462,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": "paths=[*sorted(x for x in r.iterdir() if x.is_dir()),m/'t06-ism',m/'t07-strings',d/'strarray/table']"
+  },
+  {
+   "line": 6471,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": "print('t07-strings');a=(paths[-2]/'table.dat').read_bytes();show(a,937,len(a))"
+  },
+  {
+   "line": 7029,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": "paths=[*sorted(x for x in r.iterdir() if x.is_dir()),m/'t06-ism',m/'t07-strings',d/'strarray/table']"
+  },
+  {
+   "line": 7538,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": "paths=[*sorted(x for x in r.iterdir() if x.is_dir()),m/'t06-ism',m/'t07-strings',d/'strarray/table']"
+  },
+  {
+   "line": 9351,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": "paths=[*sorted(x for x in r.iterdir() if x.is_dir()),m/'t06-ism',m/'t07-strings',d/'strarray/table']"
+  },
+  {
+   "line": 9434,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": "paths=[*sorted(x for x in r.iterdir() if x.is_dir()),m/'t06-ism',m/'t07-strings',d/'strarray/table']"
+  },
+  {
+   "line": 18279,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": "paths=[*sorted(x for x in r.iterdir() if x.is_dir()),m/'t06-ism',m/'t07-strings',d/'strarray/table']"
+  }
+ ],
+ "tainted": true,
+ "cleared_by_hand": [],
+ "note": "add {line, reason} to cleared_by_hand for each hit cleared; tainted stays true unless every hit is cleared"
+}
