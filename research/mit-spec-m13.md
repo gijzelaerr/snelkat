@@ -600,3 +600,18 @@ Its “in progress” wording can be changed to “frozen” at integration.
 The coordinator owns the commit and separation of roles. Independent
 review, implementation and the acceptance gate remain outside this
 specification task.
+
+## Amendments from review 4 (2026-12-28), binding
+
+Review 4 (Claude, clean room) wrote the text below. It is copied here from the review without any change of content,
+by the glacier session, which writes no spec text of its own. Where it differs from a rule above, it wins.
+
+Add before code:
+
+1. **Name the functions.** Say: "use the target platform's single-precision `hypot`, `atan2`, `sin` and `cos`". None of the NumPy or plain Python variants I tried is bit-equal on Linux.
+2. **Compare on one platform.** The R digests are for Windows. On Linux three of the four differ, with the same number of cleared cells, because the platform's functions round differently. The gate must run old and new on the same machine. The N digests are equal on both.
+3. **Gate step 4 names only R, E, Sx and N.** Add the B, T, M and W groups of `solve.py`.
+4. **Two lines are missing:** no slower than 0.7.0 on nash, and "#104's second round first". Also give the writer declarations of the gain solver's interface, and save the wheel output of the probe scripts on the branch.
+
+
+**Coordinator (2026-12-28):** ready for code after these four additions and the merge of #104's second round.

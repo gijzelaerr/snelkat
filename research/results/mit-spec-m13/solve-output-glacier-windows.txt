@@ -1,0 +1,89 @@
+B BandpassSolution {'gains': ((2, 16, 6, 2), 'complex64', [(1+0j), (1+0j), (1+0j), (1+0j)]), 'flags': ((2, 16, 6, 2), 'bool', [True, True, True, True]), 'snr': ((2, 16, 6, 2), 'float32', [0.0, 0.0, 0.0, 0.0]), 'err': ((2, 16, 6, 2), 'float32', [0.0, 0.0, 0.0, 0.0]), 'filled': ((2, 16, 6, 2), 'bool', [False, False, False, False]), 'iterations': 35, 'converged_fraction': 1.0, 'refant_used': ((2,), 'int32', [0, 0]), 'used_alternate_refant': False, 'kernel_flags': ((2, 16, 6), 'bool', [True, True, True, True]), 'settings': {'calmode': 'ap', 'refant': [0], 'refantmode': 'flex', 'minsnr': 3.0, 'minblperant': 3, 'casa_rules': True, 'max_iterations': 200, 'stop_criterion': 1e-12, 'stop_fraction': 1.0, 'fillgaps': 2, 'term': 'B'}}
+vs post True True True 50 flags per chan [24  0  0  0  0  0  0  0 24 24 24  0  0  0  0 24]
+err True at 4 [0. 0.]
+snr True at 4 [0. 0.]
+kernel_flags True at 4 True
+refant_used True at 4 [0 0]
+('solve', -1) (np.int64(0), -1)
+('solve', -1.5) (np.int64(0), -1)
+('solve', 0) (np.int64(0), 0)
+('solve', False) (np.int64(0), 0)
+('solve', 1.5) ValueError fillgaps must be a whole number of channels >= 0, not 1.5
+('solve', 2.0) (np.int64(50), 2)
+('solve', True) ValueError fillgaps must be a whole number of channels >= 0, not True
+('solve', None) TypeError '>' not supported between instances of 'NoneType' and 'int'
+partial [ True  True] [ True  True] [False False]
+('nc', 1) ValueError data must hold 3840 elements, not 960
+('nc', 2) ValueError data must hold 3840 elements, not 1920
+('nc', 4) ((2, 16, 6, 2), 'complex64', [(1+0j), (1+0j), (1+0j), (1+0j)])
+{'casa_rules': False} {'calmode': 'ap', 'refant': [0], 'refantmode': 'flex', 'minsnr': 3.0, 'minblperant': 3, 'casa_rules': False, 'max_iterations': 200, 'stop_criterion': 1e-12, 'stop_fraction': 1.0, 'fillgaps': 2, 'term': 'B'}
+{'refant': 6} ValueError refant out of range
+{'solnorm': True} TypeError solve() got an unexpected keyword argument 'solnorm'
+{'positions': None} ValueError refantmode='flex' needs the antenna positions
+{'refant': [0, 1]} {'calmode': 'ap', 'refant': [0, 1], 'refantmode': 'flex', 'minsnr': 3.0, 'minblperant': 3, 'casa_rules': True, 'max_iterations': 200, 'stop_criterion': 1e-12, 'stop_fraction': 1.0, 'fillgaps': 2, 'term': 'B'}
+B diagnostics [('iterations', 35, 35), ('converged_fraction', 1.0, 1.0), ('used_alternate_refant', False, False)]
+B no ref 1 [1, 1] True [2, 0] True
+B no ref 2 [1, 1] True [22, 24] True
+B no ref 3 [1, 1] True [52, 60] True
+B no ref 99 [1, 1] True [52, 60] True
+strict ((2,), 'int32', [-1, 0])
+B all bad True 0 [1.+0.j] [-1 -1] 200 0.0
+T CalTable ['TIME', 'FIELD_ID', 'SPECTRAL_WINDOW_ID', 'ANTENNA1', 'ANTENNA2', 'INTERVAL', 'SCAN_NUMBER', 'OBSERVATION_ID', 'CPARAM', 'PARAMERR', 'FLAG', 'SNR', 'WEIGHT'] {'ParType': 'Complex', 'MSName': 'probe.ms', 'VisCal': 'B Jones', 'PolBasis': 'unknown', 'CASA_Version': '6.7.6-14'} ['ANTENNA', 'FIELD', 'SPECTRAL_WINDOW', 'OBSERVATION']
+TIME ((12,), 'float64', [5000000000.0, 5000000000.0, 5000000000.0, 5000000000.0]) at 4 
+FIELD_ID ((12,), 'int64', [0, 0, 0, 0]) at 4 
+SPECTRAL_WINDOW_ID ((12,), 'int64', [0, 0, 0, 0]) at 4 
+ANTENNA1 ((12,), 'int64', [0, 1, 2, 3]) at 4 
+ANTENNA2 ((12,), 'int64', [0, 0, 0, 0]) at 4 
+INTERVAL ((12,), 'float64', [8.0, 8.0, 8.0, 8.0]) at 4 
+SCAN_NUMBER ((12,), 'int64', [1, 1, 1, 1]) at 4 
+OBSERVATION_ID ((12,), 'int64', [0, 0, 0, 0]) at 4 
+CPARAM ((12, 16, 2), 'complex64', [(1+0j), (1+0j), (0.9476666450500488+0j), (0.8686016201972961+0j)]) at 4 [0.999587  +2.0282043e-17j 0.91180605-1.1815233e-18j]
+PARAMERR ((12, 16, 2), 'float32', [0.0, 0.0, 9.413906099098313e-09, 8.971522191814074e-09]) at 4 [0. 0.]
+FLAG ((12, 16, 2), 'bool', [True, True, False, False]) at 4 [False False]
+SNR ((12, 16, 2), 'float32', [0.0, 0.0, 100666680.0, 96817640.0]) at 4 [0. 0.]
+WEIGHT ((12,), 'object', [None, None, None, None]) at 4 
+CPARAM True
+FLAG True
+PARAMERR True
+SNR True
+read (((2,), 'float64', [5000000000.0, 5000000008.0]), ((2, 16, 6, 2), 'complex64', [(1+0j), (1+0j), (1+0j), (1+0j)]), ((2, 16, 6, 2), 'bool', [True, True, True, True]), ((2, 16, 6, 2), 'float32', [0.0, 0.0, 0.0, 0.0]), ((2,), 'int64', [0, 0]))
+read+1 [1.+0.j] [ True] [0.] [2 3] snr True err False
+T order [11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0] [5000000000.0, 5000000008.0] [11, 5] [0.9739598-0.29713666j 0.9739598-0.29713666j] match [True, True, True]
+T order [7, 2, 0] [5000000000.0, 5000000008.0] [2, 0] [0.9739598-0.29713666j 1.       +0.j        ] match [False, False, False]
+T order [7, 2, 0, 2] [5000000000.0, 5000000008.0] [3, 0] [0.+17.j 1. +0.j] match [False, False, False]
+T small IndexError index 5 is out of bounds for axis 2 with size 5
+M {} (1, 16, 6, 2) {'calmode': 'ap', 'refant': [0], 'refantmode': 'flex', 'minsnr': 0.0, 'minblperant': 2, 'casa_rules': True, 'max_iterations': 50, 'stop_criterion': 1e-07, 'stop_fraction': 0.99, 'fillgaps': 2, 'term': 'B', 'weights': 'WEIGHT', 'uvrange': '', 'solint': 'inf', 'combine': 'scan'} {'rows': 30, 'intervals': [(0, 0)], 'time_bin': ((30,), 'int64', [0, 0, 0, 0]), 'frequency': ((16,), 'float64', [1282328125.0, 1282537109.375, 1282746093.75, 1282955078.125])} [0, 0, 0, 0, 0, 0] 5000000003.925258 8.0 1
+M {'solint': 'int', 'scan': [1], 'refant': 'm000'} (2, 16, 6, 2) {'calmode': 'ap', 'refant': [0], 'refantmode': 'flex', 'minsnr': 0.0, 'minblperant': 2, 'casa_rules': True, 'max_iterations': 50, 'stop_criterion': 1e-07, 'stop_fraction': 0.99, 'fillgaps': 2, 'term': 'B', 'weights': 'WEIGHT', 'uvrange': '', 'solint': 'int', 'combine': 'scan'} {'rows': 30, 'intervals': [(0, 0), (0, 1)], 'time_bin': ((30,), 'int64', [0, 0, 0, 0]), 'frequency': ((16,), 'float64', [1282328125.0, 1282537109.375, 1282746093.75, 1282955078.125])} [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] 5000000000.0 0.0 1
+M {'average_time': True, 'model_divided': True} (1, 16, 6, 2) {'calmode': 'ap', 'refant': [0], 'refantmode': 'flex', 'minsnr': 0.0, 'minblperant': 2, 'casa_rules': True, 'max_iterations': 50, 'stop_criterion': 1e-07, 'stop_fraction': 0.99, 'fillgaps': 2, 'term': 'B', 'weights': 'WEIGHT', 'uvrange': '', 'solint': 'inf', 'combine': 'scan'} {'rows': 30, 'intervals': [(0, 0)], 'time_bin': ((30,), 'int64', [0, 0, 0, 0]), 'frequency': ((16,), 'float64', [1282328125.0, 1282537109.375, 1282746093.75, 1282955078.125])} [0, 0, 0, 0, 0, 0] 5000000003.925258 8.0 1
+M {'solnorm': True} TypeError bandpass() got an unexpected keyword argument 'solnorm'
+M {'refant': 2} (1, 16, 6, 2) {'calmode': 'ap', 'refant': [2], 'refantmode': 'flex', 'minsnr': 0.0, 'minblperant': 2, 'casa_rules': True, 'max_iterations': 50, 'stop_criterion': 1e-07, 'stop_fraction': 0.99, 'fillgaps': 2, 'term': 'B', 'weights': 'WEIGHT', 'uvrange': '', 'solint': 'inf', 'combine': 'scan'} {'rows': 30, 'intervals': [(0, 0)], 'time_bin': ((30,), 'int64', [0, 0, 0, 0]), 'frequency': ((16,), 'float64', [1282328125.0, 1282537109.375, 1282746093.75, 1282955078.125])} [2, 2, 2, 2, 2, 2] 5000000003.925258 8.0 1
+M {'weight_column': None} (1, 16, 6, 2) {'calmode': 'ap', 'refant': [0], 'refantmode': 'flex', 'minsnr': 0.0, 'minblperant': 2, 'casa_rules': True, 'max_iterations': 50, 'stop_criterion': 1e-07, 'stop_fraction': 0.99, 'fillgaps': 2, 'term': 'B', 'weights': None, 'uvrange': '', 'solint': 'inf', 'combine': 'scan'} {'rows': 30, 'intervals': [(0, 0)], 'time_bin': ((30,), 'int64', [0, 0, 0, 0]), 'frequency': ((16,), 'float64', [1282328125.0, 1282537109.375, 1282746093.75, 1282955078.125])} [0, 0, 0, 0, 0, 0] 5000000003.962617 8.0 1
+M {'weight_column': 'WEIGHT_SPECTRUM'} (1, 16, 6, 2) {'calmode': 'ap', 'refant': [0], 'refantmode': 'flex', 'minsnr': 0.0, 'minblperant': 2, 'casa_rules': True, 'max_iterations': 50, 'stop_criterion': 1e-07, 'stop_fraction': 0.99, 'fillgaps': 2, 'term': 'B', 'weights': 'WEIGHT', 'uvrange': '', 'solint': 'inf', 'combine': 'scan'} {'rows': 30, 'intervals': [(0, 0)], 'time_bin': ((30,), 'int64', [0, 0, 0, 0]), 'frequency': ((16,), 'float64', [1282328125.0, 1282537109.375, 1282746093.75, 1282955078.125])} [0, 0, 0, 0, 0, 0] 5000000003.925258 8.0 1
+M {'fillgaps': 0} (1, 16, 6, 2) {'calmode': 'ap', 'refant': [0], 'refantmode': 'flex', 'minsnr': 0.0, 'minblperant': 2, 'casa_rules': True, 'max_iterations': 50, 'stop_criterion': 1e-07, 'stop_fraction': 0.99, 'fillgaps': 0, 'term': 'B', 'weights': 'WEIGHT', 'uvrange': '', 'solint': 'inf', 'combine': 'scan'} {'rows': 30, 'intervals': [(0, 0)], 'time_bin': ((30,), 'int64', [0, 0, 0, 0]), 'frequency': ((16,), 'float64', [1282328125.0, 1282537109.375, 1282746093.75, 1282955078.125])} [0, 0, 0, 0, 0, 0] 5000000003.925258 8.0 1
+M {'fillgaps': -1} (1, 16, 6, 2) {'calmode': 'ap', 'refant': [0], 'refantmode': 'flex', 'minsnr': 0.0, 'minblperant': 2, 'casa_rules': True, 'max_iterations': 50, 'stop_criterion': 1e-07, 'stop_fraction': 0.99, 'fillgaps': -1, 'term': 'B', 'weights': 'WEIGHT', 'uvrange': '', 'solint': 'inf', 'combine': 'scan'} {'rows': 30, 'intervals': [(0, 0)], 'time_bin': ((30,), 'int64', [0, 0, 0, 0]), 'frequency': ((16,), 'float64', [1282328125.0, 1282537109.375, 1282746093.75, 1282955078.125])} [0, 0, 0, 0, 0, 0] 5000000003.925258 8.0 1
+M {'fillgaps': 1.5} ValueError fillgaps must be a whole number of channels >= 0, not 1.5
+M {'fillgaps': True} ValueError fillgaps must be a whole number of channels >= 0, not True
+M {'scan': [99]} ValueError no rows of field 0
+M {'refant': 'm099'} ValueError np.str_('m099') is not in list
+M post [] 0.0 [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] 0 [True, True, True, True, True, True]
+M masks [] [] []
+M table [('CPARAM', True), ('FLAG', True), ('SNR', True), ('PARAMERR', True)]
+M post [] 1.0 [5, 2, 2, 4, 3, 2, 1, 0, 2, 3, 2, 3, 1, 2, 3, 3] [5, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 3] 22 [True, True, True, True, True, True]
+M masks [0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14, 15] [0, 9, 10, 11, 12, 13, 14, 15] [0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14, 15]
+M table [('CPARAM', True), ('FLAG', True), ('SNR', True), ('PARAMERR', True)]
+M post [0, 3, 4, 9, 10, 11, 15] 0.0 [12, 0, 0, 12, 12, 0, 0, 0, 0, 12, 12, 12, 0, 0, 0, 12] [12, 0, 0, 0, 0, 0, 0, 0, 0, 12, 12, 12, 0, 0, 0, 12] 24 [True, True, True, True, True, True]
+M masks [0, 3, 4, 9, 10, 11, 15] [0, 9, 10, 11, 15] [0, 3, 4, 9, 10, 11, 15]
+M table [('CPARAM', True), ('FLAG', True), ('SNR', True), ('PARAMERR', True)]
+W input normal (4, 24, 60) 2980 0
+W normal 0 filled 0 {'100100110011100111100001': ['0X', '0Y', '1X', '1Y', '4X', '4Y', '5X', '5Y'], '100100110011100111101001': ['2X', '2Y'], '100100110011100111100011': ['3X', '3Y']} 1X 2:4 [(1+0j), (1+0j)] nonfinite 0
+W normal 1 filled 14 {'100000110011100111100001': ['0X', '0Y', '1X', '1Y', '2X', '2Y', '4X', '4Y', '5X', '5Y'], '100000110011100111100011': ['3X', '3Y']} 1X 2:4 [(1+0j), (1.0606601238250732+1.0606601238250732j)] nonfinite 0
+W normal 2 filled 38 {'100000000011100111100001': ['0X', '0Y', '1X', '1Y', '2X', '2Y', '4X', '4Y', '5X', '5Y'], '100000000011100111100011': ['3X', '3Y']} 1X 2:4 [(1+0j), (1.0606601238250732+1.0606601238250732j)] nonfinite 0
+W normal 3 filled 74 {'100000000000000111100001': ['0X', '0Y', '1X', '1Y', '2X', '2Y', '4X', '4Y', '5X', '5Y'], '100000000000000111100011': ['3X', '3Y']} 1X 2:4 [(1+0j), (1.0606601238250732+1.0606601238250732j)] nonfinite 0
+W normal 4 filled 122 {'100000000000000000000001': ['0X', '0Y', '1X', '1Y', '2X', '2Y', '4X', '4Y', '5X', '5Y'], '100000000000000000000011': ['3X', '3Y']} 1X 2:4 [(1+0j), (1.0606601238250732+1.0606601238250732j)] nonfinite 0
+W normal 99 filled 122 {'100000000000000000000001': ['0X', '0Y', '1X', '1Y', '2X', '2Y', '4X', '4Y', '5X', '5Y'], '100000000000000000000011': ['3X', '3Y']} 1X 2:4 [(1+0j), (1.0606601238250732+1.0606601238250732j)] nonfinite 0
+W input zero (4, 24, 60) 2980 0
+W zero 0 filled 0 {'100100110011100111100001': ['0X', '0Y', '4X', '4Y', '5X', '5Y'], '101100110011100111100001': ['1X', '1Y'], '100100110011100111101001': ['2X', '2Y'], '100100110011100111100011': ['3X', '3Y']} 1X 2:4 [(1+0j), (1+0j)] nonfinite 0
+W zero 1 filled 12 {'100000110011100111100001': ['0X', '0Y', '2X', '2Y', '4X', '4Y', '5X', '5Y'], '101100110011100111100001': ['1X', '1Y'], '100000110011100111100011': ['3X', '3Y']} 1X 2:4 [(1+0j), (1+0j)] nonfinite 0
+W input nan (4, 24, 60) 2980 20
+W nan 0 filled 0 {'100100110011100111100001': ['0X', '0Y', '4X', '4Y', '5X', '5Y'], '101100110011100111100001': ['1X', '1Y'], '100100110011100111101001': ['2X', '2Y'], '100100110011100111100011': ['3X', '3Y']} 1X 2:4 [(1+0j), (1+0j)] nonfinite 0
+W nan 1 filled 12 {'100000110011100111100001': ['0X', '0Y', '2X', '2Y', '4X', '4Y', '5X', '5Y'], '101100110011100111100001': ['1X', '1Y'], '100000110011100111100011': ['3X', '3Y']} 1X 2:4 [(1+0j), (1+0j)] nonfinite 0

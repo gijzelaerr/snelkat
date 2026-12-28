@@ -1,0 +1,23 @@
+('A', 7, 3) 4096 unequal words 245 0 379 1665 591 2388
+('A', 11, 7) 4096 unequal words 477 0 609 1082 783 3255
+('A', 73, 70) 4096 unequal words 837 0 739 1788 1191 3970
+H 4096 unequal words 0 0 654 1305
+H nonzero imag 0
+('scalar', 'near', 'cos') 1026 unequal words 178 0 219 195
+('scalar', 'near', 'sin') 1026 unequal words 275 0 335 283
+('scalar', 'far', 'cos') 1007 unequal words 143 0 160 160
+('scalar', 'far', 'sin') 1007 unequal words 147 0 163 211
+('scalar', 'far-f32', 'cos') 1007 unequal words 559 494 557 567
+('scalar', 'far-f32', 'sin') 1007 unequal words 568 502 564 605
+('numpy', 'near', 'cos') 1026 unequal words 178 0 219 195
+('numpy', 'near', 'sin') 1026 unequal words 275 0 335 283
+('numpy', 'far', 'cos') 1007 unequal words 143 0 160 160
+('numpy', 'far', 'sin') 1007 unequal words 147 0 163 211
+('numpy', 'far-f32', 'cos') 1007 unequal words 559 494 557 567
+('numpy', 'far-f32', 'sin') 1007 unequal words 568 502 564 605
+('D32', 'cos') 8192 unequal words 0 5 1249 1905
+('D32', 'sin') 8192 unequal words 0 8 814 1874
+('D64', 'cos') 8192 unequal words 335 340 1532 2154
+('D64', 'sin') 8192 unequal words 438 446 1181 2206
+tie 1 [-1. -1. -1. -1. -1.  1.  1.]
+tie -1 [ 1.  1.  1.  1.  1. -1. -1.]

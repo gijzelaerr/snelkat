@@ -1,0 +1,130 @@
+I 0.7.0 2.5.5
+cal_bandpass_fill_gaps (nrow, nchan, npar, maxgap, sol, flag)
+BandpassSolution (gains: numpy.ndarray, flags: numpy.ndarray, snr: numpy.ndarray, err: numpy.ndarray, filled: numpy.ndarray, iterations: int, converged_fraction: float, refant_used: numpy.ndarray, used_alternate_refant: bool, kernel_flags: numpy.ndarray, settings: dict = <factory>) -> None
+fill_gaps (gains, flags, maxgap)
+filled_channels (table, filled=None)
+solve (data, model, weights, flag, flag_row, antenna1, antenna2, time_bin, *, nant, refant=0, refantmode='flex', minsnr=3.0, minblperant=4, fillgaps=0, positions=None, casa_rules=True, max_iterations=50, stop_criterion=1e-07, stop_fraction=0.99)
+bandpass (ms, *, field_id=0, solint='inf', combine='scan', refant=0, refantmode='flex', minsnr=3.0, minblperant=4, fillgaps=0, uvrange='', gaintable=(), interp='linear', data_column='DATA', model_column='MODEL_DATA', model=None, weight_column='WEIGHT_SPECTRUM', casa_rules=True, max_iterations=50, stop_criterion=1e-07, stop_fraction=0.99, scan=None, budget=None, average_time=False, model_divided=False, solver_flags=None)
+to_caltable (sol, times, intervals, scans, *, field_id, ms, spw=0)
+table_solutions (table, nant)
+I dataclass True 2 {} {} False
+-1 ValueError fillgaps must be a whole number of channels >= 0, not -1
+0 ((2, 5, 2, 2), 'complex64', True, '') ((2, 5, 2, 2), 'bool', False, '0000000011110000000000000000111100000000')
+1 ((2, 5, 2, 2), 'complex64', True, '') ((2, 5, 2, 2), 'bool', False, '0000000000000000000000000000000000000000')
+1.0 ((2, 5, 2, 2), 'complex64', True, '') ((2, 5, 2, 2), 'bool', False, '0000000000000000000000000000000000000000')
+1.5 ValueError fillgaps must be a whole number of channels >= 0, not 1.5
+True ValueError fillgaps must be a whole number of channels >= 0, not True
+False ValueError fillgaps must be a whole number of channels >= 0, not False
+np.False_ ((2, 5, 2, 2), 'complex64', True, '') ((2, 5, 2, 2), 'bool', False, '0000000011110000000000000000111100000000')
+np.int64(2) ((2, 5, 2, 2), 'complex64', True, '') ((2, 5, 2, 2), 'bool', False, '0000000000000000000000000000000000000000')
+'2' ValueError fillgaps must be a whole number of channels >= 0, not '2'
+None TypeError int() argument must be a string, a bytes-like object or a real number, not 'NoneType'
+nan ValueError cannot convert float NaN to integer
+inf OverflowError cannot convert float infinity to integer
+'abc' ValueError invalid literal for int() with base 10: 'abc'
+18446744073709551616 OverflowError int too big to convert
+rank ValueError bandpass fillgaps: gains must be (time, channel, antenna, hand), not shape (5, 2, 2)
+flags ValueError bandpass fillgaps: flags have shape (1, 5, 2, 2), the gains (2, 5, 2, 2)
+lists ((2, 5, 2, 2), 'complex64', True, '') ((2, 5, 2, 2), 'bool', False, '0000000000000000000000000000000000000000')
+strides [(240, 48, 16, 8), (30, 2, 10, 1)]
+sharing (1, 6, 1, 2) 0 False False input 9j 4 out 9j 4
+sharing (1, 6, 1, 2) 2 False False input (1+0j) 4 out (1+0j) 0
+sharing (2, 6, 2, 2) 0 False False input 9j 16 out 9j 16
+sharing (2, 6, 2, 2) 2 False False input 9j 16 out (1+0j) 0
+sharing (2, 6, 1, 1) 0 False False input 9j 4 out 9j 4
+sharing (2, 6, 1, 1) 2 False False input (1+0j) 4 out (1+0j) 0
+C ((2, 5, 2, 2), 'complex64', True, '') ((2, 5, 2, 2), 'bool', False, '0000000000000000000000000000000000000000')
+mutated 9j
+AC ((2, 5, 2, 2), 'complex64', True, '') ((2, 5, 2, 2), 'bool', False, '0000000000000000000000000000000000000000')
+mutated (1+0j)
+readonly TypeError The given array is not writeable
+mutated 9j
+('channels', ['10101', '11111'], False) [ True False  True False  True]
+('channels', ['10101', '11111'], True) [ True  True  True False  True]
+('channels', ['11111', '11111'], False) [False False False False False]
+('channels', ['11111', '11111'], True) [False  True False False False]
+('channels', ['11011', '00000'], False) [ True  True False  True  True]
+('channels', ['11011', '00000'], True) [ True  True False  True  True]
+U
+rank None
+sol stride ValueError sol must be C-contiguous
+flag stride ValueError flag must be C-contiguous
+double TypeError type mismatch:
+ from=float64, to=float32
+bool flags TypeError type mismatch:
+ from=bool, to=uint8
+('native', -1) OverflowError can't convert negative int to unsigned
+('native', True) None
+('native', 1.0) TypeError 'float' object cannot be interpreted as an integer
+(0, 2, 1) None
+(1, 0, 1) None
+(1, 3, 0) None
+('readonly', dtype('float32')) TypeError The given array is not writeable
+('readonly', dtype('uint8')) TypeError The given array is not writeable
+('readonly packed', False, 0) ((2, 6, 2, 2), 'complex64', True, '') ((2, 6, 2, 2), 'bool', False, '000000000000000000000000000000000000000000000000')
+('readonly packed', False, 1) ((2, 6, 2, 2), 'complex64', True, '') ((2, 6, 2, 2), 'bool', False, '000000000000000000000000000000000000000000000000')
+('readonly packed', True, 0) ((2, 6, 2, 2), 'complex64', True, '') ((2, 6, 2, 2), 'bool', False, '000000000000000000000000000000000000000000000000')
+('readonly packed', True, 1) TypeError The given array is not writeable
+('union', None) [False  True False False]
+('union', [0, 0, 2, 0]) [False  True  True False]
+('union', True) [ True  True  True  True]
+('union', [0, 1]) ValueError operands could not be broadcast together with shapes (4,) (2,) 
+E
+0 None 101001110011 011001010110 111111111111 111110111111 100110011101 001111011110 kept True
+1 None 100001110011 011000000110 111111111111 111110111111 100110011101 001111011110 kept True
+2 None 100001110011 000000000000 111111111111 111110111111 100000011101 001111011110 kept True
+3 None 100000000011 000000000000 111111111111 111110111111 100000000001 001111011110 kept True
+4 None 100000000011 000000000000 111111111111 111110111111 100000000001 000000000000 kept True
+99 None 100000000011 000000000000 111111111111 111110111111 100000000001 000000000000 kept True
+(0, 3, 1, 1) ((0, 3, 1, 1), 'complex64', True, '') ((0, 3, 1, 1), 'bool', True, '')
+(1, 0, 1, 2) ((1, 0, 1, 2), 'complex64', True, '') ((1, 0, 1, 2), 'bool', True, '')
+(1, 2, 0, 2) ((1, 2, 0, 2), 'complex64', True, '') ((1, 2, 0, 2), 'bool', True, '')
+(1, 3, 1, 0) ((1, 3, 1, 0), 'complex64', True, '') ((1, 3, 1, 0), 'bool', True, '')
+(1, 1, 1, 1) ((1, 1, 1, 1), 'complex64', True, '') ((1, 1, 1, 1), 'bool', True, '1')
+(1, 2, 3, 4) ((1, 2, 3, 4), 'complex64', True, '') ((1, 2, 3, 4), 'bool', False, '111111111111111111111111')
+retained 0 101101 ffc12567/80000000 40000000/00000000 7fc12345/00000000 80000000/80000000 40800000/00000000 ffc00003/00000001
+retained 1 101101 ffc12567/80000000 40000000/00000000 7fc12345/00000000 80000000/80000000 40800000/00000000 ffc00003/00000001
+retained 2 100001 ffc12567/80000000 40000000/00000000 402aaaab/00000000 40555556/00000000 40800000/00000000 ffc00003/00000001
+nonbool 0 0101
+nonbool 1 0001
+('core', 11, 6) ValueError sol must hold 12 elements, not 11
+('core', 12, 5) ValueError flag must hold 6 elements, not 5
+('core', 12, 6) None
+S
+1 4j 0000 3fddb3d7/3f800000 3fbfffff/402646e2 [1.7320508+1.j        1.4999999+2.5980763j]
+1 -1 000 33a22169/bf800000 [7.54979e-08-1.j]
+-1 1 000 324cde2e/bf800000 [1.1924881e-08-1.j]
+1 (-1-0j) 000 33a22169/3f800000 [7.54979e-08+1.j]
+(-1-0j) 1 000 324cde2e/3f800000 [1.1924881e-08+1.j]
+1j (-0-1j) 000 bf800000/34222169 [-1.+1.509958e-07j]
+(-0-1j) 1j 000 bf800000/b4222169 [-1.-1.509958e-07j]
+-1 (-1-0j) 000 bf800000/b3bbbd2e [-1.-8.742278e-08j]
+(-1+1j) (-2-2j) 00000 bfd10cd1/3f2d2eca c007c3b6/b4472094 c01255c5/bf7274b1 [-1.6332036+6.7649519e-01j -2.1213202-1.8545171e-07j
+ -2.286485 -9.4709307e-01j]
+(-1-1j) (-2+2j) 00000 bfd10cd1/bf2d2eca c007c3b6/34472094 c01255c5/3f7274b1 [-1.6332036-6.7649519e-01j -2.1213202+1.8545171e-07j
+ -2.286485 +9.4709307e-01j]
+(1-2j) (-1+2j) 0000 400ed9ec/be0930a6 3f9db3d7/3feed9ec [2.232051 -0.13397464j 1.2320508+1.8660254j ]
+0 2j 000 3f3504f3/3f3504f3 [0.70710677+0.70710677j]
+2j 0 000 3f3504f3/3f3504f3 [0.70710677+0.70710677j]
+0 0 000 00000000/00000000 [0.+0.j]
+(-0-0j) 2 000 324cde2e/3f800000 [1.1924881e-08+1.j]
+nan 2 000 7fc00000/7fc00000 [nan+nanj]
+nan 2 000 ffc00000/ffc00000 [nan+nanj]
+2 nanj 000 7fc00000/7fc00000 [nan+nanj]
+inf 2 000 ffc00000/ffc00000 [nan+nanj]
+2 inf 000 7f800000/ffc00000 [inf+nanj]
+(3e+20+4e+20j) 5e+20 000 61c1f2af/6141f2af [4.472136e+20+2.236068e+20j]
+(3e-30+4e-30j) 5e-30 000 0eb56951/0e356951 [4.472136e-30+2.236068e-30j]
+(1.234567+2.345678j) (3.456789-4.567891j) 000000 4021f50e/40042ac3 406e94e7/3f8a8da2 408ee4a0/bf08fc32 408de512/c022e929 [2.530582 +2.06511j   3.7278383+1.0824473j 4.4654083-0.5350982j
+ 4.4342127-2.545481j ]
+1 1.0000001192092896 000 3f800000/00000000 [1.+0.j]
+1.0000001192092896 1.000000238418579 000 3f800002/00000000 [1.0000002+0.j]
+N 0 computed NaNs 0 digest 7737f5715daa0080d4595d2b46de6e637ced3181e4fd3e60a1235a0007ae463c
+N 0 last four midpoints 3f800000/ffc12567 3f800000/ffc12567 3f800000/ffc12567 3f800000/ffc12567
+N 1 computed NaNs 151 digest f51e2b2b55a8b6cb4b7636ba10b3d0ed9e94ef3962400912ce41e8d37d158a3e
+N 1 last four midpoints ffc12567/ffc12567 ffc12567/ffc12567 7fc12345/7fc12345 ffc12567/ffc12567
+R
+(1, 2, 1, 1) 0 1021a88fe695dbc6624b5133d467a2eda84e25106cc40d549c732a4bc1774bda
+(1, 13, 4, 2) 240 39489fd8633dc80c53c60dfb67a241303ddb0f9928c90c0ff81877c478658cb2
+(3, 65, 5, 3) 11810 a7a8a56391e7007e3a87720cb1a3490b70da58fbce619a33e5305a7e1e0ed3a9
+(2, 257, 7, 2) 33299 e178dd2aff50867afc4aa5a73d96e89a161d6d20374a01e7270a39b785b50b5e
