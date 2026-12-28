@@ -1,0 +1,2 @@
+14507 (core-e-ms-reader|e3-table-wri +[the G4 run table](results/g4-masks-scripts/runs.py). Use s2.ms except
+all hits cleared by hand (see the json): tainted=False

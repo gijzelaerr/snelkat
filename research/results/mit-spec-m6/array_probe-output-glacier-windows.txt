@@ -1,0 +1,171 @@
+A 0.7.0 2.5.5 52
+{'natural': 0, 'uniform': 1, 'briggs': 2} 299792458 1.2 (3.0, 16)
+padded_size (trimmed, padding=1.2)
+grid_shape (width, height, super_weight=1.0)
+pixel_scale_radians (arcsec)
+wsclean_wavelengths (frequency_hz)
+stokes_i (data, weights, flags)
+imaging_weights (uvw, wavelength, weights, row_selected, mode='briggs', robust=0.5, width=None, height=None, pixel_scale=None, super_weight=1.0, rank_filter=(3.0, 16), return_grid=True)
+weight_sums (weights, imaging)
+pad 0 [0, 0, 0, 0, 0, 0, 0, 0]
+pad 0.9 [0, 4, 4, 8, 8, 12, 464, 924]
+pad 1 [0, 4, 4, 8, 8, 12, 512, 1024]
+pad 1.01 [0, 4, 8, 8, 12, 12, 520, 1036]
+pad 1.2 [0, 4, 8, 8, 12, 12, 616, 1232]
+pad 1.5 [0, 4, 8, 8, 12, 16, 768, 1536]
+shape 0.75 [0, 2, 4, 4, 6, 8, 8, 10, 12, 12, 14, 16] (822, 16)
+shape 1 [0, 2, 2, 4, 4, 6, 6, 8, 8, 10, 10, 12] (616, 12)
+shape 1.2 [0, 2, 2, 4, 4, 4, 6, 6, 8, 8, 8, 10] (514, 10)
+shape 2 [0, 2, 2, 2, 2, 4, 4, 4, 4, 6, 6, 6] (308, 6)
+shape 3 [0, 0, 2, 2, 2, 2, 2, 2, 4, 4, 4, 4] (206, 4)
+shape 4 [0, 0, 2, 2, 2, 2, 2, 2, 2, 2, 4, 4] (154, 4)
+scale ['0x1.455a5b2ff8f9dp-15', '0x1.63dad3bc78513p-14', '0x1.e80788c7f576bp-14']
+lambda ['0x1.66a156c308eaap-2', '0x1.66ac8c276a25fp-3', '-0x1.1de784a000000p+28', 'inf', '0x0.0p+0', 'nan']
+shape zero ('ValueError', 'positive super weight required')
+shape NaN ('ValueError', 'positive super weight required')
+default (308, 616) [[ 23 331]] {'visibility_weight_sum': 2.0, 'total_weight': 0.5714285969734192, 'max_gridded_weight': 0.5714285969734192, 'count': 1}
+{'width': 10} (['weights', 'sums', 'grid'], (308, 10))
+{'height': 10} (['weights', 'sums', 'grid'], (5, 616))
+{'width': 0} ('RuntimeError', 'core imaging weights failed with code 1')
+{'pixel_scale': 0} ('RuntimeError', 'core imaging weights failed with code 1')
+{'super_weight': 0} ('ValueError', 'positive super weight required')
+{'rank_filter': 3} ('TypeError', 'cannot unpack non-iterable int object')
+{'mode': 'Briggs'} ('ValueError', "mode must be one of ['briggs', 'natural', 'uniform']")
+{'width': -1} ('OverflowError', "can't convert negative int to unsigned")
+{'pixel_scale': (1, 2)} ('TypeError', "float() argument must be a string or a real number, not 'tuple'")
+{'return_grid': False} (['weights', 'sums'], ())
+shapes [(1, 2), (1,), (1, 1), (1,)] ('ValueError', 'uvw (nrow, 3), wavelength (nchan,), weights (nrow, nchan)')
+shapes [(1, 3), (1,), (1, 1), (1, 1)] ('ValueError', 'uvw (nrow, 3), wavelength (nchan,), weights (nrow, nchan)')
+shapes [(1, 3), (1, 1), (1, 1), (1,)] ('ValueError', 'uvw (nrow, 3), wavelength (nchan,), weights (nrow, nchan)')
+shapes [(1, 3), (1,), (1,), (1,)] ('ValueError', 'not enough values to unpack (expected 2, got 1)')
+shapes [(0, 3), (1,), (0, 1), (0,)] (0, 1)
+shapes [(1, 3), (0,), (1, 0), (1,)] (1, 0)
+I (2+3j) (4-2j) 2 0.5 0 0 => (3+0.5j) 2.0 complex64 float32
+I 2 4 2 1 1 0 => (3+0j) 0.0 complex64 float32
+I 2 4 2 1 0 2 => (3+0j) 0.0 complex64 float32
+I 2 4 0 1 0 0 => (3+0j) 0.0 complex64 float32
+I nan 4 1 2 0 0 => 0j 0.0 complex64 float32
+I 2 infj 1 2 0 0 => 0j 0.0 complex64 float32
+I 2 4 nan 1 0 0 => (3+0j) nan complex64 float32
+I 2 4 1 nan 0 0 => (3+0j) 4.0 complex64 float32
+I 2 4 3 -1 1 0 => (3+0j) -4.0 complex64 float32
+I 3.3e+38 3.3e+38 2 2 0 0 => 0j 8.0 complex64 float32
+I nan 4 2 -1 0 0 => 0j -4.0 complex64 float32
+I shape (4,) ('ValueError', 'Changing the dtype of a 0d array is only supported if the itemsize is unchanged')
+I shape (2, 2) ('ValueError', 'data, weights and flags with four correlations required')
+I shape (2, 3, 4) [(2, 3), (2, 3)]
+I shape (1, 1, 1, 4) [(1, 1, 1), (1, 1, 1)]
+C 0 [(-4.1, []), (-4, [[0, 0]]), (-3.9, [[0, 0]]), (-1.5, [[0, 2]]), (-0.1, [[0, 3]]), (-1e-16, [[0, 4]]), (-0.0, [[0, 4]]), (0.1, [[0, 4]]), (0.9, [[0, 4]]), (1, [[0, 5]]), (1.9, [[0, 5]]), (3.99, [[0, 7]]), (4, []), (nan, [[0, 0]])]
+C 1 [(-4.1, []), (-4, []), (-3.9, [[3, 2]]), (-1.5, [[1, 2]]), (-0.1, [[0, 2]]), (-1e-16, [[0, 2]]), (-0.0, [[0, 5]]), (0.1, [[0, 5]]), (0.9, [[0, 5]]), (1, [[1, 5]]), (1.9, [[1, 5]]), (3.99, [[3, 5]]), (4, []), (nan, [[0, 5]])]
+rect 0.5 (8, 32) [[2, 22], [4, 28]] [0.5, 0.25, 0.5, 0.25, 0.0, 0.0]
+rect 1 (4, 16) [[1, 11], [2, 14]] [0.5, 0.25, 0.5, 0.25, 0.0, 0.0]
+rect 2 (2, 8) [[0, 5], [1, 7]] [0.5, 0.25, 0.5, 0.25, 0.0, 0.0]
+rect 3 (2, 6) [[0, 4], [1, 5]] [0.5, 0.25, 0.5, 0.25, 0.0, 0.0]
+C natural (0, 2) 1.0 [1.0, 1.0] [2.0, 2.0, 2.0, 1]
+C natural (0, 0) 0.0 [0.0, 0.0] [0.0, 0.0, 0.0, 0]
+C natural (2, 3) 1.0 [1.0, 1.0] [5.0, 5.0, 3.0, 2]
+C natural (-1, 2) 1.0 [1.0, 1.0] [1.0, 1.0, 2.0, 2]
+C natural (1, -1) 0.0 [0.0, 0.0] [0.0, 0.0, -0.0, 0]
+C natural (nan, 2) 1.0 [1.0, 1.0] [nan, nan, 2.0, 2]
+B natural 0 [1.0, 1.0] [1.0, 1.0, 0.0, 0.0] {'visibility_weight_sum': 5.0, 'total_weight': 5.0, 'max_gridded_weight': 3.0, 'count': 2}
+C uniform (0, 2) 0.5 [0.5, 0.5] [2.0, 1.0, 1.0, 1]
+C uniform (0, 0) 0.0 [0.0, 0.0] [0.0, 0.0, 0.0, 0]
+C uniform (2, 3) 0.2 [0.20000000298023224, 0.20000000298023224] [5.0, 1.0000000298023224, 0.6000000238418579, 2]
+C uniform (-1, 2) 1.0 [1.0, 1.0] [1.0, 1.0, 2.0, 2]
+C uniform (1, -1) 0.0 [0.0, 0.0] [0.0, 0.0, -0.0, 0]
+C uniform (nan, 2) nan [nan, nan] [nan, nan, 0.0, 2]
+B uniform 0 [0.5, 0.3333333333333333] [0.5, 0.3333333432674408, 0.0, 0.0] {'visibility_weight_sum': 5.0, 'total_weight': 2.0, 'max_gridded_weight': 1.0, 'count': 2}
+C briggs (0, 2) 0.28571428571428575 [0.2857142984867096, 0.2857142984867096] [2.0, 0.5714285969734192, 0.5714285969734192, 1]
+C briggs (0, 0) 0.0 [0.0, 0.0] [0.0, 0.0, 0.0, 0]
+C briggs (2, 3) 0.28571428571428575 [0.2857142984867096, 0.2857142984867096] [5.0, 1.4285715222358704, 0.8571429252624512, 2]
+C briggs (-1, 2) 0.28571428571428575 [0.2857142984867096, 0.2857142984867096] [1.0, 0.2857142984867096, 0.5714285969734192, 2]
+C briggs (1, -1) 0.0 [0.0, 0.0] [0.0, 0.0, -0.0, 0]
+C briggs (nan, 2) nan [nan, nan] [nan, nan, 0.0, 2]
+B briggs -1 [0.0005197297405349216, 0.0003465465305360807] [0.0005197297432459891, 0.0003465465269982815, 0.0, 0.0] {'visibility_weight_sum': 5.0, 'total_weight': 0.0020790990674868226, 'max_gridded_weight': 0.0010396395809948444, 'count': 2}
+B briggs 0 [0.049429657794676805, 0.03350515463917526] [0.04942965880036354, 0.0335051529109478, 0.0, 0.0] {'visibility_weight_sum': 5.0, 'total_weight': 0.19937477260828018, 'max_gridded_weight': 0.1005154550075531, 'count': 2}
+B briggs 0.5 [0.3421052631578948, 0.25742574257425743] [0.34210526943206787, 0.2574257552623749, 0.0, 0.0] {'visibility_weight_sum': 5.0, 'total_weight': 1.456487774848938, 'max_gridded_weight': 0.7722772359848022, 'count': 2}
+B briggs 2 [0.998080614203455, 0.99712368168744] [0.9980806112289429, 0.997123658657074, 0.0, 0.0] {'visibility_weight_sum': 5.0, 'total_weight': 4.987532138824463, 'max_gridded_weight': 2.991370916366577, 'count': 2}
+S [2, 3] [0.2, 0.2] {'visibility_weight_sum': 5.0, 'total_weight': 1.0000000298023224, 'max_gridded_weight': 0.6000000238418579, 'count': 2}
+S [-2] [1] {'visibility_weight_sum': -2.0, 'total_weight': -2.0, 'max_gridded_weight': 0.0, 'count': 1}
+S [0, 2, 4] [3, 0, -1] {'visibility_weight_sum': 4.0, 'total_weight': -4.0, 'max_gridded_weight': 0.0, 'count': 1}
+S [nan] [1] {'visibility_weight_sum': nan, 'total_weight': nan, 'max_gridded_weight': nan, 'count': 1}
+S [] [] {'visibility_weight_sum': 0.0, 'total_weight': 0.0, 'max_gridded_weight': 0.0, 'count': 0}
+S [1] [1, 2] ('ValueError', 'weights and imaging weights must match')
+S [1e-39] [1e-10] {'visibility_weight_sum': 0.0, 'total_weight': 0.0, 'max_gridded_weight': 0.0, 'count': 0}
+order [16777216, 1, 1] 0x1.fffffc0000080p-25
+order [18014398509481984, 2, 2] 0x1.0000000000000p-54
+order [2, 2, 18014398509481984] 0x1.ffffffffffffep-55
+R offsets 0 0 []
+R offsets 0 1 []
+R offsets 1 0 []
+R offsets 1 1 []
+R offsets 2 0 [-1]
+R offsets 2 1 [-1]
+R offsets 3 0 [-1]
+R offsets 3 1 [-1]
+R offsets 4 0 [-2, -1, 1]
+R offsets 4 1 [-2, -1, 1]
+R offsets 5 0 [-2, -1, 1]
+R offsets 5 1 [-2, -1, 1]
+R offsets 6 0 [-3, -2, -1, 1, 2]
+R offsets 6 1 [-3, -2, -1, 1, 2]
+R offsets 7 0 [-3, -2, -1, 1, 2]
+R offsets 7 1 [-3, -2, -1, 1, 2]
+R offsets 16 0 [-8, -7, -6, -5, -4, -3, -2, -1, 1, 2, 3, 4, 5, 6, 7]
+R offsets 16 1 [-8, -7, -6, -5, -4, -3, -2, -1, 1, 2, 3, 4, 5, 6, 7]
+corner (-16, 0) [0.20000000298023224, 0.20000000298023224]
+corner (15, 15) [1.0, 0.25]
+corner (-15, 1) [0.625, 0.25]
+corner (-15, 0) [0.625, 0.25]
+corner (-14, 0) [1.0, 0.25]
+corner (15, 0) [1.0, 0.25]
+R 0.999 [1.0, 0.5, 0.25, 0.125]
+R 1 [0.46875, 0.46875, 0.25, 0.125]
+R 1.01 [0.4734375, 0.4734375, 0.25, 0.125]
+R 2 [0.9375, 0.5, 0.25, 0.125]
+R 3 [1.0, 0.5, 0.25, 0.125]
+uniform None [1.0, 0.1, 0.05, 0.1]
+uniform (1, 16) [0.31250000000000006, 0.1, 0.05, 0.1]
+uniform (3, 16) [0.9375000000000002, 0.1, 0.05, 0.1]
+briggs None [0.8542999289267947, 0.36961869618696197, 0.22670690305545083, 0.36961869618696197]
+briggs (1, 16) [0.45506105608904235, 0.36961869618696197, 0.22670690305545083, 0.36961869618696197]
+briggs (3, 16) [0.8542999289267947, 0.36961869618696197, 0.22670690305545083, 0.36961869618696197]
+natural None [1.0, 1.0, 1.0, 1.0]
+natural (1, 16) [1.0, 1.0, 1.0, 1.0]
+natural (3, 16) [1.0, 1.0, 1.0, 1.0]
+R signed [-1.0, 0.02083333333333333, 0.02083333333333333, 0.02083333333333333]
+Y 14 0 [0, 1, 1, 0]
+Y 90 5 [5, 4, 4, 4]
+Y 616 3 [3, 3, 2, 2]
+unphysical 0 []
+unphysical -1 [[1, 5]]
+unphysical inf [[0, 4]]
+unphysical nan [[0, 0]]
+B bits 0.5 0x1.5e50d79435e52p-2 [True, False, True]
+B bits 0.125 0x1.5ab32489b7c65p-4 [True, False, False]
+B bits -0.43 0x1.d310901b71405p-8 [True, False, False]
+B bits -0.9 0x1.afbbb5a002d53p-11 [True, False, False]
+B bits 1.5 0x1.f656f1826a43bp-1 [True, True, True]
+B bits 2.1 0x1.ff612714eea5ap-1 [True, True, True]
+R bits [(0, 0), (0, 1), (1, 0)] 1 0x1.38e38e38e38e4p-2 ['0x1.38e38e38e38e3p-2', '0x1.38e38e38e38e4p-2']
+R bits [(0, 0), (0, 1), (1, 0)] 1.01 0x1.3c048d159e26bp-2 ['0x1.3c048d159e26ap-2', '0x1.3c048d159e26bp-2']
+R bits [(0, 0), (1, 0), (0, 1)] 1 0x1.38e38e38e38e3p-2 ['0x1.38e38e38e38e3p-2', '0x1.38e38e38e38e4p-2']
+R bits [(0, 0), (1, 0), (0, 1)] 1.01 0x1.3c048d159e26ap-2 ['0x1.3c048d159e26ap-2', '0x1.3c048d159e26bp-2']
+B order 134217728 (0, 0) 0x1.3b13b0a398fecp-5
+B order 134217728 (4, 0) 0x1.3b13b0a398feep-5
+B order 1 (0, 0) 0x1.3b13b0a398feep-5
+B order 1 (4, 0) 0x1.3b13b0a398fecp-5
+B total 18014398509481984 (0, 0) 0x1.3b13b13b13b14p-5
+B total 18014398509481984 (3, 0) 0x1.3b13b13b13b14p-5
+B total 2 (0, 0) 0x1.3b13b13b13b11p-5
+B total 2 (3, 0) 0x1.3b13b13b13b11p-5
+channel order [[18014398509481984, 2], [2, 2]] 0x1.0000000000000p-54
+channel order [[2, 2], [18014398509481984, 2]] 0x1.ffffffffffffcp-55
+golden 0 True
+golden 1 True
+golden 4 True
+golden 5 True
+golden 7 True
+golden 8 True
+golden 10 True
+golden 11 True

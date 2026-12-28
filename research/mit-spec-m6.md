@@ -480,3 +480,26 @@ export. Suggested replacement for its final sentence at integration is
 empty edge channels.” Reconcile private interfaces of absent callers at
 integration. No implementation, review, release checks, data campaigns,
 branch operation or commit was performed here.
+
+## Amendments from review 3 (2026-12-28), binding
+
+Review 3 (Claude, clean room) gave the verdict "fix first (small)" and wrote the fixes below. They are copied here from
+the review without any change of content, by the glacier session, which writes no spec text of its own. Where they
+differ from a rule above, they win. The code starts from the spec with these amendments; no further spec review.
+
+**Fix before code**
+
+1. **No gate compares tapered weights with 0.7.0.** G03 compares bits, but only for 19 runs without tapers. G05 compares tapered images with WSClean 3.7 to 1e-5, and G07 has no taper cases. T14 itself says that the exact order of the taper arithmetic is not fixed by the probes. So a writer can change tapered images and still pass. Add a row: run both probe scripts on 0.7.0 and on the new build, on the same platform, and require equal output with all digits. Also require equal bytes of the dirty and PSF images for T0 to T6p. If the taper can't be bit-equal, set a tolerance before the code is written.
+2. **The interface for several batches is missing (I13).** GeMClean fills one grid from several batches, finishes it once, applies the taper and looks up factors. The spec describes that, but the names and types are unknown to it. Give the writer declarations only, as for M3.
+
+**Smaller**
+
+- A05: on Linux, long-double division matches the wheel on 4,097 of 4,097 frequencies and plain f64 division on 4,094. So the rule matters on Linux, although the Windows probe could not show it. Run that test on Linux.
+- M06 to M09, E02, E03 and E05 describe callers that are already MIT. Mark them "keep as they are", so that the writer doesn't rewrite those files.
+- Save the wheel's output of both probe scripts on the branch. Only the WSClean logs are there.
+- "No slower than 0.7.0 on nash" is missing from the gate.
+
+
+**Gate, added by the coordinator (2026-12-28):** the new code is no slower than 0.7.0 on nash beyond the spread of the repeats, frozen before the code. The taper gate of point 1 must cover the taper rules T01 to T14 well, because review 3 did not test them.
+
+The glacier outputs of both wheel probe scripts on Windows are saved as `*-output-glacier-windows.txt`.

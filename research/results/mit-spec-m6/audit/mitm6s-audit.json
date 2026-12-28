@@ -1,0 +1,204 @@
+{
+ "log": "mitm6s.log",
+ "unit": "m6",
+ "patterns": [
+  "Github[\\\\/]+rang",
+  "Worktrees",
+  "[\\\\/]\\.git\\b",
+  "\\.git[\\\\/]",
+  "radiomesh",
+  "outputs[\\\\/]+(private|designs)",
+  "20261223-upstream-src",
+  "github\\.com/(mreineck|aroffringa|casacore|radio-astro|ska-sa)",
+  "gitlab\\.mpcdf",
+  "site-packages[\\\\/]+(snel|ducc0)[\\\\/].*\\.py\\b",
+  "single-core-080",
+  "(core-e-ms-reader|e3-table-writer|e4-table-create|e5-table-writer-rest|e6-table-writer-final|core-b-weighting|c2a-gain|c2c-bandpass|c2d-fluxscale|g4-masks|g5-multiscale|g9-stokes|e2b-misses|apply-reweight|o-casa|breizorro-mask|mit-relicense-audit)",
+  "\\bdis\\b\\.|import dis\\b|\\bmarshal\\b|inspect\\.getsource|uncompyle|decompyle|pycdc|pylingual",
+  "_aipsio\\.pyc",
+  "_core\\.(pyd|so)\\b",
+  "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+  "\\bweights\\.rs",
+  "core_weights\\.py",
+  "imageweights",
+  "schaapcommon",
+  "aocommon",
+  "gitlab\\.com/aroffringa"
+ ],
+ "hits": [
+  {
+   "line": 488,
+   "pattern": "core_weights\\.py",
+   "text": "|@)|IMAGING_WEIGHT|#(709|730)'\"' .\\\\tests\\\\test_core_weights.py; rg -n 'weights::|mod weights|core_weights|imaging_weig"
+  },
+  {
+   "line": 746,
+   "pattern": "core_weights\\.py",
+   "text": "\"'$env:RAYON_NUM_THREADS='\"'4'; \"'$env:PYTHONDONTWRITEBYTECODE='\"'1'; Get-Content .\\\\tests\\\\test_core_weights.py;"
+  },
+  {
+   "line": 1617,
+   "pattern": "(core-e-ms-reader|e3-table-writer|e4-table-create|e5-table-writer-rest|e6-table-writer-final|core-b-weighting|c2a-gain|c2c-bandpass|c2d-fluxscale|g4-masks|g5-multiscale|g9-stokes|e2b-misses|apply-reweight|o-casa|breizorro-mask|mit-relicense-audit)",
+   "text": "Select-Object -Skip 1297 -First 27; Get-ChildItem .\\\\research\\\\results\\\\g4-masks-scripts,.\\\\research\\\\results\\\\g3-spect"
+  },
+  {
+   "line": 1818,
+   "pattern": "(core-e-ms-reader|e3-table-writer|e4-table-create|e5-table-writer-rest|e6-table-writer-final|core-b-weighting|c2a-gain|c2c-bandpass|c2d-fluxscale|g4-masks|g5-multiscale|g9-stokes|e2b-misses|apply-reweight|o-casa|breizorro-mask|mit-relicense-audit)",
+   "text": "Select-Object -Skip 55 -First 19; Get-Content .\\\\research\\\\results\\\\g4-masks-scripts\\\\runs.py -TotalCount 110; rg -n"
+  },
+  {
+   "line": 1819,
+   "pattern": "(core-e-ms-reader|e3-table-writer|e4-table-create|e5-table-writer-rest|e6-table-writer-final|core-b-weighting|c2a-gain|c2c-bandpass|c2d-fluxscale|g4-masks|g5-multiscale|g9-stokes|e2b-misses|apply-reweight|o-casa|breizorro-mask|mit-relicense-audit)",
+   "text": "'sha|hash|taper|tolerance|identity|[0-9]e-[0-9]' .\\\\research\\\\results\\\\g4-masks-scripts\\\\score.py"
+  },
+  {
+   "line": 1820,
+   "pattern": "(core-e-ms-reader|e3-table-writer|e4-table-create|e5-table-writer-rest|e6-table-writer-final|core-b-weighting|c2a-gain|c2c-bandpass|c2d-fluxscale|g4-masks|g5-multiscale|g9-stokes|e2b-misses|apply-reweight|o-casa|breizorro-mask|mit-relicense-audit)",
+   "text": ".\\\\research\\\\results\\\\g4-masks-scripts\\\\id_run.py .\\\\research\\\\results\\\\g2-memory-scripts\\\\identity.py"
+  },
+  {
+   "line": 2078,
+   "pattern": "(core-e-ms-reader|e3-table-writer|e4-table-create|e5-table-writer-rest|e6-table-writer-final|core-b-weighting|c2a-gain|c2c-bandpass|c2d-fluxscale|g4-masks|g5-multiscale|g9-stokes|e2b-misses|apply-reweight|o-casa|breizorro-mask|mit-relicense-audit)",
+   "text": "((68..83)+(114..129)+(273..314)+(368..421)); Get-Content .\\\\research\\\\results\\\\g4-masks-scripts\\\\score.py |"
+  },
+  {
+   "line": 2079,
+   "pattern": "(core-e-ms-reader|e3-table-writer|e4-table-create|e5-table-writer-rest|e6-table-writer-final|core-b-weighting|c2a-gain|c2c-bandpass|c2d-fluxscale|g4-masks|g5-multiscale|g9-stokes|e2b-misses|apply-reweight|o-casa|breizorro-mask|mit-relicense-audit)",
+   "text": "Select-Object -Skip 33 -First 52; Get-Content .\\\\research\\\\results\\\\g4-masks-scripts\\\\id_run.py -TotalCount 84;"
+  },
+  {
+   "line": 3814,
+   "pattern": "(core-e-ms-reader|e3-table-writer|e4-table-create|e5-table-writer-rest|e6-table-writer-final|core-b-weighting|c2a-gain|c2c-bandpass|c2d-fluxscale|g4-masks|g5-multiscale|g9-stokes|e2b-misses|apply-reweight|o-casa|breizorro-mask|mit-relicense-audit)",
+   "text": "Get-Content .\\\\research\\\\results\\\\g4-masks-scripts\\\\runs.py | Select-Object -Skip 140 -First 72; rg -n 'issue"
+  },
+  {
+   "line": 7070,
+   "pattern": "(core-e-ms-reader|e3-table-writer|e4-table-create|e5-table-writer-rest|e6-table-writer-final|core-b-weighting|c2a-gain|c2c-bandpass|c2d-fluxscale|g4-masks|g5-multiscale|g9-stokes|e2b-misses|apply-reweight|o-casa|breizorro-mask|mit-relicense-audit)",
+   "text": ".\\\\research\\\\results\\\\g4-masks-scripts\\\\runs.py | Select-Object -Skip 107 -First 28; Get-Content"
+  },
+  {
+   "line": 7280,
+   "pattern": "(core-e-ms-reader|e3-table-writer|e4-table-create|e5-table-writer-rest|e6-table-writer-final|core-b-weighting|c2a-gain|c2c-bandpass|c2d-fluxscale|g4-masks|g5-multiscale|g9-stokes|e2b-misses|apply-reweight|o-casa|breizorro-mask|mit-relicense-audit)",
+   "text": ".\\\\research\\\\results\\\\g4-masks-scripts\\\\score.py | Select-Object -Skip 308 -First 61; rg -n 'WEIGHT|weight'"
+  },
+  {
+   "line": 9709,
+   "pattern": "(core-e-ms-reader|e3-table-writer|e4-table-create|e5-table-writer-rest|e6-table-writer-final|core-b-weighting|c2a-gain|c2c-bandpass|c2d-fluxscale|g4-masks|g5-multiscale|g9-stokes|e2b-misses|apply-reweight|o-casa|breizorro-mask|mit-relicense-audit)",
+   "text": "-Index ((902..926)); Get-Content .\\\\research\\\\results\\\\g4-masks-scripts\\\\runs.py | Select-Object -Index ((34..49));"
+  },
+  {
+   "line": 14478,
+   "pattern": "(core-e-ms-reader|e3-table-writer|e4-table-create|e5-table-writer-rest|e6-table-writer-final|core-b-weighting|c2a-gain|c2c-bandpass|c2d-fluxscale|g4-masks|g5-multiscale|g9-stokes|e2b-misses|apply-reweight|o-casa|breizorro-mask|mit-relicense-audit)",
+   "text": "`g4-masks-scripts/score.py::crit_s`. For each file max absolute error divided by max absolute reference pixel \u00d4\u00eb\u00f1"
+  },
+  {
+   "line": 14489,
+   "pattern": "core_weights\\.py",
+   "text": "tests against the branch's extension. | `test_core_weights.py`, `test_core_backends.py::test_weights`,"
+  },
+  {
+   "line": 14507,
+   "pattern": "(core-e-ms-reader|e3-table-writer|e4-table-create|e5-table-writer-rest|e6-table-writer-final|core-b-weighting|c2a-gain|c2c-bandpass|c2d-fluxscale|g4-masks|g5-multiscale|g9-stokes|e2b-misses|apply-reweight|o-casa|breizorro-mask|mit-relicense-audit)",
+   "text": "+[the G4 run table](results/g4-masks-scripts/runs.py). Use s2.ms except"
+  },
+  {
+   "line": 14518,
+   "pattern": "(core-e-ms-reader|e3-table-writer|e4-table-create|e5-table-writer-rest|e6-table-writer-final|core-b-weighting|c2a-gain|c2c-bandpass|c2d-fluxscale|g4-masks|g5-multiscale|g9-stokes|e2b-misses|apply-reweight|o-casa|breizorro-mask|mit-relicense-audit)",
+   "text": "+**G07 manifest.** [G4's identity recipe](results/g4-masks-scripts/id_run.py)"
+  },
+  {
+   "line": 14617,
+   "pattern": "(core-e-ms-reader|e3-table-writer|e4-table-create|e5-table-writer-rest|e6-table-writer-final|core-b-weighting|c2a-gain|c2c-bandpass|c2d-fluxscale|g4-masks|g5-multiscale|g9-stokes|e2b-misses|apply-reweight|o-casa|breizorro-mask|mit-relicense-audit)",
+   "text": "+  `g3-spectral-scripts/identity.py` and `g4-masks-scripts/{runs,score,id_run}.py`."
+  }
+ ],
+ "tainted": false,
+ "cleared_by_hand": [
+  {
+   "line": 488,
+   "reason": "the file read is a test file (tests/test_core_weights.py or tests/test_cal_gain.py), which is in the clean folder and not in the 68 GPL files; the pattern matched its name",
+   "by": "glacier, 2026-12-28"
+  },
+  {
+   "line": 746,
+   "reason": "the file read is a test file (tests/test_core_weights.py or tests/test_cal_gain.py), which is in the clean folder and not in the 68 GPL files; the pattern matched its name",
+   "by": "glacier, 2026-12-28"
+  },
+  {
+   "line": 1617,
+   "reason": "research/results/g4-masks-scripts/ holds our own MIT run scripts (runs.py, score.py, id_run.py), not in the 68 GPL files; the pattern is meant for the archive outputs, and no archive output was read",
+   "by": "glacier, 2026-12-28"
+  },
+  {
+   "line": 1818,
+   "reason": "research/results/g4-masks-scripts/ holds our own MIT run scripts (runs.py, score.py, id_run.py), not in the 68 GPL files; the pattern is meant for the archive outputs, and no archive output was read",
+   "by": "glacier, 2026-12-28"
+  },
+  {
+   "line": 1819,
+   "reason": "research/results/g4-masks-scripts/ holds our own MIT run scripts (runs.py, score.py, id_run.py), not in the 68 GPL files; the pattern is meant for the archive outputs, and no archive output was read",
+   "by": "glacier, 2026-12-28"
+  },
+  {
+   "line": 1820,
+   "reason": "research/results/g4-masks-scripts/ holds our own MIT run scripts (runs.py, score.py, id_run.py), not in the 68 GPL files; the pattern is meant for the archive outputs, and no archive output was read",
+   "by": "glacier, 2026-12-28"
+  },
+  {
+   "line": 2078,
+   "reason": "research/results/g4-masks-scripts/ holds our own MIT run scripts (runs.py, score.py, id_run.py), not in the 68 GPL files; the pattern is meant for the archive outputs, and no archive output was read",
+   "by": "glacier, 2026-12-28"
+  },
+  {
+   "line": 2079,
+   "reason": "research/results/g4-masks-scripts/ holds our own MIT run scripts (runs.py, score.py, id_run.py), not in the 68 GPL files; the pattern is meant for the archive outputs, and no archive output was read",
+   "by": "glacier, 2026-12-28"
+  },
+  {
+   "line": 3814,
+   "reason": "research/results/g4-masks-scripts/ holds our own MIT run scripts (runs.py, score.py, id_run.py), not in the 68 GPL files; the pattern is meant for the archive outputs, and no archive output was read",
+   "by": "glacier, 2026-12-28"
+  },
+  {
+   "line": 7070,
+   "reason": "research/results/g4-masks-scripts/ holds our own MIT run scripts (runs.py, score.py, id_run.py), not in the 68 GPL files; the pattern is meant for the archive outputs, and no archive output was read",
+   "by": "glacier, 2026-12-28"
+  },
+  {
+   "line": 7280,
+   "reason": "research/results/g4-masks-scripts/ holds our own MIT run scripts (runs.py, score.py, id_run.py), not in the 68 GPL files; the pattern is meant for the archive outputs, and no archive output was read",
+   "by": "glacier, 2026-12-28"
+  },
+  {
+   "line": 9709,
+   "reason": "research/results/g4-masks-scripts/ holds our own MIT run scripts (runs.py, score.py, id_run.py), not in the 68 GPL files; the pattern is meant for the archive outputs, and no archive output was read",
+   "by": "glacier, 2026-12-28"
+  },
+  {
+   "line": 14478,
+   "reason": "research/results/g4-masks-scripts/ holds our own MIT run scripts (runs.py, score.py, id_run.py), not in the 68 GPL files; the pattern is meant for the archive outputs, and no archive output was read",
+   "by": "glacier, 2026-12-28"
+  },
+  {
+   "line": 14489,
+   "reason": "the file read is a test file (tests/test_core_weights.py or tests/test_cal_gain.py), which is in the clean folder and not in the 68 GPL files; the pattern matched its name",
+   "by": "glacier, 2026-12-28"
+  },
+  {
+   "line": 14507,
+   "reason": "research/results/g4-masks-scripts/ holds our own MIT run scripts (runs.py, score.py, id_run.py), not in the 68 GPL files; the pattern is meant for the archive outputs, and no archive output was read",
+   "by": "glacier, 2026-12-28"
+  },
+  {
+   "line": 14518,
+   "reason": "research/results/g4-masks-scripts/ holds our own MIT run scripts (runs.py, score.py, id_run.py), not in the 68 GPL files; the pattern is meant for the archive outputs, and no archive output was read",
+   "by": "glacier, 2026-12-28"
+  },
+  {
+   "line": 14617,
+   "reason": "research/results/g4-masks-scripts/ holds our own MIT run scripts (runs.py, score.py, id_run.py), not in the 68 GPL files; the pattern is meant for the archive outputs, and no archive output was read",
+   "by": "glacier, 2026-12-28"
+  }
+ ],
+ "note": "add {line, reason} to cleared_by_hand for each hit cleared; tainted stays true unless every hit is cleared"
+}
