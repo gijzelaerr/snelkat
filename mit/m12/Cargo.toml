@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: MIT
+[package]
+name = "m12"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "MIT"
+
+[workspace]
+members = ["stub"]
+
+[dependencies]
+stub = { path = "stub" }
+
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[features]
+probe = []
