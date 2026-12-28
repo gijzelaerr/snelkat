@@ -291,8 +291,9 @@ the release notes are the section of this file for that version.
   image's size, which only CLEAN needs, and then built CLEAN's beam. WSClean also grids it at the image's size. At
   `-wgridder-accuracy 1e-4`, the default, the new PSF differs from the old by up to 2.3e-5 of the peak in the tests, and is further
   from a 1e-9 reference than the old one was (1.8e-5 against 5.1e-6); at 1e-6 both are within 1.2e-7 of it. The beam's axes move by
-  less than 1e-5 of their length. The report has `null` for `f_outside_patch`, which is not measured. No default setting has
-  `-niter 0`. Runs that clean, and `-niter 0` with `-start-model`, `-replay`, `-replay-dump`, `-multiscale` or
+  less than 1e-5 of their length. The report has `null` for `f_outside_patch`, which is not measured. **`-niter 0` is
+  gemclean's own default**, so a gemclean command without `-niter` changes too; `snel image`, self-calibration and the line cube clean
+  by default. Runs that clean, and `-niter 0` with `-start-model`, `-replay`, `-replay-dump`, `-multiscale` or
   `-stop-rule certified`, keep every byte. Not timed on nash yet (`research/dirty-psf-222.md`).
 - Writing a tiled column (MODEL_DATA, CORRECTED_DATA, FLAG) no longer reads each tile before overwriting it: a put of 1 MiB
   or more takes about a third of the time, the files byte-identical (issue #637). The selfcal apply took 0.56 s instead of

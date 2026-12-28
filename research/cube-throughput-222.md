@@ -62,6 +62,11 @@ Both jobs: 1800 x 1800 pixels of 2 arcsec, Briggs 0, Stokes I, every channel alo
 ## 4. Equal products
 
 - Every channel's plane must be there from both tools, and finite. Otherwise the job is undecided.
+- **A plane is matched by its frequency**, not by its number: the header's CRVAL3 must be the input's own CHAN_FREQ for its place, within
+  1 % of a channel, in every file of both tools. Otherwise the job is undecided.
+- **A channel without data** is one whose PSF is zero. December's cube has one. WSClean fills its other planes with NaN there and snelkat
+  with zeros; such a channel is left out if both tools have it empty, and `score.json` lists it. If only one has, the
+  products are not equal.
 - **D:** every channel's dirty image and PSF differ by at most 3e-7 of their peak (gate L-1's L8 rule).
 - **C:** in every channel the rms of snelkat's residual (root mean square, so an offset counts) is within 2 % of WSClean's, and
   the same channels are empty. If all are empty in both, there is nothing to compare and the job is undecided.
@@ -91,7 +96,7 @@ The first pair of each job and `-j` is scored.
 
 - 16 cores of node 1, the whole host held (exclusive).
 - Memory: up to about 60 GB for the 94-channel setting (from 8 GB for 16 channels); the others under 10 GB.
-- Disk: 60 GB at the peak (estimate: the input 7 GB and its cut 13 GB, later the search's kept planes, about 40 GB). The runner checks
+- Disk: 60 GB at the peak (estimate: the input 7 GB and its cut 13 GB, later the search's kept planes, about 50 GB). The runner checks
   the quota first and deletes its own planes as it goes; the receipts are a few MB.
 - Time: an estimate from the gate's 250-630 s at `-j 8`: search 1.5 h, `-j 16` pairs 1 h, `-j 1` pairs 4 to 8 h.
   **About 7 to 11 h exclusive**, plus about 25 min shared for `setup` and `smoke`.

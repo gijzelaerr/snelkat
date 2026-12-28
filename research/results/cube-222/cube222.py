@@ -11,6 +11,7 @@ nash's as defaults. Standard library only, except `score` (NumPy, astropy: run i
 """
 
 import hashlib
+import itertools
 import json
 import math
 import os
@@ -78,6 +79,11 @@ SETTINGS = {
         "T1": ["-parallel-reordering", "16"],
         "T2": ["-parallel-gridding", "4"],
     },
+}
+# The planes that the scoring needs; the PSFs tell which channels are empty.
+KEEP = {
+    "search": {"D": ("dirty", "psf"), "C": ("residual", "psf")},
+    "rounds": {"D": ("dirty", "psf"), "C": ("residual", "psf", "image")},
 }
 PAIRS = 3  # of every job at every -j; the verdict needs them all
 SMALL = 0.02  # a setting replaces the default only if it is this much faster
@@ -316,9 +322,7 @@ def search():
             ):
                 if i < len(names[tool]):
                     r = run("search", tool, job, names[tool][i], JMAX)
-                    drop_planes(
-                        r["dir"], ("dirty", "psf") if job == "D" else ("residual",)
-                    )
+                    drop_planes(r["dir"], KEEP["search"][job])
 
 
 def planes_of(r, kind):
@@ -333,29 +337,71 @@ class Undecided(Exception):
     """The products cannot be compared: something is missing or not finite."""
 
 
-def pairs_of(a, b, kind):
-    """The same channel's plane of two runs, every channel; refuses a missing or non-finite one."""
-    import numpy as np
+def frequencies():
+    """The input's channel frequencies in Hz, ascending: both tools image the first CHANNELS of them."""
+    from snel import core_ms
 
+    with core_ms.open_table(MS / "SPECTRAL_WINDOW") as t:
+        return sorted(float(f) for f in t.getcol("CHAN_FREQ")[0])
+
+
+def raw_pairs(a, b, kind):
+    """Each channel's plane of two runs. A plane belongs to the channel of its header's frequency, so
+    every file's must be the input's own for its place, within 1 % of a channel."""
     counts = [
         len(list(Path(r["dir"]).glob(f"[sw]-[0-9]*-{kind}.fits"))) for r in (a, b)
     ]
     if counts != [CHANNELS, CHANNELS]:
         raise Undecided(f"{counts} {kind} planes, expected {CHANNELS} of each")
-    for k, ((x, _), (y, _)) in enumerate(zip(planes_of(a, kind), planes_of(b, kind), strict=True)):  # fmt: skip
+    grid = frequencies()
+    if len(grid) < CHANNELS:
+        raise Undecided(f"the input has {len(grid)} channels, expected {CHANNELS}")
+    near = 0.01 * min((q - p for p, q in itertools.pairwise(grid)), default=0)
+    planes = zip(planes_of(a, kind), planes_of(b, kind), strict=True)
+    for k, ((x, hx), (y, hy)) in enumerate(planes):
+        for r, h in ((a, hx), (b, hy)):
+            f = h.get("CRVAL3")
+            if h.get("CTYPE3") != "FREQ" or not isinstance(f, int | float):
+                raise Undecided(f"{r['tool']}: {kind} of channel {k} has no frequency")
+            if not abs(f - grid[k]) <= near:
+                raise Undecided(f"{r['tool']}: {kind} {k} is at {f} Hz, channel {k} at {grid[k]} Hz")  # fmt: skip
         if x.shape != y.shape:
             raise Undecided(f"{kind} of channel {k}: shapes {x.shape} and {y.shape}")
+        yield x, y
+
+
+def empty_channels(a, b):
+    """The channels without data in each run: their PSF is zero."""
+    empty = (set(), set())
+    for k, planes in enumerate(raw_pairs(a, b, "psf")):
+        for found, x in zip(empty, planes, strict=True):
+            if not x.any():
+                found.add(k)
+    return empty
+
+
+def pairs_of(a, b, kind, empty):
+    """The planes of every channel with data; refuses a non-finite one. A channel in `empty` must
+    hold nothing: zeros, or the NaN that WSClean writes there."""
+    import numpy as np
+
+    for k, (x, y) in enumerate(raw_pairs(a, b, kind)):
+        if k in empty:
+            for r, z in ((a, x), (b, y)):
+                if z.any() and not (r["tool"] == "wsclean" and np.isnan(z).all()):
+                    raise Undecided(f"{r['tool']}: {kind} of channel {k} is not empty, its PSF is")  # fmt: skip
+            continue
         if not (np.isfinite(x).all() and np.isfinite(y).all()):
             raise Undecided(f"{kind} of channel {k} is not finite")
         yield x, y
 
 
-def largest_gap(a, b, kind):
+def largest_gap(a, b, kind, empty):
     """The largest difference over the largest value, per channel."""
     import numpy as np
 
     gaps = []
-    for x, y in pairs_of(a, b, kind):
+    for x, y in pairs_of(a, b, kind, empty):
         top, gap = np.abs(y).max(), np.abs(x - y).max()
         gaps.append(float(gap / top) if top else math.inf if gap else 0.0)
     return gaps
@@ -371,19 +417,24 @@ def rms(x):
 def same(a, b, job):
     """Section 4: are the products of two runs equal in the sense of the plan? None is undecided."""
     try:
+        empty, other = empty_channels(a, b)
+        rec = {"empty": sorted(empty)}
+        if empty != other:
+            return False, {**rec, "why": f"empty in one only: {sorted(empty ^ other)}"}
+        if len(empty) == CHANNELS:
+            raise Undecided("every channel is empty")
         if job == "D":
-            gaps = {k: max(largest_gap(a, b, k)) for k in ("dirty", "psf")}
-            return max(gaps.values()) <= 3e-7, gaps
-        both = [(rms(x), rms(y)) for x, y in pairs_of(a, b, "residual")]
-        ratios = [p / q for p, q in both if p and q]
-        if not ratios:
-            raise Undecided("no channel has a residual in both")
+            gaps = {k: max(largest_gap(a, b, k, empty)) for k in ("dirty", "psf")}
+            return max(gaps.values()) <= 3e-7, {**rec, **gaps}
+        both = [(rms(x), rms(y)) for x, y in pairs_of(a, b, "residual", empty)]
+        if not all(p and q for p, q in both):
+            raise Undecided("a channel with data has a zero residual")
     except Undecided as e:
         return None, {"why": str(e)}
-    empty = sum((p == 0) != (q == 0) for p, q in both)
-    rec = {"rms_ratio_min": min(ratios), "rms_ratio_max": max(ratios),
-           "rms_ratio_median": statistics.median(ratios), "empty_in_one_only": empty}  # fmt: skip
-    return 0.98 <= min(ratios) and max(ratios) <= 1.02 and not empty, rec
+    ratios = [p / q for p, q in both]
+    rec |= {"rms_ratio_min": min(ratios), "rms_ratio_max": max(ratios),
+            "rms_ratio_median": statistics.median(ratios)}  # fmt: skip
+    return 0.98 <= min(ratios) and max(ratios) <= 1.02, rec
 
 
 def choose():
@@ -425,7 +476,7 @@ def rounds():
                 r = run("rounds", tool, job, won[f"{tool}-{job}"], j, rep)
                 keep = ()
                 if rep == 1:
-                    keep = ("dirty", "psf") if job == "D" else ("residual", "image")
+                    keep = KEEP["rounds"][job]
                 drop_planes(r["dir"], keep)
 
 
@@ -433,10 +484,10 @@ def results():
     return [json.loads(p.read_text()) for p in sorted(R.glob("rounds/*/result.json"))]
 
 
-def image_difference(a, b):
+def image_difference(a, b, empty):
     """The rms of the restored images' difference over the residual rms, per channel: not gated."""
     diffs = []
-    images, residuals = pairs_of(a, b, "image"), pairs_of(a, b, "residual")
+    images, residuals = (pairs_of(a, b, k, empty) for k in ("image", "residual"))
     for (x, y), (_, residual) in zip(images, residuals, strict=True):
         if sigma := rms(residual):
             diffs.append(rms(x - y) / sigma)
@@ -453,9 +504,11 @@ def score():
                 rec[f"{job}-j{j}"] = {"same": None, "why": "no valid first pair"}
                 continue
             ok, r = same(pair["snelkat"], pair["wsclean"], job)
-            if job == "C" and ok is not None:
+            if job == "C" and "rms_ratio_min" in r:
                 try:
-                    diffs = image_difference(pair["snelkat"], pair["wsclean"])
+                    diffs = image_difference(
+                        pair["snelkat"], pair["wsclean"], r["empty"]
+                    )
                     r["image_difference_over_rms_median"] = statistics.median(diffs)
                     r["image_difference_over_rms_max"] = max(diffs)
                 except Undecided as e:

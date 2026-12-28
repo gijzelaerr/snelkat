@@ -17,6 +17,8 @@ WSClean grids its PSF at the image's size. It writes the same PSF with and witho
 - A **plain dirty run** is `-niter 0` without `-start-model`, `-replay`, `-replay-dump`, `-multiscale` or `-stop-rule certified`. Its
   PSF is gridded at `n x n`, for one image, channels (joined or not) and polarisations. CLEAN's beam is not made. The
   report says `null` for `f_outside_patch`, because nothing measured it.
+- **0 is gemclean's own default for `-niter`**, so a gemclean command without the option is a plain dirty run. `snel image`,
+  self-calibration and `line.cube` set a million.
 - Every other run is unchanged, also one with nothing to clean because its mask is empty.
 
 The first version went further, and the review found three faults in it, now tests in `tests/test_dirty_psf_222.py`:
