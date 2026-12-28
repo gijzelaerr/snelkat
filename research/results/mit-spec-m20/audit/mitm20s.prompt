@@ -1,0 +1,46 @@
+Rules (from the repository owner, Gijs):
+- Read AGENTS.md first and follow it.
+- Never push to main, merge, tag, publish, delete branches, run data jobs, or touch the host nash.
+- No workarounds. State the root cause of what you change, or say plainly that you don't know it.
+- Builds and tests: set CARGO_BUILD_JOBS=4 and RAYON_NUM_THREADS=4, keep the cargo target dir under the worktree, and run pytest on the files the task needs. Do not take the host lock: D:\rang\locks is not writable from your sandbox, so don't retry it. One other Codex session works on this machine at the same time.
+- Every claim of bit-identity is tested (to_bits equality, or byte-identical outputs on the fixtures), not argued.
+- Speed claims are timings on glacier (Windows, 16 threads) labelled as such and indicative; nash timings come later from the coordinator.
+- Clean room: do NOT open, search or follow links into research/single-core-080.md, anything under outputs/designs/, outputs/private/, C:\Users\gijsm\Build\tmp\20261223-upstream-src, or the source of radler, WSClean or ducc0 (no web browsing of their repositories either). Work only from snelkat's own code, its research notes other than those, and published papers.
+- Queue rules (coordinator, 2026-12-28):
+  - Read `AGENTS.md` and the issue first. Check that the problem still exists on main. If it doesn't, stop and say so.
+  - State the root cause, or say plainly that it isn't known. Ship no workaround for a cause you don't understand.
+  - Default results stay byte-identical. If a fix would change one, stop and report it; the owner decides.
+  - A new `research/*.md` needs a line in `research/README.md`. A new source file needs its rows in `research/results/mit-relicense-audit/{files,spdx}.csv`. A new `SNEL_*` variable goes in `snel.core.ENVIRONMENT`. Regenerate `docs/cli.md` with `python docs/gen_cli.py`.
+  - Never run `ruff format` on `research/results`; format named files only.
+  - Claim no speed gain. Speed counts only when it's measured on nash.
+  - Use and copy nothing from the radiomesh project.
+  - Don't comment on, close, move or relabel issues.
+  - Hand back: branch and commit, root cause, what changed, tests run with their results, what you did not check.
+**Files 0.8.0 still changes. No task below may touch these before the release:**
+`core/src/gemclean.rs`, `core/src/gemclean/{cli,joined,measure,narrow,scratch}.rs`, `core/src/wgridder.rs`, `core/tests/gemclean_memory.rs`, `python/snel/{cal_chain,cal_pol,cal_polcheck}.py`, `docs/cli.md`, `docs/limits.md`, `docs/howto/calibrate.md`, `docs/api/index.md`, `CHANGELOG.md`.
+
+`research/README.md` also changes there, but adding a line is fine. If a task needs a line in `CHANGELOG.md`, `docs/limits.md` or `docs/cli.md`, put the text in the hand-back and add it when the branch is rebased after the release.
+
+- End your answer with the hand-back: branch and commit, root cause, what changed, tests run with their results, what you did not check. Under 25 lines.
+
+
+## Clean-room set-up for this run (MIT rewrite, spec writer for unit M20, issue #290)
+- You are a fresh run with one role: spec writer for M20. You take no other role in M20 (not spec review, code, code review or similarity check).
+- Work only in D:\rang\tmp\m20-spec\src: an export of main with no .git, without all 68 files the licence register lists as GPL or LGPL (among them the unit's own: core/src/flag_extend.rs, python/snel/flag_extend.py, tests/test_e0_refant_extend.py), the porting notes of research/mit-rewrite-plan.md section 4 and the licence register. Write only research/mit-spec-m20.md and black-box probe scripts under research/results/mit-spec-m20/. Do not commit; the glacier session commits your note.
+- Do not open, search or follow any path outside that folder except the black boxes below. In particular do not read C:\Users\gijsm\Github\rang, C:\Users\gijsm\Worktrees, any copy of the removed files or their git history, the source of the upstream tools (CASA, casacore, WSClean, radler, schaapcommon, aocommon, ducc0, breizorro, DDFacet, killMS, losoto, CARACal, msutils, oxkat, simms: any version, mirror, or doxygen source listing), anything from radiomesh, or GitHub issues. If a remaining file in the folder turns out to describe the removed files' code, or rules read in upstream source, stop reading it and list it in your hand-back.
+- Black boxes, used only by calling their public commands and functions and looking at outputs (never read, disassemble, decompile or dump an installed file: no dis, marshal, inspect.getsource, decompilers, strings, objdump or dumpbin):
+  - D:\rang\tmp\m4-design\bbox\Scripts\python.exe: snelkat 0.7.0 from PyPI (snel.exe beside it), our present implementation.
+  - CASA 6.7.6 (glacier runs it in a container under WSL; you can't start it yourself): write the probe scripts under research/results/mit-spec-m20/ with their inputs inside your folder (it is /mnt/d/rang/tmp/m20-spec/src there), say how to run each with CASA's python, and stop; glacier runs them and gives you only their outputs, in a later run.
+  - Inputs: the Measurement Sets, tables and images under tests/data and the fixtures in your folder.
+- Hide source lines of installed files from the start: run black boxes with -I -B -W ignore and PYTHONWARNINGS=ignore, catch exceptions in your own scripts and print only their type and message (tracebacks quote installed lines). If a line is shown anyway, stop reading it and say so in the hand-back.
+- Every command you run is logged, and the log is searched afterwards for any path or web fetch listed above; one hit voids the run. Use explicit paths inside your folder; no recursive searches from C:\ or your home folder.
+- Web: public documentation pages and papers only. No source repositories.
+
+## Task: the frozen spec for M20, "flagdata extend mode (growtime, growfreq, growaround, flagneartime, flagnearfreq, extendpols, extending over antennas)"
+- Sources: the casadocs flagdata task page (mode='extend' and its parameters) and the flagging chapter, black-box CASA 6.7.6 flagdata runs.
+- The spec is research/mit-spec-m20.md: one rule per row, each with the public sentence it rests on, the document's URL and the date you fetched it, or a black-box probe (script and output) that shows it. A rule with neither is marked "own". It also lists every document read and every URL opened. Cover the edge cases a code writer would otherwise have to guess.
+- It states the interface the new code must keep (the functions and types our MIT code calls; read the call sites in your folder; a caller that is itself a removed GPL file is described to you only through the interfaces and black boxes) and the gate: FLAG bit-identical with CASA 6.7.6.14 on gate 2 of the e0 tests (the test file was removed from your folder: describe the comparisons a new test must make, on CASA outputs saved by the probes, not on a transcription).
+-  Where the black boxes disagree with the documentation, record both and which the present code does; the spec follows the present behaviour, and a fault goes in a list "for a later fix".
+- If a probe needs a tool only glacier can run, finish everything else, mark those rules "pending probe", and list the probes; a later run freezes the spec from their outputs.
+- Done when the note is complete enough that a fresh run that has read nothing else could write the code. Add its line to research/README.md.
+- End with the hand-back: the note's path, the number of rules (public, probe, own, pending), the probes run or waiting for glacier, what you could not settle, any file you stopped reading, and the hours you took. Under 20 lines.
