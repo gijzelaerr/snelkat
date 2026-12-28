@@ -81,14 +81,22 @@ the fringe. MUI and MF are close.
 
 ## 6. Cost
 
-| Step | Host | Hold | Time | Disk |
-|---|---|---|---:|---:|
-| Copy the cut, clean it without the held-out channels | nash | shared, 8 slots | 0.5 h | one copy of the cut, temporary |
-| Two real runs, 4096² × 96, M and MU imaged together; once with the clean model, once with MODEL_DATA | nash | shared, 8 slots | about 2.5 h | small: only the discs are kept |
-| CASA run and contsub | nash | shared, 8 slots | 1.5 h | another copy, temporary |
-| Simulation, 400 channels of 2880² | cloud or nash | - | 2 to 3 h | small |
+All on nash, in one chain (section 8), every step in a shared hold. **Nothing has to run alone:** no time measured here is used. No glacier time.
 
-No exclusive time. The times are estimates from the gate's log (8 to 11 min for a cube of 2048²), not measurements.
+| Step | Slots | Memory booked | Time expected | Disk while it runs |
+|---|---:|---:|---:|---:|
+| Build of the wheel | 16 | 24 GB | 0.3 h | 3 GB, kept |
+| Trial: ten integrations, small images, every step | 1 to 8 | up to 32 GB | 0.3 h | under 2 GB |
+| Copy the cut, clean it without the held-out channels | 8 | 32 GB | 0.5 h | 14 GB copy, 2 GB of images |
+| Three real runs, 4096² × 96, M and MU imaged together: clean model, MODEL_DATA, CASA's MU | 8 | 24 GB | 0.5 to 0.8 h each | small: only the discs' figures are kept |
+| `line subtract` on a copy, CASA's `uvcontsub`, contsub on the stamp | 1 to 4 | up to 32 GB | 0.3 h | 14 GB and 7 GB copies |
+| Simulation, 400 channels of 2880² | 8 | 24 GB | 2 to 3 h | small |
+
+**About 6 h in all (5 to 7), and 25 GB of disk at the most;** about 5 GB stays. The build step stops if 60 GB would go over the quota.
+How they were got, on a cloud container with 4 cores: one channel of M and MU at 4096² with 867,000 rows took 7.2 s and 1.6 GB; the recipes on one of the 20 discs took 15 s;
+the simulation took 2.7 s to 10 s per channel and pass, and peaked at 8.3 GB; on a small MS a real run took 26 minutes and peaked at 7.0 GB (the cut's
+rows add about 5 GB), and the clean at 4096² peaked at 7.9 GB. The cut has 1.05 million rows. CASA's step is
+gate L-1's own time (3.7 min).
 
 ## 7. Good enough for v0.8.0
 
@@ -101,22 +109,39 @@ comparison with LADUMA's recipe is also left out: its details were not verified.
 
 ## 8. Commands
 
+[chain.sh](results/contsub-quality-224/chain.sh) runs all of it. On nash, from a checkout that has it:
+
 ```bash
-P=research/results/contsub-quality-224/recipes.py; G=~/rang-data/outputs/20261214-l1-oracle; S=research/results/l1-line-gate
-cp -a $G/in/cut.ms OUT/blind.ms; python $P hold-out OUT/blind.ms
-gemclean -size 4096 4096 -scale 1.5asec -weight briggs 0.5 -pol I -field 1 -data-column CORRECTED_DATA -channels-out 4 \
-  -niter 200000 -mgain 0.8 -auto-mask 5 -auto-threshold 1.5 -name OUT/blind OUT/blind.ms
-python $P real $G/in/cut.ms --model OUT/blind --channels-out 4 --out OUT/real                      # decides
-python $P real $G/in/cut.ms --out OUT/selfcal                                                    # for the checks
-python $S/casa_ops.py uvcontsub CUT-AFTER-SUBTRACT.ms OUT/casa.ms '0:0~36;46~59;70~95'             # CASA's python
-python $P casa $G/in/cut.ms OUT/casa.ms --out OUT/casa
-python $S/contsub_seeded.py OUT/selfcal/stamp.fits OUT/contsub 3 4000 0                            # contsub's container
-python $P contsub OUT/selfcal CONTSUB-LINE.fits
-python $P simulate --out OUT/sim
-python $P score OUT/real OUT/sim --selfcal OUT/selfcal --casa OUT/casa --contsub OUT/selfcal/contsub.json --out OUT/score
+cd research/results/contsub-quality-224
+setsid nohup nice -n 19 ionice -c3 bash chain.sh COMMIT < /dev/null > /dev/null 2>&1 &
 ```
 
-`CUT-AFTER-SUBTRACT.ms` is a copy of the cut after `snel line subtract`, as in the gate's step L5. The cut itself is only read. Exit status 2 is void.
+`COMMIT` is the `main` commit to measure; its wheel is built as for #94 and #222 (`speed.build`). The run root is `~/rang-data/outputs/20261229-contsub224`. `DONE` there ends in
+`CHAIN-DONE` or in `STOPPED at <step>`, and `chain.log` has every step's time and peak memory. The same command goes on where it stopped, and refuses another commit or a changed cut.
+
+**The trial comes first.** [smoke.py](results/contsub-quality-224/smoke.py) is `recipes.py` with small images, on the first ten integrations of the target. It goes through every step, CASA
+and contsub included, and the chain goes on only if both checks pass. Its figures for the recipes are not a reading and decide nothing.
+
+What the chain then runs (`G` is gate L-1's run root, `OUT` is `run/`):
+
+```bash
+P=research/results/contsub-quality-224/recipes.py; S=research/results/l1-line-gate
+cp -a $G/in/cut.ms OUT/blind.ms; python $P hold-out OUT/blind.ms
+gemclean -size 4096 4096 -scale 1.5asec -weight briggs 0.5 -pol I -field 1 -data-column CORRECTED_DATA -channels-out 4 \
+  -niter 200000 -mgain 0.8 -auto-mask 5 -auto-threshold 1.5 -j 8 -name OUT/model OUT/blind.ms
+python $P real $G/in/cut.ms --field 1 --model OUT/model --channels-out 4 --out OUT/blind           # decides
+python $P real $G/in/cut.ms --field 1 --out OUT/selfcal                                          # for the checks
+cp -a $G/in/cut.ms OUT/sub.ms; snel line subtract OUT/sub.ms                                     # as gate L-1's row L5
+$G/venv-casa/bin/python $S/casa_ops.py uvcontsub OUT/sub.ms OUT/casa.ms '0:0~36;46~59;70~95'
+python $P casa $G/in/cut.ms OUT/casa.ms --field 1 --out OUT/casa
+apptainer exec contsub_1.0.5.sif /venv/bin/python $S/contsub_seeded.py OUT/selfcal/stamp.fits OUT/contsub 3 4000 0
+python $P contsub OUT/selfcal OUT/contsub-line.fits
+python $P simulate --out OUT/simulation
+python $P score OUT/blind OUT/simulation --selfcal OUT/selfcal --casa OUT/casa --contsub OUT/selfcal/contsub.json --out OUT/score
+```
+
+The cut is only read, and the chain checks that it is the same at the end. It deletes `blind.ms`, `sub.ms`, `casa.ms` and the trial's `cut.ms`, each by its exact path and only
+after the results read from it are saved. Exit status 2 of `score` is void, which is an answer.
 
 **As coded:** the simulation has 60 integrations over one hour and `imcontsub` segments of 1,000 km/s, since its band is only 2,200 km/s wide. MU fits all channels there,
 as CARACal does by default. MUI gets a mask on the lines; MUI without a mask is reported as well. The flux a recipe keeps is measured from the same data with and
@@ -145,3 +170,13 @@ The Savitzky-Golay width, open at first, was read from the published table 2.
    simulated recipes it names a winner in 2 % of 300 trials (3.3 % before), and at a true gap of 0.6 it finds the winner in 92 %, as before.
 5. A figure that is not a number read as null. It now reads "undecided".
 6. MUI, and MF on the real cut, are labelled as adapted recipes.
+
+## Amendment 4 (2026-12-28, before any run)
+
+The chain and the trial were written; sections 6 and 8 are new. Data, recipes, measures and reading are as they were, and `recipes.py` is unchanged.
+
+**Rehearsed** in a cloud container on a simulated MS cut to 96 channels of 382 km/s, with CASA 6.7.6.14 itself: the whole trial, then every step at full size up to the
+simulation. CASA's MU and `snel`'s gave the same r for MUI to 1e-7 in the trial. The chain also resumed after two real failures. **Not rehearsed:** the build on nash, the heavy lock, the full simulation (stopped at its
+start, so that it was not read) and contsub, whose container could not be fetched there: `snel`'s own spline stood in for it. The trial on nash is contsub's first run on this stamp.
+
+`tests/test_contsub_quality_224_chain.py` runs the chain with stand-ins: the order, the stop at a failure, the restart, and what is deleted.
