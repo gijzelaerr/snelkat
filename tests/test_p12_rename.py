@@ -30,6 +30,7 @@ def test_distribution_is_snelkat():
     assert scripts == {
         "snel": "snel.core_cli:main",
         "snelclean": "snel.snelclean:main",
+        "gemclean": "snel.gemclean:main",  # the old name of snelclean
     }
 
 

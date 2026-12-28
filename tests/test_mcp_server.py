@@ -517,9 +517,14 @@ def test_server_lists_the_tools(allow_write):
             return (await client.list_tools()).tools
 
     tools = {t.name: t for t in asyncio.run(go())}
-    assert set(tools) == READ | ({"run", "snelclean"} if allow_write else set())
+    write = {"run", "snelclean"} if allow_write else set()
+    old = {n: n.replace("snelclean", "gemclean") for n in READ | write if "clean" in n}
+    assert set(tools) == READ | write | set(old.values())
+    for new, name in old.items():  # the old names take the same arguments
+        assert tools[name].input_schema == tools[new].input_schema
+        assert "The old name of snelclean" in tools[name].description
     for name, tool in tools.items():
-        read_only = name in READ
+        read_only = name in READ or name == old["snelclean_options"]
         assert tool.annotations.read_only_hint is read_only, name
         assert tool.annotations.destructive_hint is (not read_only), name
 

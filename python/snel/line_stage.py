@@ -31,6 +31,8 @@ from pathlib import Path
 
 import numpy as np
 
+from . import legacy
+
 
 class LineStageError(Exception):
     pass
@@ -45,6 +47,10 @@ def _image_data_column(ms):
         if "CORRECTED_DATA" not in t.columns:
             core_ms.check_fallback(t, "CORRECTED_DATA")
         return "CORRECTED_DATA" if "CORRECTED_DATA" in t.columns else "DATA"
+
+
+def __getattr__(name):
+    return legacy.attribute(__name__, name)
 
 
 def snelclean_args(cube, field_id, data_column=None):

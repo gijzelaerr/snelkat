@@ -613,6 +613,15 @@ fn doppler_options(a: &mut Args) -> Result<(), String> {
     Ok(())
 }
 
+/// Whether `-name` is among the options of `raw`, and not the value of another
+/// one; `None` when the options cannot be read.
+pub fn gives_name(raw: &[String]) -> Option<bool> {
+    const NOT_GIVEN: &str = "\0";
+    let probe = ["-name".to_owned(), NOT_GIVEN.to_owned()];
+    let args: Vec<String> = probe.iter().chain(raw).cloned().collect();
+    parse_args(&args).ok().map(|a| a.name != NOT_GIVEN)
+}
+
 fn parse_args(raw: &[String]) -> Result<Args, String> {
     // -single or -double; otherwise single precision for an accuracy of 1e-5
     // or coarser (task G7, research/g7-defaults.md).
@@ -2368,7 +2377,8 @@ fn run_parsed(mut args: Args, raw: &[String], wall: Instant) -> Result<(), Strin
                     && args.model_column == "CORRECTED_DATA"
                     && let Some((ms, a)) = source.first_pending(&args.model_column)
                     && a.operation.starts_with("model update ")
-                    && a.model_command() == Some(model_command(raw).as_str())
+                    && a.model_command()
+                        .is_some_and(|c| crate::legacy::same_command(c, &model_command(raw)))
                 {
                     return a.interrupted_with_hint(
                         ms,
@@ -6268,7 +6278,8 @@ fn retry_imaged_data(args: &Args, raw: &[String]) -> Result<bool, String> {
         let table = crate::ms::Table::open(ms).map_err(|e| e.0)?;
         if let Some(a) = table.pending().and_then(|p| p.attempt(&args.model_column))
             && a.operation.starts_with("model init ")
-            && a.model_command() == Some(command.as_str())
+            && a.model_command()
+                .is_some_and(|c| crate::legacy::same_command(c, &command))
         {
             return Ok(true);
         }
@@ -6276,7 +6287,7 @@ fn retry_imaged_data(args: &Args, raw: &[String]) -> Result<bool, String> {
     Ok(false)
 }
 
-fn model_command(raw: &[String]) -> String {
+pub(crate) fn model_command(raw: &[String]) -> String {
     std::iter::once("snelclean".to_owned())
         .chain(raw.iter().map(|arg| {
             if !arg.is_empty()

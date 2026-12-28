@@ -53,7 +53,8 @@ SnelClean is snelkat's deconvolver: `snelclean` takes a Measurement Set to FITS
 with WSClean-style options (Högbom minor cycles with the exact image-domain
 value at each step, major cycles in the visibilities, multiscale, automatic
 masks, Stokes IQUV), and `snel image` runs it from a configuration
-({gh}`research/gemclean.md`, {gh}`research/g8-wheel.md`). Each minor cycle
+({gh}`research/gemclean.md`, {gh}`research/g8-wheel.md`). Up to 0.7.0
+SnelClean was called GeMClean, as in those reports. Each minor cycle
 ends by a measured stop rule with a floor, `-stale-floor 0.01` by default
 ({gh}`research/stale-floor.md`). Against WSClean built for the same CPU, on one
 Windows desktop with WSL 2 (a rerun on nash, Linux, is planned after 0.7.0), it

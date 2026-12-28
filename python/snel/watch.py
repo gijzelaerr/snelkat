@@ -122,7 +122,7 @@ def last_line(path, limit=MAX_LINE):
 
 
 # SnelClean's per-major-cycle progress line (issue #56).
-_CYCLE_MARK = "snelclean cycle "
+_CYCLE_MARK = legacy.IMAGER_CYCLES
 
 
 def last_cycle_line(path, limit=MAX_LINE):
