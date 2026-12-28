@@ -1,0 +1,45 @@
+M13 replay normal-n0-d0-g1.B flag differences [channel,antenna,hand] [] shared fills 14
+M13 fill normal-n0-d0-g1.B cells 14 nonfinite either [] max finite error 5.960464477539063e-08 equal bytes False
+M13 kept normal-n0-d0-g1.B cells 140 nonfinite either [] max finite error 0.0 equal bytes True
+M13 flagged normal-n0-d0-g1.B cells 134 nonfinite either [] max finite error 0.0 equal bytes True
+M13 values normal-n0-d0-g1.B 1X [channel,CASA,wheel] [(3, (1.0606601238250732+1.0606601238250732j), (1.0606601238250732+1.0606601238250732j))]
+M13 replay normal-n0-d0-g2.B flag differences [channel,antenna,hand] [] shared fills 38
+M13 fill normal-n0-d0-g2.B cells 38 nonfinite either [] max finite error 5.960464477539063e-08 equal bytes False
+M13 kept normal-n0-d0-g2.B cells 140 nonfinite either [] max finite error 0.0 equal bytes True
+M13 flagged normal-n0-d0-g2.B cells 110 nonfinite either [] max finite error 0.0 equal bytes True
+M13 values normal-n0-d0-g2.B 1X [channel,CASA,wheel] [(3, (1.0606601238250732+1.0606601238250732j), (1.0606601238250732+1.0606601238250732j)), (6, (-1.8213675022125244+0.48803412914276123j), (-1.8213675022125244+0.48803412914276123j)), (7, (-2.2767093181610107-0.6100425124168396j), (-2.2767093181610107-0.6100425124168396j))]
+M13 replay normal-n0-d0-g3.B flag differences [channel,antenna,hand] [] shared fills 74
+M13 fill normal-n0-d0-g3.B cells 74 nonfinite either [] max finite error 5.960464477539063e-08 equal bytes False
+M13 kept normal-n0-d0-g3.B cells 140 nonfinite either [] max finite error 0.0 equal bytes True
+M13 flagged normal-n0-d0-g3.B cells 74 nonfinite either [] max finite error 0.0 equal bytes True
+M13 values normal-n0-d0-g3.B 1X [channel,CASA,wheel] [(3, (1.0606601238250732+1.0606601238250732j), (1.0606601238250732+1.0606601238250732j)), (6, (-1.8213675022125244+0.48803412914276123j), (-1.8213675022125244+0.48803412914276123j)), (7, (-2.2767093181610107-0.6100425124168396j), (-2.2767093181610107-0.6100425124168396j)), (10, (-1.6332037448883057-0.6764952540397644j), (-1.6332037448883057-0.6764952540397644j)), (11, (-2.1213204860687256+1.8545172508765972e-07j), (-2.1213204860687256+1.8545172508765972e-07j)), (12, (-2.286485433578491+0.9470932483673096j), (-2.286485433578491+0.9470932483673096j))]
+M13 replay normal-n0-d0-g4.B flag differences [channel,antenna,hand] [] shared fills 122
+M13 fill normal-n0-d0-g4.B cells 122 nonfinite either [] max finite error 5.960464477539063e-08 equal bytes False
+M13 kept normal-n0-d0-g4.B cells 140 nonfinite either [] max finite error 0.0 equal bytes True
+M13 flagged normal-n0-d0-g4.B cells 26 nonfinite either [] max finite error 0.0 equal bytes True
+M13 values normal-n0-d0-g4.B 1X [channel,CASA,wheel] [(3, (1.0606601238250732+1.0606601238250732j), (1.0606601238250732+1.0606601238250732j)), (6, (-1.8213675022125244+0.48803412914276123j), (-1.8213675022125244+0.48803412914276123j)), (7, (-2.2767093181610107-0.6100425124168396j), (-2.2767093181610107-0.6100425124168396j)), (10, (-1.6332037448883057-0.6764952540397644j), (-1.6332037448883057-0.6764952540397644j)), (11, (-2.1213204860687256+1.8545172508765972e-07j), (-2.1213204860687256+1.8545172508765972e-07j)), (12, (-2.286485433578491+0.9470932483673096j), (-2.286485433578491+0.9470932483673096j)), (15, (0.80901700258255-0.5877852439880371j), (0.80901700258255-0.5877852439880371j)), (16, (0.3090170621871948-0.9510564804077148j), (0.3090170621871948-0.9510564804077148j)), (17, (-0.3090169429779053-0.9510565400123596j), (-0.3090169429779053-0.9510565400123596j)), (18, (-0.8090168833732605-0.5877853631973267j), (-0.8090168833732605-0.5877853631973267j))]
+M13 replay normal-n0-d0-g99.B flag differences [channel,antenna,hand] [] shared fills 122
+M13 fill normal-n0-d0-g99.B cells 122 nonfinite either [] max finite error 5.960464477539063e-08 equal bytes False
+M13 kept normal-n0-d0-g99.B cells 140 nonfinite either [] max finite error 0.0 equal bytes True
+M13 flagged normal-n0-d0-g99.B cells 26 nonfinite either [] max finite error 0.0 equal bytes True
+M13 values normal-n0-d0-g99.B 1X [channel,CASA,wheel] [(3, (1.0606601238250732+1.0606601238250732j), (1.0606601238250732+1.0606601238250732j)), (6, (-1.8213675022125244+0.48803412914276123j), (-1.8213675022125244+0.48803412914276123j)), (7, (-2.2767093181610107-0.6100425124168396j), (-2.2767093181610107-0.6100425124168396j)), (10, (-1.6332037448883057-0.6764952540397644j), (-1.6332037448883057-0.6764952540397644j)), (11, (-2.1213204860687256+1.8545172508765972e-07j), (-2.1213204860687256+1.8545172508765972e-07j)), (12, (-2.286485433578491+0.9470932483673096j), (-2.286485433578491+0.9470932483673096j)), (15, (0.80901700258255-0.5877852439880371j), (0.80901700258255-0.5877852439880371j)), (16, (0.3090170621871948-0.9510564804077148j), (0.3090170621871948-0.9510564804077148j)), (17, (-0.3090169429779053-0.9510565400123596j), (-0.3090169429779053-0.9510565400123596j)), (18, (-0.8090168833732605-0.5877853631973267j), (-0.8090168833732605-0.5877853631973267j))]
+M13 replay normal-n1-d0-g3.B flag differences [channel,antenna,hand] [] shared fills 74
+M13 fill normal-n1-d0-g3.B cells 74 nonfinite either [] max finite error 5.960464477539063e-08 equal bytes False
+M13 kept normal-n1-d0-g3.B cells 140 nonfinite either [] max finite error 0.0 equal bytes True
+M13 flagged normal-n1-d0-g3.B cells 74 nonfinite either [] max finite error 0.0 equal bytes True
+M13 values normal-n1-d0-g3.B 1X [channel,CASA,wheel] [(3, (0.8754369020462036+0.32338476181030273j), (0.8754369020462036+0.3233847916126251j)), (6, (-0.9023034572601318+0.7497950792312622j), (-0.9023034572601318+0.7497950792312622j)), (7, (-1.4453939199447632+0.24773746728897095j), (-1.4453939199447632+0.24773743748664856j)), (10, (-1.0990232229232788+0.04271688684821129j), (-1.0990232229232788+0.04271688684821129j)), (11, (-1.1988216638565063+0.5520521402359009j), (-1.1988216638565063+0.5520521402359009j)), (12, (-1.0456900596618652+1.1302653551101685j), (-1.0456900596618652+1.1302653551101685j))]
+M13 replay normal-n0-d1-g3.B flag differences [channel,antenna,hand] [] shared fills 73
+M13 fill normal-n0-d1-g3.B cells 73 nonfinite either [] max finite error 5.960464477539063e-08 equal bytes False
+M13 kept normal-n0-d1-g3.B cells 141 nonfinite either [] max finite error 0.0 equal bytes True
+M13 flagged normal-n0-d1-g3.B cells 74 nonfinite either [] max finite error 0.0 equal bytes True
+M13 values normal-n0-d1-g3.B 1X [channel,CASA,wheel] [(3, (1.0606601238250732+1.0606601238250732j), (1.0606601238250732+1.0606601238250732j)), (6, (-1.8213675022125244+0.48803412914276123j), (-1.8213675022125244+0.48803412914276123j)), (7, (-2.2767093181610107-0.6100425124168396j), (-2.2767093181610107-0.6100425124168396j)), (10, (-1.6332037448883057-0.6764952540397644j), (-1.6332037448883057-0.6764952540397644j)), (11, (-2.1213204860687256+1.8545172508765972e-07j), (-2.1213204860687256+1.8545172508765972e-07j)), (12, (-2.286485433578491+0.9470932483673096j), (-2.286485433578491+0.9470932483673096j))]
+M13 replay zero-n0-d0-g1.B flag differences [channel,antenna,hand] [] shared fills 14
+M13 fill zero-n0-d0-g1.B cells 14 nonfinite either [] max finite error 5.960464477539063e-08 equal bytes False
+M13 kept zero-n0-d0-g1.B cells 140 nonfinite either [] max finite error 0.0 equal bytes True
+M13 flagged zero-n0-d0-g1.B cells 134 nonfinite either [] max finite error 0.0 equal bytes True
+M13 values zero-n0-d0-g1.B 1X [channel,CASA,wheel] [(3, (-0.7071067690849304+0.7071067690849304j), (-0.7071067690849304+0.7071067690849304j))]
+M13 replay nan-n0-d0-g1.B flag differences [channel,antenna,hand] [] shared fills 2
+M13 fill nan-n0-d0-g1.B cells 2 nonfinite either [] max finite error 5.960464477539063e-08 equal bytes False
+M13 kept nan-n0-d0-g1.B cells 128 nonfinite either [] max finite error 0.0 equal bytes True
+M13 flagged nan-n0-d0-g1.B cells 158 nonfinite either [] max finite error 0.0 equal bytes True
+M13 values nan-n0-d0-g1.B 1X [channel,CASA,wheel] []

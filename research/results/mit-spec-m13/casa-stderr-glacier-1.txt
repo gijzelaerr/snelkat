@@ -1,0 +1,10 @@
+2026-12-28 08:59:32	SEVERE	::casa	
+2026-12-28 08:59:32	SEVERE	::casa	The contents of measurespath do not appear to be casarundata. CASA may still work if the data can be found in datapath.
+2026-12-28 08:59:32	SEVERE	::casa	The measures data found at measurespath is not being maintained by casaconfig.
+2026-12-28 08:59:32	SEVERE	::casa	visit https://casadocs.readthedocs.io/en/stable/notebooks/external-data.html for more information
+2026-12-28 08:59:32	SEVERE	::casa	
+2026-12-28 08:59:34	SEVERE		Exception Reports: Quantum::cos illegal unit type 'h'
+2026-12-28 08:59:34	SEVERE		Exception Reported: Error Illegal Measure record in MeasureHolder::fromRecord
+2026-12-28 08:59:34	SEVERE	+	 in converting Direction parameter
+RuntimeError: Error Illegal Measure record in MeasureHolder::fromRecord
+ in converting Direction parameter
