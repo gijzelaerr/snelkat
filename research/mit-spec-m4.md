@@ -525,3 +525,83 @@ The next records are Q01–Q04 and the independent review. Register both
 probe paths in the two source inventories on import, since those inventories
 are absent here. Preserve the failed controls. The measured spread and
 per-image limits remain empty until their owners supply the receipts.
+
+## Amendments from review 4 (2026-12-28), binding
+
+Review 4 (Claude, clean room) wrote the text below. It is copied here from the review without any change of content,
+by the glacier session, which writes no spec text of its own. Where it differs from a rule above, it wins.
+
+### The eight pending items
+
+| Item | State | Text to add |
+|---|---|---|
+| Q01 kernel index | Settled as a proposal. No default changes. | "Keep the function names, shapes and range behaviour: row 0 exists, an unknown index gives None or ValueError. Numbers belong to the table of that build only. Report the gridder implementation beside the index. Do not promise that an old number means the same kernel." |
+| Q02 boundaries | Settled by measurement, next table. | See below. |
+| Q03 image limits | Formula settled (O80 to O92). Only glacier's numbers are missing. | "Freeze the numbers before the first image made with the new gridder. Scalar code does not wait for them. Stop for the owner only above 0.01 sigma rms or 0.05 sigma maximum." |
+| Q04 timing spread | Rule settled: no slower than 0.7.0 on nash beyond the spread of the repeats. Numbers are missing. | "Freeze the numbers before the first timing of a candidate. Scalar code does not wait for them." |
+| Q05 order of sums | Not blocking. | "Measure it with the finished scalar control, by the procedure in O75, before judging each changed order." |
+| Q06 old misses | Both causes found, below. | See below. |
+| Q07 remaining coverage | Belongs to the finished candidate. Not blocking. | "Before promotion, not before code." |
+| Q08 start and promotion | Start is cleared by this review and the audit. | "Promotion, defaults and reference hashes stay with the owner." |
+
+**Q02, what 0.7.0 does.** The new gridder should do the same, following the coordinator's line.
+
+| Case | 0.7.0 |
+|---|---|
+| Pixel outside the unit disc, w used | Uses `n - 1 = -sqrt(r^2 - 1) - 1`. Factor 1 without the division by n. With the division, the image is 0 there and the pixel adds nothing to a prediction. |
+| Pixel exactly on the horizon, with the division | Image is +Inf, and a prediction is all NaN. Without w: normal. |
+| NaN or Inf coordinates on rows of zero weight | Accepted. Output is finite, and the prediction is 0 there. |
+| NaN or Inf centre, Inf pixel size, NaN frequency | Accepted, but the output is not finite. |
+| NaN pixel size, NaN accuracy, image size 0 | ValueError |
+| Inf frequency | ValueError "too many w planes" |
+| All weights zero | Any override is accepted, also one too small, odd or with a huge index. |
+| Live data with a bad override | ValueError: "grid too small", "image and grid sizes must be even", or "kernel index out of range" |
+| Kernel index -1 | Automatic, sizes are ignored |
+
+Two additions. First, "Accept every geometry and accuracy that 0.7.0 accepts". Second, the stricter `check_grid` in the callers stays as it is (O25). On the horizon case I recommend copying 0.7.0 for now and reporting it, because a user can reach it.
+
+**Q06, the #744 case.** The cause is the rounding of double-precision phases, not the kernel. A plain direct sum in double precision has the same kind of error.
+
+| Turns of phase | 0.7.0 at 1e-12 | Plain direct sum in double |
+|---|---|---|
+| 2,321 | 2.3e-13 | 3.7e-13 |
+| 2,767 | 5.0e-13 | 4.0e-13 |
+| 3,753 | 1.0e-12 | 5.5e-13 |
+| 9,388 | 3.3e-12 | 1.5e-12 |
+
+At 1e-9 the error hardly depends on the turns. The reference used 80-bit numbers. Add to O70: "No gridder with plain double-precision phases can promise 1e-12 there. A fix needs phases in extended precision. Without it this is a documented limit."
+
+**Q06, the flat shifted adjoint miss.** The absolute mismatch is the same as in the other flat cases, about 1e-14 of the size of the inputs. The limit is missed because the dot product itself happens to be tiny there, 0.2 % of its scale. ducc0 misses it too, with 4.4e-11 and 3.3e-11. Flips and centre are not the cause. The rounding is amplified by the edge correction of the image.
+
+O71 now says "no exception for an old wheel miss". Proposed text: "Keep 1e-12 relative to the dot product. For a case declared before the run to have a dot below 1 % of the product of the norms, judge the mismatch divided by the product of the norms instead, limit 1e-13." 0.7.0's largest value there was 4e-14, except one case at accuracy 1e-7 with 8.3e-14. This changes a gate, so the coordinator must adopt it with a date.
+
+### What can be written now
+
+- The scalar control operator (O06 to O16).
+- The direct sums and the gate harness (O60 to O79, O103 to O106).
+- Option checks, array types, the C and Python interfaces, with the Q01 and Q02 text above.
+
+Waiting: every fast path, image comparisons (Q03) and speed claims (Q04).
+
+
+**O71, adopted by the coordinator on 28 December 2026, before any M4 code exists:** keep 1e-12 relative to the dot product. For a case declared before the run to have a dot product below 1 % of the product of the norms, judge the mismatch divided by the product of the norms instead, limit 1e-13. Reason: a tiny dot product, not the gridder, makes the old measure fail; ducc0 misses it too.
+
+**Coordinator (2026-12-28), order of work:** these parts can be written now: the scalar control operator (O06 to O16), the direct sums and the gate harness (O60 to O79, O103 to O106), and the option checks, array types and C and Python interfaces with the Q01 and Q02 text. The first speed test is the prediction inner loop alone, on one core, with realistic sorted coordinates and real tile loading, on nash; then the same for gridding; before any planner, FFT or interface work for speed. Q03 and Q04 numbers come from glacier and nash before the first image and the first timing.
+
+### What shows first whether it can be faster
+
+Test one thing before any planner, FFT or interface is written: **the inner loop of the prediction**, which reads grid cells for one visibility. Use one core, realistic sorted coordinates and real tile loading. Then test the same loop for gridding.
+
+The reason, measured in this container on one core, 1024 by 1024 pixels:
+
+| Case | Gridding, per visibility | Prediction, per visibility |
+|---|---|---|
+| f32, accuracy 1e-4 | 607 ns | 1,113 ns |
+| f64, accuracy 1e-6 | 1,447 ns | 2,393 ns |
+
+0.7.0 does 0.31 to 0.56 G cell updates a second in f32. A simple loop of mine reaches 4.6 to 5.0 G on data that is already in the fastest cache. That loop leaves out tile loading, sorting, kernel evaluation and cache misses, so it is a ceiling and not a forecast. It passes the test in O100 to go on. If the loop with real tile loading does not reach twice 0.7.0's rate on nash, a much faster gridder is unlikely. This container is not nash, so make no speed claim from these numbers.
+
+### Smaller
+
+- Replay O103 on Linux too. The digests hold for one platform only.
+- Save the outputs of `interface.py` and `rounded.py` on the branch. They are only in the spec's tables.
