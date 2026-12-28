@@ -92,6 +92,47 @@ def test_schema_errors_say_what_was_not_checked(tmp_path):
     assert "not checked: the refusals and the input files" in str(err.value)
 
 
+# -- #325: a nearby spelling in the same section --------------------------------
+
+
+@pytest.mark.parametrize(
+    "section, path, correction",
+    [
+        ({"imgae": {}}, "imgae", "image"),
+        ({"image": {"nitre": 10}}, "image.nitre", "niter"),
+        ({"image": {"weight": "brigs"}}, "image.weight", "briggs"),
+        ({"run": {"stages": ["flag", "aply"]}}, "run.stages[1]", "apply"),
+        (
+            {"selfcal": {"terms": [{"type": "Sd", "solnit": 1}]}},
+            "selfcal.terms[0].solnit",
+            "solint",
+        ),
+        (
+            {"apply": {"targets": [{"field": "target", "tabels": []}]}},
+            "apply.targets[0].tabels",
+            "tables",
+        ),
+    ],
+)
+def test_typo_suggests_one_local_spelling(section, path, correction):
+    _, errors = core_config.resolve({"version": 1, **section})
+    line = dict(errors)[path]
+    assert f"did you mean '{correction}'?" in line
+    assert "known:" not in line and "one of" not in line and "takes" not in line
+
+
+def test_typo_correction_is_on_the_first_line(tmp_path, capsys):
+    from snel import core_cli
+
+    path = tmp_path / "typo.yaml"
+    path.write_text("version: 1\nimage: {auto_thresold: 3}\n")
+    with pytest.raises(SystemExit) as exc:
+        core_cli.dispatch(["config", "check", str(path)])
+    assert exc.value.code == 2
+    first = capsys.readouterr().err.splitlines()[0]
+    assert "image.auto_thresold" in first and "did you mean 'auto_threshold'?" in first
+
+
 # -- #327: one bad term, one line -----------------------------------------------
 
 
@@ -102,7 +143,7 @@ def test_a_bad_term_type_gives_one_error_not_ten():
     assert errors == [
         (
             "calibrate.primary.terms[0].type",
-            f"must be one of {list(core_config.TERM_TYPES)}, not 'KK'",
+            "unknown term type 'KK', did you mean 'K'?",
         )
     ]
 
@@ -129,6 +170,213 @@ def test_a_bad_term_keeps_refusing_a_reference_to_no_term():
         "calibrate.primary.terms[0].type",
         "apply.targets[0].tables[0]",
     ]
+
+
+# -- #331: numerical domains, including usable boundary values ------------------
+
+
+@pytest.mark.parametrize(
+    "path, bad, good",
+    [
+        ("fields.target", -1, 0),
+        ("data.scans", [1, -1], [0, 1]),
+        ("data.memory_limit_gb", float("inf"), "auto"),
+        ("data.spool_wait_s", float("inf"), 0.5),
+        ("data.dask_memory_gb", float("inf"), 1),
+        ("data.dask_wait_s", float("inf"), 1),
+        ("flag.calibrator_model.width_mhz", -1, 0.5),
+        ("flag.line_safe.growfreq", -1, 0),
+        ("flag.line_safe.growfreq", 101, 100),
+        ("flag.residual.sigma", 0, 1),
+        ("flag.residual.global_sigma", 0, 1),
+        ("flag.residual.persist", -1, 1),
+        ("flag.residual.guard", 1.1, 1),
+        ("flag.residual.tripwire", -0.1, 0),
+        ("flag.residual.tripwire", 1.1, 1),
+        ("calibrate.solver_flags.persist", -1, 1),
+        ("calibrate.solver_flags.tripwire", 1.1, 1),
+        ("calibrate.refant", ["m001", -1], [0, "m001"]),
+        ("calibrate.refant_maxdist", -1, 0),
+        ("calibrate.refant_minbase", -1, 0),
+        ("calibrate.minsnr", -1, 0),
+        ("calibrate.minblperant", -1, 0),
+        ("calibrate.polcal.feed_angle_rotation", float("nan"), -90),
+        ("apply.reweight.chanbin", 0, 1),
+        ("apply.reweight.minsamp", 0, 1),
+        ("apply.reweight.smooth", -1, 0),
+        ("apply.reweight.timebin", "0s", "0.5s"),
+        ("apply.reweight.timebin", "inf", "scan"),
+        ("image.scale", "0asec", "1mas"),
+        ("image.taper_gaussian", "-2asec", 0),
+        ("image.niter", -1, 0),
+        ("image.nmiter", -1, 0),
+        ("image.auto_mask_nmiter", -1, 0),
+        ("image.threads", -1, 0),
+        ("image.robust", float("inf"), -9),
+        ("image.robust", 10**400, 2),
+        ("image.auto_threshold", -1, 0),
+        ("image.threshold", -1, 0),
+        ("image.gain", 0, 0.1),
+        ("image.gain", 2, 1.5),
+        ("image.mgain", 0, 0.1),
+        ("image.mgain", 2, 1),
+        ("image.wgridder_accuracy", 0, "1e-7"),
+        ("image.channels_out", 0, 1),
+        ("image.average_channels", 0, 1),
+        ("image.auto_mask", -1, 5),
+        ("image.abs_auto_mask", -1, 0),
+        ("image.taper_tukey", -1, 0),
+        ("image.taper_inner_tukey", -1, 0),
+        ("image.minuv_l", -1, 0),
+        ("image.maxuv_l", -1, 0),
+        ("image.minuvw_m", -1, 0),
+        ("image.maxuvw_m", -1, 0),
+        ("image.multiscale_scales", [0, -1], [0, 1.5]),
+        ("image.multiscale_max_scales", -1, 0),
+        ("image.multiscale_scale_bias", 0, 1.5),
+        ("image.multiscale_gain", 0, 0.1),
+        ("image.multiscale_gain", 1.1, 1),
+        ("selfcal.minuvw_m", -1, 0),
+        ("selfcal.cleanmask_boxsize", 1, 2),
+        ("selfcal.cleanmask_dilate", -1, 0),
+        ("selfcal.clean_cutoff", [0, float("nan")], [0]),
+        ("line.transfer_model.channels_out", 0, 1),
+        ("line.transfer_model.spectral_pol", -1, 0),
+        ("line.uvlin.fitorder", -1, 0),
+        ("line.cube.firstchan", -1, 0),
+        ("line.cube.nchans", -1, 0),
+        ("line.cube.cell", 0, 0.1),
+        ("line.cube.padding", 0.5, 1),
+        ("line.cube.robust", float("nan"), -3),
+        ("line.cube.taper", -1, 0),
+        ("line.cube.niter", -1, 0),
+        ("line.cube.gain", 2, 1.5),
+        ("line.cube.mgain", 2, 1),
+        ("line.cube.auto_mask", -1, 10),
+        ("line.cube.auto_threshold", -1, 0),
+        ("line.cube.multiscale_scales", [0, -1], [0, 3]),
+        ("line.cube.multiscale_bias", 0, 1),
+        ("line.cube.batch", 0, 1),
+        ("line.cube.mask_iterations", 0, 1),
+        ("line.cube.mask_converge", -1, 0.5),
+        ("line.mask.kernels_xy", [-1], [0]),
+        ("line.mask.kernels_xy", [], [0]),
+        ("line.mask.kernels_z", [], [0]),
+        ("line.mask.kernels_z", [-1], [1]),
+        ("line.mask.kernels_z", [0, 2], [0, 3]),
+        ("line.mask.threshold", 0, 1),
+        ("line.mask.radius_xy", -1, 0),
+        ("line.mask.radius_z", -1, 0),
+        ("line.mask.min_xy", -1, 0),
+        ("line.mask.min_z", -1, 0),
+        ("line.imcontsub.order", -1, 0),
+        ("line.imcontsub.segments", 0, 1),
+        ("line.imcontsub.fit_tol", -1, 0),
+        ("line.imcontsub.fit_tol", 101, 100),
+        ("line.imcontsub.blank_noise", -1, 0),
+        ("average.chanbin", 0, 1),
+        ("average.timebin", -1, 0),
+        ("average.timebin", float("inf"), 0),
+    ],
+)
+def test_numeric_range(path, bad, good):
+    def errors(value):
+        for name in reversed(path.split(".")):
+            value = {name: value}
+        return core_config.resolve({"version": 1, **value})[1]
+
+    assert errors(good) == []
+    problems = errors(bad)
+    assert len(problems) == 1
+    key, message = problems[0]
+    assert key.split("[")[0] == path and message
+
+
+@pytest.mark.parametrize(
+    "kind, key, bad, good",
+    [
+        ("G", "minsnr", -1, 0),
+        ("G", "minblperant", -2, 0),
+        ("B", "fillgaps", -1, 0),
+        ("K", "solint", "0s", "0.5s"),
+        ("complex", "max_iterations", -1, 1),
+        ("complex", "stop_fraction", 5, 1),
+        ("complex", "stop_criterion", -1, 0),
+        ("Sp", "max_iterations", 0, 1),
+        ("Sa", "stop_fraction", -0.1, 0),
+        ("Sd", "stop_criterion", float("inf"), 1e-7),
+        ("Sd", "gain_clip", [0, float("inf")], [0, 2]),
+        ("Df", "clip", [-1, float("nan")], [-1, 1]),
+        ("Xf", "preavg", -1, 0),
+        ("Gpol", "smodel", [1, 0, float("inf"), 0], [1, -0.1, 0, 0]),
+    ],
+)
+def test_term_numeric_range(kind, key, bad, good):
+    def errors(value):
+        block = {"terms": [{"type": kind, key: value}]}
+        if kind in core_config.SELFCAL_RUN:
+            section = {"selfcal": block}
+        else:
+            section = {"calibrate": {"primary": block}}
+        return core_config.resolve({"version": 1, **section})[1]
+
+    assert errors(good) == []
+    (problem,) = errors(bad)
+    assert f".terms[0].{key}" in problem[0]
+
+
+@pytest.mark.parametrize(
+    "section, path",
+    [
+        ({"cube": {"auto_threshold": 10}}, "line.cube.auto_threshold"),
+        (
+            {"transfer_model": {"spectral_pol": 2, "channels_out": 2}},
+            "line.transfer_model.spectral_pol",
+        ),
+    ],
+)
+def test_line_interdependent_ranges(section, path):
+    with pytest.raises(core_config.ConfigError) as exc:
+        core_config.validate({"version": 1, "line": section}, ["line"])
+    assert path in dict(exc.value.errors)
+
+
+@pytest.mark.parametrize(
+    "low, high", [("minuv_l", "maxuv_l"), ("minuvw_m", "maxuvw_m")]
+)
+def test_baseline_limits_allow_zero_for_no_limit_but_not_an_empty_range(low, high):
+    image = {"size": 64, "scale": "2asec", low: 10, high: 0}
+    core_config.validate({"version": 1, "image": image}, ["image"])
+    image[high] = 9
+    with pytest.raises(core_config.ConfigError) as exc:
+        core_config.validate({"version": 1, "image": image}, ["image"])
+    assert low in dict(exc.value.errors)[f"image.{high}"]
+
+
+@pytest.mark.parametrize("stage", ["calibrate", "selfcal"])
+def test_invalid_global_threshold_names_the_right_key(stage):
+    settings = {"solver_flags": {"mode": "quartical", "global_sigma": -1}}
+    if stage == "selfcal":
+        settings["terms"] = ["Sd"]
+    with pytest.raises(core_config.ConfigError) as exc:
+        image = {"size": 64, "scale": "2asec"}
+        core_config.validate({"version": 1, "image": image, stage: settings}, [stage])
+    assert [key for key, _ in exc.value.errors] == [
+        f"{stage}.solver_flags.global_sigma"
+    ]
+
+
+@pytest.mark.parametrize(
+    "key, bad",
+    [("rounds", 0), ("sigma", 0), ("guard", 0), ("guard", 1.1), ("min_cells", -1)],
+)
+def test_solver_flag_range_gives_a_config_error(key, bad):
+    flags = {"mode": "quartical", key: bad}
+    with pytest.raises(core_config.ConfigError) as exc:
+        core_config.validate(
+            {"version": 1, "calibrate": {"solver_flags": flags}}, ["calibrate"]
+        )
+    assert f"calibrate.solver_flags.{key}" in dict(exc.value.errors)
 
 
 # -- #329: the named column exists ------------------------------------------------

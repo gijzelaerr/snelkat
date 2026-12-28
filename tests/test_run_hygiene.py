@@ -211,6 +211,72 @@ def test_the_state_records_inputs_and_code(harness):
     assert harness()[0] == []
 
 
+def test_refused_stage_names_its_edited_keys_only(harness):
+    harness(["selfcal"])
+    config = harness.config
+    config["image"]["niter"] += 1
+    config["selfcal"]["terms"][0]["max_iterations"] += 1
+    config["apply"]["column"] = "ANOTHER"
+    config["data"]["chunk_rows"] = 42  # resource, outside the hash
+    harness(["line"])  # replaces config.resolved.json, not selfcal's settings
+    with pytest.raises(pipe.Refused) as exc:
+        harness(["selfcal"])
+    line = str(exc.value)
+    assert "image.niter" in line and "selfcal.terms[0].max_iterations" in line
+    assert "apply.column" in line and "chunk_rows" not in line
+    assert "--force selfcal" in line
+
+
+def test_refused_stage_does_not_name_unchanged_defaults(harness):
+    harness(["flag"])
+    harness.config["flag"]["line_safe"]["growfreq"] = 70
+    with pytest.raises(pipe.Refused) as exc:
+        harness(["flag"])
+    line = str(exc.value)
+    assert "flag.line_safe.growfreq" in line
+    assert "protect" not in line and "galactic_hi" not in line
+    assert "restores the flags" in line
+
+
+@pytest.mark.parametrize(
+    "stage, section, group, mode",
+    [
+        ("calibrate", "flag", "residual", "calibrators"),
+        ("image", "image", "learned", "settings"),
+    ],
+)
+def test_enabling_a_group_only_names_the_switch_when_off_was_not_recorded(
+    harness, stage, section, group, mode
+):
+    harness([stage])
+    harness.config[section][group]["mode"] = mode
+    with pytest.raises(pipe.Refused) as exc:
+        harness([stage])
+    line = str(exc.value)
+    assert f"{section}.{group}.mode" in line
+    assert line.count(f"{section}.{group}.") == 1
+
+
+def test_refusal_uses_the_same_number_representation_as_the_hash(harness):
+    harness(["image"])
+    harness.config["image"]["robust"] = -0.0
+    with pytest.raises(pipe.Refused, match="image.robust"):
+        harness(["image"])
+
+
+def test_refused_stage_without_recorded_settings_cannot_name_the_key(harness):
+    harness(["image"])
+    state = json.loads(harness.state.read_text(encoding="utf-8"))
+    del state["stages"]["image"]["config"]
+    harness.state.write_text(json.dumps(state), encoding="utf-8")
+    harness.config["image"]["niter"] += 1
+    with pytest.raises(pipe.Refused) as exc:
+        harness(["image"])
+    line = str(exc.value)
+    assert "cannot name" in line and "did not record" in line
+    assert "image.niter" not in line and "--force image" in line
+
+
 def test_an_edited_strategy_refuses_until_forced(harness):
     harness()
     (harness.tmp / "s.yaml").write_text(GOOD + "\n# edited\n", encoding="utf-8")

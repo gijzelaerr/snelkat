@@ -1983,6 +1983,27 @@ def _settings_changed(entry, settings, recorded="other_settings"):
     ]
 
 
+def _configuration_change(entry, config, stage, changed):
+    """Use the stage's settings, since a later run can replace config.resolved.json."""
+    recorded = entry.get("config")
+    if not recorded:
+        return (
+            f"{STAGE_SECTIONS_TEXT[stage]}, cannot name the changed key "
+            "because this run did not record its settings"
+        )
+    try:
+        edited = core_config.stage_edits(recorded, config, stage)
+    except (AttributeError, KeyError, TypeError, ValueError):
+        # As for _earlier_edits, older or damaged state must still refuse.
+        edited = []
+    if edited:
+        return "changed " + ", ".join(edited + changed)
+    return (
+        f"{STAGE_SECTIONS_TEXT[stage]}, the recorded settings do not explain "
+        "the hash difference"
+    )
+
+
 def _earlier_settings(run, stage, config):
     """The settings of other sections with which a stage from before issue
     #707, which recorded none, may have been made: those of
@@ -6112,15 +6133,15 @@ def execute(
                     else ""
                 )
             )
+            changed = _settings_changed(entry, settings[stage])
             if not core_config.stage_hash_matches(
                 config, stage, entry.get("config_sha256"), made_by.get("snelkat")
             ):
+                detail = _configuration_change(entry, config, stage, changed)
                 conflicts.append(
-                    f"{stage} finished with a different configuration "
-                    f"({STAGE_SECTIONS_TEXT[stage]}); {how}"
+                    f"{stage} finished with a different configuration ({detail}); {how}"
                 )
                 continue
-            changed = _settings_changed(entry, settings[stage])
             if changed:
                 conflicts.append(
                     f"{stage} finished with another value of {', '.join(changed)}, "
