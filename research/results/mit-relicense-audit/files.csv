@@ -927,3 +927,4 @@ tools/bench_history.py,217,a,-,-,-,0,-,-
 tools/bench_nightly.sh,109,a,-,-,-,0,-,-
 tests/test_bench_history.py,191,a,-,-,-,0,-,-
 tests/test_grid_align_539.py,96,a,-,-,-,0,-,-
+tests/test_gain_hash_gate.py,47,a,-,-,-,0,-,-

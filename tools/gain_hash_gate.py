@@ -1,5 +1,16 @@
 # SPDX-License-Identifier: MIT
-"""The C-stream gate on the archived `complex` solves (C1 section 4, rule 2).
+"""Calibration table hashes (#104) and the archived C-stream gate.
+
+    python tools/gain_hash_gate.py --tables [--json]
+
+With --tables, solve a small simulated MS from this checkout at four threads.
+Hash the written CASA tables and Sd's decoded gain store and delay arrays.
+This mode never consults the archive. CI runs it via tests/test_gain_hash_gate.py.
+After an intentional change, review --json's hashes against tests/data/gain-hashes.json.
+Use a platform/runtime override only for a measured difference from the common
+hashes. An unknown runtime must also reproduce the common hashes.
+
+Without --tables, run the archived `complex` solves (C1 section 4, rule 2).
 
 Task C2a (research/c2a-gain.md). Recomputes, through the unchanged
 `core.solve_complex` path, the three archived results every calibration-stream
@@ -27,13 +38,26 @@ do not hold the archive; the output says which. Exit 0 only on equality.
 import json
 import os
 import sys
+import tempfile
 import time
 from hashlib import sha256
 from pathlib import Path
 
+THREADS = 4
+if __name__ == "__main__" and "--tables" in sys.argv:
+    # Before NumPy or the extension initialises a pool, even under pytest-xdist.
+    for key in (
+        "RAYON_NUM_THREADS",
+        "OPENBLAS_NUM_THREADS",
+        "OMP_NUM_THREADS",
+        "MKL_NUM_THREADS",
+    ):
+        os.environ[key] = str(THREADS)
+
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
+REFERENCE = ROOT / "tests/data/gain-hashes.json"
 EXPECTED = {
     "slice_original": "4ed2aa89a68aad5bce6f48a62da4071f948502e043c302812ceda094440d4aa8",
     "fixture_D": "7b370c13c40170882ce44dac5e65cf387b7712a61a843f66033bfe161eb9e933",
@@ -158,7 +182,166 @@ def luno_phase2(root):
     }
 
 
+def table_fixture(work, rows, nchan, names):
+    """Three scans on W1's seeded baselines, noise, flags and weights."""
+    from snel import core_ms_write
+
+    sys.path.insert(0, str(ROOT / "examples"))
+    from w1_writeback import make_ms
+
+    nant = len(names)
+    ms = make_ms(work / "gains.ms", 3 * rows, nchan, nant=nant, seed=104)
+    with core_ms_write.open_table(ms / "ANTENNA", readonly=False) as t:
+        t.addrows(nant)
+        t.putcol("NAME", names)
+        t.putcol("POSITION", np.arange(nant)[:, None] * [100.0, 30.0, 10.0])
+    with core_ms_write.open_table(ms / "FIELD", readonly=False) as t:
+        t.addrows(3)
+        t.putcol("NAME", ["PRIMARY", "SECONDARY", "BANDPASS"])
+    with core_ms_write.open_table(ms, readonly=False) as t:
+        fields = np.repeat(np.arange(3, dtype=np.int32), rows)
+        t.putcol("FIELD_ID", fields)
+        t.putcol("SCAN_NUMBER", fields + 1)
+        # Twelve complete repetitions of the same ten baselines per scan.
+        p, q = t.getcol("ANTENNA1")[:rows], t.getcol("ANTENNA2")[:rows]
+        data = t.getcol("DATA") * 0.001
+        primary, secondary, bandpass = np.split(data, 3)
+        chan = np.arange(nchan) - nchan // 2
+        # Primary: amplitude, phase, delay, bandpass and leakage per feed.
+        a = np.arange(1, 2 * nant + 1).reshape(nant, 1, 2)
+        amp = 0.9 + 0.02 * a + 0.0005 * a * chan[:, None]
+        gain = amp * np.exp(1j * a * (0.06 + 0.003 * chan[:, None]))
+        primary[..., ::3] += gain[p] * gain[q].conj()
+        leak = a * (0.003 + 0.001j)
+        primary[..., 1:3] += leak[p] + leak[q, :, ::-1].conj()
+        # Secondary: small residual phases and slopes for Sd, a larger
+        # cross-hand delay with channel structure for KCROSS and Xf.
+        phase = a * (2 + chan[:, None]) * 2.0**-20
+        secondary[..., ::3] = 0.6 * np.exp(1j * (phase[p] - phase[q]))
+        x = np.exp(1j * (0.4 + 0.12 * chan + 0.002 * chan**2))
+        secondary[..., 1] += 0.06 * x
+        secondary[..., 2] += 0.06 * x.conj()
+        # Phase-calibrated bandpass with a flagged channel. Real input avoids
+        # libm-dependent rounding of the reference antenna's imaginary zero.
+        bandpass[..., ::3] = amp[p] * amp[q] + bandpass[..., ::3].real
+        flag = t.getcol("FLAG")
+        flag[fields == 2, 5] = True
+        t.putcol("FLAG", flag)
+        t.putcol("DATA", data)
+    return ms
+
+
+def solve_tables(work):
+    """Solve directly, without propagating changes through pre-application.
+    F uses G as its flux reference. Polarisation is in the feed frame.
+    """
+    from snel import (
+        cal_bandpass,
+        cal_delay,
+        cal_fluxscale,
+        cal_gain,
+        cal_pol,
+        cal_selfcal,
+    )
+    from snel.formats import caltable
+
+    rows, nchan = 120, 16
+    names = [f"m{i:03d}" for i in range(5)]
+    ms = table_fixture(work, rows, nchan, names)
+    unit = cal_fluxscale.smodel_view(rows, nchan)
+    pol = cal_fluxscale.smodel_view(rows, nchan, (0.6, 0, 0.06, 0))
+    unpolarised = {"model": unit, "weight_column": "WEIGHT"}
+    secondary = {
+        "field_id": 1,
+        "model": pol,
+        "weight_column": "WEIGHT",
+        "parang": False,
+    }
+    g = cal_gain.gaincal(ms, field_id=0, **unpolarised)[0]
+    tables = {
+        "K": cal_delay.gaincal(ms, field_id=0, **unpolarised)[0],
+        "G": g,
+        "B": cal_bandpass.bandpass(ms, field_id=2, **unpolarised)[0],
+        "F": cal_fluxscale.bootstrap(ms, g, [1], weight_column="WEIGHT")[0],
+        "Gpol": cal_pol.gpol(ms, **secondary)[0],
+        "KCROSS": cal_pol.kcross(ms, **secondary)[0],
+        "Xf": cal_pol.xf(ms, **secondary)[0],
+        "Df": cal_pol.df(ms, field_id=0, parang=False, **unpolarised)[0],
+    }
+    for name, table in tables.items():
+        caltable.write(table, work / name)
+    sd = cal_selfcal.solve(
+        ms,
+        {"name": "Sd", "type": "Sd", "solint": 4},
+        rows=np.arange(rows, 2 * rows),
+        field_id=1,
+        input_column="DATA",
+        model=pol,
+        weight_column="WEIGHT",
+    )
+    cal_selfcal.to_store(sd, work / "Sd", names)
+    return [*tables, "Sd"]
+
+
+def table_hashes(work):
+    """Hash the decoded tables, including undefined cells and metadata."""
+    from output_hash_gate import array_digest, text_digest
+    from snel.formats import caltable, quartical_store
+
+    hashes = {}
+    for name in solve_tables(work):
+        path = work / name
+        if name == "Sd":
+            items = {}
+            for part in quartical_store.read_term(path, name):
+                items[part.name] = part.attrs
+                for key, var in part.variables.items():
+                    items[f"{part.name}/{key}"] = (var.dims, array_digest(var.data))
+            with np.load(work / "Sd.delays.npz") as delays:
+                items["delays"] = {k: array_digest(delays[k]) for k in delays.files}
+        else:
+            table = caltable.read(path)
+            items = {"keywords": table.keywords, "info": table.info}
+            items["main"] = {k: array_digest(table.column(k)) for k in table.main}
+            for sub, columns in table.subtables.items():
+                items[sub] = {k: array_digest(v) for k, v in columns.items()}
+        hashes[name] = text_digest(json.dumps(items, sort_keys=True))
+    return hashes
+
+
+def table_gate(argv):
+    import output_hash_gate as output
+
+    platform = output.reference_key()
+    reference = json.loads(REFERENCE.read_text(encoding="utf-8"))
+    want = reference["common"] | reference["platforms"].get(platform, {})
+    with tempfile.TemporaryDirectory(prefix="snel-gains-") as tmp:
+        got = table_hashes(Path(tmp))
+    checks = {
+        k: k in got and got[k] == want.get(k) for k in sorted(got.keys() | want.keys())
+    }
+    passed = bool(checks) and all(checks.values())
+    if "--json" in argv:
+        report = {
+            "platform": platform,
+            "threads": THREADS,
+            "hashes": got,
+            "checks": checks,
+            "pass": passed,
+        }
+        print(json.dumps(report, indent=2))
+    else:
+        for name, ok in checks.items():
+            print(f"  {'ok  ' if ok else 'FAIL'} {name} {got.get(name, 'missing')}")
+        print(
+            f"calibration tables: {'PASS' if passed else 'FAIL'} ({platform}, {THREADS} threads)"
+        )
+    return 0 if passed else 1
+
+
 def main(argv):
+    if "--tables" in argv:
+        return table_gate(argv)
     started = time.perf_counter()
     root = archive_root()
     if root is None:

@@ -1,0 +1,23 @@
+{
+  "provenance": {
+    "base": "cf8c58839",
+    "recorded_on": "win32-amd64-ucrt10.0.26100",
+    "python": "3.14.11",
+    "numpy": "2.5.5",
+    "rustc": "1.100.1",
+    "threads": 4,
+    "seed": 104
+  },
+  "common": {
+    "K": "8ec950c524361a4aee6488d4ff41b6e18b7565a5b6af610ec6d7e65802587e02",
+    "G": "d788abc0e4d29e8e81e00cc9dc4a7cb7aa921482512fceb821c342315eede169",
+    "B": "778c1f2c7290a8b6656928cc971949702eb8cf8bc39815ee2e7f96138cd6f084",
+    "F": "70e628193d0b9f24814c6cad880e857349c71ffecedf2c3abc774ef742a48845",
+    "Gpol": "095b6649d322bd1c590bc00d3ca3a6c14b6b306a52e884a39f963016a60e2081",
+    "KCROSS": "070cdb10f692de51d02c4d69f91bc180489c475406f38fc403cd05f5b8898f07",
+    "Xf": "5ca88464af8c9efcdf4847583790a9566dcd4eef71659f4197f7677802c25070",
+    "Df": "40f26b31f5cec162a5168918ecbc195936b12012201c30aa4285e6f08c2673f9",
+    "Sd": "aca1241eda89b9254a83d696bae4066989a334634ecfa9d427cc33344a027551"
+  },
+  "platforms": {}
+}
