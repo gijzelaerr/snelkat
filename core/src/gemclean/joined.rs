@@ -1750,7 +1750,8 @@ mod tests {
         let b = Beam::from_double(n, &i.psf_image(2 * n).unwrap(), 8).unwrap();
         let pairs = [(&i, &b), (&q, &b)];
         let dir = spill_dir("506");
-        let sa = dir.join("a");
+        // As long a name as a file can have: the spill's own is shortened.
+        let sa = dir.join("a".repeat(255));
         let mut sb = OwnedFile::create(&dir.join("b")).unwrap();
         let s = settings();
         let wide = run_joined_spilling(&pairs, 2, &[1.0], 1.0, None, &s, None, Some(&sa)).unwrap();

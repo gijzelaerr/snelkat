@@ -480,6 +480,30 @@ fn claim(prefix: &Path, extension: &str) -> Result<(PathBuf, File), String> {
 /// doing.
 const DENIED: usize = 16;
 
+/// The longest file name in bytes on ext4, XFS and Lustre. NTFS and APFS
+/// take 255 characters, so a name of 255 bytes fits there too.
+const NAME_MAX: usize = 255;
+
+/// `prefix` with the end of its file name cut off where less than `added`
+/// bytes are left for what a temporary file's name adds. The name is only
+/// for people: [`claim`] keeps the files apart.
+fn with_room(prefix: &Path, added: usize) -> PathBuf {
+    let room = NAME_MAX - added;
+    match prefix.file_name() {
+        // Not for a prefix that ends in a separator: the last folder's name
+        // is no part of the file's.
+        Some(name)
+            if name.len() > room
+                && (prefix.as_os_str().as_encoded_bytes()).ends_with(name.as_encoded_bytes()) =>
+        {
+            let name = name.to_string_lossy();
+            let end = (0..=room).rfind(|&i| name.is_char_boundary(i));
+            prefix.with_file_name(&name[..end.unwrap_or(0)])
+        }
+        _ => prefix.to_path_buf(),
+    }
+}
+
 fn claim_among(
     prefix: &Path,
     extension: &str,
@@ -487,8 +511,9 @@ fn claim_among(
 ) -> Result<(PathBuf, File), String> {
     let mut denied = 0;
     for name in names {
-        let mut path = prefix.as_os_str().to_owned();
-        path.push(format!("-{name}.{extension}"));
+        let end = format!("-{name}.{extension}");
+        let mut path = with_room(prefix, end.len()).into_os_string();
+        path.push(end);
         let path = PathBuf::from(path);
         let made = std::fs::OpenOptions::new()
             .read(true)
@@ -597,6 +622,46 @@ mod tests {
         assert_eq!(path, dir.join("img-c.tmp"));
         assert_eq!(std::fs::read(dir.join("img-a.tmp")).unwrap(), b"not ours");
         drop(file);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// What a temporary file adds to its name fits, however long the start
+    /// is, and two files with one long start stay apart.
+    #[test]
+    fn a_long_name_is_shortened_to_fit() {
+        let dir = fresh_dir("long");
+        for start in [
+            "n".repeat(244),
+            "n".repeat(245),
+            "n".repeat(255),
+            // Two bytes each, cut between two of them.
+            "é".repeat(127),
+        ] {
+            let wanted = dir.join(&start);
+            let spills = [(); 2].map(|()| OwnedFile::create(&wanted).unwrap());
+            let files = [(); 2].map(|()| TempFile::create(&wanted).unwrap());
+            assert_eq!(count(&dir), 4);
+            for path in [
+                spills[0].path(),
+                spills[1].path(),
+                files[0].path(),
+                files[1].path(),
+            ] {
+                assert_eq!(path.parent(), Some(&*dir));
+                let name = path.file_name().unwrap().to_str().unwrap();
+                assert!(name.len() <= 255, "{name}");
+                let kept = name.rsplit_once('-').unwrap().0;
+                assert!(start.starts_with(kept) && kept.len() >= 243, "{name}");
+            }
+        }
+        assert_eq!(count(&dir), 0);
+        // A long folder's name is not touched.
+        let mut folder = dir.join("d".repeat(250)).into_os_string();
+        std::fs::create_dir(&folder).unwrap();
+        folder.push(std::path::MAIN_SEPARATOR_STR);
+        let inside = TempFile::create(Path::new(&folder)).unwrap();
+        assert_eq!(inside.path().parent(), Some(Path::new(&folder)));
+        drop(inside);
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
