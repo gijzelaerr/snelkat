@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 
-# M3 round 1 rule ledger
+# M3 round 2 rule ledger
 
 [The frozen spec](../../research/mit-spec-m3.md) and review 3 define 219 numbered rules.
 **Passed** means the standalone schema or comparison itself can establish the rule.
@@ -8,7 +8,21 @@
 represented by doubles. An exact replay through doubles does not verify those neighbours.
 The amendments refine existing rules and do not add to the denominator.
 
-**158 passed, 61 not standalone, 0 failed.**
+**155 passed, 64 not standalone, 0 failed.**
+
+[The first join](../../research/results/mit-join-m3-report.md) showed that
+the constructor adds the parameter column. Round 1 included both alternatives
+and its double removed one, masking the error. P09, B176 and B177 now depend
+on that constructor and move from Passed to Not standalone. The Rust test
+rejects either column in `CT_MAIN`. Replay inserts one at slot 9 and checks
+the complete order against S and the descriptor against C.
+
+[Review 1, P2.1](../../research/results/mit-code-review-m3.md) establishes the
+descriptor headers omitted by S and C. Rust checks empty name, version and
+comment on MS MAIN and all shared child templates. Only `CT_MAIN` supplies
+`1.0` and `New calibration table`. Its name is a runtime value. The replay
+checks the projected headers separately from table info. Verify the serialized
+headers and parameter columns again at the next join.
 
 ## Public format
 
@@ -22,7 +36,7 @@ The amendments refine existing rules and do not add to the denominator.
 | P06 | Passed | The frequency test resolves both reference names to the integer MEAS_FREQ_REF column. |
 | P07 | Passed | The calibration test checks the link, window ID and location of the frequency labels. Schema scope only. |
 | P08 | Passed | The calibration test checks distinct scalar ANTENNA1 and ANTENNA2 fields. |
-| P09 | Passed | The calibration test checks both parameter alternatives, SNR and WEIGHT as arrays. |
+| P09 | Not standalone | Rust checks SNR and WEIGHT. The constructor adds the parameter array. |
 
 ## Interface and gates
 
@@ -37,17 +51,17 @@ The amendments refine existing rules and do not add to the denominator.
 | O07 | Not standalone | Manager tuple conversion and ism_computed belong to the binding. |
 | O08 | Not standalone | The binding and calibration main_spec builder are absent. S supplies both switches. |
 | O09 | Not standalone | The binding and calibration subtable_spec builder are absent. S covers name dispatch. |
-| O10 | Not standalone | Creating TableSpec and passing it to create_table needs both constructors and the writer. |
+| O10 | Not standalone | The calibration constructor must set the descriptor name from VisCal and carry the template version and comment into TableSpec. |
 | O11 | Not standalone | Actual writer lifetime and exception mapping need the extension. The projection compares the 27 rejections. |
 | O12 | Not standalone | Only the baseline has an open writer. The supplement checks both call forms and context entry and exit. |
 | O13 | Not standalone | SOURCE with one REST_FREQUENCY needs the wrapper. The supplement checks its baseline triples. |
 | O14 | Not standalone | S covers the positional suffix. The supplement checks the short form on the baseline. No replacement wrapper. |
 | O15 | Not standalone | S runs against the catalogue with in-memory neighbours. Filesystem discovery and rejection paths still need the joined writer. |
-| O16 | Not standalone | All 118 projections match ordered descriptors. The real size limits, overrides and manager selection need the writer. |
+| O16 | Not standalone | All 118 projections match ordered descriptors. Rust checks scalar rank zero per review 1. Verify final order, overrides, managers and headers on disk. |
 | O17 | Not standalone | C values and review 3 order match in memory. Info, special records and final link order need the joined writer. |
 | O18 | Not standalone | Rust checks Kw::F and Kw::Ua directly. No replacement disk file exists for a type-preserving reader. |
 | O19 | Not standalone | No replacement table.dat to open or resolve with the three readers. |
-| O20 | Passed | The comparator omits comments and readme text and does not compare table.dat bytes. |
+| O20 | Passed | The probe comparator omits column comments and readme text. The header check covers the required table comment. No table.dat byte comparison. |
 | O21 | Not standalone | The separate default-result suite requires an integrated build and fixtures. No default-result claim. |
 
 ## Construction and metadata
@@ -76,8 +90,8 @@ The amendments refine existing rules and do not add to the denominator.
 | B020 | Not standalone | The template has the MSName string slot. The builder supplies the path. |
 | B021 | Not standalone | The template has the PolBasis string slot. The builder supplies its value. |
 | B022 | Not standalone | The template has the CASA_Version string slot. The builder supplies its value. |
-| B023 | Not standalone | The complex column is direct. Selection and ParType assignment depend on the builder. |
-| B024 | Not standalone | The float column is direct. Selection and ParType assignment depend on the builder. |
+| B023 | Not standalone | The builder inserts CPARAM and sets ParType to Complex. Replay includes K Jones with float_param false. |
+| B024 | Not standalone | The builder inserts FPARAM and sets ParType to Float. Replay includes G Jones with float_param true. |
 | B025 | Not standalone | The template order and targets are direct. Preserving them in raw and linked outputs needs the builder. |
 | B026 | Not standalone | Absence of child files requires actual raw creation and discovery. |
 | B027 | Not standalone | Physical assembly of five children belongs to the Python wrapper and writer. |
@@ -86,7 +100,7 @@ The amendments refine existing rules and do not add to the denominator.
 | B030 | Passed | The managers test verifies the default type and group for all MS templates outside POINTING. |
 | B031 | Passed | The managers test checks the StandardStMan and SSMPointing pair. |
 | B032 | Passed | The managers test checks IncrementalStMan and ISMPointing on the other eight fields. |
-| B033 | Not standalone | The managers test verifies CT_MAIN. The calibration builder must regroup shared MS children. |
+| B033 | Not standalone | Rust checks the 12 fixed CT_MAIN columns. The builder sets the parameter group and regroups shared MS children. |
 | B034 | Not standalone | ColDef has no maxlen field. Descriptor conversion must supply the zero limit. |
 | B035 | Passed | The row test and the two probe views compare all six type codes and scalar versus array flags. |
 | B036 | Passed | The descriptor test checks the sole CATEGORY field and its empty string vector. |
@@ -96,8 +110,9 @@ The amendments refine existing rules and do not add to the denominator.
 
 ## Ordered descriptors
 
-The Rust row test compares every field in B040–B181 with its matching Markdown block and slot.
-The two replay views also check every occurrence against S and C. B182–B189 occur only in caller input.
+The Rust row test compares the 140 fixed descriptors in B040–B175 and B178–B181
+with their Markdown blocks and final slots. Replay checks all descriptors against
+S and C, including the constructor's B176 or B177 and caller inputs B182–B189.
 
 | ID | Status | Table, slot and column |
 | --- | --- | --- |
@@ -237,8 +252,8 @@ The two replay views also check every occurrence against S and C. B182–B189 oc
 | B173 | Passed | Calibration MAIN 6 `INTERVAL` |
 | B174 | Passed | Calibration MAIN 7 `SCAN_NUMBER` |
 | B175 | Passed | Calibration MAIN 8 `OBSERVATION_ID` |
-| B176 | Passed | Calibration MAIN 9 `CPARAM` |
-| B177 | Passed | Calibration MAIN 9 `FPARAM` |
+| B176 | Not standalone | Calibration MAIN 9 `CPARAM` supplied by constructor |
+| B177 | Not standalone | Calibration MAIN 9 `FPARAM` supplied by constructor |
 | B178 | Passed | Calibration MAIN 10 `PARAMERR` |
 | B179 | Passed | Calibration MAIN 11 `FLAG` |
 | B180 | Passed | Calibration MAIN 12 `SNR` |

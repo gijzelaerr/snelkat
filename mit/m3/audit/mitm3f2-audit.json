@@ -1,0 +1,53 @@
+{
+ "log": "C:/Users/gijsm/AppData/Local/Temp/claude/s/148702095479/scratchpad/mitm3f2.log",
+ "unit": "m3",
+ "patterns": [
+  "Github[\\\\/]+rang",
+  "Worktrees",
+  "[\\\\/]\\.git\\b",
+  "\\.git[\\\\/]",
+  "radiomesh",
+  "outputs[\\\\/]+(private|designs)",
+  "20261223-upstream-src",
+  "github\\.com/(mreineck|aroffringa|casacore|radio-astro|ska-sa)",
+  "gitlab\\.mpcdf",
+  "site-packages[\\\\/]+(snel|ducc0)[\\\\/].*\\.py\\b",
+  "single-core-080",
+  "(core-e-ms-reader|e3-table-writer|e4-table-create|e5-table-writer-rest|e6-table-writer-final|core-b-weighting|c2a-gain|c2c-bandpass|c2d-fluxscale|g4-masks|g5-multiscale|g9-stokes|e2b-misses|apply-reweight|o-casa|breizorro-mask|mit-relicense-audit)",
+  "\\bdis\\b\\.|import dis\\b|\\bmarshal\\b|inspect\\.getsource|uncompyle|decompyle|pycdc|pylingual",
+  "_aipsio\\.pyc",
+  "_core\\.(pyd|so)\\b",
+  "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+  "ms_schema\\.rs"
+ ],
+ "hits": [
+  {
+   "line": 1878,
+   "pattern": "ms_schema\\.rs",
+   "text": "t\\\\m3\\\\src\\\\lib.rs,.\\\\mit\\\\m3\\\\src\\\\ms_schema.rs,.\\\\mit\\\\m3\\\\stub\\\\src\\\\lib.rs,.\\\\mit\\\\m3\\\\tests\\\\support\\\\mod.rs,.\\\\mi"
+  },
+  {
+   "line": 7286,
+   "pattern": "ms_schema\\.rs",
+   "text": "rustfmt --edition 2024 --config skip_children=true .'\"\\\\tests\\\\schema.rs .\\\\examples\\\\catalog.rs .\\\\src\\\\ms_schema.rs"
+  },
+  {
+   "line": 7335,
+   "pattern": "ms_schema\\.rs",
+   "text": "rustfmt --edition 2024 --check .'\"\\\\src\\\\lib.rs .\\\\src\\\\ms_schema.rs .\\\\stub\\\\src\\\\lib.rs .\\\\examples\\\\catalog.rs"
+  },
+  {
+   "line": 7401,
+   "pattern": "ms_schema\\.rs",
+   "text": "Get-Content -LiteralPath .'\"\\\\src\\\\ms_schema.rs | Select-Object -First 10; Get-Content -LiteralPath"
+  },
+  {
+   "line": 7402,
+   "pattern": "ms_schema\\.rs",
+   "text": ".\\\\src\\\\ms_schema.rs | Select-Object -Skip 130 -First 50; Get-Content -LiteralPath .\\\\src\\\\ms_schema.rs -Tail 41;"
+  }
+ ],
+ "tainted": true,
+ "cleared_by_hand": [],
+ "note": "add {line, reason} to cleared_by_hand for each hit cleared; tainted stays true unless every hit is cleared"
+}

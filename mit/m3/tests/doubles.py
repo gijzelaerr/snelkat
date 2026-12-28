@@ -61,9 +61,10 @@ class Tables:
         assert pattern == "table.dat"
         return [Path(label) / pattern for label in self.tables]
 
-    def store(self, path, columns, keys, rows=0, kind="", subtype=""):
+    def store(self, path, desc_header, columns, keys, rows=0, kind="", subtype=""):
         assert path not in self.tables
         self.tables[path] = {
+            "desc_header": desc_header,
             "columns": columns,
             "keys": keys,
             "rows": rows,
@@ -88,7 +89,11 @@ class Tables:
             merged[col["name"]] = col
         kind = "Measurement Set" if name in ("", "MAIN") else ""
         return self.store(
-            path, list(merged.values()), keywords(base["keys"]), kind=kind
+            path,
+            base["desc_header"],
+            list(merged.values()),
+            keywords(base["keys"]),
+            kind=kind,
         )
 
     def ms_default_ms(self, path, columns, managers):
@@ -103,7 +108,9 @@ class Tables:
             raise ValueError(f"{name} is not a calibration subtable")
         base = self.catalog[name]
         cols = [dict(c, group=self.header["group"]) for c in base["columns"]]
-        return self.store(path, cols, keywords(base["keys"]), nrows)
+        return self.store(
+            path, base["desc_header"], cols, keywords(base["keys"]), nrows
+        )
 
     def ms_caltable_main(
         self, path, vis_cal, float_param, ms_name, pol_basis, casa_version, nrows
@@ -111,8 +118,12 @@ class Tables:
         if not vis_cal:
             raise ValueError("a calibration table needs a VisCal name")
         base = self.catalog["CT_MAIN"]
-        omit = "CPARAM" if float_param else "FPARAM"
-        columns = [c for c in base["columns"] if c["name"] != omit]
+        _, version, comment = base["desc_header"]
+        name, dtype = ("FPARAM", "float") if float_param else ("CPARAM", "complex")
+        param = self.makearrcoldesc(name, 0, ndim=-1, valuetype=dtype)
+        param["group"] = self.header["group"]
+        columns = base["columns"].copy()
+        columns.insert(8, param)
         keys = keywords(base["keys"])
         keys.update(
             ParType="Float" if float_param else "Complex",
@@ -121,7 +132,15 @@ class Tables:
             PolBasis=pol_basis,
             CASA_Version=casa_version,
         )
-        return self.store(path, columns, keys, nrows, "Calibration", vis_cal)
+        return self.store(
+            path,
+            [vis_cal, version, comment],
+            columns,
+            keys,
+            nrows,
+            "Calibration",
+            vis_cal,
+        )
 
     # Only the empty-manager and empty-column-vector Python calls from S.
     def default_ms(self, path, desc=(), dminfo=None):

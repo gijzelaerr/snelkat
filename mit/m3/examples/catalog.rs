@@ -64,6 +64,7 @@ fn main() {
         env!("CARGO_PKG_VERSION")
     );
     for (label, table) in CATALOG {
+        let header = [table.name, table.version, table.comment];
         let cols = table
             .columns
             .iter()
@@ -71,7 +72,7 @@ fn main() {
             .collect::<Vec<_>>()
             .join(",");
         println!(
-            r#"{{"label":{label:?},"keys":{},"columns":[{cols}]}}"#,
+            r#"{{"label":{label:?},"desc_header":{header:?},"keys":{},"columns":[{cols}]}}"#,
             keys(table.keywords)
         );
     }

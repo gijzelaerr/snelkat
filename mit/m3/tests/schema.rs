@@ -65,13 +65,36 @@ fn metadata(col: &ColDef) -> (String, String) {
 }
 
 #[test]
+fn calibration_template_leaves_parameter_to_constructor() {
+    for name in ["CPARAM", "FPARAM"] {
+        assert!(CT_MAIN.column(name).is_none(), "CT_MAIN contains {name}");
+    }
+    assert_eq!(CT_MAIN.columns.len(), 12);
+}
+
+#[test]
+fn descriptor_headers_before_construction() {
+    for (label, table) in CATALOG {
+        let expected = match label {
+            // The constructor supplies the VisCal name at runtime.
+            "CT_MAIN" => ("", "1.0", "New calibration table"),
+            _ => ("", "", ""),
+        };
+        assert_eq!(
+            (table.name, table.version, table.comment),
+            expected,
+            "{label}"
+        );
+    }
+}
+
+#[test]
 fn ordered_descriptors_b040_to_b181() {
     let (_, columns) = SPEC.split_once("## Ordered column descriptors").unwrap();
     let mut blocks = columns.split("\n### ").skip(1);
     let mut id = 40;
     for (label, table) in CATALOG {
         let calibration = label == "CT_MAIN";
-        assert_eq!(table.name, if calibration { "MAIN" } else { label });
         let block = blocks.next().unwrap();
         let heading = match label {
             "MAIN" => "MS MAIN",
@@ -79,13 +102,20 @@ fn ordered_descriptors_b040_to_b181() {
             child => child,
         };
         assert_eq!(block.lines().next(), Some(heading));
-        let mut rows = block.lines().filter(|s| s.starts_with("| B"));
-        for (i, col) in table.columns.iter().enumerate() {
-            let line = rows.next().unwrap();
+        let mut cols = table.columns.iter().enumerate();
+        for line in block.lines().filter(|s| s.starts_with("| B")) {
             let row: Vec<_> = line.split('|').map(str::trim).collect();
             let tag = format!("B{id:03}");
+            id += 1;
             assert_eq!(row[1], tag);
-            let slot = i + 1 - usize::from(calibration && i >= 9);
+            // The replay checks the two possible descriptors added at slot 9.
+            if matches!(row[1], "B176" | "B177") {
+                assert!(calibration);
+                assert_eq!(row[2], "9");
+                continue;
+            }
+            let (i, col) = cols.next().expect("missing template column");
+            let slot = i + 1 + usize::from(calibration && i >= 8);
             assert_eq!(row[2], slot.to_string(), "{tag}");
             assert_eq!(row[3].trim_matches('`'), col.name, "{tag} in {label}");
             assert!(std::ptr::eq(table.column(col.name).unwrap(), col), "{tag}");
@@ -101,6 +131,7 @@ fn ordered_descriptors_b040_to_b181() {
             assert_eq!(row[4], dtype, "{tag}");
             let cell = if !col.array {
                 assert!(col.shape.is_empty());
+                assert_eq!(col.ndim, 0, "{tag}");
                 "scalar".into()
             } else if col.shape.is_empty() {
                 col.ndim.to_string()
@@ -115,9 +146,8 @@ fn ordered_descriptors_b040_to_b181() {
                 (units.as_str(), measure.as_str()),
                 "{tag}"
             );
-            id += 1;
         }
-        assert_eq!(rows.next(), None, "missing column in {label}");
+        assert!(cols.next().is_none(), "extra column in {label}");
     }
     assert_eq!(id, 182);
 }
@@ -206,7 +236,7 @@ fn frequency_reference_b037_to_b039() {
 }
 
 #[test]
-fn calibration_fields_p07_to_p09() {
+fn calibration_template_fields_p07_to_p09() {
     // Schema scope: frequency labels live on the linked window. Solution
     // rows carry the window key and two distinct antenna IDs.
     assert!(
@@ -222,7 +252,7 @@ fn calibration_fields_p07_to_p09() {
         let field = CT_MAIN.column(name).unwrap();
         assert_eq!((field.dtype, field.array), (5, false));
     }
-    for name in ["CPARAM", "FPARAM", "SNR", "WEIGHT"] {
+    for name in ["PARAMERR", "FLAG", "SNR", "WEIGHT"] {
         assert!(CT_MAIN.column(name).unwrap().array);
     }
 }

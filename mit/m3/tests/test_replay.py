@@ -162,6 +162,30 @@ class Replay(unittest.TestCase):
     def test_s_model(self):
         self.compare_s(self.replay["events"])
 
+    def test_calibration_parameter_slot(self):
+        base = self.model.catalog["CT_MAIN"]["columns"]
+        for path in self.s:
+            if self.c["snel/" + path]["info"]["type"] != "Calibration":
+                continue
+            with self.subTest(path=path):
+                cols = self.model.tables[path]["columns"]
+                self.assertEqual(len(cols), 13)
+                self.assertEqual(cols[:8] + cols[9:], base)
+                self.assertEqual(
+                    [cols[8]["name"], cols[8]["dtype"], cols[8]["array"]],
+                    self.s[path]["columns"][8],
+                )
+
+    def test_descriptor_headers(self):
+        # The saved probes include info, but not the descriptor header.
+        # Use the header rule measured in review 1 and the first join.
+        for path in self.s:
+            info = self.c["snel/" + path]["info"]
+            expected = ["", "", ""]
+            if info["type"] == "Calibration":
+                expected = [info["subType"], "1.0", "New calibration table"]
+            self.assertEqual(self.model.tables[path]["desc_header"], expected, path)
+
     def test_s_fresh(self):
         interpreter = os.environ.get("M3_BASELINE")
         if not interpreter:
@@ -326,5 +350,5 @@ class Replay(unittest.TestCase):
         )
         self.assertEqual(len(set(ids)), 219)
         self.assertCountEqual(ids, [i for i, _ in entries])
-        for status, count in [("Passed", 158), ("Not standalone", 61), ("Failed", 0)]:
+        for status, count in [("Passed", 155), ("Not standalone", 64), ("Failed", 0)]:
             self.assertEqual(sum(s == status for _, s in entries), count)

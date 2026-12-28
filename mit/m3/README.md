@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 
-# M3 standalone schema, round 1
+# M3 standalone schema, round 2
 
 Issue #257 concerns the provenance of the schema implementation. The supplied
 main export still declares the module and calls the constructors. Its
@@ -11,8 +11,8 @@ including review 3 supplies the schema. Its captured baseline is snelkat 0.7.0.
 ## Files and scope
 
 - [src/ms_schema.rs](src/ms_schema.rs) is the replacement. It uses the declared
-  `aipsio::tp` and `ms_create` items. The ordered B040–B181 rows were transcribed
-  from the Markdown blocks into Rust constant expressions. The keyword records
+  `aipsio::tp` and `ms_create` items. The 140 fixed columns in B040–B175 and
+  B178–B181 come from the Markdown blocks. The keyword records
   follow review 3. There is no runtime dependency on probes or Markdown.
 - `src/lib.rs` and `stub/` supply the standalone build. The stub contains the
   required declarations, type codes from B035 and small doubles for lookup,
@@ -55,7 +55,26 @@ It invokes the supplied `snel_probe.run` directly. The saved hold handshake
 and readiness signal are excluded from the comparison. There is no solve,
 observation input, random draw or external reader launch.
 
-## Results on glacier, 2026-12-28
+## Round 2 on glacier, 2026-12-28
+
+The [first join](../../research/results/mit-join-m3-report.md) exposed two
+incorrect assumptions. Round 1 included both parameter columns in `CT_MAIN`
+and the double filtered one out. The real constructor adds a column itself.
+This caused duplicate FPARAM errors for float solutions and an extra FPARAM
+for complex solutions. Round 1 also used lookup labels as descriptor names
+and omitted the calibration version and comment.
+
+Both new Rust regression tests failed on the round 1 template. After the
+fix, all 7 Rust tests and all 10 unittest cases passed. Clippy with warnings
+denied, rustfmt and both Ruff checks passed. Pytest was unavailable.
+The replay matched the 118 saved table paths, 36 closes and 27 rejections
+with both the double and a fresh 0.7.0 run. All eight calibration MAIN
+projections have 13 columns, including just one parameter at slot 9.
+The header test uses [review 1](../../research/results/mit-code-review-m3.md)
+and the saved info subtype for the expected name. It checks the projected
+headers in memory. Optional column comments remain blank.
+
+## Round 1 on glacier, 2026-12-28
 
 Clean rebuild with Rust 1.99.1. Five Rust tests and eight Python tests passed.
 Clippy with warnings denied, rustfmt and both Ruff checks passed. Pytest was
@@ -104,17 +123,14 @@ creates real tables. There is no public schema-only timer and no speed claim.
 
 ## For the coordinator
 
-- **O10, O17.** Which descriptor header names and versions should the joined
-  constructors use? The spec exposes logical names only. The templates use those
-  names and leave the unobserved version and permitted comments empty.
-- **O16.** Does the joined descriptor converter ignore the rank field on scalars?
-  The template uses zero with `array = false`. The captures expose no scalar rank.
-- **B002, B023–B025.** Confirm the split with the neighbouring constructors.
-  `MS_MAIN` is standalone with MS_VERSION. The complete builder appends
-  DEFAULT_SUBTABLES in amended order. `CT_MAIN` contains both slot-9 alternatives
-  and five ordered string slots followed by the links. The calibration builder
-  must select one parameter column and fill the strings before use. The declarations
-  do not specify the internal template convention.
+- **O10, O16, O17.** MS MAIN and every child have empty descriptor headers.
+  The calibration constructor supplies the runtime VisCal name. It must carry
+  `CT_MAIN.version` (`1.0`) and `CT_MAIN.comment` (`New calibration table`)
+  into the descriptor. Verify these fields on disk after joining.
+- **B002, B023–B025.** The complete MS builder appends DEFAULT_SUBTABLES in
+  amended order after MS_VERSION. The calibration builder fills the five
+  ordered string slots before the links and inserts CPARAM or FPARAM between
+  OBSERVATION_ID and PARAMERR in the 12-column template.
 - Run O15–O19 with the joined writers and actual readers, then the independent
   O21 default checks. No on-disk identity, scientific result or release decision
   follows from this run. The session wrote only under `mit/m3/` and made no commit.
