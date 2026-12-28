@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: MIT
+[package]
+name = "m3"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+m3-stub = { path = "stub" }
+
+[workspace]
+members = ["stub"]
