@@ -1,0 +1,18 @@
+{
+ "a": "/home/gijs/rang-data/outputs/20261228-speed/smoke-M/selfcal/selfcal/ILTJ153010/final/image",
+ "b": "/home/gijs/rang-data/outputs/20261228-speed/smoke-V/selfcal/selfcal/ILTJ153010/final/image",
+ "radius_deg": 0.95,
+ "resid_rrms_a": 0.00015853210059990486,
+ "resid_rrms_b": 0.0001583854902703024,
+ "resid_rrms_ratio": 1.0009256550543377,
+ "diff_rms": 8.08803258572366e-06,
+ "diff_rrms": 5.454650879619294e-06,
+ "diff_max_abs": 0.0005974136292934418,
+ "peak_a": 0.1883455067873001,
+ "peak_b": 0.18808484077453613,
+ "model_sum_a": 4.110299384457903,
+ "model_sum_b": 4.114976540164207,
+ "diff_rms_over_resid_b": 0.0510654894707876,
+ "peak_ratio": 1.0013858959163884,
+ "model_sum_ratio": 0.9988633821698246
+}

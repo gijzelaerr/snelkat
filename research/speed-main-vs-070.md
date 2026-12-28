@@ -201,3 +201,46 @@ The chain writes `DONE-uhf` and `DONE-l` with `CHAIN-DONE` or the step it stoppe
 `test_rerun72.py` runs the L-band scoring on the receipts of 24 December and gets the published values
 back. It also tests the decision, the choice of rounds and the deletion on stand-ins. No part of the
 chain has run on nash, and no measurement set was read.
+
+## Result of amendment 1, UHF (2026-12-27, nash, measured)
+
+**Progress figure on a development commit, not for the paper.** V is v0.7.0 `3e354051`, M is main `72c1b796`,
+built on nash as above (`receipts-72/BUILD-{V,M}.json`). The command was `bash chain72.sh uhf` from
+`3ed4af51`. It ran from 14:13 to 23:22 SAST, every step rc 0 (`receipts-72/chain-uhf.log`, `DONE-uhf`). The
+input tree equals amendment 14's (63 files, `input-check.json`).
+
+**What was timed:** `snel selfcal` with `rang-selfcal-r0s.yaml` on R0s's flagged, calibrated target, as on
+25 December: self-calibration and its imaging only. Flagging, 1GC calibration and apply are not in it.
+
+The runs went in order V-r1, M-r1, M-r2, V-r2, V-r3, M-r3, all exclusive and valid. The neighbour load
+averaged 0.29-0.31 cores (p95 0.66-0.80).
+
+| Measure | V (r1, r2, r3) | M (r1, r2, r3) | M/V of medians | M/V per round |
+| --- | --- | --- | ---: | --- |
+| Wall (s) | 1,496.6, 1,496.8, 1,499.6 | 907.6, 906.9, 909.2 | **0.606** | 0.606, 0.606, 0.606 |
+| Process-tree CPU (s) | 15,551.7, 15,500.6, 15,517.4 | 9,306.1, 9,308.6, 9,309.1 | **0.600** | 0.598, 0.601, 0.600 |
+| Peak RSS (GB) | 29.66, 29.63, 29.66 | 23.95, 23.71, 23.96 | **0.807** | 0.807, 0.800, 0.808 |
+
+CPU by stage (medians, `attrib.py`, no trace variables, so GeMClean's image is unsplit):
+
+| Stage | V | M | M/V |
+| --- | ---: | ---: | ---: |
+| gemclean: image (unsplit) | 11,846.4 | 6,494.4 | 0.548 |
+| selfcal: calibration (other) | 3,648.3 | 2,791.9 | 0.765 |
+| selfcal: finish | 18.6 | 18.8 | 1.01 |
+| selfcal: waits for gemclean | 3.7 | 3.7 | 1.00 |
+
+- **Bounds:** M and V each meet every bound against all three Q(3.8) rounds: the five #430 bounds and the six
+  T2 bounds (`score.json`, `bounds_met` M and V true, `speed_figure_counts` true). Rounds scored: V-r1 and
+  M-r1. Each arm is byte-identical to itself across its rounds.
+- **M against V, no limit:**
+  - flux (bdsf) 1.000004 and m1 0.99941;
+  - q1_f 1.00044 and q2 1.0010;
+  - final-image difference rms 0.058 of V's residual rms;
+  - residual rms ratio 1.0009, model flux ratio 0.997.
+
+  144 products differ in bytes between the arms, as the fast loop's default predicts.
+- **Run root:** `nash:~/rang-data/outputs/20261228-speed/` (31 GB). **Receipts:**
+  `results/speed-main-vs-070/receipts-72/` (the six result and provenance files, the BUILD records, compare.json,
+  score.json, the image differences, the smoke's compare and the chain log).
+- **L band** (`chain72.sh l`, about 2.3 h exclusive and 275 GB of room) has not run.

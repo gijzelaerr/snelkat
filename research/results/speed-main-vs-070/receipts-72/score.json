@@ -1,0 +1,725 @@
+{
+ "M_against_V_reported": {
+  "comparable": true,
+  "measures": {
+   "flux_bdsf": {
+    "bound": 0.002,
+    "deviation": 4.039684569523416e-06,
+    "gated": true,
+    "value": 1.0000040396845695,
+    "within": true
+   },
+   "flux_m1": {
+    "bound": 0.002,
+    "deviation": 0.0005893870156248315,
+    "gated": true,
+    "value": 0.9994106129843752,
+    "within": true
+   },
+   "imgdiff": {
+    "bound": 0.1,
+    "deviation": 0.058169664606491596,
+    "gated": true,
+    "value": 0.058169664606491596,
+    "within": true
+   },
+   "q1_f": {
+    "bound": 0.001,
+    "deviation": 0.00044115740747208143,
+    "gated": true,
+    "value": 1.000441157407472,
+    "within": true
+   },
+   "q2": {
+    "bound": 0.015,
+    "deviation": 0.001048448062129781,
+    "gated": true,
+    "value": 1.0010484480621298,
+    "within": true
+   }
+  },
+  "missed": []
+ },
+ "against_Q38": {
+  "M-r1-q38-1": {
+   "all": true,
+   "bounds_430": {
+    "comparable": true,
+    "measures": {
+     "flux_bdsf": {
+      "bound": 0.002,
+      "deviation": 1.8027693905686704e-05,
+      "gated": true,
+      "value": 1.0000180276939057,
+      "within": true
+     },
+     "flux_m1": {
+      "bound": 0.002,
+      "deviation": 9.413989193851613e-05,
+      "gated": true,
+      "value": 0.9999058601080615,
+      "within": true
+     },
+     "imgdiff": {
+      "bound": 0.1,
+      "deviation": 0.04149947900463416,
+      "gated": true,
+      "value": 0.04149947900463416,
+      "within": true
+     },
+     "q1_f": {
+      "bound": 0.001,
+      "deviation": 0.0001984113337706317,
+      "gated": true,
+      "value": 0.9998015886662294,
+      "within": true
+     },
+     "q2": {
+      "bound": 0.015,
+      "deviation": 0.000309807729461653,
+      "gated": true,
+      "value": 1.0003098077294617,
+      "within": true
+     }
+    },
+    "missed": []
+   },
+   "t2": {
+    "all": true,
+    "arm": {
+     "major_cycles": 5,
+     "mask_iteration": 3
+    },
+    "checks": {
+     "diff_rms_le_0.10_sigma_w": true,
+     "major_within_one": true,
+     "mask_iteration_matches": true,
+     "model_flux_within_1pc": true,
+     "peak_within_1pc": true,
+     "sigma_within_1pc": true
+    },
+    "comparator": {
+     "major_cycles": 6,
+     "mask_iteration": 3
+    },
+    "imgdiff": {
+     "a": "/home/gijs/rang-data/outputs/20261228-speed/M-r1/selfcal/selfcal/ILTJ153010/final/image",
+     "b": "/home/gijs/rang-data/outputs/20261223-wsc38/q/q38-1/out/img-3",
+     "diff_max_abs": 0.00023245811462402344,
+     "diff_rms": 2.8665062058290356e-06,
+     "diff_rms_over_resid_b": 0.04149947900463416,
+     "diff_rrms": 1.651490385938814e-06,
+     "model_sum_a": 4.347511217485135,
+     "model_sum_b": 4.353815702649285,
+     "model_sum_ratio": 0.9985519632444905,
+     "peak_a": 0.17625845968723297,
+     "peak_b": 0.17637842893600464,
+     "peak_ratio": 0.9993198190419578,
+     "radius_deg": 0.95,
+     "resid_rrms_a": 6.90979764828171e-05,
+     "resid_rrms_b": 6.907330584822375e-05,
+     "resid_rrms_ratio": 1.000357165974473
+    }
+   }
+  },
+  "M-r1-q38-2": {
+   "all": true,
+   "bounds_430": {
+    "comparable": true,
+    "measures": {
+     "flux_bdsf": {
+      "bound": 0.002,
+      "deviation": 8.096555092840241e-05,
+      "gated": true,
+      "value": 1.0000809655509284,
+      "within": true
+     },
+     "flux_m1": {
+      "bound": 0.002,
+      "deviation": 4.347638738766424e-05,
+      "gated": true,
+      "value": 0.9999565236126123,
+      "within": true
+     },
+     "imgdiff": {
+      "bound": 0.1,
+      "deviation": 0.03726177256270515,
+      "gated": true,
+      "value": 0.03726177256270515,
+      "within": true
+     },
+     "q1_f": {
+      "bound": 0.001,
+      "deviation": 0.000318719866317263,
+      "gated": true,
+      "value": 1.0003187198663173,
+      "within": true
+     },
+     "q2": {
+      "bound": 0.015,
+      "deviation": 0.00047953031368930255,
+      "gated": true,
+      "value": 1.0004795303136893,
+      "within": true
+     }
+    },
+    "missed": []
+   },
+   "t2": {
+    "all": true,
+    "arm": {
+     "major_cycles": 5,
+     "mask_iteration": 3
+    },
+    "checks": {
+     "diff_rms_le_0.10_sigma_w": true,
+     "major_within_one": true,
+     "mask_iteration_matches": true,
+     "model_flux_within_1pc": true,
+     "peak_within_1pc": true,
+     "sigma_within_1pc": true
+    },
+    "comparator": {
+     "major_cycles": 5,
+     "mask_iteration": 3
+    },
+    "imgdiff": {
+     "a": "/home/gijs/rang-data/outputs/20261228-speed/M-r1/selfcal/selfcal/ILTJ153010/final/image",
+     "b": "/home/gijs/rang-data/outputs/20261223-wsc38/q/q38-2/out/img-3",
+     "diff_max_abs": 0.00018173456192016602,
+     "diff_rms": 2.5735778496706805e-06,
+     "diff_rms_over_resid_b": 0.03726177256270515,
+     "diff_rrms": 1.409564851928735e-06,
+     "model_sum_a": 4.347511217485135,
+     "model_sum_b": 4.353263643377403,
+     "model_sum_ratio": 0.9986785946444986,
+     "peak_a": 0.17625845968723297,
+     "peak_b": 0.1762591004371643,
+     "peak_ratio": 0.9999963647270992,
+     "radius_deg": 0.95,
+     "resid_rrms_a": 6.90979764828171e-05,
+     "resid_rrms_b": 6.906751001552038e-05,
+     "resid_rrms_ratio": 1.000441111418232
+    }
+   }
+  },
+  "M-r1-q38-3": {
+   "all": true,
+   "bounds_430": {
+    "comparable": true,
+    "measures": {
+     "flux_bdsf": {
+      "bound": 0.002,
+      "deviation": 3.456987846339743e-05,
+      "gated": true,
+      "value": 1.0000345698784634,
+      "within": true
+     },
+     "flux_m1": {
+      "bound": 0.002,
+      "deviation": 6.355711650629647e-05,
+      "gated": true,
+      "value": 0.9999364428834937,
+      "within": true
+     },
+     "imgdiff": {
+      "bound": 0.1,
+      "deviation": 0.039113522634277344,
+      "gated": true,
+      "value": 0.039113522634277344,
+      "within": true
+     },
+     "q1_f": {
+      "bound": 0.001,
+      "deviation": 2.9606424384320817e-06,
+      "gated": true,
+      "value": 0.9999970393575616,
+      "within": true
+     },
+     "q2": {
+      "bound": 0.015,
+      "deviation": 0.0003323714290450752,
+      "gated": true,
+      "value": 1.000332371429045,
+      "within": true
+     }
+    },
+    "missed": []
+   },
+   "t2": {
+    "all": true,
+    "arm": {
+     "major_cycles": 5,
+     "mask_iteration": 3
+    },
+    "checks": {
+     "diff_rms_le_0.10_sigma_w": true,
+     "major_within_one": true,
+     "mask_iteration_matches": true,
+     "model_flux_within_1pc": true,
+     "peak_within_1pc": true,
+     "sigma_within_1pc": true
+    },
+    "comparator": {
+     "major_cycles": 6,
+     "mask_iteration": 3
+    },
+    "imgdiff": {
+     "a": "/home/gijs/rang-data/outputs/20261228-speed/M-r1/selfcal/selfcal/ILTJ153010/final/image",
+     "b": "/home/gijs/rang-data/outputs/20261223-wsc38/q/q38-3/out/img-3",
+     "diff_max_abs": 0.00022739171981811523,
+     "diff_rms": 2.7017842495499828e-06,
+     "diff_rms_over_resid_b": 0.039113522634277344,
+     "diff_rrms": 1.6201794725930084e-06,
+     "model_sum_a": 4.347511217485135,
+     "model_sum_b": 4.354229347948376,
+     "model_sum_ratio": 0.9984571022960913,
+     "peak_a": 0.17625845968723297,
+     "peak_b": 0.17632229626178741,
+     "peak_ratio": 0.9996379551769241,
+     "radius_deg": 0.95,
+     "resid_rrms_a": 6.90979764828171e-05,
+     "resid_rrms_b": 6.907545185363232e-05,
+     "resid_rrms_ratio": 1.0003260873230697
+    }
+   }
+  },
+  "V-r1-q38-1": {
+   "all": true,
+   "bounds_430": {
+    "comparable": true,
+    "measures": {
+     "flux_bdsf": {
+      "bound": 0.002,
+      "deviation": 2.2084611458472736e-05,
+      "gated": true,
+      "value": 0.9999779153885415,
+      "within": true
+     },
+     "flux_m1": {
+      "bound": 0.002,
+      "deviation": 0.00031191338009262104,
+      "gated": true,
+      "value": 1.0003119133800926,
+      "within": true
+     },
+     "imgdiff": {
+      "bound": 0.1,
+      "deviation": 0.0581882894350419,
+      "gated": true,
+      "value": 0.0581882894350419,
+      "within": true
+     },
+     "q1_f": {
+      "bound": 0.001,
+      "deviation": 0.000639286715172882,
+      "gated": true,
+      "value": 0.9993607132848271,
+      "within": true
+     },
+     "q2": {
+      "bound": 0.015,
+      "deviation": 0.0007378667177379006,
+      "gated": true,
+      "value": 0.9992621332822621,
+      "within": true
+     }
+    },
+    "missed": []
+   },
+   "t2": {
+    "all": true,
+    "arm": {
+     "major_cycles": 5,
+     "mask_iteration": 3
+    },
+    "checks": {
+     "diff_rms_le_0.10_sigma_w": true,
+     "major_within_one": true,
+     "mask_iteration_matches": true,
+     "model_flux_within_1pc": true,
+     "peak_within_1pc": true,
+     "sigma_within_1pc": true
+    },
+    "comparator": {
+     "major_cycles": 6,
+     "mask_iteration": 3
+    },
+    "imgdiff": {
+     "a": "/home/gijs/rang-data/outputs/20261228-speed/V-r1/selfcal/selfcal/ILTJ153010/final/image",
+     "b": "/home/gijs/rang-data/outputs/20261223-wsc38/q/q38-1/out/img-3",
+     "diff_max_abs": 0.00020587071776390076,
+     "diff_rms": 4.019257512931616e-06,
+     "diff_rms_over_resid_b": 0.0581882894350419,
+     "diff_rrms": 2.2331778607622253e-06,
+     "model_sum_a": 4.360445385520052,
+     "model_sum_b": 4.353815702649285,
+     "model_sum_ratio": 1.0015227293306725,
+     "peak_a": 0.17630532383918762,
+     "peak_b": 0.17637842893600464,
+     "peak_ratio": 0.9995855213290082,
+     "radius_deg": 0.95,
+     "resid_rrms_a": 6.903585458167072e-05,
+     "resid_rrms_b": 6.907330584822375e-05,
+     "resid_rrms_ratio": 0.9994578040518964
+    }
+   }
+  },
+  "V-r1-q38-2": {
+   "all": true,
+   "bounds_430": {
+    "comparable": true,
+    "measures": {
+     "flux_bdsf": {
+      "bound": 0.002,
+      "deviation": 0.00013841855811902448,
+      "gated": true,
+      "value": 1.000138418558119,
+      "within": true
+     },
+     "flux_m1": {
+      "bound": 0.002,
+      "deviation": 0.0005093278867400741,
+      "gated": true,
+      "value": 1.00050932788674,
+      "within": true
+     },
+     "imgdiff": {
+      "bound": 0.1,
+      "deviation": 0.06045694253442803,
+      "gated": true,
+      "value": 0.06045694253442803,
+      "within": true
+     },
+     "q1_f": {
+      "bound": 0.001,
+      "deviation": 0.00012238355074489782,
+      "gated": true,
+      "value": 0.9998776164492551,
+      "within": true
+     },
+     "q2": {
+      "bound": 0.015,
+      "deviation": 0.0005683218924538158,
+      "gated": true,
+      "value": 0.9994316781075462,
+      "within": true
+     }
+    },
+    "missed": []
+   },
+   "t2": {
+    "all": true,
+    "arm": {
+     "major_cycles": 5,
+     "mask_iteration": 3
+    },
+    "checks": {
+     "diff_rms_le_0.10_sigma_w": true,
+     "major_within_one": true,
+     "mask_iteration_matches": true,
+     "model_flux_within_1pc": true,
+     "peak_within_1pc": true,
+     "sigma_within_1pc": true
+    },
+    "comparator": {
+     "major_cycles": 5,
+     "mask_iteration": 3
+    },
+    "imgdiff": {
+     "a": "/home/gijs/rang-data/outputs/20261228-speed/V-r1/selfcal/selfcal/ILTJ153010/final/image",
+     "b": "/home/gijs/rang-data/outputs/20261223-wsc38/q/q38-2/out/img-3",
+     "diff_max_abs": 0.00022029317915439606,
+     "diff_rms": 4.1756104840043485e-06,
+     "diff_rms_over_resid_b": 0.06045694253442803,
+     "diff_rrms": 2.401837839715881e-06,
+     "model_sum_a": 4.360445385520052,
+     "model_sum_b": 4.353263643377403,
+     "model_sum_ratio": 1.0016497374684794,
+     "peak_a": 0.17630532383918762,
+     "peak_b": 0.1762591004371643,
+     "peak_ratio": 1.0002622468962379,
+     "radius_deg": 0.95,
+     "resid_rrms_a": 6.903585458167072e-05,
+     "resid_rrms_b": 6.906751001552038e-05,
+     "resid_rrms_ratio": 0.9995416740252754
+    }
+   }
+  },
+  "V-r1-q38-3": {
+   "all": true,
+   "bounds_430": {
+    "comparable": true,
+    "measures": {
+     "flux_bdsf": {
+      "bound": 0.002,
+      "deviation": 2.1464121709113826e-05,
+      "gated": true,
+      "value": 1.0000214641217091,
+      "within": true
+     },
+     "flux_m1": {
+      "bound": 0.002,
+      "deviation": 0.0003039918310905332,
+      "gated": true,
+      "value": 1.0003039918310905,
+      "within": true
+     },
+     "imgdiff": {
+      "bound": 0.1,
+      "deviation": 0.05755490688513748,
+      "gated": true,
+      "value": 0.05755490688513748,
+      "within": true
+     },
+     "q1_f": {
+      "bound": 0.001,
+      "deviation": 0.000443922210339176,
+      "gated": true,
+      "value": 0.9995560777896608,
+      "within": true
+     },
+     "q2": {
+      "bound": 0.015,
+      "deviation": 0.000715326650244541,
+      "gated": true,
+      "value": 0.9992846733497555,
+      "within": true
+     }
+    },
+    "missed": []
+   },
+   "t2": {
+    "all": true,
+    "arm": {
+     "major_cycles": 5,
+     "mask_iteration": 3
+    },
+    "checks": {
+     "diff_rms_le_0.10_sigma_w": true,
+     "major_within_one": true,
+     "mask_iteration_matches": true,
+     "model_flux_within_1pc": true,
+     "peak_within_1pc": true,
+     "sigma_within_1pc": true
+    },
+    "comparator": {
+     "major_cycles": 6,
+     "mask_iteration": 3
+    },
+    "imgdiff": {
+     "a": "/home/gijs/rang-data/outputs/20261228-speed/V-r1/selfcal/selfcal/ILTJ153010/final/image",
+     "b": "/home/gijs/rang-data/outputs/20261223-wsc38/q/q38-3/out/img-3",
+     "diff_max_abs": 0.00020454078912734985,
+     "diff_rms": 3.975631199484605e-06,
+     "diff_rms_over_resid_b": 0.05755490688513748,
+     "diff_rrms": 2.1939605052466503e-06,
+     "model_sum_a": 4.360445385520052,
+     "model_sum_b": 4.354229347948376,
+     "model_sum_ratio": 1.0014275861639224,
+     "peak_a": 0.17630532383918762,
+     "peak_b": 0.17632229626178741,
+     "peak_ratio": 0.9999037420510076,
+     "radius_deg": 0.95,
+     "resid_rrms_a": 6.903585458167072e-05,
+     "resid_rrms_b": 6.907545185363232e-05,
+     "resid_rrms_ratio": 0.9994267533414691
+    }
+   }
+  }
+ },
+ "bounds_met": {
+  "M": true,
+  "V": true
+ },
+ "images": {
+  "M-r1": {
+   "final": {
+    "components": 48945,
+    "last_cycle_stop": "Threshold",
+    "major_cycles": 5,
+    "mask_iteration": 3,
+    "mask_line": "threshold reached",
+    "model_flux": 4.347511221559411,
+    "stop": "Threshold"
+   },
+   "round-1": {
+    "components": 40683,
+    "last_cycle_stop": "Threshold",
+    "major_cycles": 6,
+    "mask_iteration": 3,
+    "mask_line": "threshold reached",
+    "model_flux": 4.1124193598109,
+    "stop": "Threshold"
+   },
+   "round-2": {
+    "components": 48572,
+    "last_cycle_stop": "Threshold",
+    "major_cycles": 6,
+    "mask_iteration": 3,
+    "mask_line": "threshold reached",
+    "model_flux": 4.349603895377986,
+    "stop": "Threshold"
+   }
+  },
+  "M-r2": {
+   "final": {
+    "components": 48945,
+    "last_cycle_stop": "Threshold",
+    "major_cycles": 5,
+    "mask_iteration": 3,
+    "mask_line": "threshold reached",
+    "model_flux": 4.347511221559411,
+    "stop": "Threshold"
+   },
+   "round-1": {
+    "components": 40683,
+    "last_cycle_stop": "Threshold",
+    "major_cycles": 6,
+    "mask_iteration": 3,
+    "mask_line": "threshold reached",
+    "model_flux": 4.1124193598109,
+    "stop": "Threshold"
+   },
+   "round-2": {
+    "components": 48572,
+    "last_cycle_stop": "Threshold",
+    "major_cycles": 6,
+    "mask_iteration": 3,
+    "mask_line": "threshold reached",
+    "model_flux": 4.349603895377986,
+    "stop": "Threshold"
+   }
+  },
+  "M-r3": {
+   "final": {
+    "components": 48945,
+    "last_cycle_stop": "Threshold",
+    "major_cycles": 5,
+    "mask_iteration": 3,
+    "mask_line": "threshold reached",
+    "model_flux": 4.347511221559411,
+    "stop": "Threshold"
+   },
+   "round-1": {
+    "components": 40683,
+    "last_cycle_stop": "Threshold",
+    "major_cycles": 6,
+    "mask_iteration": 3,
+    "mask_line": "threshold reached",
+    "model_flux": 4.1124193598109,
+    "stop": "Threshold"
+   },
+   "round-2": {
+    "components": 48572,
+    "last_cycle_stop": "Threshold",
+    "major_cycles": 6,
+    "mask_iteration": 3,
+    "mask_line": "threshold reached",
+    "model_flux": 4.349603895377986,
+    "stop": "Threshold"
+   }
+  },
+  "V-r1": {
+   "final": {
+    "components": 47611,
+    "last_cycle_stop": "Threshold",
+    "major_cycles": 5,
+    "mask_iteration": 3,
+    "mask_line": "threshold reached",
+    "model_flux": 4.360445383331164,
+    "stop": "Threshold"
+   },
+   "round-1": {
+    "components": 42513,
+    "last_cycle_stop": "Threshold",
+    "major_cycles": 5,
+    "mask_iteration": 3,
+    "mask_line": "threshold reached",
+    "model_flux": 4.116057995418664,
+    "stop": "Threshold"
+   },
+   "round-2": {
+    "components": 48808,
+    "last_cycle_stop": "Threshold",
+    "major_cycles": 5,
+    "mask_iteration": 3,
+    "mask_line": "threshold reached",
+    "model_flux": 4.35949448419301,
+    "stop": "Threshold"
+   }
+  },
+  "V-r2": {
+   "final": {
+    "components": 47611,
+    "last_cycle_stop": "Threshold",
+    "major_cycles": 5,
+    "mask_iteration": 3,
+    "mask_line": "threshold reached",
+    "model_flux": 4.360445383331164,
+    "stop": "Threshold"
+   },
+   "round-1": {
+    "components": 42513,
+    "last_cycle_stop": "Threshold",
+    "major_cycles": 5,
+    "mask_iteration": 3,
+    "mask_line": "threshold reached",
+    "model_flux": 4.116057995418664,
+    "stop": "Threshold"
+   },
+   "round-2": {
+    "components": 48808,
+    "last_cycle_stop": "Threshold",
+    "major_cycles": 5,
+    "mask_iteration": 3,
+    "mask_line": "threshold reached",
+    "model_flux": 4.35949448419301,
+    "stop": "Threshold"
+   }
+  },
+  "V-r3": {
+   "final": {
+    "components": 47611,
+    "last_cycle_stop": "Threshold",
+    "major_cycles": 5,
+    "mask_iteration": 3,
+    "mask_line": "threshold reached",
+    "model_flux": 4.360445383331164,
+    "stop": "Threshold"
+   },
+   "round-1": {
+    "components": 42513,
+    "last_cycle_stop": "Threshold",
+    "major_cycles": 5,
+    "mask_iteration": 3,
+    "mask_line": "threshold reached",
+    "model_flux": 4.116057995418664,
+    "stop": "Threshold"
+   },
+   "round-2": {
+    "components": 48808,
+    "last_cycle_stop": "Threshold",
+    "major_cycles": 5,
+    "mask_iteration": 3,
+    "mask_line": "threshold reached",
+    "model_flux": 4.35949448419301,
+    "stop": "Threshold"
+   }
+  }
+ },
+ "label": "progress figure on a development commit, not for the paper",
+ "scored": [
+  "V-r1",
+  "M-r1"
+ ],
+ "speed_figure_counts": true,
+ "valid_runs": [
+  "V-r1",
+  "M-r1",
+  "M-r2",
+  "V-r2",
+  "V-r3",
+  "M-r3"
+ ]
+}
