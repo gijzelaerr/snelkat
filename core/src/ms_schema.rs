@@ -3,8 +3,8 @@
 //! Order matters for columns, keywords and nested records. Keep them as slices.
 //! MS_MAIN describes the standalone table. The complete MS constructor appends
 //! its DEFAULT_SUBTABLES links (FLAG_CMD precedes FIELD).
-//! CT_MAIN is a template. The calibration constructor supplies the five strings
-//! and selects exactly one of the two parameter columns for slot 9.
+//! The calibration constructor fills the five string keywords, sets the header
+//! name to VisCal and inserts CPARAM or FPARAM at slot 9.
 
 use crate::aipsio::tp::{BOOL, COMPLEX, DOUBLE, FLOAT, INT, STRING};
 use crate::ms_create::{ColDef, Kw, KwDef, TableDef, k};
@@ -137,10 +137,10 @@ const fn cal(column: ColDef) -> ColDef {
     }
 }
 
-const fn table(name: &'static str, keywords: Keys, columns: &'static [ColDef]) -> TableDef {
-    // Logical table names only. The probes do not expose header versions.
+const fn ms_table(keywords: Keys, columns: &'static [ColDef]) -> TableDef {
+    // The lookup name is not part of the MS or child descriptor header.
     TableDef {
-        name,
+        name: "",
         version: "",
         comment: "",
         keywords,
@@ -149,8 +149,7 @@ const fn table(name: &'static str, keywords: Keys, columns: &'static [ColDef]) -
 }
 
 // B040-B060
-pub static MS_MAIN: TableDef = table(
-    "MAIN",
+pub static MS_MAIN: TableDef = ms_table(
     &[k("MS_VERSION", Kw::F(2.0), "")],
     &[
         fixed("UVW", &[3], UVW),
@@ -178,8 +177,7 @@ pub static MS_MAIN: TableDef = table(
 );
 
 // B061-B068
-pub static MS_ANTENNA: TableDef = table(
-    "ANTENNA",
+pub static MS_ANTENNA: TableDef = ms_table(
     &[],
     &[
         fixed("OFFSET", &[3], POSITION),
@@ -194,8 +192,7 @@ pub static MS_ANTENNA: TableDef = table(
 );
 
 // B069-B071
-pub static MS_DATA_DESCRIPTION: TableDef = table(
-    "DATA_DESCRIPTION",
+pub static MS_DATA_DESCRIPTION: TableDef = ms_table(
     &[],
     &[
         scalar("FLAG_ROW", BOOL, &[]),
@@ -205,8 +202,7 @@ pub static MS_DATA_DESCRIPTION: TableDef = table(
 );
 
 // B072-B083
-pub static MS_FEED: TableDef = table(
-    "FEED",
+pub static MS_FEED: TableDef = ms_table(
     &[],
     &[
         fixed("POSITION", &[3], POSITION),
@@ -225,8 +221,7 @@ pub static MS_FEED: TableDef = table(
 );
 
 // B084-B092
-pub static MS_FIELD: TableDef = table(
-    "FIELD",
+pub static MS_FIELD: TableDef = ms_table(
     &[],
     &[
         array("DELAY_DIR", DOUBLE, 2, DIRECTION),
@@ -242,8 +237,7 @@ pub static MS_FIELD: TableDef = table(
 );
 
 // B093-B100
-pub static MS_FLAG_CMD: TableDef = table(
-    "FLAG_CMD",
+pub static MS_FLAG_CMD: TableDef = ms_table(
     &[],
     &[
         scalar("APPLIED", BOOL, &[]),
@@ -258,8 +252,7 @@ pub static MS_FLAG_CMD: TableDef = table(
 );
 
 // B101-B109
-pub static MS_HISTORY: TableDef = table(
-    "HISTORY",
+pub static MS_HISTORY: TableDef = ms_table(
     &[],
     &[
         array("APP_PARAMS", STRING, 1, &[]),
@@ -275,8 +268,7 @@ pub static MS_HISTORY: TableDef = table(
 );
 
 // B110-B118
-pub static MS_OBSERVATION: TableDef = table(
-    "OBSERVATION",
+pub static MS_OBSERVATION: TableDef = ms_table(
     &[],
     &[
         fixed("TIME_RANGE", &[2], EPOCH),
@@ -292,8 +284,7 @@ pub static MS_OBSERVATION: TableDef = table(
 );
 
 // B119-B127
-pub static MS_POINTING: TableDef = table(
-    "POINTING",
+pub static MS_POINTING: TableDef = ms_table(
     &[],
     &[
         incremental(array("DIRECTION", DOUBLE, 2, DIRECTION)),
@@ -312,8 +303,7 @@ pub static MS_POINTING: TableDef = table(
 );
 
 // B128-B131
-pub static MS_POLARIZATION: TableDef = table(
-    "POLARIZATION",
+pub static MS_POLARIZATION: TableDef = ms_table(
     &[],
     &[
         array("CORR_TYPE", INT, 1, &[]),
@@ -324,8 +314,7 @@ pub static MS_POLARIZATION: TableDef = table(
 );
 
 // B132-B136
-pub static MS_PROCESSOR: TableDef = table(
-    "PROCESSOR",
+pub static MS_PROCESSOR: TableDef = ms_table(
     &[],
     &[
         scalar("FLAG_ROW", BOOL, &[]),
@@ -337,8 +326,7 @@ pub static MS_PROCESSOR: TableDef = table(
 );
 
 // B137-B150
-pub static MS_SPECTRAL_WINDOW: TableDef = table(
-    "SPECTRAL_WINDOW",
+pub static MS_SPECTRAL_WINDOW: TableDef = ms_table(
     &[],
     &[
         scalar("MEAS_FREQ_REF", INT, &[]),
@@ -359,8 +347,7 @@ pub static MS_SPECTRAL_WINDOW: TableDef = table(
 );
 
 // B151-B157
-pub static MS_STATE: TableDef = table(
-    "STATE",
+pub static MS_STATE: TableDef = ms_table(
     &[],
     &[
         scalar("CAL", DOUBLE, KELVIN),
@@ -374,8 +361,7 @@ pub static MS_STATE: TableDef = table(
 );
 
 // B158-B167
-pub static MS_SOURCE: TableDef = table(
-    "SOURCE",
+pub static MS_SOURCE: TableDef = ms_table(
     &[],
     &[
         fixed("DIRECTION", &[2], DIRECTION),
@@ -392,9 +378,11 @@ pub static MS_SOURCE: TableDef = table(
 );
 
 // B168-B181
-pub static CT_MAIN: TableDef = table(
-    "MAIN",
-    &[
+pub static CT_MAIN: TableDef = TableDef {
+    name: "",
+    version: "1.0",
+    comment: "New calibration table",
+    keywords: &[
         // Ordered string slots for the caller, followed by the five links.
         k("ParType", Kw::S(""), ""),
         k("MSName", Kw::S(""), ""),
@@ -407,7 +395,7 @@ pub static CT_MAIN: TableDef = table(
         k("SPECTRAL_WINDOW", Kw::T("SPECTRAL_WINDOW"), ""),
         k("HISTORY", Kw::T("HISTORY"), ""),
     ],
-    &[
+    columns: &[
         cal(scalar("TIME", DOUBLE, EPOCH)),
         cal(scalar("FIELD_ID", INT, &[])),
         cal(scalar("SPECTRAL_WINDOW_ID", INT, &[])),
@@ -416,11 +404,10 @@ pub static CT_MAIN: TableDef = table(
         cal(scalar("INTERVAL", DOUBLE, SECONDS)),
         cal(scalar("SCAN_NUMBER", INT, &[])),
         cal(scalar("OBSERVATION_ID", INT, &[])),
-        cal(array("CPARAM", COMPLEX, -1, &[])),
-        cal(array("FPARAM", FLOAT, -1, &[])),
+        // B176/B177 belong to the constructor, immediately before PARAMERR.
         cal(array("PARAMERR", FLOAT, -1, &[])),
         cal(array("FLAG", BOOL, -1, &[])),
         cal(array("SNR", FLOAT, -1, &[])),
         cal(array("WEIGHT", FLOAT, -1, &[])),
     ],
-);
+};
