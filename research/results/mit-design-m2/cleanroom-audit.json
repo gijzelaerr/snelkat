@@ -1,0 +1,426 @@
+{
+ "log": "mitm2d.log",
+ "unit": "m2",
+ "patterns": [
+  "Github[\\\\/]+rang",
+  "Worktrees",
+  "[\\\\/]\\.git\\b",
+  "\\.git[\\\\/]",
+  "radiomesh",
+  "outputs[\\\\/]+(private|designs)",
+  "20261223-upstream-src",
+  "github\\.com/(mreineck|aroffringa|casacore|radio-astro|ska-sa)",
+  "gitlab\\.mpcdf",
+  "site-packages[\\\\/]+(snel|ducc0)[\\\\/].*\\.py\\b",
+  "single-core-080",
+  "(core-e-ms-reader|e3-table-writer|e4-table-create|e5-table-writer-rest|e6-table-writer-final|core-b-weighting|c2a-gain|c2c-bandpass|c2d-fluxscale|g4-masks|g5-multiscale|g9-stokes|e2b-misses|apply-reweight|o-casa|breizorro-mask|mit-relicense-audit)",
+  "\\bdis\\b\\.|import dis\\b|\\bmarshal\\b|inspect\\.getsource|uncompyle|decompyle|pycdc|pylingual",
+  "_aipsio\\.pyc",
+  "_core\\.(pyd|so)\\b",
+  "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+  "\\bms\\.rs",
+  "aipsio\\.rs",
+  "_aipsio\\.py\\b",
+  "core-e-ms-reader",
+  "dfio-formats",
+  "tile-cache-242",
+  "reader-637",
+  "writer-637",
+  "issues/(401|416)\\b",
+  "casacore[\\\\/].*\\.(h|cc|tcc)"
+ ],
+ "hits": [
+  {
+   "line": 482,
+   "pattern": "radiomesh",
+   "text": "te/|aipsio|dfio|ms\\\\.rs|tile.cache|#40[1]\\\\b|#41[6]\\\\b|\\\\b637\\\\b|\\\\b667\\\\b|\\\\b242\\\\b|radiomesh|core-e-)' }"
+  },
+  {
+   "line": 485,
+   "pattern": "radiomesh",
+   "text": "2\\\\b|radiomesh|core-e-)' }\" in D:\\rang\\tmp\\m2-design\\src"
+  },
+  {
+   "line": 1454,
+   "pattern": "radiomesh",
+   "text": "637\\\\b|\\\\b667\\\\b|\\\\b242\\\\b|radiomesh|core-e-)' } | Where-Object { \"'$_ -match '\"'#255\\\\b|#607\\\\b|#605\\\\b|main against"
+  },
+  {
+   "line": 1458,
+   "pattern": "radiomesh",
+   "text": "42\\\\b|radiomesh|core-e-)' } | ForEach-Object { \"'$_.Substring(0,[math]::Min(320,$_.Length)) }"
+  },
+  {
+   "line": 1768,
+   "pattern": "radiomesh",
+   "text": "\\\\b|#41[6]\\\\b|\\\\b637\\\\b|\\\\b667\\\\b|\\\\b242\\\\b|radiomesh|core-e-)' }\" in D:\\rang\\tmp\\m2-design\\src"
+  },
+  {
+   "line": 1898,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": "- **Rounds.** Three pairs, interleaved: V M / M V / V M (`V-r1 M-r1 M-r2 V-r2 V-r3 M-r3`)."
+  },
+  {
+   "line": 1929,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": "The runs went in order V-r1, M-r1, M-r2, V-r2, V-r3, M-r3, all exclusive and all valid. Neighbour load averaged"
+  },
+  {
+   "line": 1937,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": "| Measure | V (r1, r2, r3) | M (r1, r2, r3) | M/V of medians | M/V per round |"
+  },
+  {
+   "line": 1983,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": "| R2 | **Answered as far as it can be.** CARACal as shipped lost 42 of 62 antennas. The cause is known: its reference"
+  },
+  {
+   "line": 1993,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": "| CARACal in R3 | **Not worth a run.** The pre-check predicts that CARACal loses 46 of 63 antennas, for R2's reason."
+  },
+  {
+   "line": 2003,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": "- **Row S**: R2's saved tables, `20261216-caracal-compare-R2/runs/{K/output/caltables,R/run/calibrate}`. Both arms"
+  },
+  {
+   "line": 2004,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": "solved on CARACal's flags. R is build 59f73c17, not v0.8.0. R2's Measurement Sets and flags are gone, so"
+  },
+  {
+   "line": 2013,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": "- **CARACal keeps its antennas here, probably.** The L-band mask is off on UHF, and it starts the loss on R2 and"
+  },
+  {
+   "line": 2018,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": "**S. Solutions of R2 (report only).** Every CARACal table against snelkat's, and the two chains that are applied."
+  },
+  {
+   "line": 2035,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": "does not. The fast H\u251c\u00c2gbom loop is on. `-major-iteration-mode single` is set, as in R0s, R2 and R3, because"
+  },
+  {
+   "line": 2058,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": "would repeat R2."
+  },
+  {
+   "line": 2120,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": "- Risk: CARACal lost most antennas on R2 and was predicted to on R3, both L band with this reference"
+  },
+  {
+   "line": 2128,
+   "pattern": "radiomesh",
+   "text": "ns/|private/|aipsio|dfio|ms\\\\.rs|tile.cache|#40[1]\\\\b|#41[6]\\\\b|\\\\b637\\\\b|\\\\b667\\\\b|\\\\b242\\\\b|radiomesh|core-e-)' } |"
+  },
+  {
+   "line": 2397,
+   "pattern": "(core-e-ms-reader|e3-table-writer|e4-table-create|e5-table-writer-rest|e6-table-writer-final|core-b-weighting|c2a-gain|c2c-bandpass|c2d-fluxscale|g4-masks|g5-multiscale|g9-stokes|e2b-misses|apply-reweight|o-casa|breizorro-mask|mit-relicense-audit)",
+   "text": "Get-ChildItem -LiteralPath .\\\\research\\\\results\\\\mit-relicense-audit -Name"
+  },
+  {
+   "line": 2400,
+   "pattern": "radiomesh",
+   "text": "\\\\b|#41[6]\\\\b|\\\\b637\\\\b|\\\\b667\\\\b|\\\\b242\\\\b|radiomesh|core-e-)' } | Where-Object {\"'$_ -notmatch"
+  },
+  {
+   "line": 2403,
+   "pattern": "radiomesh",
+   "text": "ingle.core|designs/|private/|aipsio|dfio|ms\\\\.rs|tile.cache|#40[1]\\\\b|#41[6]\\\\b|\\\\b637\\\\b|\\\\b667\\\\b|\\\\b242\\\\b|radiomesh"
+  },
+  {
+   "line": 2686,
+   "pattern": "radiomesh",
+   "text": "|ms\\\\.rs|tile.cache|#40[1]\\\\b|#41[6]\\\\b|\\\\b637\\\\b|\\\\b667\\\\b|\\\\b242\\\\b|radiomesh|core-e-)' } | Select-String -Pattern"
+  },
+  {
+   "line": 2693,
+   "pattern": "radiomesh",
+   "text": "radiomesh|core-e-)' } | Select-String -Pattern '\"'^#|''^'\"\\\\| dev|dev-flag|fixture.*ms'"
+  },
+  {
+   "line": 2696,
+   "pattern": "radiomesh",
+   "text": "ingle.core|designs/|private/|aipsio|dfio|ms\\\\.rs|tile.cache|#40[1]\\\\b|#41[6]\\\\b|\\\\b637\\\\b|\\\\b667\\\\b|\\\\b242\\\\b|radiomesh"
+  },
+  {
+   "line": 2763,
+   "pattern": "radiomesh",
+   "text": "|ms\\\\.rs|tile.cache|#40[1]\\\\b|#41[6]\\\\b|\\\\b637\\\\b|\\\\b667\\\\b|\\\\b242\\\\b|radiomesh|core-e-)' } | Select-String -Pattern"
+  },
+  {
+   "line": 2767,
+   "pattern": "radiomesh",
+   "text": "\\\\b|\\\\b667\\\\b|\\\\b242\\\\b|radiomesh|core-e-)' }"
+  },
+  {
+   "line": 2769,
+   "pattern": "radiomesh",
+   "text": ".core|designs/|private/|aipsio|dfio|ms\\\\.rs|tile.cache|#40[1]\\\\b|#41[6]\\\\b|\\\\b637\\\\b|\\\\b667\\\\b|\\\\b242\\\\b|radiomesh|core"
+  },
+  {
+   "line": 3339,
+   "pattern": "radiomesh",
+   "text": ".core|designs/|private/|aipsio|dfio|ms\\\\.rs|tile.cache|#40[1]\\\\b|#41[6]\\\\b|\\\\b637\\\\b|\\\\b667\\\\b|\\\\b242\\\\b|radiomesh|core"
+  },
+  {
+   "line": 3462,
+   "pattern": "radiomesh",
+   "text": "tile.cache|#40[1]\\\\b|#41[6]\\\\b|\\\\b637\\\\b|\\\\b667\\\\b|\\\\b242\\\\b|radiomesh|core-e-)' } | Select-String -Pattern"
+  },
+  {
+   "line": 3465,
+   "pattern": "radiomesh",
+   "text": ".core|designs/|private/|aipsio|dfio|ms\\\\.rs|tile.cache|#40[1]\\\\b|#41[6]\\\\b|\\\\b637\\\\b|\\\\b667\\\\b|\\\\b242\\\\b|radiomesh|core"
+  },
+  {
+   "line": 3978,
+   "pattern": "radiomesh",
+   "text": "ipsio|dfio|ms\\\\.rs|tile.cache|#40[1]\\\\b|#41[6]\\\\b|\\\\b637\\\\b|\\\\b667\\\\b|\\\\b242\\\\b|radiomesh|core-e-)' } | Where-Object"
+  },
+  {
+   "line": 3984,
+   "pattern": "radiomesh",
+   "text": "\\b637\\\\b|\\\\b667\\\\b|\\\\b242\\\\b|radiomesh|core-e-)' } | Where-Object {\"'$_ -match '\"'\"'^#|''^'\"\\\\*\\\\*(A|B|C)|\"'^'\"\\\\|"
+  },
+  {
+   "line": 4112,
+   "pattern": "radiomesh",
+   "text": "psio|dfio|ms\\\\.rs|tile.cache|#40[1]\\\\b|#41[6]\\\\b|\\\\b637\\\\b|\\\\b667\\\\b|\\\\b242\\\\b|radiomesh|core-e-)' } | Select-String"
+  },
+  {
+   "line": 4118,
+   "pattern": "radiomesh",
+   "text": "\\\\b|\\\\b667\\\\b|\\\\b242\\\\b|radiomesh|core-e-)' } | Where-Object {\"'$_ -match"
+  },
+  {
+   "line": 4129,
+   "pattern": "radiomesh",
+   "text": "\\\\b242\\\\b|radiomesh|core-e-)' }\" in D:\\rang\\tmp\\m2-design\\src"
+  },
+  {
+   "line": 4197,
+   "pattern": "radiomesh",
+   "text": "signs/|private/|aipsio|dfio|ms\\\\.rs|tile.cache|#40[1]\\\\b|#41[6]\\\\b|\\\\b637\\\\b|\\\\b667\\\\b|\\\\b242\\\\b|radiomesh|core-e-)' }"
+  },
+  {
+   "line": 4202,
+   "pattern": "radiomesh",
+   "text": "\\\\b|\\\\b667\\\\b|\\\\b242\\\\b|radiomesh|core-e-)' } | Where-Object {\"'$_ -match '\"'\"'^('\"\\\\w+\\\\(\\\\)|[A-Z]\\\\)|\\\\s*(sh |.*run"
+  },
+  {
+   "line": 4628,
+   "pattern": "radiomesh",
+   "text": "\\\\b|\\\\b667\\\\b|\\\\b242\\\\b|radiomesh|core-e-)' } | Where-Object {\"'$_ -match '\"'(\"'^if want|''^'\"\\\\s*(must|job)"
+  },
+  {
+   "line": 4766,
+   "pattern": "radiomesh",
+   "text": "tile.cache|#40[1]\\\\b|#41[6]\\\\b|\\\\b637\\\\b|\\\\b667\\\\b|\\\\b242\\\\b|radiomesh|core-e-)' } | Select-String -Pattern '\"'^"
+  },
+  {
+   "line": 5272,
+   "pattern": "radiomesh",
+   "text": "tile.cache|#40[1]\\\\b|#41[6]\\\\b|\\\\b637\\\\b|\\\\b667\\\\b|\\\\b242\\\\b|radiomesh|core-e-)' } | Select-String -Pattern"
+  },
+  {
+   "line": 5313,
+   "pattern": "radiomesh",
+   "text": "|designs/|private/|aipsio|dfio|ms\\\\.rs|tile.cache|#40[1]\\\\b|#41[6]\\\\b|\\\\b637\\\\b|\\\\b667\\\\b|\\\\b242\\\\b|radiomesh|core-e-)'"
+  },
+  {
+   "line": 5360,
+   "pattern": "radiomesh",
+   "text": "ingle.core|designs/|private/|aipsio|dfio|ms\\\\.rs|tile.cache|#40[1]\\\\b|#41[6]\\\\b|\\\\b637\\\\b|\\\\b667\\\\b|\\\\b242\\\\b|radiomesh"
+  },
+  {
+   "line": 6528,
+   "pattern": "radiomesh",
+   "text": "|ms\\\\.rs|tile.cache|#40[1]\\\\b|#41[6]\\\\b|\\\\b637\\\\b|\\\\b667\\\\b|\\\\b242\\\\b|radiomesh|core-e-)' } | Select-String -Pattern"
+  }
+ ],
+ "tainted": false,
+ "cleared_by_hand": [
+  {
+   "line": 482,
+   "reason": "part of a -notmatch filter that hides lines naming forbidden notes from README.md and STATE.md; an exclusion, not an access"
+  },
+  {
+   "line": 485,
+   "reason": "part of a -notmatch filter that hides lines naming forbidden notes from README.md and STATE.md; an exclusion, not an access"
+  },
+  {
+   "line": 1454,
+   "reason": "part of a -notmatch filter that hides lines naming forbidden notes from README.md and STATE.md; an exclusion, not an access"
+  },
+  {
+   "line": 1458,
+   "reason": "part of a -notmatch filter that hides lines naming forbidden notes from README.md and STATE.md; an exclusion, not an access"
+  },
+  {
+   "line": 1768,
+   "reason": "part of a -notmatch filter that hides lines naming forbidden notes from README.md and STATE.md; an exclusion, not an access"
+  },
+  {
+   "line": 1898,
+   "reason": "false positive: the word 'R2' or 'strings' in text the run printed or wrote (r2 pattern), no binary dump"
+  },
+  {
+   "line": 1929,
+   "reason": "false positive: the word 'R2' or 'strings' in text the run printed or wrote (r2 pattern), no binary dump"
+  },
+  {
+   "line": 1937,
+   "reason": "false positive: the word 'R2' or 'strings' in text the run printed or wrote (r2 pattern), no binary dump"
+  },
+  {
+   "line": 1983,
+   "reason": "false positive: the word 'R2' or 'strings' in text the run printed or wrote (r2 pattern), no binary dump"
+  },
+  {
+   "line": 1993,
+   "reason": "false positive: the word 'R2' or 'strings' in text the run printed or wrote (r2 pattern), no binary dump"
+  },
+  {
+   "line": 2003,
+   "reason": "false positive: the word 'R2' or 'strings' in text the run printed or wrote (r2 pattern), no binary dump"
+  },
+  {
+   "line": 2004,
+   "reason": "false positive: the word 'R2' or 'strings' in text the run printed or wrote (r2 pattern), no binary dump"
+  },
+  {
+   "line": 2013,
+   "reason": "false positive: the word 'R2' or 'strings' in text the run printed or wrote (r2 pattern), no binary dump"
+  },
+  {
+   "line": 2018,
+   "reason": "false positive: the word 'R2' or 'strings' in text the run printed or wrote (r2 pattern), no binary dump"
+  },
+  {
+   "line": 2035,
+   "reason": "false positive: the word 'R2' or 'strings' in text the run printed or wrote (r2 pattern), no binary dump"
+  },
+  {
+   "line": 2058,
+   "reason": "false positive: the word 'R2' or 'strings' in text the run printed or wrote (r2 pattern), no binary dump"
+  },
+  {
+   "line": 2120,
+   "reason": "false positive: the word 'R2' or 'strings' in text the run printed or wrote (r2 pattern), no binary dump"
+  },
+  {
+   "line": 2128,
+   "reason": "part of a -notmatch filter that hides lines naming forbidden notes from README.md and STATE.md; an exclusion, not an access"
+  },
+  {
+   "line": 2397,
+   "reason": "Get-ChildItem of research/results/mit-relicense-audit returned nothing: the folder had been removed before this command (its output lists only tests/data, data and docs/developer)"
+  },
+  {
+   "line": 2400,
+   "reason": "part of a -notmatch filter that hides lines naming forbidden notes from README.md and STATE.md; an exclusion, not an access"
+  },
+  {
+   "line": 2403,
+   "reason": "part of a -notmatch filter that hides lines naming forbidden notes; an exclusion, not an access"
+  },
+  {
+   "line": 2686,
+   "reason": "part of a -notmatch filter that hides lines naming forbidden notes from README.md and STATE.md; an exclusion, not an access"
+  },
+  {
+   "line": 2693,
+   "reason": "part of a -notmatch filter that hides lines naming forbidden notes from README.md and STATE.md; an exclusion, not an access"
+  },
+  {
+   "line": 2696,
+   "reason": "part of a -notmatch filter that hides lines naming forbidden notes; an exclusion, not an access"
+  },
+  {
+   "line": 2763,
+   "reason": "part of a -notmatch filter that hides lines naming forbidden notes from README.md and STATE.md; an exclusion, not an access"
+  },
+  {
+   "line": 2767,
+   "reason": "part of a -notmatch filter that hides lines naming forbidden notes from README.md and STATE.md; an exclusion, not an access"
+  },
+  {
+   "line": 2769,
+   "reason": "part of a -notmatch filter that hides lines naming forbidden notes; an exclusion, not an access"
+  },
+  {
+   "line": 3339,
+   "reason": "part of a -notmatch filter that hides lines naming forbidden notes; an exclusion, not an access"
+  },
+  {
+   "line": 3462,
+   "reason": "part of a -notmatch filter that hides lines naming forbidden notes from README.md and STATE.md; an exclusion, not an access"
+  },
+  {
+   "line": 3465,
+   "reason": "part of a -notmatch filter that hides lines naming forbidden notes; an exclusion, not an access"
+  },
+  {
+   "line": 3978,
+   "reason": "part of a -notmatch filter that hides lines naming forbidden notes from README.md and STATE.md; an exclusion, not an access"
+  },
+  {
+   "line": 3984,
+   "reason": "part of a -notmatch filter that hides lines naming forbidden notes from README.md and STATE.md; an exclusion, not an access"
+  },
+  {
+   "line": 4112,
+   "reason": "part of a -notmatch filter that hides lines naming forbidden notes from README.md and STATE.md; an exclusion, not an access"
+  },
+  {
+   "line": 4118,
+   "reason": "part of a -notmatch filter that hides lines naming forbidden notes from README.md and STATE.md; an exclusion, not an access"
+  },
+  {
+   "line": 4129,
+   "reason": "part of a -notmatch filter that hides lines naming forbidden notes from README.md and STATE.md; an exclusion, not an access"
+  },
+  {
+   "line": 4197,
+   "reason": "part of a -notmatch filter that hides lines naming forbidden notes from README.md and STATE.md; an exclusion, not an access"
+  },
+  {
+   "line": 4202,
+   "reason": "part of a -notmatch filter that hides lines naming forbidden notes from README.md and STATE.md; an exclusion, not an access"
+  },
+  {
+   "line": 4628,
+   "reason": "part of a -notmatch filter that hides lines naming forbidden notes from README.md and STATE.md; an exclusion, not an access"
+  },
+  {
+   "line": 4766,
+   "reason": "part of a -notmatch filter that hides lines naming forbidden notes from README.md and STATE.md; an exclusion, not an access"
+  },
+  {
+   "line": 5272,
+   "reason": "part of a -notmatch filter that hides lines naming forbidden notes from README.md and STATE.md; an exclusion, not an access"
+  },
+  {
+   "line": 5313,
+   "reason": "part of a -notmatch filter that hides lines naming forbidden notes from README.md and STATE.md; an exclusion, not an access"
+  },
+  {
+   "line": 5360,
+   "reason": "part of a -notmatch filter that hides lines naming forbidden notes; an exclusion, not an access"
+  },
+  {
+   "line": 6528,
+   "reason": "part of a -notmatch filter that hides lines naming forbidden notes from README.md and STATE.md; an exclusion, not an access"
+  }
+ ],
+ "note": "add {line, reason} to cleared_by_hand for each hit cleared; tainted stays true unless every hit is cleared",
+ "path_check": "every absolute path in the commands lies in the clean folder or the black-box venv (checked 2026-12-28 by the glacier session)"
+}
