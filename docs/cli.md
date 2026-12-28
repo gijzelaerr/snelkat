@@ -1273,8 +1273,8 @@ install 'snelkat[mcp]'. Stages: flag, calibrate, apply, image, selfcal.
 
 options:
   -h, --help     show this help message and exit
-  --allow-write  also offer run and snelclean, each confirmed by a token from a
-                 first call that writes nothing; every MS write saves a flag
+  --allow-write  also offer run and snelclean, each confirmed by a token from
+                 a first call that writes nothing; every MS write saves a flag
                  version first
   --root DIR     accept only path arguments inside DIR (repeatable; default:
                  any path)
