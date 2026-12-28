@@ -1,0 +1,26 @@
+2026-12-28 06:16:29	SEVERE	::casa	
+2026-12-28 06:16:29	SEVERE	::casa	The contents of measurespath do not appear to be casarundata. CASA may still work if the data can be found in datapath.
+2026-12-28 06:16:29	SEVERE	::casa	The measures data found at measurespath is not being maintained by casaconfig.
+2026-12-28 06:16:29	SEVERE	::casa	visit https://casadocs.readthedocs.io/en/stable/notebooks/external-data.html for more information
+2026-12-28 06:16:29	SEVERE	::casa	
+M12 version [6, 7, 6, 14]
+2026-12-28 06:16:30	SEVERE		Exception Reports: Quantum::cos illegal unit type 'h'
+2026-12-28 06:16:30	SEVERE		Exception Reported: Error Illegal Measure record in MeasureHolder::fromRecord
+2026-12-28 06:16:30	SEVERE	+	 in converting Direction parameter
+Traceback (most recent call last):
+  File "/mnt/d/rang/tmp/m12-spec/src/research/results/mit-spec-m12/casa_cases.py", line 218, in <module>
+    main()
+  File "/mnt/d/rang/tmp/m12-spec/src/research/results/mit-spec-m12/casa_cases.py", line 181, in main
+    times, t, a, b = fixture()
+                     ^^^^^^^^^
+  File "/mnt/d/rang/tmp/m12-spec/src/research/results/mit-spec-m12/casa_cases.py", line 43, in fixture
+    sm.setfield(sourcename="test", sourcedirection=me.direction("J2000", "12h", "34deg"))
+  File "/opt/casa/lib/python3.12/site-packages/casatools/simulator.py", line 198, in setfield
+    return self._swigobj.setfield(sourcename, sourcedirection, calcode, distance)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/casa/lib/python3.12/site-packages/casatools/__casac__/simulator.py", line 694, in setfield
+    return _simulator.simulator_setfield(self, *args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: Error Illegal Measure record in MeasureHolder::fromRecord
+ in converting Direction parameter
+rc=1
