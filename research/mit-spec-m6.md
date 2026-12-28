@@ -503,3 +503,13 @@ differ from a rule above, they win. The code starts from the spec with these ame
 **Gate, added by the coordinator (2026-12-28):** the new code is no slower than 0.7.0 on nash beyond the spread of the repeats, frozen before the code. The taper gate of point 1 must cover the taper rules T01 to T14 well, because review 3 did not test them.
 
 The glacier outputs of both wheel probe scripts on Windows are saved as `*-output-glacier-windows.txt`.
+
+
+## Amendments from code review 1 (2026-12-28), binding
+
+Written by the coordinator from code review 1 (Claude, clean room; `research/results/mit-code-review-m6.md`) and copied here word for word by the glacier session, which writes no spec text of its own. Where it differs from a rule above, it wins.
+
+- T08 (src/weights.rs:322): *for r at most b, apply F((b-r)/d) only where r > |b-d|, otherwise 1. Beyond b the weight stays 0.* It must be > and not >=; check at the exact radius for (b, d) = (256, 288), (256, 384) and (400, 464). Add d larger than b to the taper gate.
+- A08 (src/weights.rs:406-408): *if YY is flagged or its data are nonfinite, the result is +0. Otherwise compare the two hands as now.*
+- Speed: one thread only. At 4 threads the new code took 1.2 to 2.1 times as long as 0.7.0, and at grid 9832 without a strong rank filter it is slower on one thread as well, cause unknown. Use threads with every bit the same, find the cause at 9832, and time grids of 616, 4916 and 9832.
+- P2: a grid with zero width or height gives a clean error where 0.7.0 returns zeros or an internal error. That's fine; write it down.
