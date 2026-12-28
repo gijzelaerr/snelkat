@@ -377,3 +377,28 @@ a threshold or regenerate expected products follows from a discrepancy.
 
 These are future gates. No build, replacement test, archived comparison,
 hash run or implementation review was performed in the spec export.
+
+## Amendments from review 3 (2026-12-28), binding
+
+Review 3 (Claude, clean room) gave the verdict "fix first (small)" and wrote the fixes below. They are copied here from
+the review without any change of content, by the glacier session, which writes no spec text of its own. Where they
+differ from a rule above, they win. The code starts from the spec with these amendments; no further spec review.
+
+**Fix before code**
+
+1. **The length must be `hypot` (W32, W33 and the numerical witness).** The spec says that `sqrt(re*re+im*im)` gives the same result as the wheel. On Linux it doesn't: the spec's own test matches 4,708 of 6,168 values with the square root and 6,168 of 6,168 with C `hypot` (NumPy `hypot` or Python `abs` of a complex number). A writer who follows the text gets other bits on Linux and fails the hash gate. Write: "use f64 `hypot(re, im)`", and drop the sentence about the square root. On Windows, check this once with NumPy `hypot`.
+2. **The first success is a direct division (W34, W35).** With no earlier success the wheel returns g divided by p. The spec has g divided by (p divided by 1), which gives other signs of zero. On 370 values with zeros and axis cases, the direct form matches 370 and the spec's form 348. After that first success the spec's form is right (370 of 370, direct division 348). On ordinary random values the two agree.
+3. **Compare squared distances (W25, W26).** With antennas at squared distances 1 and 1 + 2^-52, the wheel picks the nearer one. After a square root they tie, and the lower ID would win. Write: compare `(dx*dx + dy*dy) + dz*dz` in f64, without a root.
+
+**Smaller**
+
+- State that an invalid list is reported before an invalid number of hands or channels, and that no output is written on an error.
+- Positions that are NaN or infinite are not described. Say they are outside the contract, or probe them.
+- The outputs of the three wheel scripts are quoted but not saved on the branch. Save them, for Windows and Linux.
+
+**Gate (review 3).** It replays all probes, runs the tests and the byte-identical hash gate, which covers the rules. Add three things: equality with 0.7.0 on random input on the same platform, the cases of points 1 to 3, and "no slower than 0.7.0 on nash". The standing rule that #104 comes first isn't mentioned.
+
+
+The glacier outputs of the three wheel scripts on Windows are saved beside them as `*-output-glacier-windows.txt`; Linux outputs come with the code run.
+
+**Gate, added by the coordinator (2026-12-28):** #104's calibration-table hashes (`tools/gain_hash_gate.py`, rounds 1 to 3) pass unchanged, and the code is no slower than 0.7.0 on nash beyond the spread of the repeats.
