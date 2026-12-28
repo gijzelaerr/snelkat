@@ -33,7 +33,7 @@ pub fn snelclean_main(py: Python<'_>, args: Vec<String>) -> i32 {
 }
 
 /// `cli::gives_name`: whether `-name` is among these options (None when they
-/// cannot be read), for the old command (snel/gemclean.py), whose default differs.
+/// cannot be read). The old command (`snel.legacy`) has another default for it.
 #[pyfunction]
 pub fn snelclean_gives_name(args: Vec<String>) -> Option<bool> {
     snelkat_core::snelclean::cli::gives_name(&args)
