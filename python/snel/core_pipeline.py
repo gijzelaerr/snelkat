@@ -386,6 +386,22 @@ def scope_warnings(info):
     return out
 
 
+def robust_warnings(config, stages):
+    """Unusual Briggs weights are valid. Warn once per active setting (#331)."""
+    images = []
+    if "image" in stages or "selfcal" in stages:
+        images.append(("image", config["image"]))
+    if "line" in stages and config["line"]["cube"]["enable"]:
+        images.append(("line.cube", config["line"]["cube"]))
+    low, high = core_config.ROBUST_MIN, core_config.ROBUST_MAX
+    return [
+        f"{path}.robust: {image['robust']} is outside the usual Briggs range "
+        f"of {low} to {high}"
+        for path, image in images
+        if image["weight"] == "briggs" and not low <= image["robust"] <= high
+    ]
+
+
 def image_warnings(config, info, stages):
     """[message] for an image whose pixels undersample the synthesised beam
     (pixel scale coarser than a third of lambda/B at the top frequency, B the
@@ -1804,6 +1820,7 @@ def check_config(config_path, ms=None, stages=None, all_stages=False):
         )
     if problems:
         raise Refused("\n".join(problems))
+    warnings += robust_warnings(config, stages)
     warnings += gain_warnings(config, stages)
     return config, stages, warnings + booking_warnings(config)
 
@@ -1983,7 +2000,7 @@ def _settings_changed(entry, settings, recorded="other_settings"):
     ]
 
 
-def _configuration_change(entry, config, stage, changed):
+def _configuration_change(entry, config, stage, settings):
     """Use the stage's settings, since a later run can replace config.resolved.json."""
     recorded = entry.get("config")
     if not recorded:
@@ -1997,7 +2014,11 @@ def _configuration_change(entry, config, stage, changed):
         # As for _earlier_edits, older or damaged state must still refuse.
         edited = []
     if edited:
-        return "changed " + ", ".join(edited + changed)
+        edited.extend(
+            core_config.describe_edit(key, entry["other_settings"][key], settings[key])
+            for key in _settings_changed(entry, settings)
+        )
+        return "changed " + ", ".join(edited)
     return (
         f"{STAGE_SECTIONS_TEXT[stage]}, the recorded settings do not explain "
         "the hash difference"
@@ -6079,6 +6100,7 @@ def execute(
                 else strategy_width_warnings(config, config_path, info, stages)
             ),
             *([] if store else reweight_warnings(config, info, stages)),
+            *robust_warnings(config, stages),
             *gain_warnings(config, stages),
             *booking_warnings(config),
         ]:
@@ -6133,15 +6155,15 @@ def execute(
                     else ""
                 )
             )
-            changed = _settings_changed(entry, settings[stage])
             if not core_config.stage_hash_matches(
                 config, stage, entry.get("config_sha256"), made_by.get("snelkat")
             ):
-                detail = _configuration_change(entry, config, stage, changed)
+                detail = _configuration_change(entry, config, stage, settings[stage])
                 conflicts.append(
                     f"{stage} finished with a different configuration ({detail}); {how}"
                 )
                 continue
+            changed = _settings_changed(entry, settings[stage])
             if changed:
                 conflicts.append(
                     f"{stage} finished with another value of {', '.join(changed)}, "

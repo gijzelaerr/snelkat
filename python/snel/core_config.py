@@ -138,10 +138,11 @@ class Key:
     choices: tuple = ()
     required: bool = False
     rule: tuple = ()
+    allow_inf: bool = False
 
 
-def _k(default, kind, doc, choices=(), required=False, *, rule=()):
-    return Key(default, kind, doc, tuple(choices), required, rule)
+def _k(default, kind, doc, choices=(), required=False, *, rule=(), allow_inf=False):
+    return Key(default, kind, doc, tuple(choices), required, rule, allow_inf)
 
 
 # Only constraints on the number itself belong here. Bounds that depend on
@@ -156,7 +157,11 @@ _LOOP_GAIN = ("in (0, 2)", lambda v: 0 < v < 2)  # gemclean::run_masked
 _BOXCAR = ("0 or a positive odd width", lambda v: v == 0 or (v > 0 and v % 2 == 1))
 
 
-FIELD_DOC = "FIELD names or ids"
+FIELD_DOC = "FIELD names or non-negative ids"
+ROBUST_MIN, ROBUST_MAX = -2, 2
+ROBUST_DOC = (
+    f"Briggs robustness (values outside {ROBUST_MIN} to {ROBUST_MAX} give a warning)"
+)
 # The schema, section by section, in the order `defaults` prints it.
 SCHEMA = {
     "schema": _k(SCHEMA_NAME, "const", "always snel-config"),
@@ -200,8 +205,9 @@ SCHEMA = {
         "memory_limit_gb": _k(
             8.0,
             "memory",
-            "peak resident memory a stage may use, GiB; flag, calibrate and apply "
-            "chunk by time and row to stay within it (research/w3-chunking.md); "
+            "peak resident memory a stage may use, GiB (above 0 or auto). Flag, "
+            "calibrate and apply chunk by time and row to stay within it "
+            "(research/w3-chunking.md); "
             "gemclean (image, selfcal) refuses when its estimate is above it "
             "(research/gemclean-memlimit.md); auto: the smallest of the heavy-lock "
             "booking, the cgroup limit, the Slurm job's memory and 80 % of the "
@@ -210,7 +216,7 @@ SCHEMA = {
         "chunk_rows": _k(
             None,
             "int?",
-            "a cap on the rows of every chunk (null: what memory_limit_gb allows); "
+            "a cap of at least 1 row per chunk (null: what memory_limit_gb allows); "
             "a solve chunk still holds one solution interval",
         ),
         "executor": _k(
@@ -232,6 +238,8 @@ SCHEMA = {
             600.0,
             "float",
             "executor spool: seconds to wait with no live worker before failing",
+            rule=_POSITIVE,
+            allow_inf=True,
         ),
         "dask_address": _k(
             None,
@@ -250,14 +258,14 @@ SCHEMA = {
         "dask_threads": _k(
             None,
             "int?",
-            "executor dask: the rayon threads (cores) of each worker, which runs "
+            "executor dask: the rayon threads (at least 1) of each worker, which runs "
             "one Dask thread; needed for slurm and pbs (null with local: data.threads "
             "shared out among the workers)",
         ),
         "dask_memory_gb": _k(
             None,
             "float?",
-            "dask_cluster slurm or pbs: memory of each worker job, GB (null: "
+            "dask_cluster slurm or pbs: memory of each worker job, GB (above 0, null: "
             "memory_limit_gb / processes + 2)",
         ),
         "dask_walltime": _k(
@@ -289,13 +297,14 @@ SCHEMA = {
         "dask_wait_s": _k(
             600.0,
             "float",
-            "executor dask: seconds to wait for a first worker before failing",
+            "executor dask: seconds to wait for a first worker before failing (above 0)",
         ),
         "processes": _k(
             1,
             "processes",
-            "processes for the chunk tasks of flag, the complex solve and complex "
-            "apply (1: in this process; executor spool: the workers planned for; "
+            "processes (at least 1 or auto) for the chunk tasks of flag, the "
+            "complex solve and complex apply (1: in this process; executor spool: "
+            "the workers planned for; "
             "executor dask: the workers planned for, and started by a local, slurm "
             "or pbs cluster); "
             "each plans its chunks under memory_limit_gb / processes; results do "
@@ -305,7 +314,7 @@ SCHEMA = {
         "threads": _k(
             None,
             "int?",
-            "the rayon threads the processes share when processes > 1 (null: "
+            "the rayon threads (at least 1) the processes share when processes > 1 (null: "
             "RAYON_NUM_THREADS, which tools/heavy_lock.py run sets to the hold's "
             "slots, else the CPU count)",
         ),
@@ -474,10 +483,18 @@ SCHEMA = {
                 "or the name of a G or B term, such as Gsec",
             ),
             "rounds": _k(
-                2, "int", "flag passes, each followed by a re-solve of the term"
+                2,
+                "int",
+                "flag passes (at least 1 when enabled). Each pass re-solves the term",
             ),
-            "sigma": _k(5.0, "float", "cell threshold (QuartiCal: threshold_bl)"),
-            "global_sigma": _k(10.0, "float", "quartical only: threshold_global"),
+            "sigma": _k(
+                5.0,
+                "float",
+                "cell threshold (QuartiCal: threshold_bl), above 0 when enabled",
+            ),
+            "global_sigma": _k(
+                10.0, "float", "quartical only: threshold_global, above 0 when enabled"
+            ),
             "persist": _k(
                 3.0,
                 "float",
@@ -488,13 +505,14 @@ SCHEMA = {
             "guard": _k(
                 0.8,
                 "float",
-                "no baseline is pushed past this flagged fraction within a solution "
-                "interval (1: off)",
+                "maximum flagged fraction per baseline and solution interval. "
+                "Use a value in (0, 1] when enabled. Set 1 to disable the guard",
             ),
             "min_cells": _k(
                 8,
                 "int",
-                "a baseline with fewer unflagged cells in an interval gets none",
+                "minimum unflagged cells per baseline and solution interval "
+                "for flagging (at least 0 when enabled)",
             ),
             "tripwire": _k(
                 0.05,
@@ -529,10 +547,14 @@ SCHEMA = {
                 "false refuses channels outside it",
             ),
             "flux_jy": _k(
-                None, "floats?", "manual: Stokes I, Q, U, V in Jy at reffreq_hz"
+                None,
+                "floats?",
+                "manual: Stokes I, Q, U, V in Jy at reffreq_hz (I above 0)",
             ),
             "spix": _k(None, "floats?", "manual: spectral index coefficients (log10)"),
-            "reffreq_hz": _k(None, "float?", "manual: the reference frequency"),
+            "reffreq_hz": _k(
+                None, "float?", "manual: the reference frequency in Hz, above 0"
+            ),
             "polindex": _k(None, "floats?", "manual: fractional polarisation"),
             "polangle": _k(None, "floats?", "manual: polarisation angle, radians"),
             "rotmeas": _k(None, "float?", "manual: rotation measure, rad m^-2"),
@@ -543,7 +565,8 @@ SCHEMA = {
         "refant": _k(
             None,
             "refant",
-            "reference antenna: a name, an id, a list, auto (CARACal's choice) or "
+            "reference antenna: a name, a non-negative id, a list, "
+            "auto (CARACal's choice) or "
             "auto-quality (by the calibrators' flags and amplitudes, issue #96); "
             "null: auto, or antenna 0 when no antenna qualifies (task E2)",
         ),
@@ -558,6 +581,7 @@ SCHEMA = {
             "float",
             "refant auto: metres from the array centre at most (CARACal's maxdist)",
             rule=_NONNEGATIVE,
+            allow_inf=True,
         ),
         "refant_minbase": _k(
             150.0,
@@ -822,7 +846,7 @@ SCHEMA = {
             "timebin": _k(
                 "scan",
                 "str",
-                "reweight: scan (one block per scan) or seconds, such as 120s",
+                "reweight: scan (one block per scan) or positive seconds, such as 120s",
             ),
             "statistic": _k(
                 "clipped",
@@ -869,11 +893,14 @@ SCHEMA = {
             "auto: CORRECTED_DATA once this run's apply has finished, else DATA",
         ),
         "name": _k("image", "str", "the file prefix in <run>/image/<field>/"),
-        "size": _k(None, "size", "required: width and height in pixels, even"),
+        "size": _k(
+            None, "size", "required: width and height in pixels, positive and even"
+        ),
         "scale": _k(
             None,
             "angle",
-            "required: pixel size with a unit (mas, asec, amin, deg), such as 2asec",
+            "required: positive pixel size with a unit (mas, asec, amin, deg), "
+            "such as 2asec",
         ),
         "weight": _k(
             "briggs",
@@ -881,12 +908,12 @@ SCHEMA = {
             "natural, uniform or briggs",
             ("natural", "uniform", "briggs"),
         ),
-        "robust": _k(0.0, "float", "Briggs robustness"),
+        "robust": _k(0.0, "float", ROBUST_DOC),
         "niter": _k(1000000, "int", "maximum number of components", rule=_NONNEGATIVE),
         "auto_threshold": _k(
             3.0,
             "float?",
-            "stop at this many robust sigma of the residual",
+            "stop at this many robust sigma of the residual (below auto_mask when set)",
             rule=_NONNEGATIVE,
         ),
         "threshold": _k(None, "float?", "stop at this many Jy", rule=_NONNEGATIVE),
@@ -920,7 +947,9 @@ SCHEMA = {
         "channels_out": _k(1, "int", "output channels", rule=_AT_LEAST_ONE),
         "join_channels": _k(False, "bool", "join the output channels"),
         "fit_spectral_pol": _k(
-            None, "int?", "terms of the polynomial fit across joined channels"
+            None,
+            "int?",
+            "terms of the polynomial fit across joined channels (at least 1)",
         ),
         "average_channels": _k(
             1,
@@ -932,7 +961,7 @@ SCHEMA = {
             None,
             "float?",
             "average fewer channels when the predicted peak loss at the image "
-            "half-width is above this fraction (research/gate3c-averaging.md; "
+            "half-width is above this fraction in (0, 1) (research/gate3c-averaging.md; "
             "null: average_channels as given, with a warning above 1 %)",
         ),
         "auto_mask": _k(
@@ -969,7 +998,7 @@ SCHEMA = {
         "taper_gaussian": _k(
             None,
             "angle_asec?",
-            "a Gaussian taper, such as 10asec (a plain number is asec)",
+            "a non-negative Gaussian taper, such as 10asec (a plain number is asec)",
         ),
         "taper_tukey": _k(
             None,
@@ -990,13 +1019,21 @@ SCHEMA = {
             rule=_NONNEGATIVE,
         ),
         "maxuv_l": _k(
-            None, "float?", "longest uv distance imaged, wavelengths", rule=_NONNEGATIVE
+            None,
+            "float?",
+            "longest uv distance imaged, wavelengths "
+            "(0 for no limit, otherwise at least minuv_l)",
+            rule=_NONNEGATIVE,
         ),
         "minuvw_m": _k(
             None, "float?", "shortest baseline |uvw| imaged, metres", rule=_NONNEGATIVE
         ),
         "maxuvw_m": _k(
-            None, "float?", "longest baseline |uvw| imaged, metres", rule=_NONNEGATIVE
+            None,
+            "float?",
+            "longest baseline |uvw| imaged, metres "
+            "(0 for no limit, otherwise at least minuvw_m)",
+            rule=_NONNEGATIVE,
         ),
         "uvrange": _k(
             "",
@@ -1062,7 +1099,7 @@ SCHEMA = {
             0.005,
             "float",
             "image-pb pixels where the beam is below this are blank (WSClean's "
-            "-primary-beam-limit)",
+            "-primary-beam-limit). Use a fraction in (0, 1) when enabled",
         ),
         "alpha_pb": _k(
             False,
@@ -1075,15 +1112,15 @@ SCHEMA = {
             10.0,
             "float",
             "alpha_pb pixels need the MFS image at least this many times its "
-            "residual rms",
+            "residual rms (above 0 when enabled)",
         ),
     },
     "selfcal": {
         "rounds": _k(
             2,
             "int",
-            "calibration rounds (CARACal's cal_niter): each images, predicts the "
-            "model, solves and applies; a final image follows",
+            "calibration rounds (at least 1, CARACal's cal_niter). Each round "
+            "images, predicts the model, solves and applies. A final image follows",
         ),
         "terms": _k(
             [{"type": "Sp"}, {"type": "Sa"}],
@@ -1136,8 +1173,8 @@ SCHEMA = {
         "gain_clip": _k(
             [0.5, 2.0],
             "floats",
-            "gain amplitudes kept, [low, high] (CARACal's cal_gain_cliplow and "
-            "cliphigh); [] for none",
+            "gain amplitudes kept, [low, high] with 0 <= low < high "
+            "(CARACal's cal_gain_cliplow and cliphigh). Use [] for no clipping",
         ),
         "minuvw_m": _k(
             0.0,
@@ -1151,8 +1188,9 @@ SCHEMA = {
         "clean_cutoff": _k(
             [],
             "floats",
-            "per image, the auto_threshold (sigma) of image 1, 2, ..., the final "
-            "image, the last repeating (CARACal's clean_cutoff); []: image.auto_threshold",
+            "non-negative auto_threshold in sigma per image, including the "
+            "final image. The last value repeats (CARACal's clean_cutoff). "
+            "Use [] for image.auto_threshold",
         ),
         "cleanmask_method": _k(
             [],
@@ -1168,9 +1206,9 @@ SCHEMA = {
         "cleanmask_thr": _k(
             [],
             "floats",
-            "per image, the automatic mask's sigma where cleanmask_method is wsclean "
-            "and the mask threshold where it is breizorro (there 6.5 when not given), "
-            "the last repeating (CARACal's cleanmask_thr)",
+            "non-negative mask threshold per image, in sigma for wsclean "
+            "and defaulting to 6.5 for breizorro. The last value repeats "
+            "(CARACal's cleanmask_thr)",
         ),
         # Issue #551 (research/shallow-mask-551.md): a shallow clean without
         # the breizorro mask first, then the deep clean inside it.
@@ -1178,7 +1216,7 @@ SCHEMA = {
             [],
             "floats",
             "per image, where cleanmask_method is breizorro: clean to this many "
-            "sigma without the mask first (gemclean -auto-mask with "
+            "sigma (at least 0) without the mask first (gemclean -auto-mask with "
             "-fits-mask-after-auto), then inside the automatic mask or the "
             "breizorro mask; the last repeating; []: the breizorro mask from the "
             "first component",
@@ -1215,9 +1253,15 @@ SCHEMA = {
                 "off: no pass",
                 ("auto", "off", "quartical"),
             ),
-            "sigma": _k(10.0, "float", "cell threshold (QuartiCal: threshold_bl)"),
+            "sigma": _k(
+                10.0,
+                "float",
+                "cell threshold (QuartiCal: threshold_bl), above 0 when enabled",
+            ),
             "global_sigma": _k(
-                10.0, "float", "global threshold (QuartiCal: threshold_global)"
+                10.0,
+                "float",
+                "global threshold (QuartiCal: threshold_global), above 0 when enabled",
             ),
         },
     },
@@ -1228,7 +1272,9 @@ SCHEMA = {
         "field": _k(["target"], "fields", f"the line field: target or {FIELD_DOC}"),
         "line_name": _k("HI", "str", "a name for the cubes (CARACal line_name)"),
         "restfreq": _k(
-            "1.420405752GHz", "str", "the rest frequency (velocity axis, BEAMS)"
+            "1.420405752GHz",
+            "str",
+            "the positive rest frequency (velocity axis, BEAMS)",
         ),
         "transfer_model": {
             "name": _k(
@@ -1244,8 +1290,8 @@ SCHEMA = {
             "spectral_pol": _k(
                 None,
                 "int?",
-                "a per-pixel polynomial of this degree in frequency (null: each "
-                "channel takes its group's image, as WSClean -predict)",
+                "degree of the per-pixel frequency polynomial, below channels_out "
+                "(null: each channel takes its group's image, as WSClean -predict)",
                 rule=_NONNEGATIVE,
             ),
         },
@@ -1295,7 +1341,7 @@ SCHEMA = {
             "nchans": _k(
                 0, "int", "channels imaged; 0: all from firstchan", rule=_NONNEGATIVE
             ),
-            "npix": _k([900, 900], "size", "image size in pixels"),
+            "npix": _k([900, 900], "size", "image size in pixels, positive and even"),
             "cell": _k(2.0, "float", "pixel size in arcsec", rule=_POSITIVE),
             "padding": _k(1.2, "float", "gemclean -padding", rule=_AT_LEAST_ONE),
             "weight": _k(
@@ -1304,7 +1350,7 @@ SCHEMA = {
                 "visibility weighting",
                 ("briggs", "natural", "uniform"),
             ),
-            "robust": _k(0.0, "float", "briggs robustness"),
+            "robust": _k(0.0, "float", ROBUST_DOC),
             "taper": _k(
                 0.0,
                 "float",
@@ -1320,7 +1366,10 @@ SCHEMA = {
                 10.0, "float", "gemclean -auto-mask (sigma)", rule=_NONNEGATIVE
             ),
             "auto_threshold": _k(
-                0.5, "float", "gemclean -auto-threshold (sigma)", rule=_NONNEGATIVE
+                0.5,
+                "float",
+                "gemclean -auto-threshold (sigma), below auto_mask",
+                rule=_NONNEGATIVE,
             ),
             "multiscale": _k(False, "bool", "multiscale clean"),
             "multiscale_scales": _k(
@@ -1468,8 +1517,16 @@ TERM_KEYS = {
     "type": _k(None, "choice", "the term", TERM_TYPES, required=True),
     "name": _k(None, "str?", "the table name (default: the type)"),
     "field": _k(None, "fields?", "fields solved (default: the section's)"),
-    "solint": _k("inf", "solint", "inf, int, N integrations, or Ns (CASA seconds)"),
-    "freqint": _k("inf", "solint", "complex, Sp, Sa: inf or N channels per solution"),
+    "solint": _k(
+        "inf",
+        "solint",
+        "inf, int, a positive number of integrations or positive seconds (e.g. 60s)",
+    ),
+    "freqint": _k(
+        "inf",
+        "solint",
+        "complex, Sp, Sa: inf or a positive number of channels per solution",
+    ),
     "combine": _k(
         "",
         "str",
@@ -1612,7 +1669,7 @@ TERM_KEYS = {
         None,
         "float?",
         "Df: flag channels whose unflagged cross-hand fraction is below this "
-        "(snelkat's rule, CASA has none; default off)",
+        "(in [0, 1], default off, CASA has no such rule)",
     ),
     "skip_filled_b": _k(
         None,
@@ -1625,13 +1682,13 @@ TERM_KEYS = {
     "minuvw_m": _k(
         None,
         "float?",
-        "Sd, Sp, Sa: overrides selfcal.minuvw_m for this term (issue #126)",
+        "Sd, Sp, Sa: overrides selfcal.minuvw_m for this term (at least 0, issue #126)",
     ),
     "gain_clip": _k(
         None,
         "floats?",
-        "Sd, Sp, Sa: overrides selfcal.gain_clip for this term, [low, high] or [] "
-        "(issue #126)",
+        "Sd, Sp, Sa: overrides selfcal.gain_clip for this term, [low, high] "
+        "with 0 <= low < high or [] (issue #126)",
     ),
     "solver_step": _k(
         None,
@@ -1661,7 +1718,7 @@ TERM_KEYS = {
         0.99,
         "float",
         "complex, Sp, Sa, Sd: fraction converged to stop",
-        rule=_FRACTION,
+        rule=_POSITIVE_FRACTION,
     ),
 }
 _CASA = {
@@ -1903,8 +1960,9 @@ def _checked_number(path, key, value, errors):
         except OverflowError:
             errors.append((path, "too large for a finite number"))
             return None
-        if not math.isfinite(value):
-            errors.append((path, f"must be finite, not {value!r}"))
+        if not math.isfinite(value) and not (key.allow_inf and value == math.inf):
+            expected = "finite or .inf" if key.allow_inf else "finite"
+            errors.append((path, f"must be {expected}, not {value!r}"))
             return None
     if key.rule:
         expected, allowed = key.rule
@@ -2472,8 +2530,6 @@ def resolve(raw):
         errors.append(("data.threads", "must be at least 1"))
     if data["executor"] == "spool" and not data["spool"]:
         errors.append(("data.spool", "executor spool needs a directory"))
-    if _is_num(data["spool_wait_s"]) and not data["spool_wait_s"] > 0:
-        errors.append(("data.spool_wait_s", "must be above 0"))
     if _is_num(data["dask_wait_s"]) and not data["dask_wait_s"] > 0:
         errors.append(("data.dask_wait_s", "must be above 0"))
     if _is_int(data["dask_threads"]) and data["dask_threads"] < 1:
@@ -4217,29 +4273,61 @@ def stage_edits(recorded, config, stage):
             name: {**HASH_DEFAULTS.get(name, {}), **section}
             for name, section in part.items()
         }
+        # _hashed_part also omits these nested keys at their defaults.
+        for name, group, key in (
+            ("calibrate", "model", "extrapolate"),
+            ("line", "doppler", "one_pass"),
+            ("line", "mask", "boxcar_f64"),
+            ("line", "imcontsub", "blank_noise"),
+        ):
+            if group in out.get(name, {}):
+                default = SCHEMA[name][group][key].default
+                out[name][group] = {key: default, **out[name][group]}
         # Off leaves no record of these groups' other settings. On a
         # transition only the change of mode can be inferred.
-        if "flag.residual" in part and "flag.residual" not in other:
-            out["flag.residual"] = {"mode": part["flag.residual"]["mode"]}
+        if ("flag.residual" in part) != ("flag.residual" in other):
+            out["flag.residual"] = {
+                "mode": part.get("flag.residual", {}).get("mode", "off")
+            }
         for name, section in out.items():
-            if "learned" in section and "learned" not in other.get(name, {}):
-                section["learned"] = {"mode": section["learned"]["mode"]}
+            if ("learned" in section) != ("learned" in other.get(name, {})):
+                section["learned"] = {
+                    "mode": section.get("learned", {}).get("mode", "off")
+                }
         return out
 
     current = stage_part(config, stage)
-    return edits(expanded(recorded, current), expanded(current, recorded), exact=True)
+    old, new = expanded(recorded, current), expanded(current, recorded)
+    return [describe_edit(*change) for change in _edits(old, new, "", exact=True)]
+
+
+def describe_edit(path, old, new):
+    """Keep a resume refusal readable even for long lists and file names."""
+
+    def short(value):
+        if isinstance(value, str) and value.isidentifier():
+            text = value
+        else:
+            text = _as_yaml(value).replace("\n", " ")
+        return text if len(text) <= 80 else text[:38] + "..." + text[-38:]
+
+    return f"{path}: {short(old)} -> {short(new)}"
 
 
 def edits(old, new, path="", *, exact=False):
     """The settings that differ between two nested ones, as dotted names
     (issue #705). A stage hash also distinguishes 0.0 and -0.0."""
+    return [name for name, _, _ in _edits(old, new, path, exact=exact)]
+
+
+def _edits(old, new, path, *, exact):
     if old == new and (
         not exact or json.dumps(old, sort_keys=True) == json.dumps(new, sort_keys=True)
     ):
         return []
     if any(isinstance(v, dict) for v in (old, new)):
         if not all(isinstance(v, dict) for v in (old or {}, new or {})):
-            return [path]
+            return [(path, old, new)]
         a, b = old or {}, new or {}
         items = [
             (f"{path}.{key}" if path else str(key), a.get(key), b.get(key))
@@ -4249,14 +4337,22 @@ def edits(old, new, path="", *, exact=False):
         isinstance(v, list) and all(isinstance(item, dict) for item in v)
         for v in (old, new)
     ):
+        if exact and path.endswith(".terms"):
+            # A removal or reorder shifts entire terms. Show the two orders
+            # instead of comparing unrelated solvers key by key.
+            before, after = [
+                [t.get("name") or t["type"] for t in terms] for terms in (old, new)
+            ]
+            if before != after:
+                return [(path, before, after)]
         items = [
             (f"{path}[{i}]", a, b)
             for i, (a, b) in enumerate(itertools.zip_longest(old, new))
         ]
     else:
-        return [path]
-    changed = [name for key, a, b in items for name in edits(a, b, key, exact=exact)]
-    return changed or [path]
+        return [(path, old, new)]
+    changed = [edit for key, a, b in items for edit in _edits(a, b, key, exact=exact)]
+    return changed or [(path, old, new)]
 
 
 # -- the defaults, written down ----------------------------------------------------
@@ -4292,7 +4388,21 @@ def defaults_yaml():
     lines = [
         "# snelkat configuration, every key at its default.",
         "# Required: flag.strategy (for flag), image.size and image.scale (for image).",
+        "# Numbers must be finite unless the key allows .inf.",
     ]
+
+    def comment(item):
+        text = item.doc
+        if item.rule:
+            subject = (
+                "Each value must"
+                if item.kind.rstrip("?") in ("ints", "floats")
+                else "Must"
+            )
+            text += f". {subject} be {item.rule[0]}"
+        if item.allow_inf:
+            text += " (.inf for no limit)"
+        return text
 
     def emit(spec, indent):
         for name, item in spec.items():
@@ -4301,12 +4411,12 @@ def defaults_yaml():
                 lines.append(f"{pad}{name}:")
                 emit(item, indent + 1)
                 continue
-            lines.append(f"{pad}{name}: {_flow(item.default)}  # {item.doc}")
+            lines.append(f"{pad}{name}: {_flow(item.default)}  # {comment(item)}")
 
     emit(SCHEMA, 0)
     lines.append("# A calibration term (calibrate.*.terms, selfcal.terms):")
     for name, item in TERM_KEYS.items():
-        lines.append(f"#   {name}: {_flow(item.default)}  # {item.doc}")
+        lines.append(f"#   {name}: {_flow(item.default)}  # {comment(item)}")
     lines.append("# Term types: " + ", ".join(TERM_TYPES) + ".")
     lines.append(
         "# Implemented: complex, "

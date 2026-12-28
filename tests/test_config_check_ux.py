@@ -181,7 +181,7 @@ def test_a_bad_term_keeps_refusing_a_reference_to_no_term():
         ("fields.target", -1, 0),
         ("data.scans", [1, -1], [0, 1]),
         ("data.memory_limit_gb", float("inf"), "auto"),
-        ("data.spool_wait_s", float("inf"), 0.5),
+        ("data.spool_wait_s", 0, 0.5),
         ("data.dask_memory_gb", float("inf"), 1),
         ("data.dask_wait_s", float("inf"), 1),
         ("flag.calibrator_model.width_mhz", -1, 0.5),
@@ -303,7 +303,7 @@ def test_numeric_range(path, bad, good):
         ("complex", "stop_fraction", 5, 1),
         ("complex", "stop_criterion", -1, 0),
         ("Sp", "max_iterations", 0, 1),
-        ("Sa", "stop_fraction", -0.1, 0),
+        ("Sa", "stop_fraction", -0.1, 0.1),
         ("Sd", "stop_criterion", float("inf"), 1e-7),
         ("Sd", "gain_clip", [0, float("inf")], [0, 2]),
         ("Df", "clip", [-1, float("nan")], [-1, 1]),
@@ -323,6 +323,91 @@ def test_term_numeric_range(kind, key, bad, good):
     assert errors(good) == []
     (problem,) = errors(bad)
     assert f".terms[0].{key}" in problem[0]
+
+
+@pytest.mark.parametrize(
+    "section, key", [("data", "spool_wait_s"), ("calibrate", "refant_maxdist")]
+)
+def test_unlimited_wait_and_distance(section, key):
+    def resolve(value):
+        raw = core_config.loads(f"version: 1\n{section}: {{{key}: {value}}}\n")
+        return core_config.resolve(raw)
+
+    config, errors = resolve(".inf")
+    assert not errors
+    assert config[section][key] == float("inf")
+    for bad in ("-.inf", ".nan"):
+        assert f"{section}.{key}" in dict(resolve(bad)[1])
+
+
+@pytest.mark.parametrize("kind", ["complex", "Sp", "Sa", "Sd"])
+def test_zero_stop_fraction_would_stop_at_the_first_check(kind):
+    block = {"terms": [{"type": kind, "stop_fraction": 0}]}
+    section = "calibrate.primary" if kind == "complex" else "selfcal"
+    raw = {"calibrate": {"primary": block}} if kind == "complex" else {"selfcal": block}
+    _, errors = core_config.resolve({"version": 1, **raw})
+    assert "(0, 1]" in dict(errors)[f"{section}.terms[0].stop_fraction"]
+
+
+@pytest.mark.parametrize("source", ["defaults", "cli.md"])
+def test_defaults_document_numeric_ranges(source, capsys):
+    from snel import core_cli
+
+    if source == "defaults":
+        core_cli.dispatch(["config", "defaults"])
+        text = capsys.readouterr().out
+    else:
+        text = (ROOT / "docs" / "cli.md").read_text(encoding="utf-8")
+    for key, expected in [
+        ("mgain", "in (0, 1]"),
+        ("gain", "in (0, 2)"),
+        ("niter", "at least 0"),
+        ("scale", "positive"),
+        ("auto_threshold", "below auto_mask"),
+        ("maxuv_l", "at least minuv_l"),
+        ("spectral_pol", "below channels_out"),
+        ("reffreq_hz", "above 0"),
+        ("solint", "positive"),
+        ("kernels_z", "0 or a positive odd width"),
+        ("stop_fraction", "in (0, 1]"),
+        ("spool_wait_s", ".inf"),
+        ("refant_maxdist", ".inf"),
+        ("robust", "-2 to 2"),
+    ]:
+        lines = [
+            line
+            for line in text.splitlines()
+            if line.lstrip("# ").startswith(key + ":")
+        ]
+        assert lines and all(expected in line for line in lines), lines
+
+
+@pytest.mark.parametrize("value", [-9, -2, 2, 2.5])
+def test_config_check_warns_but_keeps_unusual_briggs_robustness(
+    tmp_path, capsys, value
+):
+    from snel import core_cli
+
+    path = write(
+        tmp_path,
+        image={"robust": value},
+        line={"cube": {"robust": value}},
+        run={"stages": ["image", "selfcal", "line"]},
+    )
+    config = core_cli.dispatch(["config", "check", str(path)])
+    assert config["image"]["robust"] == config["line"]["cube"]["robust"] == value
+    warnings = [
+        line for line in capsys.readouterr().err.splitlines() if ".robust" in line
+    ]
+    if -2 <= value <= 2:
+        assert not warnings
+    else:
+        assert len(warnings) == 2
+        for key in ("image.robust", "line.cube.robust"):
+            assert any(
+                key in line and str(value) in line and "-2 to 2" in line
+                for line in warnings
+            )
 
 
 @pytest.mark.parametrize(

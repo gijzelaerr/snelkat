@@ -222,9 +222,29 @@ def test_refused_stage_names_its_edited_keys_only(harness):
     with pytest.raises(pipe.Refused) as exc:
         harness(["selfcal"])
     line = str(exc.value)
-    assert "image.niter" in line and "selfcal.terms[0].max_iterations" in line
-    assert "apply.column" in line and "chunk_rows" not in line
+    assert "image.niter: 1000000 -> 1000001" in line
+    assert "selfcal.terms[0].max_iterations: 50 -> 51" in line
+    assert "apply.column: CORRECTED_DATA -> ANOTHER" in line
+    assert "chunk_rows" not in line
     assert "--force selfcal" in line
+
+
+def test_reordered_terms_show_the_old_and_new_order_once(harness):
+    harness(["selfcal"])
+    harness.config["selfcal"]["terms"].reverse()
+    with pytest.raises(pipe.Refused) as exc:
+        harness(["selfcal"])
+    line = str(exc.value)
+    assert "selfcal.terms: [Sp, Sa] -> [Sa, Sp]" in line
+    assert line.count("selfcal.terms") == 1
+
+
+def test_run_warns_once_for_unusual_robustness_in_shared_image_settings(harness):
+    harness.config["image"]["robust"] = -9
+    ran, lines = harness(["image", "selfcal"])
+    assert ran == ["image", "selfcal"]
+    (warning,) = [line for line in lines if "image.robust" in line]
+    assert "warning" in warning and "-9" in warning and "-2 to 2" in warning
 
 
 def test_refused_stage_does_not_name_unchanged_defaults(harness):
@@ -236,6 +256,25 @@ def test_refused_stage_does_not_name_unchanged_defaults(harness):
     assert "flag.line_safe.growfreq" in line
     assert "protect" not in line and "galactic_hi" not in line
     assert "restores the flags" in line
+
+
+@pytest.mark.parametrize(
+    "stage, group, key, value, change",
+    [
+        ("calibrate", "model", "extrapolate", True, "false -> true"),
+        ("line", "doppler", "one_pass", True, "false -> true"),
+        ("line", "mask", "boxcar_f64", True, "false -> true"),
+        ("line", "imcontsub", "blank_noise", 1.2, "0.0 -> 1.2"),
+    ],
+)
+def test_refusal_shows_a_nested_default_omitted_from_the_hash(
+    harness, stage, group, key, value, change
+):
+    harness([stage])
+    harness.config[stage][group][key] = value
+    with pytest.raises(pipe.Refused) as exc:
+        harness([stage])
+    assert f"{stage}.{group}.{key}: {change}" in str(exc.value)
 
 
 @pytest.mark.parametrize(
@@ -253,15 +292,17 @@ def test_enabling_a_group_only_names_the_switch_when_off_was_not_recorded(
     with pytest.raises(pipe.Refused) as exc:
         harness([stage])
     line = str(exc.value)
-    assert f"{section}.{group}.mode" in line
+    assert f"{section}.{group}.mode: off -> {mode}" in line
     assert line.count(f"{section}.{group}.") == 1
 
 
-def test_refusal_uses_the_same_number_representation_as_the_hash(harness):
+@pytest.mark.parametrize("value", [-0.0, -0.5])
+def test_refusal_uses_the_same_number_representation_as_the_hash(harness, value):
     harness(["image"])
-    harness.config["image"]["robust"] = -0.0
-    with pytest.raises(pipe.Refused, match="image.robust"):
+    harness.config["image"]["robust"] = value
+    with pytest.raises(pipe.Refused) as exc:
         harness(["image"])
+    assert f"image.robust: 0.0 -> {value}" in str(exc.value)
 
 
 def test_refused_stage_without_recorded_settings_cannot_name_the_key(harness):
