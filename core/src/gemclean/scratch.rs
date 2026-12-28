@@ -16,8 +16,8 @@ use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 
-/// Bytes moved per read or write call.
-const BLOCK: usize = 1 << 22;
+/// Most bytes moved per read or write call; less where there are fewer.
+pub(super) const BLOCK: usize = 1 << 22;
 
 /// Values written and read back as their in-memory bytes
 /// ([`TempFile::append_plain`]).
@@ -243,7 +243,7 @@ impl TempFile {
         let offset = *written;
         file.seek(SeekFrom::Start(offset))
             .map_err(|e| self.err(e))?;
-        let per = (BLOCK / size).max(1);
+        let per = (BLOCK / size).clamp(1, n.max(1));
         let mut buf = Vec::with_capacity(per * size);
         let mut start = 0;
         while start < n {
@@ -269,7 +269,7 @@ impl TempFile {
         let file = guard.as_mut().ok_or("the temporary file is closed")?;
         file.seek(SeekFrom::Start(offset))
             .map_err(|e| self.err(e))?;
-        let per = (BLOCK / size).max(1);
+        let per = (BLOCK / size).clamp(1, n.max(1));
         let mut buf = vec![0u8; per * size];
         let mut left = n;
         while left > 0 {
