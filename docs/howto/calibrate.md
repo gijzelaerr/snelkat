@@ -405,7 +405,8 @@ cancel at the true delay and KCROSS can land about a nanosecond away. So snelkat
 compares two delays: the solved one, and half the delay of the squared spectrum,
 which does not depend on the sign of each channel. It warns when they disagree
 by 0.5 ns or more (`snel.cal_polcheck.KcrossDelayDoubt`, issue #608). Both are
-under `delay_check` in the KCROSS record. The solution is not changed, and the
+under `delay_check` in the KCROSS record, the solved one as it was before
+`estimator: refined` refines it, the other already halved. The solution is not changed, and the
 warning cannot stop a run.
 
 A disagreement does not say which delay is right. There are two known ways to get

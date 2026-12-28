@@ -33,7 +33,8 @@ def test_a_delay_on_a_side_peak_is_doubtful():
     assert abs(got[0]["delay_ns"] - 0.13) > 0.5
     assert got[0]["squared_ns"] == pytest.approx(0.13, abs=0.01)
     message = cal_polcheck.delay_message(got, 3)
-    assert "1 delay(s)" in message and "interval 0" in message
+    assert "1 delay(s), taken before any refinement" in message
+    assert "interval 0" in message and "half the squared spectrum's +0.130" in message
     assert cal_polcheck.delay_message(got[1:], 3) is None
     json.dumps(got)
 
@@ -63,14 +64,23 @@ def test_missing_channels_at_regular_spacing_can_disagree_with_a_right_delay():
     assert "disagree" in message and "with a right delay" in message
 
 
-@pytest.mark.parametrize("bad", ["frequency", "delay", "spectrum"])
+@pytest.mark.parametrize(
+    "bad",
+    ["first frequency", "later frequency", "nan frequency", "delay", "nan", "overflow"],
+)
 def test_what_cannot_be_judged_is_undecided(bad):
     s = _spectrum(0.13)[None].copy()
     freq, delay = FREQ.copy(), [0.13]
-    if bad == "frequency":
+    if bad == "first frequency":
         freq[1] = freq[0]
+    elif bad == "later frequency":
+        freq[700] = freq[699]
+    elif bad == "nan frequency":
+        freq[700] = np.nan
     elif bad == "delay":
         delay = [np.nan]
+    elif bad == "nan":
+        s[0, 700] = np.nan  # one channel
     else:
         s[:] = 1e200  # its square overflows
     with warnings.catch_warnings():

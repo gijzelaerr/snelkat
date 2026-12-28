@@ -231,7 +231,8 @@ the release notes are the section of this file for that version.
 
 - KCROSS warns when two delays disagree by 0.5 ns or more: the solved one, and half the peak delay of the squared cross-hand
   spectrum, which does not depend on the sign of each channel (#608, `snel.cal_polcheck`; `delay_check` in the record). The
-  solved delay may still be right. No solution, table or hash changes, and the warning cannot stop a run. Tested on
+  solved delay may still be right: too little signal gives false warnings, and so can flags that leave channels at regular
+  spacing (every third, say). No solution, table or hash changes, and the warning cannot stop a run. Tested on
   simulations; not yet on real data with a known answer.
 
 ### Options (unmeasured at full size)

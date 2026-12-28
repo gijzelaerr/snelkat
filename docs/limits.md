@@ -286,7 +286,9 @@ learned stage that you can turn on:
   the band, the KCROSS delay can sit on a side peak; there, or over the whole
   band, Xf can be on the wrong half turn. snelkat warns when the KCROSS delay
   and that of the squared spectrum disagree (`delay_check`, tested on
-  simulations only) and corrects nothing. Agreement shows neither an accurate
+  simulations only) and corrects nothing. The warning can be false: with little
+  signal, or where flags leave channels at regular spacing (every third, say),
+  the solved delay can be right. Agreement shows neither an accurate
   delay nor the right sign.
 - **Overwritten weights (issue #540).** snelkat keeps the MS's own weights as
   `snel_original` before it changes them. Weights that rang-core 0.6.0 or

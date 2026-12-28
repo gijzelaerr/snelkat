@@ -40,23 +40,29 @@ def _peak_delay(s, df):
 
 def squared_delay(spectrum, freq):
     """Half the peak delay (ns) of the squared spectrum: a delay blind to
-    the sign of each channel. None when it has no usable peak."""
+    the sign of each channel. None when it has no usable peak, when a value of
+    the spectrum or a frequency is not finite, or when a frequency occurs
+    twice."""
     s = np.asarray(spectrum, np.complex128)
-    s = np.where(np.isfinite(s), s, 0)
-    df = float(freq[1] - freq[0])
-    if not np.any(s) or df == 0 or not np.isfinite(df):
+    freq = np.asarray(freq, float)
+    if not (np.isfinite(s).all() and np.isfinite(freq).all()):
         return None
+    if not s.any() or len(np.unique(freq)) < len(freq):
+        return None
+    df = float(freq[1] - freq[0])
     with np.errstate(all="ignore"):
         delay, edge = _peak_delay(s**2, df)
     return None if edge or not np.isfinite(delay) else float(delay / 2)
 
 
 def delay_check(spectrum, freq, delay_ns, ok):
-    """Per interval `{"interval", "delay_ns", "squared_ns", "verdict"}` with
+    """Per interval `{"interval", "delay_ns", "squared_ns", "verdict"}`:
+    `delay_ns` the solve's peak before `estimator: refined` refines it,
+    `squared_ns` half the squared spectrum's peak delay (`squared_delay`), and
     `verdict` `passed`, `doubtful` (the two differ by at least
-    `DELAY_LIMIT_NS`) or `undecided`: an unsolved interval, no usable delay or
-    channel width, or a delay beyond a quarter of the delay range, where the
-    squared spectrum wraps. An interval that combines scans is judged as one, not
+    `DELAY_LIMIT_NS`) or `undecided`: an unsolved interval, no usable delay, a
+    spectrum or frequencies `squared_delay` refuses, or a delay beyond a quarter
+    of the delay range, where the squared spectrum wraps. An interval that combines scans is judged as one, not
     scan by scan."""
     freq = np.asarray(freq, float)
     if len(freq) < 3:
@@ -91,16 +97,17 @@ def _some(items):
 def delay_message(checks, field_id):
     """The warning for `delay_check`'s records, or None."""
     bad = [
-        f"interval {c['interval']} {c['delay_ns']:+.3f} ns, squared spectrum "
-        f"{c['squared_ns']:+.3f} ns"
+        f"interval {c['interval']} {c['delay_ns']:+.3f} ns, half the squared "
+        f"spectrum's {c['squared_ns']:+.3f} ns"
         for c in checks
         if c["verdict"] == "doubtful"
     ]
     if not bad:
         return None
     return (
-        f"KCROSS field {field_id}: {len(bad)} delay(s) disagree with the delay of "
-        f"the squared spectrum: {_some(bad)}. The cross-hand signal may change sign "
+        f"KCROSS field {field_id}: {len(bad)} delay(s), taken before any "
+        f"refinement, disagree with half the peak delay of the squared spectrum: "
+        f"{_some(bad)}. The cross-hand signal may change sign "
         "within the band, which can put the delay on a side peak; too little signal "
         "or regularly spaced missing channels can do it too, with a right delay. The "
         "solution is unchanged; look at the spectrum before using Stokes U and V "
