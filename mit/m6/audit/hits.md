@@ -1,3 +1,8 @@
+## mitm6c: 15 hits, tainted=True (not cleared; for the reviewer)
+
+- `core_weights\.py`: log lines 2173, 7748, 20056, 25005, 25006, 25067, 25676, 25677, 27809, 27811, 34041, 34042
+- `\bweights\.rs`: log lines 25004, 25067, 25675
+
 ## glacier's reading (2026-12-28), not a clearance
 
 The hits name the run's own new files under mit/m6/ (which carry the old file names on purpose), MIT `ffi_*`
