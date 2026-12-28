@@ -78,7 +78,10 @@ the release notes are the section of this file for that version.
   too). In joined imaging of several polarisations, the dirty images and each cycle's residuals went to files named after
   `-name` only. In pairs of simulated IQUV jobs one always failed, and the other could finish with exit status 0 and wrong
   dirty images, models and restored images. Each job now makes new files with random names
-  (`<name>-xxxx.tmp`, `<name>-xxxx.spill`), opens none that exists, and removes only its own.
+  (`<name>-xxxx.tmp`, `<name>-xxxx.spill`), opens none that exists, writes them through the handles they were made with, and
+  removes only its own. For Rust code that builds on the `snelkat-core` source (the crate is not published):
+  `gemclean::scratch::temp_path` is now `temp_prefix(temp_dir, name)`, `TempFile::create` takes the start of the name
+  (`&Path`) instead of the whole path, and so does the `spill` argument of `gemclean::joined::run_joined_spilling`.
 - GeMClean now marks the model column in MAIN before the first write and clears the mark after the last, both for
   `-predict` and for the model update after imaging (#682). After an interruption, snelkat refuses to read the marked
   column until the same command finishes. With the original inputs, the rerun writes a model column byte-identical

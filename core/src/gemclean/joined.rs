@@ -22,7 +22,7 @@
 //! of weight one the picks and components are those of [`super::run`].
 
 use super::narrow::{self, Image};
-use super::scratch::TempFile;
+use super::scratch::{OwnedFile, TempFile};
 use super::spectral::PolynomialFit;
 use super::{
     Beam, Cycle, CycleStop, MinorStop, Outcome, Resyncs, Settings, Since, StopReason, Timings,
@@ -371,10 +371,10 @@ impl Touched {
 /// (research/gemclean-memory.md): the raw `f64` bits, so they come back as
 /// they went. The residuals are held at their own width
 /// (research/iquv-mem2.md) and written widened.
-fn spill_write(path: &std::path::Path, images: &[Image]) -> Result<(), String> {
+fn spill_write(spill: &OwnedFile, images: &[Image]) -> Result<(), String> {
     use std::io::Write;
-    let file = std::fs::File::create(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let mut out = std::io::BufWriter::with_capacity(1 << 22, file);
+    let path = spill.path();
+    let mut out = std::io::BufWriter::with_capacity(1 << 22, spill.file()?);
     for img in images {
         let values = img.dense()?;
         for chunk in values.chunks(1 << 16) {
@@ -387,15 +387,18 @@ fn spill_write(path: &std::path::Path, images: &[Image]) -> Result<(), String> {
 }
 
 /// The `count` images of `len` pixels that [`run_joined_spill_kept`] left
-/// in `path`, as they went (each at its own width again); the file is
+/// in `spill`, as they went (each at its own width again); the file is
 /// removed.
 pub(crate) fn spill_read(
-    path: &std::path::Path,
+    spill: &mut OwnedFile,
     count: usize,
     len: usize,
 ) -> Result<Vec<Image>, String> {
-    use std::io::Read;
-    let file = std::fs::File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    use std::io::{Read, Seek};
+    let path = spill.path();
+    let mut file = spill.file()?;
+    file.rewind()
+        .map_err(|e| format!("{}: {e}", path.display()))?;
     let mut input = std::io::BufReader::with_capacity(1 << 22, file);
     let mut images = Vec::with_capacity(count);
     let mut bytes = vec![0u8; 8 * len];
@@ -412,8 +415,7 @@ pub(crate) fn spill_read(
                 .collect(),
         ));
     }
-    drop(input);
-    std::fs::remove_file(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    spill.remove()?;
     Ok(images)
 }
 
@@ -669,9 +671,9 @@ pub fn run_joined_masked<M: Measurement>(
     run_joined_spilling(entries, npol, weights, norm, fit, settings, masking, None)
 }
 
-/// [`run_joined_masked`] with the dirty images kept in the file `spill`
-/// (removed afterwards) while the run lasts, not in memory
-/// (research/gemclean-memory.md). The outcome is the same, bit for bit.
+/// [`run_joined_masked`] with the dirty images kept in a new file
+/// `<spill>-xxxx.spill` (removed afterwards) while the run lasts, not in
+/// memory (research/gemclean-memory.md). The outcome is the same, bit for bit.
 #[allow(clippy::too_many_arguments)]
 pub fn run_joined_spilling<M: Measurement>(
     entries: &[(&M, &Beam)],
@@ -683,8 +685,17 @@ pub fn run_joined_spilling<M: Measurement>(
     masking: Option<&super::mask::Masking>,
     spill: Option<&std::path::Path>,
 ) -> Result<Joined, String> {
+    let mut spill = spill.map(OwnedFile::create).transpose()?;
     joined(
-        entries, npol, weights, norm, fit, settings, masking, spill, true,
+        entries,
+        npol,
+        weights,
+        norm,
+        fit,
+        settings,
+        masking,
+        spill.as_mut(),
+        true,
     )?
     .expand()
 }
@@ -703,7 +714,7 @@ pub(crate) fn run_joined_spilling_compact<M: Measurement>(
     fit: Option<&PolynomialFit>,
     settings: &Settings,
     masking: Option<&super::mask::Masking>,
-    spill: Option<&std::path::Path>,
+    spill: Option<&mut OwnedFile>,
 ) -> Result<JoinedCompact, String> {
     joined(
         entries, npol, weights, norm, fit, settings, masking, spill, true,
@@ -724,7 +735,7 @@ pub(crate) fn run_joined_spill_kept<M: Measurement>(
     fit: Option<&PolynomialFit>,
     settings: &Settings,
     masking: Option<&super::mask::Masking>,
-    spill: &std::path::Path,
+    spill: &mut OwnedFile,
 ) -> Result<JoinedCompact, String> {
     joined(
         entries,
@@ -748,7 +759,7 @@ fn joined<M: Measurement>(
     fit: Option<&PolynomialFit>,
     settings: &Settings,
     masking: Option<&super::mask::Masking>,
-    spill: Option<&std::path::Path>,
+    spill: Option<&mut OwnedFile>,
     read_back: bool,
 ) -> Result<JoinedCompact, String> {
     use super::mask;
@@ -803,13 +814,13 @@ fn joined<M: Measurement>(
     // once per cycle for the working maps and the integrated map, and one
     // at a time in each resync. A cycle's file goes when its last residual
     // has been replaced.
+    let beside = spill
+        .as_ref()
+        .filter(|_| !read_back)
+        .map(|file| file.path().with_extension(""));
     let residual_file = || -> Result<Option<Arc<TempFile>>, String> {
-        match spill {
-            Some(path) if !read_back => {
-                Ok(Some(Arc::new(TempFile::create(&path.with_extension(""))?)))
-            }
-            _ => Ok(None),
-        }
+        let file = beside.as_deref().map(TempFile::create).transpose()?;
+        Ok(file.map(Arc::new))
     };
     let keep = |r: Image, file: &Option<Arc<TempFile>>| -> Result<Image, String> {
         match file {
@@ -829,9 +840,9 @@ fn joined<M: Measurement>(
         qs.push(q);
     }
     let initial = t.elapsed().as_secs_f64();
-    let dirty = match spill {
-        Some(path) => {
-            spill_write(path, &residuals)?;
+    let dirty = match &spill {
+        Some(file) => {
+            spill_write(file, &residuals)?;
             Vec::new()
         }
         None => residuals.clone(),
@@ -1275,7 +1286,7 @@ fn joined<M: Measurement>(
     };
     carried.timings.total = start.elapsed().as_secs_f64();
     let dirty = match spill {
-        Some(path) if read_back => spill_read(path, kc, n * n)?,
+        Some(file) if read_back => spill_read(file, kc, n * n)?,
         _ => dirty,
     };
     // `Σ_k a_k m_k` per pixel in entry order, at the touched pixels.
@@ -1376,14 +1387,15 @@ mod tests {
     fn a_spill_that_cannot_be_removed_is_an_error() {
         let dir = std::env::temp_dir().join(format!("snel-spill-held-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let path = dir.join("img-dirty-0.spill");
-        spill_write(&path, &[Image::from_vec(vec![1.5; 16])]).unwrap();
+        let mut spill = OwnedFile::create(&dir.join("img")).unwrap();
+        let path = spill.path().to_path_buf();
+        spill_write(&spill, &[Image::from_vec(vec![1.5; 16])]).unwrap();
         // Windows: another reader that does not share deletion.
         #[cfg(windows)]
         let held = {
             use std::os::windows::fs::OpenOptionsExt;
             let mut open = std::fs::OpenOptions::new();
-            open.read(true).share_mode(1).open(&path).unwrap()
+            open.read(true).share_mode(3).open(&path).unwrap()
         };
         // Unix: a directory whose entries may not change.
         #[cfg(unix)]
@@ -1395,17 +1407,91 @@ mod tests {
         mode(0o500);
         // The superuser may change them all the same: nothing to test then.
         let blocked = cfg!(windows) || std::fs::write(dir.join("probe"), b"").is_err();
-        let read = spill_read(&path, 1, 16);
+        let read = spill_read(&mut spill, 1, 16);
         #[cfg(windows)]
         drop(held);
         #[cfg(unix)]
         mode(0o700);
         if blocked {
-            assert!(read.err().unwrap().contains("img-dirty-0.spill"));
+            assert!(read.err().unwrap().contains(path.to_str().unwrap()));
             assert!(path.exists());
-            assert_eq!(spill_read(&path, 1, 16).unwrap().len(), 1);
         }
+        // Tried again at the end of the job.
+        drop(spill);
         assert!(!path.exists());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    fn spill_dir(what: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("snel-spill-{what}-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[cfg(windows)]
+    fn there_and_back(spill: &mut OwnedFile) {
+        let images = [vec![1.5; 16], vec![-0.1; 16]].map(Image::from_vec);
+        spill_write(spill, &images).unwrap();
+        let back = spill_read(spill, 2, 16).unwrap();
+        for (a, b) in images.iter().zip(&back) {
+            assert_eq!(*a.dense().unwrap(), *b.dense().unwrap());
+        }
+    }
+
+    /// The spill is written and read through the handle it was made with
+    /// (issue #735): what else has its name by then is not opened.
+    #[test]
+    fn a_spill_is_not_opened_again_by_name() {
+        let dir = spill_dir("handle");
+        let spill = OwnedFile::create(&dir.join("img")).unwrap();
+        std::fs::rename(spill.path(), dir.join("moved")).unwrap();
+        std::fs::write(spill.path(), b"not ours").unwrap();
+        spill_write(&spill, &[Image::from_vec(vec![1.5; 16])]).unwrap();
+        assert_eq!(std::fs::read(spill.path()).unwrap(), b"not ours");
+        assert_eq!(std::fs::read(dir.join("moved")).unwrap().len(), 128);
+        drop(spill);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Windows: a program that opens the spill as soon as it is made, and
+    /// shares neither writing nor removal, cannot keep the job out.
+    #[cfg(windows)]
+    #[test]
+    fn a_reader_cannot_come_between_making_and_writing_a_spill() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let dir = spill_dir("reader");
+        let mut spill = OwnedFile::create(&dir.join("img")).unwrap();
+        let mut open = std::fs::OpenOptions::new();
+        let _reader = open.read(true).share_mode(1).open(spill.path());
+        there_and_back(&mut spill);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Windows: files can be made in the directory, but its files not
+    /// opened for writing afterwards.
+    #[cfg(windows)]
+    #[test]
+    fn a_directory_whose_files_refuse_writing_will_do() {
+        let dir = spill_dir("denied");
+        let icacls = |change: &[&str]| {
+            let mut run = std::process::Command::new("icacls");
+            let done = run.arg(&dir).args(change).output().unwrap();
+            assert!(done.status.success(), "{done:?}");
+        };
+        // Everyone, on the files made in it only: "write data".
+        icacls(&["/deny", "*S-1-1-0:(OI)(IO)(WD)"]);
+        std::fs::File::create_new(dir.join("probe")).unwrap();
+        let refused = std::fs::write(dir.join("probe"), b"x").is_err();
+        let mut spill = OwnedFile::create(&dir.join("img")).unwrap();
+        there_and_back(&mut spill);
+        let file = TempFile::create(&dir.join("img")).unwrap();
+        file.append_plain(&[1.5f64; 4]).unwrap();
+        let mut back = [0.0f64; 4];
+        file.read_at_into(0, &mut back).unwrap();
+        assert_eq!(back, [1.5; 4]);
+        drop(file);
+        icacls(&["/remove:d", "*S-1-1-0"]);
+        assert!(refused, "the directory's files still take writes");
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
@@ -1515,17 +1601,17 @@ mod tests {
         let q = measurement(11, 1.2e9, n, &[(p1, -0.3), (p2, 0.2)]);
         let b = Beam::from_double(n, &i.psf_image(2 * n).unwrap(), 8).unwrap();
         let pairs = [(&i, &b), (&q, &b)];
-        let dir = std::env::temp_dir();
-        let pid = std::process::id();
-        let (sa, sb) = (
-            dir.join(format!("snel-506-a-{pid}.spill")),
-            dir.join(format!("snel-506-b-{pid}.spill")),
-        );
+        let dir = spill_dir("506");
+        let sa = dir.join("a");
+        let mut sb = OwnedFile::create(&dir.join("b")).unwrap();
         let s = settings();
         let wide = run_joined_spilling(&pairs, 2, &[1.0], 1.0, None, &s, None, Some(&sa)).unwrap();
         let held =
-            run_joined_spilling_compact(&pairs, 2, &[1.0], 1.0, None, &s, None, Some(&sb)).unwrap();
-        assert!(!sa.exists() && !sb.exists());
+            run_joined_spilling_compact(&pairs, 2, &[1.0], 1.0, None, &s, None, Some(&mut sb))
+                .unwrap();
+        // Both spills are gone with the run.
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0);
+        std::fs::remove_dir_all(&dir).unwrap();
         let bits = |v: &[f64]| v.iter().map(|x| x.to_bits()).collect::<Vec<_>>();
         for (w, h) in [
             (&wide.dirty, &held.dirty),

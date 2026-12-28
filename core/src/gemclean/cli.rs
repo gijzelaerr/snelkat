@@ -41,7 +41,7 @@ use crate::gemclean::multiscale::{self, MultiscaleSettings};
 use crate::gemclean::narrow::{self, Image};
 use crate::gemclean::predict;
 use crate::gemclean::replay;
-use crate::gemclean::scratch::{self, OwnedPath, TempFile};
+use crate::gemclean::scratch::{self, OwnedFile, TempFile};
 use crate::gemclean::spectral::{self, PolynomialFit};
 use crate::gemclean::stale_bound::{BoundKind, StaleBound, StopBound};
 use crate::gemclean::stokes::{self, Pol};
@@ -2247,7 +2247,7 @@ fn temp_warnings(args: &Args) -> Vec<String> {
 /// The start of the path of the files a joined run's dirty images wait in
 /// (research/gemclean-memory.md): `-name`, or its file name in `-temp-dir`
 /// when given (B-11). Each run makes a file of its own there
-/// ([`OwnedPath::create`]).
+/// ([`OwnedFile::create`]).
 fn spill_prefix(args: &Args) -> PathBuf {
     match &args.temp_dir {
         Some(dir) => {
@@ -5025,7 +5025,7 @@ fn deconvolve_pols<T: Real + Send + Sync>(
     let mut outcomes: Vec<gemclean::Outcome> = Vec::new();
     // With -reorder the dirty images stay in their files until the
     // measurements and beams are dropped (research/gemclean-memory2.md).
-    let mut kept_dirty: Vec<(OwnedPath, Vec<usize>)> = Vec::new();
+    let mut kept_dirty: Vec<(OwnedFile, Vec<usize>)> = Vec::new();
     let mut lost = LostCycles::default();
     for (members, gpol) in groups {
         let label = format!("polarization group {members:?}");
@@ -5074,7 +5074,7 @@ fn deconvolve_pols<T: Real + Send + Sync>(
             // pixels, as radler's (research/e2b-misses.md, arm A5).
             // The dirty images wait in a file beside the outputs
             // (research/gemclean-memory.md).
-            let spill = OwnedPath::create(&spill_prefix(args))?;
+            let mut spill = OwnedFile::create(&spill_prefix(args))?;
             let (mut integrated, auto, images) = if args.reorder {
                 let j = run_joined_spill_kept(
                     &pairs,
@@ -5084,7 +5084,7 @@ fn deconvolve_pols<T: Real + Send + Sync>(
                     fit.as_ref(),
                     &settings,
                     masking,
-                    spill.path(),
+                    &mut spill,
                 );
                 kept_dirty.push((spill, members.clone()));
                 let j = j?;
@@ -5098,9 +5098,8 @@ fn deconvolve_pols<T: Real + Send + Sync>(
                     fit.as_ref(),
                     &settings,
                     masking,
-                    Some(spill.path()),
+                    Some(&mut spill),
                 )?;
-                spill.removed();
                 // One image widened at a time, then compacted as before
                 // (the same forms and values): widening them all at once
                 // set the run's peak (issue #506).
@@ -5140,9 +5139,8 @@ fn deconvolve_pols<T: Real + Send + Sync>(
         drop(measurements);
         drop(beams);
         memory::mark("measurements and beams dropped");
-        for (spill, members) in kept_dirty {
-            let images = spill_read(spill.path(), members.len(), n * n)?;
-            spill.removed();
+        for (mut spill, members) in kept_dirty {
+            let images = spill_read(&mut spill, members.len(), n * n)?;
             for (e, d) in members.iter().zip(images) {
                 dirty[*e] = d;
             }
@@ -6913,7 +6911,7 @@ mod tests {
             let mut a = args_of("-size 64 64 -scale 2asec x.ms");
             a.name = format!("{}{}{name}", dir.display(), std::path::MAIN_SEPARATOR);
             a.temp_dir = temp.then(|| dir.join("tmp"));
-            let spill = OwnedPath::create(&spill_prefix(&a)).unwrap();
+            let spill = OwnedFile::create(&spill_prefix(&a)).unwrap();
             // A cycle's residuals are named after the spill.
             let residual = TempFile::create(&spill.path().with_extension("")).unwrap();
             for (path, before) in [

@@ -336,6 +336,10 @@ impl TempFile {
             let file = match slot.get() {
                 Some(f) => f,
                 None => {
+                    // By name, for reading only. `self.file` is open for
+                    // reading and writing until this is dropped, so every
+                    // other handle on Windows shares both, and none can
+                    // keep this one out.
                     let f = File::open(&self.path).map_err(|e| self.err(e))?;
                     slot.get_or_init(|| f)
                 }
@@ -410,31 +414,56 @@ impl Drop for TempFile {
     }
 }
 
-/// A path this job made, removed when this is dropped, also after an error.
-pub struct OwnedPath(Option<PathBuf>);
+/// A file this job made, removed when this is dropped, also after an error.
+/// It is written and read through the handle it was made with, never opened
+/// again by its name (issue #735): a directory may let a file be made but
+/// not opened for writing later, and another program could open the file
+/// in between and keep this job out.
+pub struct OwnedFile {
+    /// `None` once the file has been removed: the name is then no longer
+    /// this job's.
+    path: Option<PathBuf>,
+    /// `None` once closed.
+    file: Option<File>,
+}
 
-impl OwnedPath {
+impl OwnedFile {
     /// A new, empty file `<prefix>-xxxx.spill` with a name of its own
     /// ([`claim`]).
-    pub fn create(prefix: &Path) -> Result<OwnedPath, String> {
-        Ok(OwnedPath(Some(claim(prefix, "spill")?.0)))
+    pub fn create(prefix: &Path) -> Result<OwnedFile, String> {
+        let (path, file) = claim(prefix, "spill")?;
+        Ok(OwnedFile {
+            path: Some(path),
+            file: Some(file),
+        })
     }
 
     pub fn path(&self) -> &Path {
-        self.0.as_deref().expect("held until it is dropped")
+        self.path.as_deref().unwrap_or(Path::new(""))
     }
 
-    /// The file has been removed: its name is no longer this job's.
-    pub fn removed(mut self) {
-        self.0 = None;
+    /// The handle the file was made with, open for reading and writing.
+    pub fn file(&self) -> Result<&File, String> {
+        self.file
+            .as_ref()
+            .ok_or_else(|| "the temporary file is closed".into())
+    }
+
+    /// Close the file and remove it now, with an error where it stays.
+    pub fn remove(&mut self) -> Result<(), String> {
+        // Closed first: Windows does not remove an open file.
+        self.file = None;
+        if let Some(path) = &self.path {
+            std::fs::remove_file(path).map_err(|e| format!("{}: {e}", path.display()))?;
+            self.path = None;
+        }
+        Ok(())
     }
 }
 
-impl Drop for OwnedPath {
+impl Drop for OwnedFile {
     fn drop(&mut self) {
-        if let Some(path) = &self.0 {
-            let _ = std::fs::remove_file(path);
-        }
+        let _ = self.remove();
     }
 }
 
@@ -540,7 +569,7 @@ mod tests {
         let wanted = dir.join("img");
         let first = TempFile::create(&wanted).unwrap();
         let second = TempFile::create(&wanted).unwrap();
-        let spill = OwnedPath::create(&wanted).unwrap();
+        let spill = OwnedFile::create(&wanted).unwrap();
         assert_eq!(count(&dir), 3);
         for path in [first.path(), second.path(), spill.path()] {
             assert_eq!(path.parent(), Some(&*dir));
@@ -571,16 +600,18 @@ mod tests {
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
-    /// A path handed on as removed is not removed again: another job may have
-    /// made a file there since.
+    /// A file that was removed is not removed again: another job may have
+    /// made one with its name since.
     #[test]
-    fn a_removed_path_is_no_longer_owned() {
+    fn a_removed_file_is_no_longer_owned() {
         let dir = fresh_dir("removed");
-        let own = OwnedPath::create(&dir.join("img")).unwrap();
+        let mut own = OwnedFile::create(&dir.join("img")).unwrap();
         let path = own.path().to_path_buf();
-        std::fs::remove_file(&path).unwrap();
+        own.remove().unwrap();
+        assert!(own.file().is_err());
         std::fs::write(&path, b"another job's").unwrap();
-        own.removed();
+        own.remove().unwrap();
+        drop(own);
         assert_eq!(std::fs::read(&path).unwrap(), b"another job's");
         std::fs::remove_dir_all(&dir).unwrap();
     }
@@ -597,8 +628,8 @@ mod tests {
                     for _ in 0..750 {
                         let file = TempFile::create(&dir.join("img")).unwrap();
                         file.append_f32(&[1.0]).unwrap();
-                        let spill = OwnedPath::create(&dir.join("img")).unwrap();
-                        std::fs::write(spill.path(), b"x").unwrap();
+                        let spill = OwnedFile::create(&dir.join("img")).unwrap();
+                        spill.file().unwrap().write_all(b"x").unwrap();
                     }
                 });
             }
