@@ -1,4 +1,92 @@
-# Calibration table gate, second fault test (#104)
+# Calibration table gate, fault tests (#104)
+
+## Round three
+
+2026-12-28, glacier, Windows x86-64. The calibration sources at
+`bfbd837d6` matched local main `864b3b1aa`. The gate at `bfbd837d6`
+missed all 12 new faults. The expanded [gate](../../../tools/gain_hash_gate.py)
+caught **12/12 new faults**, bringing the total to **41/42** (33/34 Rust,
+8/8 Python). Only fault 3 passed the gate. The live solves never call
+that helper, whose own Rust test catches the fault. The separate A1
+output gate's fault counts below cover round two only.
+
+The gaps were in the fixtures. A valid first hand never coincided with a
+bad second hand on the primary, and choosing by distance gave the same
+answer as keeping the alternate. Real bandpass gains never crossed a phase
+cut. The K fixture omitted the CASA estimator. The polarisation terms were solved but
+their corrections were never applied, and the gate omitted `polfromgain`.
+The only MS apply used linear interpolation.
+
+| # | Fault | Planted change | Check that failed |
+| --- | --- | --- | --- |
+| 25 | M12 accepts a reference with bad YY | Force `npol = 1` in `reference.rs` | G-hands, references `0 0 0 0` |
+| 26 | M12 forgets the alternate in flex mode | Skip `choices[1] = current` | G-hands, references `0 5 3 0` |
+| 27 | M13 takes the long arc across a gap | Skip subtracting 2π for a phase step above +π in `bandpass.rs` | B-wrap |
+| P7 | M15 reports twice the CASA delay error | Scale the error alone by 2e9 in `cal_delay._solve_casa` | K-casa, PARAMERR |
+| 28 | M16 interpolates wrapped phases | Skip the phase unwrap in `apply.rs::resample_freq` | apply-unwrap |
+| 29 | M16 adds leakage to XY | Replace subtraction of `dxy` by addition in the Df correction | apply-Df |
+| 30 | M16 applies Xf to Y | Swap the two diagonal elements | apply-Xf |
+| 31 | M16 reverses the KCROSS delay | Negate the phase for Kcross only | apply-KCROSS |
+| 32 | M16 uses linear time interpolation for nearest | Skip the nearest branch in `interpolate_time` | apply-nearest |
+| 33 | M16 includes flagged slots in linearvalid | Bypass `interpolate_valid` | apply-linearvalid |
+| 34 | M16 uses linear frequency interpolation for nearest | Skip the nearest branch in `resample_freq` | apply-nearest-freq |
+| P8 | M17 removes the wrong polarisation from gy | Divide gy by √(1 + Qψ) in `cal_pol._remove_pol` | G-polfromgain, CPARAM |
+
+### Inputs and known answers
+
+* `G-hands` adds a third W1 MS (seed 104, 16 channels, six antennas,
+  two integrations per 16 s slot). The expected references are `0 5 5 0`.
+  Antenna 3 is nearest but absent in slot 0. In slot 1, antenna 0 has
+  SNR 11.851 and 2.963. Antenna 5 qualifies in both slots. In slot 2,
+  3 qualifies again but 5 takes precedence. The primary returns in slot 3.
+* `B-wrap` fills two missing channels between −1−i and −1+i on X, in
+  reverse on Y. The step on X is +270° before wrapping, −90° after.
+  One third and two thirds of the way across the gap, the angles are
+  −165° and −195° at amplitude √2.
+  `apply-unwrap` starts afresh with those two endpoints on antenna 0,
+  unity on antenna 1 and unit visibilities. At the inner frequencies
+  (1.125 and 1.25 GHz) the answer is the reciprocal of each analytic
+  gain, repeated for both correlations of that receptor. Both checks
+  require clear flags and **absolute complex error ≤ 1e−6, rtol 0**.
+  This allows about six float32 epsilons at √2 for angle, interpolation
+  and trigonometric rounding across math libraries. Maximum control errors
+  were 1.28e−7 and 7.03e−8. Faults 27 and 28 gave 2.45 and 1.22.
+* `K-casa` solves the original primary with `kind="casa"`. Both hands
+  have positive error on every non-reference antenna.
+* Six independent `cal_apply.apply` hashes freeze CORRECTED_DATA and
+  FLAG for all four correlations. Df varies by antenna and channel.
+  Xf rotates X by +45°, 0° and −45°. KCROSS has a 1 ns X delay about
+  1.125 GHz. B has slots at 0, 8 and 16 s, X missing at 8 s on antenna 0.
+  Samples at 4, 8, 14 and 16 s test ties, the flagged slot, a nearer
+  later slot and the endpoint. The middle data channel is equidistant
+  from the two solution channels.
+* `G-polfromgain` hashes the corrected G table. The existing POL scan
+  is solved once per integration against unit Stokes I. The input table
+  uses PHASE_DIR for W1's empty DELAY_DIR. Its eight samples span 7.13°
+  on antenna 0, so this fixture sets `minpacov_deg=5`. The uncorrected
+  Y amplitudes there exceed 1.03 and the corrected ones are within 0.01 of 1.
+
+### Replay
+
+Each substitution ran alone in a fresh process with four threads on
+the synthetic fixtures. Round three used an isolated build under
+`.venv/f104c` and the same tool versions and release settings as round
+two below. The gate and references from `bfbd837d6` served as the before
+case. The earlier 30 faults were replayed with the round two build in
+`.venv/f104`. Both instrumented controls and the rebuilt, unmodified
+extension matched all [30 hashes](../../../tests/data/gain-hashes.json)
+and both analytic checks. The 21 previous hashes were retained. The new
+checks also caught earlier faults 4, 9, 14, 15, 18, P1, P3 and P4.
+
+On the shared workstation, `python tools/gain_hash_gate.py --tables --json`
+took 4.59 s including startup at four threads with the rebuilt extension.
+The pytest replay passed at 1, 4 and 16 threads. The two tests that
+conjugate a phase result while holding every hash fixed failed against the
+previous gate and passed against this one. The focused suites passed
+(94 tests in 29.40 s and three polfromgain tests in 2.44 s). A1 small
+matched its output reference in 31.41 s on the unmodified extension.
+
+## Round two
 
 2026-12-28, glacier, Windows x86-64, branch `codex/104-table-hashes` based on
 `4362541ca`. Synthetic regression fixtures only.
@@ -8,7 +96,7 @@ The output gate caught **9/24 and 0/6**. Together they caught **29/30**.
 Only fault 3 passed both. It affects a Rust helper that the Python solves
 never call. Its own Rust test caught it.
 
-## What the fixtures exercise
+### What the fixtures exercise
 
 The original nine hashes agreed with the first-round reference. The misses
 came from the inputs and from discarding the second return value of
@@ -45,7 +133,7 @@ cover the original tables and Sd store plus the following cases.
   eight integrations in the trial removed nothing. Leaving just three rows
   on antenna 5 in channel 7 flags both hands there and no others.
 
-## Method
+### Method
 
 The review supplied fault descriptions, without patches. The table specifies
 the substitutions used here. A disposable copy under `.venv/f104` held the
@@ -103,7 +191,7 @@ table names a changed product when there are several.
 | P5 | G default `max_iterations=49` | G-flex, G-strict | passed |
 | P6 | Double the Stokes I `fluxd` in the Python record | both records | passed |
 
-## Interpretation
+### Interpretation
 
 * Fault 3 changes [`reference::snr_ok`](../../../core/src/cal/reference.rs).
   Its only caller is its Rust unit test. Running `snr_threshold_is_strict`
@@ -130,7 +218,7 @@ table names a changed product when there are several.
 
 ## For the coordinator
 
-Run the same reference on Linux and Windows in CI. The local checks used
+Run the common reference on Linux and Windows in CI. Local checks used
 named-file Ruff and formatting, Cargo fmt and Clippy with warnings denied
 for all three manifests, focused pytest and both synthetic gates. Full
 archive and oracle checks remain with the coordinator. Having read the

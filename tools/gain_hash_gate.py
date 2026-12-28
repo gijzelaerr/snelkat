@@ -5,7 +5,7 @@
 
 With --tables, solve small simulated MSs from this checkout (default four threads).
 Hash the written CASA tables, flux records, applied MS columns and Sd's
-decoded gain store and delay arrays.
+decoded gain store and delay arrays. Check phase wrapping against analytic values.
 This mode never consults the archive. CI runs it via tests/test_gain_hash_gate.py.
 After an intentional change, review --json's hashes against tests/data/gain-hashes.json.
 All platforms and thread counts must reproduce the common hashes.
@@ -256,6 +256,36 @@ def table_fixture(work, rows, nchan, names):
     return ms
 
 
+def hand_table(work):
+    """A flex fallback that must survive a nearer candidate's return."""
+    from snel import cal_fluxscale, cal_gain, core_ms_write
+
+    nant, nchan = 6, 16
+    rows = 4 * nant * (nant - 1)  # two integrations per interval
+    ms = fixture_ms(
+        work / "hands.ms",
+        rows,
+        nchan,
+        [f"m{i:03d}" for i in range(nant)],
+        np.array([0, 5, 4, 1, 3, 2])[:, None] * [100.0, 30.0, 10.0],
+        ["HANDS"],
+    )
+    model = cal_fluxscale.smodel_view(rows, nchan)
+    with core_ms_write.open_table(ms, readonly=False) as t:
+        p, q = t.getcol("ANTENNA1"), t.getcol("ANTENNA2")
+        slot = np.arange(rows) // (rows // 4)
+        # 3, nearest to 0, misses slot 0. In slot 1 only 0's YY falls
+        # below minsnr. Flex must choose 5, then keep it ahead of 3.
+        t.putcol("FLAG_ROW", (slot == 0) & ((p == 3) | (q == 3)))
+        t.putcol("FLAG", np.zeros_like(model, bool))
+        t.putcol("WEIGHT", np.ones((rows, 4), np.float32))
+        data = model.copy()
+        data[(slot == 1) & (p == 0), :, 3] = 0.25
+        data[slot == 1, :, 3] += np.tile([1.5, -1.5], nchan // 2)
+        t.putcol("DATA", data)
+    return cal_gain.gaincal(ms, solint="16s", model=model, weight_column="WEIGHT")[0]
+
+
 def interval_tables(work):
     """Two integrations per G interval, a unit scan and a polarised scan."""
     from snel import cal_fluxscale, cal_gain, cal_pol, core_ms_write, simtruth
@@ -344,6 +374,19 @@ def interval_tables(work):
         "parang": True,
         "weight_column": "WEIGHT",
     }
+    # Leave the source polarisation in the gain ratio for polfromgain.
+    # W1 leaves DELAY_DIR undefined. Use the simulated source direction
+    # on this table alone. The eight samples cover just over seven degrees.
+    raw = cal_gain.gaincal(
+        ms,
+        field_id=2,
+        solint="int",
+        model=cal_fluxscale.smodel_view(pol_rows, nchan),
+        weight_column="WEIGHT",
+    )[0]
+    field = raw.subtables["FIELD"]
+    field["DELAY_DIR"] = field["PHASE_DIR"]
+    _, corrected = cal_pol.polfromgain(ms, raw, minpacov_deg=5)
     return {
         "G-flex": cal_gain.gaincal(ms, **opts)[0],
         "G-strict": cal_gain.gaincal(ms, refantmode="strict", **opts)[0],
@@ -354,7 +397,106 @@ def interval_tables(work):
             weight_column="WEIGHT",
         )[0],
         "Gpol-parang": cal_pol.gpol(ms, solint="inf", calmode="ap", **pol_opts)[0],
+        "G-polfromgain": corrected,
         "Df-parang": cal_pol.df(ms, **pol_opts)[0],
+    }
+
+
+def phase_checks():
+    """Cross the phase cut in opposite directions on the two hands."""
+    from snel import cal_apply, cal_bandpass
+    from snel.formats import caltable
+
+    # -135 to +135 degrees has a raw step above +pi. The short arc goes
+    # through -165 and -195 degrees. Reverse it for Y. Both amplitudes
+    # are sqrt(2), so the inner gains are -(sqrt(3)+1)/2 +/- i(sqrt(3)-1)/2.
+    ends = np.array([[-1 - 1j, -1 + 1j], [-1 + 1j, -1 - 1j]], np.complex64)
+    z = -(np.sqrt(3) + 1) / 2 - 1j * (np.sqrt(3) - 1) / 2
+    want = np.array([[z, z.conjugate()], [z.conjugate(), z]])
+    # Allow float32 angle, interpolation and trig rounding across libms
+    # (about six float32 epsilons at sqrt(2)). No relative tolerance.
+    atol = 1e-6
+    gains = np.zeros((1, 4, 1, 2), np.complex64)
+    gains[0, [0, 3], 0] = ends
+    filled, flags = cal_bandpass.fill_gaps(gains, gains == 0, maxgap=2)
+
+    # Independently resample just the endpoints onto four data channels.
+    # Antenna 1 is unity, so unit visibilities divide by antenna 0's gain.
+    freq = 1e9 + np.arange(4) * 125e6
+    values = np.ones((1, 2, 2, 2), np.complex64)
+    values[0, 0] = ends
+    table = caltable.from_gains(
+        "B",
+        [0],
+        [0, 1],
+        values,
+        subtables={"SPECTRAL_WINDOW": {"CHAN_FREQ": [freq[::3]]}},
+    )
+    corrected, bad = cal_apply.apply(
+        np.ones((1, 4, 4), np.complex64), False, [0], [0], [1], freq, [table]
+    )
+    return {
+        "B-wrap": not flags.any()
+        and np.allclose(filled[0, 1:3, 0], want, rtol=0, atol=atol),
+        "apply-unwrap": not bad.any()
+        and np.allclose(
+            corrected[0, 1:3], 1 / want.repeat(2, axis=1), rtol=0, atol=atol
+        ),
+    }
+
+
+def apply_outputs():
+    """Freeze independent corrections on one baseline, in all four correlations."""
+    from snel import cal_apply
+    from snel.formats import caltable
+
+    freq = np.array([1e9, 1.125e9, 1.25e9])
+    time = [4, 8, 14, 16]
+    vis = np.array([2 + 1j, 1 - 2j, 3 + 4j, 4 - 1j], np.complex64)
+    data = np.tile(vis, (len(time), len(freq), 1))
+
+    def correct(kind, values, channels, interp="linear", flags=None):
+        table = caltable.from_gains(
+            kind,
+            8 * np.arange(len(values)),
+            [0, 1],
+            values,
+            flags,
+            subtables={"SPECTRAL_WINDOW": {"CHAN_FREQ": [channels]}},
+        )
+        out, bad = cal_apply.apply(
+            data,
+            False,
+            time,
+            [0] * len(time),
+            [1] * len(time),
+            freq,
+            [table],
+            interp=interp,
+        )
+        return {"CORRECTED_DATA": out, "FLAG": bad}
+
+    # Distinct complex leakages on each antenna. Xf and KCROSS share
+    # the same X correction across antennas, leaving the cross hands to test it.
+    leak = np.array([[1 + 1j, 2 - 2j], [4 - 4j, 1 - 1j]]) / 32
+    df = leak[None, :, None, :] * np.array([1, 2, 0.5])[:, None]
+    x = (1 + 1j) / np.sqrt(2)
+    xf = np.tile(np.array([x, 1, x.conjugate()])[:, None], (1, 2, 1, 1))
+    kcross = np.tile([1.0, 0.0], (1, 2, 1, 1))
+    pivot = freq[1:2]
+    # B has a missing middle slot on X only. Include a nearest tie in
+    # time (4 s) and in frequency (the middle data channel).
+    b = np.ones((3, 2, 2, 2), np.complex64)
+    b[:, 0] = [[[1, 2], [2, 4]], [[2, 3], [4, 6]], [[4, 1], [8, 2]]]
+    flags = np.zeros_like(b, bool)
+    flags[1, 0, :, 0] = True
+    return {
+        "apply-Df": correct("Df", df, freq),
+        "apply-Xf": correct("Xf", xf, freq),
+        "apply-KCROSS": correct("Kcross", kcross, pivot),
+        "apply-nearest": correct("B", b, freq[::2], "nearest", flags),
+        "apply-nearest-freq": correct("B", b, freq[::2], "linear,nearest", flags),
+        "apply-linearvalid": correct("B", b, freq[::2], "linearvalid", flags),
     }
 
 
@@ -437,9 +579,11 @@ def solve_tables(work):
         "Df": cal_pol.df(ms, field_id=0, parang=False, **unpolarised)[0],
         "F-multi": multi,
         "K-delay": cal_delay.gaincal(ms, field_id=0, kind="delay", **unpolarised)[0],
+        "K-casa": cal_delay.gaincal(ms, field_id=0, kind="casa", **unpolarised)[0],
         "B-filled": cal_bandpass.bandpass(
             ms, field_id=2, solint="32s", fillgaps=1, **unpolarised
         )[0],
+        "G-hands": hand_table(work),
         **interval_tables(work),
     }
     chain = [tables["K"], tables["B-filled"]]
@@ -472,6 +616,7 @@ def solve_tables(work):
         "F-record": record,
         "F-multi-record": multi_record,
         "apply": applied,
+        **apply_outputs(),
     }
 
 
@@ -516,7 +661,9 @@ def table_gate(argv):
     checks = {
         k: k in got and got[k] == want.get(k) for k in sorted(got.keys() | want.keys())
     }
-    passed = bool(checks) and all(checks.values())
+    phases = phase_checks()
+    passed = bool(checks) and all(checks.values()) and all(phases.values())
+    checks.update(phases)
     if "--json" in argv:
         report = {
             "platform": platform,
@@ -528,7 +675,8 @@ def table_gate(argv):
         print(json.dumps(report, indent=2))
     else:
         for name, ok in checks.items():
-            print(f"  {'ok  ' if ok else 'FAIL'} {name} {got.get(name, 'missing')}")
+            detail = "known answer" if name in phases else got.get(name, "missing")
+            print(f"  {'ok  ' if ok else 'FAIL'} {name} {detail}")
         print(
             f"calibration tables: {'PASS' if passed else 'FAIL'} ({platform}, {THREADS} threads)"
         )

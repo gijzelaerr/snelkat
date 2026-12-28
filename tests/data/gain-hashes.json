@@ -1,6 +1,6 @@
 {
   "provenance": {
-    "base": "4362541ca",
+    "base": "bfbd837d6",
     "recorded_on": "win32-amd64-ucrt10.0.26100",
     "python": "3.14.11",
     "numpy": "2.5.5",
@@ -23,12 +23,21 @@
     "apply": "dcdeca160946d103e9e7f7243ce156278958e57e271095cad8e2f7f66d451321",
     "F-multi": "422e199eb2f910ec6ed0dd1d220988b659d2c7657bb95036861f1f014c6c6461",
     "K-delay": "92c1c31ac9ad7fed799b329eaf0813ac7434b56ca94b90d21fdbe16ad8b54cd4",
+    "K-casa": "5cbe9de54791cd6675300aaf7c4f6b5a1345c5271a4324810e6b46a139c6fedf",
     "B-filled": "512eb28f8b4ed12b67a38a29fd26c247c984e7d1b368a95f7a5a3083617c7073",
     "G-flex": "149f261e9c56e71bafe2fe4317764d0b70d216137c16e57e4a4d9accce74ec6f",
     "G-strict": "262b5a4ff798ca3822bbb6bf57b5fd7a5dda3137786be0c7ce67f1aff4b8ae71",
+    "G-hands": "240362fe3ede8b23c112ab6ee0ccbf58eb20018975791d2daff3922fbf0dcd01",
     "G-unit": "6ca36fac0241993429ffb2332dc2666ad8e40be5cec2db2f01848ed861344d9d",
     "Gpol-parang": "8056257dfa1a59021ac3a98d1be8b31d747ee617bad1c1ae6bb5841c88b4a890",
+    "G-polfromgain": "166ea7855d90e446cab37bd63e13c257007d9ad1818935e7544cde185904261a",
     "Df-parang": "9c73aac730888fddb961b93de8cb9abc1387b772bcc12829c73dc7875759ded5",
-    "G-preapplied": "793bf9eaabb76a13be29a5d58e317d7b383dc2077c159dafa90ec05f462456d3"
+    "G-preapplied": "793bf9eaabb76a13be29a5d58e317d7b383dc2077c159dafa90ec05f462456d3",
+    "apply-Df": "80a620ade1ea0de66c8481f60b0750eac9e3ceb588a44045df78d95a3456d442",
+    "apply-Xf": "60e95c3e62b562d6b64b54015b53d267100740b0a28e659fdba0062b938564a1",
+    "apply-KCROSS": "c9315b42ffb330e086f7931ebec2b809002e0f99c956bd06793a0fb8de361071",
+    "apply-nearest": "ca8f882e0c2e67225db54729527631ba974cd1904e3abfa062961c951154b7f9",
+    "apply-nearest-freq": "199f4dddeca38b85e30ea64afda1e1cee3b0ce9bc3182727c4a39f4337d71f56",
+    "apply-linearvalid": "1ff4046a448c16af1696e261af54368f56f860e4fe65e2a40dc114e4568213b8"
   }
 }
