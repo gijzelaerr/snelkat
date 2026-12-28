@@ -73,6 +73,59 @@ def test_flag_agreement(r605):
     assert r605.agreement(0, 0, 0, 100)["jaccard"] == 1.0
 
 
+@pytest.fixture(scope="module")
+def loss():
+    spec = importlib.util.spec_from_file_location(
+        "antenna_loss", HERE / "antenna_loss.py"
+    )
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_smoke_flags_count_cross_pairs_once_and_use_antenna_names(loss, tmp_path):
+    # At exactly 80% on the m000 link in dump one, above it in dump two.
+    flag = np.zeros((5, 5, 4), bool)
+    flag[0, :4, 0] = flag[1, :, 3] = flag[2] = flag[4] = True
+    path = tmp_path / "flags.npz"
+    np.savez(
+        path,
+        fields=["J1609+2641"],
+        f=np.zeros(5, int),
+        t=[1, 2, 1, 1, 1],
+        a=[0, 0, 6, 0, 6],
+        b=[6, 6, 7, 7, 6],
+        flags=np.packbits(flag.reshape(5, -1), axis=1),
+        shape=flag.shape[1:],
+    )
+    with np.load(path) as data:
+        rows = dict(loss.visibility_counts(data, {"J1609+2641": {3: 2}}))
+    assert rows["J1609+2641", "all", "all", "flag"] == (29, 80)
+    assert rows["J1609+2641", "3", "m006", "flag"] == (29, 60)
+    assert rows["J1609+2641", "all", "m006", "m000_flag"] == (9, 40)
+    assert rows["J1609+2641", "3", "m006", "m000_over80"] == (1, 2)
+    assert rows["J1609+2641", "3", "m007", "m000_flag"] == (0, 20)
+
+
+def test_smoke_solutions_separate_appended_fields_and_absent_scans(loss):
+    rows = dict(
+        loss.solution_counts(
+            np.array(["m006", "m000", "m006"]),
+            np.array(["flux", "gain", "gain"]),
+            np.array([1, 3, 3]),
+            np.array([[[0, 0]], [[1, 1]], [[1, 0]]], bool),
+        )
+    )
+    assert rows["flux", "all", "m006", "flag"] == (0, 2)
+    assert rows["gain", "3", "m006", "flag"] == (1, 2)
+    assert rows["gain", "all", "all", "flag"] == (3, 4)
+    assert not any(scan == "6" for _, scan, _, _ in rows)
+    groups = dict(loss.group_counts(rows.items(), {"m006"}))
+    assert groups["gain", "all", "lost", "flag"] == (1, 2)
+    assert groups["gain", "3", "kept", "fully_flagged"] == (1, 1)
+    assert groups["flux", "all", "lost", "fully_flagged"] == (0, 1)
+
+
 def test_the_frozen_reading(r605):
     def words(solutions, rows, enough=True):
         parts = (("solutions", {"agree": solutions}), ("calrows", {"agree": rows}),

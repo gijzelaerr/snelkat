@@ -276,6 +276,7 @@ research/results/calchain-floor/cf_sim.py,a,MIT
 research/results/calwt-terms/calwt_terms.py,a,MIT
 research/results/calwt-terms/posthoc.py,a,MIT
 research/results/calwt-terms/summarise.py,a,MIT
+research/results/caracal-rows-605/antenna_loss.py,a,MIT
 research/results/coarse-scales/arms.py,a,MIT
 research/results/coarse-scales/compare.sh,a,MIT
 research/results/coarse-scales/differences.py,a,MIT
