@@ -3,12 +3,12 @@ Copyright (C) 2026 Gijs Molenaar. Licensed under the GNU General Public
 License, version 3 or (at your option) any later version; see `LICENSE`.
 -/
 import SnelkatFormal.MajorCycle
-import SnelkatFormal.Gemclean
+import SnelkatFormal.Snelclean
 
 /-!
 # A stop rule for the minor cycle that is a theorem
 
-`research/stop-rule-theorem.md`. A gemclean minor cycle works on `r̃ = r₀ − B c`,
+`research/stop-rule-theorem.md`. A snelclean minor cycle works on `r̃ = r₀ − B c`,
 with `B` the phase-centre beam, while the true residual is `r = r₀ − G c`, with
 `G` the Gram matrix. Their difference is the beam error `E = G − B` over the
 components of the cycle: nothing else, after the exact `2n` correction.

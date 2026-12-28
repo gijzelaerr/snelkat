@@ -15,7 +15,7 @@ core/py/  (snelkat-core-py) PyO3 extension snel._core; no kernel code, only bind
    │  C ABI of snelkat_core::ffi*  (#[repr(C)] structs, explicit lengths, status codes)
    ▼
 core/     (snelkat)    the kernels: MS reader and table writer, solvers, calibration,
-                         SumThreshold, weights, gridders, GeMClean, predictor, GPU (feature gpu)
+                         SumThreshold, weights, gridders, SnelClean, predictor, GPU (feature gpu)
 src/      (snelkat-sim)     the root crate: the pointing simulation, gain TV, projector, trend;
                          linked into the extension as snelkat_core::sim
 ```
@@ -45,7 +45,7 @@ src/      (snelkat-sim)     the root crate: the pointing simulation, gain TV, pr
 | `core/src/cal/`, `solve.rs`, `fused.rs` | CASA-style solves and apply; QuartiCal's `complex` solver; the fused residual pass |
 | `core/src/ms*.rs`, `tiled.rs`, `ism.rs`, `aipsio.rs` | the casacore table reader and writer |
 | `core/src/sumthreshold.rs`, `weights.rs`, `grid.rs`, `wgridder.rs` | Tricolour, WSClean weights, w-stacking, ducc0's wgridder |
-| `core/src/gemclean/`, `clean*.rs` | GeMClean and the CLEAN study |
+| `core/src/snelclean/`, `clean*.rs` | SnelClean and the CLEAN study |
 | `history/` | the frozen campaigns: recipes, containers and modules, not edited |
 | `research/` | the notes and compact result archives; `tests/` reads some of them |
 | `formal/` | Lean proofs of the CLEAN theory ({gh}`research/clean-theory.md`) |

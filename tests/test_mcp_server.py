@@ -227,7 +227,7 @@ def test_no_read_tool_changes_a_file(ms, config, tmp_path):
         "job_log": lambda: read.job_log(done["job_file"]),
         "fits_header": lambda: read.fits_header(image),
         "fits_stats": lambda: read.fits_stats(image),
-        "gemclean_options": read.gemclean_options,
+        "snelclean_options": read.snelclean_options,
     }
     for name, call in calls.items():
         json.dumps(call(), allow_nan=False)
@@ -242,7 +242,7 @@ def test_no_read_tool_changes_a_file(ms, config, tmp_path):
         (lambda: read.listobs(run_dir), mcp_tools.ToolError),
         (lambda: read.config_check(config, ms, stages=["nope"]), mcp_tools.ToolError),
         (lambda: read.run(config, ms), mcp_tools.ToolError),
-        (lambda: read.gemclean(ms, tmp_path / "g"), mcp_tools.ToolError),
+        (lambda: read.snelclean(ms, tmp_path / "g"), mcp_tools.ToolError),
     )
     for call, error in refusals:
         with pytest.raises(error):
@@ -268,8 +268,8 @@ def test_token_is_single_use_and_bound(ms, config):
     assert not (Path(str(ms) + ".snel-run")).exists()
     with pytest.raises(mcp_tools.ToolError, match="unknown or used"):
         tools.run(config, ms, confirm="0" * 32)
-    with pytest.raises(mcp_tools.ToolError, match="confirms run, not gemclean"):
-        tools.gemclean(ms, ms.parent / "img", confirm=first["confirm"])
+    with pytest.raises(mcp_tools.ToolError, match="confirms run, not snelclean"):
+        tools.snelclean(ms, ms.parent / "img", confirm=first["confirm"])
     # A changed configuration invalidates the token, which is then used up.
     second = tools.run(config, ms)
     config.write_text(config.read_text(encoding="utf-8") + "\n", encoding="utf-8")
@@ -308,7 +308,7 @@ def test_confirmed_run_backs_up_then_runs(ms, config):
     assert status["receipts"] == 1
 
 
-def test_gemclean_allowlist(ms, tmp_path):
+def test_snelclean_allowlist(ms, tmp_path):
     tools = mcp_tools.Tools(allow_write=True)
     for options, match in (
         (["-gram-operator", "3,0.1"], "not allowed"),
@@ -317,51 +317,51 @@ def test_gemclean_allowlist(ms, tmp_path):
         (["-size", "64"], "takes 2"),
     ):
         with pytest.raises(mcp_tools.ToolError, match=match):
-            tools.gemclean(ms, tmp_path / "img", options)
-    plan = tools.gemclean(ms, tmp_path / "img", ["-weight", "briggs", "-0.5"])["plan"]
+            tools.snelclean(ms, tmp_path / "img", options)
+    plan = tools.snelclean(ms, tmp_path / "img", ["-weight", "briggs", "-0.5"])["plan"]
     assert plan["command"][1:4] == ["-weight", "briggs", "-0.5"]
     assert plan["writes_ms"] and plan["ms_columns"] == ["MODEL_DATA"]
     assert plan["flag_versions_saved_first"][0] == "snel_original"
-    plan = tools.gemclean(ms, tmp_path / "img", ["-no-update-model-required"])["plan"]
+    plan = tools.snelclean(ms, tmp_path / "img", ["-no-update-model-required"])["plan"]
     assert not plan["writes_ms"] and plan["flag_versions_saved_first"] == []
     assert flagversions.versions(ms) == []
     # -reorder's ~28 GB of temporary files can be avoided or moved (v0.3.0 D-06).
     spill = tmp_path / "spill"
     spill.mkdir()
     opts = ["-join-polarizations", "-no-reorder", "-temp-dir", str(spill)]
-    cmd = tools.gemclean(ms, tmp_path / "img", opts)["plan"]["command"]
+    cmd = tools.snelclean(ms, tmp_path / "img", opts)["plan"]["command"]
     assert "-no-reorder" in cmd and cmd[cmd.index("-temp-dir") + 1] == str(
         spill.resolve()
     )
 
 
-def test_gemclean_options_lists_the_allowlist_and_the_usage():
-    out = mcp_tools.Tools().gemclean_options()
-    assert out["allowed"] == dict(sorted(mcp_tools.GEMCLEAN_OPTIONS.items()))
+def test_snelclean_options_lists_the_allowlist_and_the_usage():
+    out = mcp_tools.Tools().snelclean_options()
+    assert out["allowed"] == dict(sorted(mcp_tools.SNELCLEAN_OPTIONS.items()))
     assert out["allowed"]["-size"] == 2 and out["allowed"]["-predict"] == 0
-    assert "usage: gemclean" in out["usage"]
+    assert "usage: snelclean" in out["usage"]
     # What the benchmark's imaging tasks need is findable there.
     for option in ("-predict", "-wgridder-accuracy", "-no-update-model-required"):
         assert option in out["allowed"] and option in out["usage"], option
     json.dumps(out, allow_nan=False)
 
 
-def test_gemclean_model_column_must_be_a_model_column(ms, tmp_path):
+def test_snelclean_model_column_must_be_a_model_column(ms, tmp_path):
     """Visibility columns have no backup: the model never goes into one
-    through MCP (gemclean itself refuses only DATA and the imaged column)."""
+    through MCP (snelclean itself refuses only DATA and the imaged column)."""
     tools = mcp_tools.Tools(allow_write=True)
     for column in ("CORRECTED_DATA", "DATA", "WEIGHT_SPECTRUM"):
         with pytest.raises(mcp_tools.ToolError, match="starts with MODEL"):
-            tools.gemclean(ms, tmp_path / "img", ["-model-column", column])
-    plan = tools.gemclean(ms, tmp_path / "img", ["-model-column", "MODEL_2"])["plan"]
+            tools.snelclean(ms, tmp_path / "img", ["-model-column", column])
+    plan = tools.snelclean(ms, tmp_path / "img", ["-model-column", "MODEL_2"])["plan"]
     assert plan["ms_columns"] == ["MODEL_2"]
 
 
-def test_gemclean_prefix_inside_a_table_is_refused(ms):
+def test_snelclean_prefix_inside_a_table_is_refused(ms):
     tools = mcp_tools.Tools(allow_write=True)
     for prefix in (ms / "img", ms / "ANTENNA" / "img"):
         with pytest.raises(mcp_tools.ToolError, match="inside the table"):
-            tools.gemclean(ms, prefix, ["-no-update-model-required"])
+            tools.snelclean(ms, prefix, ["-no-update-model-required"])
 
 
 def test_every_stage_of_run_is_backed_up_before_the_job(ms, tmp_path):
@@ -370,7 +370,7 @@ def test_every_stage_of_run_is_backed_up_before_the_job(ms, tmp_path):
     before the job exists, whatever run.stages holds."""
     w2 = _w2()
     config = w2.write_config(
-        tmp_path, "run:\n  stages: [image]\n", gemclean=w2.fake_gemclean(tmp_path)
+        tmp_path, "run:\n  stages: [image]\n", snelclean=w2.fake_snelclean(tmp_path)
     )
     before = w2.column(ms, "FLAG"), w2.column(ms, "FLAG_ROW")
     tools = mcp_tools.Tools(allow_write=True)
@@ -395,20 +395,22 @@ def test_every_stage_of_run_is_backed_up_before_the_job(ms, tmp_path):
 
 
 @pytest.mark.parametrize("writes", [False, True])
-def test_confirmed_gemclean(ms, tmp_path, writes):
+def test_confirmed_snelclean(ms, tmp_path, writes):
     tools = mcp_tools.Tools(allow_write=True)
     options = ["-size", "64", "64", "-scale", "20asec", "-niter", "10", "-j", "1"]
     if not writes:
         options.append("-no-update-model-required")
     prefix = tmp_path / "img"
-    token = tools.gemclean(ms, prefix, options)["confirm"]
-    out = tools.gemclean(ms, prefix, options, confirm=token, wait_seconds=300)
+    token = tools.snelclean(ms, prefix, options)["confirm"]
+    out = tools.snelclean(ms, prefix, options, confirm=token, wait_seconds=300)
     log = tools.job_log(out["job_file"])["log"]
     assert out["job"]["state"] == "done", log
     assert Path(str(prefix) + "-image.fits").is_file()
     names = [n for n, _ in flagversions.versions(ms)]
     if writes:
-        assert names[0] == "snel_original" and names[1].startswith("snel_mcp_gemclean_")
+        assert names[0] == "snel_original" and names[1].startswith(
+            "snel_mcp_snelclean_"
+        )
         assert out["job"]["flag_versions_saved"] == names
     else:
         assert names == [] and out["job"]["flag_versions_saved"] == []
@@ -499,7 +501,7 @@ READ = {
     "job_log",
     "fits_header",
     "fits_stats",
-    "gemclean_options",
+    "snelclean_options",
     "qa",
 }
 
@@ -515,7 +517,7 @@ def test_server_lists_the_tools(allow_write):
             return (await client.list_tools()).tools
 
     tools = {t.name: t for t in asyncio.run(go())}
-    assert set(tools) == READ | ({"run", "gemclean"} if allow_write else set())
+    assert set(tools) == READ | ({"run", "snelclean"} if allow_write else set())
     for name, tool in tools.items():
         read_only = name in READ
         assert tool.annotations.read_only_hint is read_only, name

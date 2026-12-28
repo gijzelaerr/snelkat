@@ -71,8 +71,8 @@ gain calibrator
   A compact source near the target, observed between target scans, that
   tracks the gains in time (role `gcal`).
 
-GeMClean
-  snelkat's reference imager (`gemclean`): WSClean-style options, Högbom minor
+SnelClean
+  snelkat's reference imager (`snelclean`): WSClean-style options, Högbom minor
   cycles with the exact image-domain value at each step
   ({gh}`research/gemclean.md`).
 

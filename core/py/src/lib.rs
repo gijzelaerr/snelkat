@@ -52,13 +52,13 @@ use snelkat_core::ms_write::TableWriter;
 use snelkat_core::sim;
 use std::ffi::c_void;
 
-// GeMClean's allocator in the extension too, as in the binary (task G8,
+// SnelClean's allocator in the extension too, as in the binary (task G8,
 // research/g8-wheel.md): huge pages for allocations from 4 MiB and the memory
 // counters of -memory-report; it serves every allocation of the extension.
 #[cfg(all(target_os = "linux", target_pointer_width = "64"))]
 #[global_allocator]
-static ALLOCATOR: snelkat_core::gemclean::host::HugePageAlloc =
-    snelkat_core::gemclean::host::HugePageAlloc;
+static ALLOCATOR: snelkat_core::snelclean::host::HugePageAlloc =
+    snelkat_core::snelclean::host::HugePageAlloc;
 
 mod cal_average;
 mod cal_delay;
@@ -76,13 +76,13 @@ mod filterbank;
 mod flag_extend;
 mod flag_model;
 mod flag_residual;
-mod gemclean_cli;
-mod gemclean_predict;
 mod learned;
 mod lightcurve;
 mod multiscale_image;
 mod reweight;
 mod smooth_clip;
+mod snelclean_cli;
+mod snelclean_predict;
 
 type Ro<'py, T> = PyReadonlyArrayDyn<'py, T>;
 type Rw<'py, T> = PyReadwriteArrayDyn<'py, T>;
@@ -3061,7 +3061,10 @@ fn simd_dispatch(py: Python<'_>) -> PyResult<Bound<'_, pyo3::types::PyDict>> {
     let d = pyo3::types::PyDict::new(py);
     let levels = pyo3::types::PyDict::new(py);
     levels.set_item("wgridder", snelkat_core::wgridder::simd_level_name())?;
-    levels.set_item("gemclean", snelkat_core::gemclean::kernels::level().name())?;
+    levels.set_item(
+        "snelclean",
+        snelkat_core::snelclean::kernels::level().name(),
+    )?;
     levels.set_item("leakage", snelkat_core::cal::leakage::level_name())?;
     levels.set_item("cal_apply", snelkat_core::cal::apply::level_name())?;
     levels.set_item("cal_diag", snelkat_core::cal::diag::level_name())?;
@@ -3072,7 +3075,7 @@ fn simd_dispatch(py: Python<'_>) -> PyResult<Bound<'_, pyo3::types::PyDict>> {
     levels.set_item("cal_crosshand", snelkat_core::cal::crosshand::level_name())?;
     levels.set_item(
         "multiscale",
-        snelkat_core::gemclean::multiscale::level_name(),
+        snelkat_core::snelclean::multiscale::level_name(),
     )?;
     levels.set_item("ms_write", snelkat_core::ms_write::level_name())?;
     d.set_item("levels", levels)?;
@@ -3278,17 +3281,23 @@ fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     // Task F2: the learned flagger's inference (research/f2-flagger.md).
     m.add_function(wrap_pyfunction!(cnnflag::cnnflag_logits, m)?)?;
     m.add_function(wrap_pyfunction!(reweight::reweight_variances, m)?)?;
-    // Task G6: gemclean's model prediction (research/g6-predict.md).
-    m.add_function(wrap_pyfunction!(gemclean_predict::gemclean_block_rows, m)?)?;
-    m.add_function(wrap_pyfunction!(gemclean_predict::gemclean_channel_map, m)?)?;
-    m.add_function(wrap_pyfunction!(gemclean_predict::gemclean_predict, m)?)?;
-    m.add_class::<gemclean_predict::GemcleanPredictor>()?;
-    // Task G8: gemclean's command line for the console script (research/g8-wheel.md).
-    m.add_function(wrap_pyfunction!(gemclean_cli::gemclean_main, m)?)?;
-    // research/msv4-image.md: GeMClean fed from an MSv4 store through snel.msv4.
-    m.add_function(wrap_pyfunction!(gemclean_cli::gemclean_main_source, m)?)?;
-    m.add_function(wrap_pyfunction!(gemclean_cli::gemclean_inputs, m)?)?;
-    // DD12: GeMClean's multi-scale minor cycle on an image (research/dd12-msclean.md).
+    // Task G6: snelclean's model prediction (research/g6-predict.md).
+    m.add_function(wrap_pyfunction!(
+        snelclean_predict::snelclean_block_rows,
+        m
+    )?)?;
+    m.add_function(wrap_pyfunction!(
+        snelclean_predict::snelclean_channel_map,
+        m
+    )?)?;
+    m.add_function(wrap_pyfunction!(snelclean_predict::snelclean_predict, m)?)?;
+    m.add_class::<snelclean_predict::SnelcleanPredictor>()?;
+    // Task G8: snelclean's command line for the console script (research/g8-wheel.md).
+    m.add_function(wrap_pyfunction!(snelclean_cli::snelclean_main, m)?)?;
+    // research/msv4-image.md: SnelClean fed from an MSv4 store through snel.msv4.
+    m.add_function(wrap_pyfunction!(snelclean_cli::snelclean_main_source, m)?)?;
+    m.add_function(wrap_pyfunction!(snelclean_cli::snelclean_inputs, m)?)?;
+    // DD12: SnelClean's multi-scale minor cycle on an image (research/dd12-msclean.md).
     m.add_function(wrap_pyfunction!(multiscale_image::multiscale_image, m)?)?;
     m.add_function(wrap_pyfunction!(
         multiscale_image::multiscale_theoretic_beam,

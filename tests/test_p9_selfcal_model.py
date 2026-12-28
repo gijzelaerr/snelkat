@@ -54,7 +54,7 @@ POSIX = pytest.mark.skipif(os.name != "posix", reason="POSIX only")
 def small_blocks(monkeypatch, rows):
     """Predict blocks of `rows` rows in both paths (the binary's are 2^27
     cells), so that a solve spans several."""
-    monkeypatch.setattr(core_model._core, "gemclean_block_rows", lambda nchan: rows)
+    monkeypatch.setattr(core_model._core, "snelclean_block_rows", lambda nchan: rows)
 
 
 def sky(path, centre, n=64, channels=1):
@@ -77,7 +77,7 @@ def column(ms, name):
 def expansion_predictor(tmp_path, channel_range=None):
     name = tmp_path / "m"
     sky(name, g6.CENTRE)
-    return core_model._core.GemcleanPredictor(
+    return core_model._core.SnelcleanPredictor(
         str(name),
         1,
         channel_range,
@@ -295,13 +295,13 @@ def test_reused_predictor_clears_short_blocks_and_unmapped_channels(tmp_path, si
     g6.write_fits(f"{name}-0000-model.fits", np.zeros((64, 64)), 2 / 3600, g6.CENTRE)
     freq = np.linspace(1e9, 1.5e9, 8)
     args = (str(name), 2, (1, 6), 1, 1e-6, True, single, g6.CENTRE)
-    native = core_model._core.GemcleanPredictor(*args, freq)
+    native = core_model._core.SnelcleanPredictor(*args, freq)
     rng = np.random.default_rng(631)
     for n in (7, 2, 7):
         uvw = rng.uniform(-300, 300, (n, 3))
         got = np.full((n, 8), np.nan, np.complex64)
         fresh = np.zeros_like(got)
-        core_model._core.gemclean_predict(*args, uvw, freq, fresh)
+        core_model._core.snelclean_predict(*args, uvw, freq, fresh)
         native.predict(uvw, got)
         assert got.tobytes() == fresh.tobytes()
         assert not got[:, [0, 1, 2, 6, 7]].any()

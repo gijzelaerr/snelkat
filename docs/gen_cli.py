@@ -34,7 +34,7 @@ steps flagging the corrected calibrators ({gh}`research/c2e-calibrate.md`),
 then the polcal section's Gpol, KCROSS, Xf and Df
 ({gh}`research/c6w-polwire.md`), `apply` applies those solutions to
 CORRECTED_DATA, with the parallactic angle when `apply.parang` is set, and `image` runs
-`gemclean`; `selfcal` runs CARACal's self-calibration rounds (image, model
+`snelclean`; `selfcal` runs CARACal's self-calibration rounds (image, model
 into MODEL_DATA, an Sp, Sa or Sd solve, apply; {gh}`research/c5-selfcal.md`).
 State and outputs go into a run directory (default `<ms>.snel-run`):
 `snel run` skips finished stages and resumes at a failed one. Before
@@ -47,7 +47,7 @@ The Stimela2 recipe `recipes/snel-chain.yaml` runs `flag`, `calibrate`,
 (`stimela run recipes/snel-chain.yaml config=config.yaml ms=my.ms`; the cabs
 are in `recipes/snel-cabs.yaml`, {gh}`research/w5-stimela.md`), and so does
 the Stimela Ninja recipe `recipes/snel_ninja.py` ({doc}`howto/stimela`). The tutorial
-{doc}`tutorials/notebooks/00-ms-to-image` runs `snel run` and `gemclean`
+{doc}`tutorials/notebooks/00-ms-to-image` runs `snel run` and `snelclean`
 on a simulated MS and explains each section of the configuration and each
 output ({gh}`examples/ms-to-image/config.yaml`).
 
@@ -82,15 +82,15 @@ correlation over the line-free channels, before the regrid as CARACal runs
 it; `snel line regrid MS OUT --outframe BARY --nchan N --start F --width
 W` writes a new MS Doppler-regridded per row to BARY or LSRK (nearest or
 linear), as CASA `mstransform` regridms; `snel line doppler-factors MS
-OUT` writes every row's frame factor for gemclean's `-doppler-factors` (each
+OUT` writes every row's frame factor for snelclean's `-doppler-factors` (each
 visibility gridded at its own frame frequency, no resampled MS; equal to a
 nearest regrid at the input width, issue #226); `snel line cube NAME` stacks
-gemclean's per-channel files into one FITS cube with per-plane beams, and
+snelclean's per-channel files into one FITS cube with per-plane beams, and
 `snel line imcontsub CUBE --mask MASK` subtracts contsub's per-pixel
 B-spline continuum; `snel line qa CUBE --ms MS` writes the per-channel
 rms against the predicted natural noise, flag fraction and continuum
 residual; `snel line image MS --name NAME --batch K -- OPTIONS` makes
-the cube with gemclean in channel batches (each channel as a one-channel
+the cube with snelclean in channel batches (each channel as a one-channel
 run, `--mask` a mask cube); `snel line mask CUBE` makes that mask by
 smooth+clip (SoFiA-2's algorithm in Rust, CARACal's kernels) and `snel
 line sofia CUBE --outdir DIR` runs an installed SoFiA-2 for the catalogue; `snel
@@ -102,7 +102,7 @@ section onto the `line` stage of `snel run`.
 **Agents** ({doc}`mcp`): `snel mcp` serves `listobs`, `config check`,
 run status, receipts and FITS statistics to an agent over the Model Context
 Protocol (stdio, extra `snelkat[mcp]`); `--allow-write` adds `run` and
-`gemclean`, each confirmed by a token and preceded by a flag-version backup.
+`snelclean`, each confirmed by a token and preceded by a flag-version backup.
 
 `snel check` runs the full local checks on any platform. Every call
 writes a receipt (schema `snel.receipt` version 7: the command, its inputs,
@@ -119,7 +119,7 @@ XLA thread pools are capped at one thread where their variables are unset,
 unless `--no-pin-threads` is given or `SNEL_PIN_THREADS=0` is set;
 `RAYON_NUM_THREADS` sets the core's own threads.
 
-`gemclean`, the imager the `image` stage runs, is its own command with
+`snelclean`, the imager the `image` stage runs, is its own command with
 WSClean-style options; its usage is at the end of this page
 ({gh}`research/gemclean.md`, {gh}`research/g8-wheel.md`).
 
@@ -152,18 +152,18 @@ def _run(*args):
     return done.stdout.rstrip()
 
 
-def _gemclean_help():
-    """`gemclean -h`: the usage on stderr, exit 2, as the binary."""
+def _snelclean_help():
+    """`snelclean -h`: the usage on stderr, exit 2, as the binary."""
     done = subprocess.run(
-        [sys.executable, "-m", "snel.gemclean", "-h"],
+        [sys.executable, "-m", "snel.snelclean", "-h"],
         check=False,
         capture_output=True,
         text=True,
         encoding="utf-8",
         env={**os.environ, "NO_COLOR": "1", "PYTHONUTF8": "1"},
     )
-    if done.returncode != 2 or "usage: gemclean" not in done.stderr:
-        raise SystemExit(f"gemclean -h: exit {done.returncode}: {done.stderr}")
+    if done.returncode != 2 or "usage: snelclean" not in done.stderr:
+        raise SystemExit(f"snelclean -h: exit {done.returncode}: {done.stderr}")
     return done.stderr.rstrip()
 
 
@@ -234,7 +234,7 @@ def page():
         )
     )
     parts.append(_block("`check`", "snel check -h", _help("check")))
-    parts.append(_block("`gemclean`", "gemclean -h", _gemclean_help()))
+    parts.append(_block("`snelclean`", "snelclean -h", _snelclean_help()))
     parts.append(environment_section())
     return "\n".join(parts)
 

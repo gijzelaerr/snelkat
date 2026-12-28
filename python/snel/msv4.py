@@ -742,8 +742,8 @@ def image_info(store, config):
 
 
 class ImageSource:
-    """GeMClean's input from a store (research/msv4-image.md section 3), the
-    object `snel._core.gemclean_main_source` reads: the rows of
+    """SnelClean's input from a store (research/msv4-image.md section 3), the
+    object `snel._core.snelclean_main_source` reads: the rows of
     `StoreSource` (partitions in order, pads dropped) as an MS main table
     (`nrows`, `has_column`, `read(name, start, count)` -> (dtype code, the
     cells' bytes in row order)) and the band (`band(ddid)`, `nfields`,

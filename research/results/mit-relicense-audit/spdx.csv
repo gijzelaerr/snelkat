@@ -12,14 +12,14 @@ core/py/src/f4flag.rs,a,MIT
 core/py/src/f5flag.rs,a,MIT
 core/py/src/flag_extend.rs,a,MIT
 core/py/src/flag_residual.rs,a,MIT
-core/py/src/gemclean_cli.rs,a,MIT
-core/py/src/gemclean_predict.rs,a,MIT
+core/py/src/snelclean_cli.rs,a,MIT
+core/py/src/snelclean_predict.rs,a,MIT
 core/py/src/learned.rs,a,MIT
 core/py/src/lib.rs,a,MIT
 core/py/src/lightcurve.rs,a,MIT
 core/py/src/reweight.rs,a,MIT
 core/src/aipsio.rs,c-src,GPL-3.0-or-later
-core/src/bin/gemclean.rs,a,MIT
+core/src/bin/snelclean.rs,a,MIT
 core/src/bin/gram_solver_bench.rs,a,MIT
 core/src/bin/gridder_gram_bench.rs,a,MIT
 core/src/bin/stage0_bench.rs,a,MIT
@@ -62,24 +62,24 @@ core/src/flag_extend.rs,b-copyleft,GPL-3.0-or-later
 core/src/flag_residual.rs,b-permissive,MIT
 core/src/fluxstd.rs,c,MIT
 core/src/fused.rs,a,MIT
-core/src/gemclean.rs,b-copyleft,GPL-3.0-or-later
-core/src/gemclean/cli.rs,c-src,GPL-3.0-or-later
-core/src/gemclean/convolver_body.rs,a,MIT
-core/src/gemclean/fits.rs,a,MIT
-core/src/gemclean/host.rs,a,MIT
-core/src/gemclean/input.rs,b-copyleft,GPL-3.0-or-later
-core/src/gemclean/joined.rs,c-src,GPL-3.0-or-later AND LGPL-3.0-only
-core/src/gemclean/kernels.rs,a,MIT
-core/src/gemclean/mask.rs,b-copyleft,GPL-3.0-or-later AND LGPL-3.0-only
-core/src/gemclean/measure.rs,a,MIT
-core/src/gemclean/memory.rs,a,MIT
-core/src/gemclean/multiscale.rs,b-copyleft,GPL-3.0-or-later AND LGPL-3.0-only
-core/src/gemclean/predict.rs,c-src,GPL-3.0-or-later
-core/src/gemclean/scratch.rs,a,MIT
-core/src/gemclean/sim.rs,a,MIT
-core/src/gemclean/spectral.rs,c-src,GPL-3.0-or-later
-core/src/gemclean/stale_bound.rs,a,MIT
-core/src/gemclean/stokes.rs,b-copyleft,GPL-3.0-or-later AND LGPL-3.0-only
+core/src/snelclean.rs,b-copyleft,GPL-3.0-or-later
+core/src/snelclean/cli.rs,c-src,GPL-3.0-or-later
+core/src/snelclean/convolver_body.rs,a,MIT
+core/src/snelclean/fits.rs,a,MIT
+core/src/snelclean/host.rs,a,MIT
+core/src/snelclean/input.rs,b-copyleft,GPL-3.0-or-later
+core/src/snelclean/joined.rs,c-src,GPL-3.0-or-later AND LGPL-3.0-only
+core/src/snelclean/kernels.rs,a,MIT
+core/src/snelclean/mask.rs,b-copyleft,GPL-3.0-or-later AND LGPL-3.0-only
+core/src/snelclean/measure.rs,a,MIT
+core/src/snelclean/memory.rs,a,MIT
+core/src/snelclean/multiscale.rs,b-copyleft,GPL-3.0-or-later AND LGPL-3.0-only
+core/src/snelclean/predict.rs,c-src,GPL-3.0-or-later
+core/src/snelclean/scratch.rs,a,MIT
+core/src/snelclean/sim.rs,a,MIT
+core/src/snelclean/spectral.rs,c-src,GPL-3.0-or-later
+core/src/snelclean/stale_bound.rs,a,MIT
+core/src/snelclean/stokes.rs,b-copyleft,GPL-3.0-or-later AND LGPL-3.0-only
 core/src/gpu/context.rs,a,MIT
 core/src/gpu/ffi.rs,a,MIT
 core/src/gpu/fft.rs,c,MIT
@@ -112,7 +112,7 @@ core/src/sumthreshold.rs,b-permissive,MIT AND BSD-3-Clause
 core/src/tiled.rs,b-copyleft,GPL-3.0-or-later
 core/src/weights.rs,b-copyleft,GPL-3.0-or-later
 core/src/wgridder.rs,b-copyleft,GPL-3.0-or-later
-core/tests/gemclean_memory.rs,a,MIT
+core/tests/snelclean_memory.rs,a,MIT
 docs/_extra/interferometer/index.html,d,GPL-3.0-or-later
 examples/dl1_export_f3.py,a,MIT
 examples/dl1_runtimes.py,a,MIT
@@ -217,7 +217,7 @@ python/snel/formats/killms.py,c-src,GPL-3.0-or-later
 python/snel/formats/quartical_store.py,c,MIT
 python/snel/formats/sky.py,b-copyleft,GPL-3.0-or-later AND BSD-3-Clause
 python/snel/gauge.py,a,MIT
-python/snel/gemclean.py,a,MIT
+python/snel/snelclean.py,a,MIT
 python/snel/learned.py,a,MIT
 python/snel/learned_torch.py,a,MIT
 python/snel/lightcurve.py,a,MIT
@@ -454,10 +454,10 @@ tests/test_flagging_followup_archives.py,a,MIT
 tests/test_fluxstd.py,a,MIT
 tests/test_g6_model.py,a,MIT
 tests/test_g7_defaults.py,a,MIT
-tests/test_g8_gemclean.py,a,MIT
+tests/test_g8_snelclean.py,a,MIT
 tests/test_g8_identity.py,a,MIT
-tests/test_gemclean_progress.py,a,MIT
-tests/test_gemclean_start_model.py,a,MIT
+tests/test_snelclean_progress.py,a,MIT
+tests/test_snelclean_start_model.py,a,MIT
 tests/test_heavy_lock_backfill.py,a,MIT
 tests/test_heavy_lock_nested.py,a,MIT
 tests/test_heavy_lock_nice.py,a,MIT

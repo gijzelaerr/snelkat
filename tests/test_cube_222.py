@@ -189,7 +189,7 @@ def test_a_channel_empty_in_one_is_not_equal(cube, tool):
 
 def test_the_input_gives_the_frequencies(cube, tmp_path, monkeypatch):
     root = RUNNER.parents[3]
-    spec = importlib.util.spec_from_file_location("g8", root / "tests/test_g8_gemclean.py")  # fmt: skip
+    spec = importlib.util.spec_from_file_location("g8", root / "tests/test_g8_snelclean.py")  # fmt: skip
     g8 = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(g8)
     monkeypatch.undo()

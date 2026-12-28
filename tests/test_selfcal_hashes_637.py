@@ -66,7 +66,7 @@ def test_selfcal_config_limits_image_and_receipt_hashing(tmp_path, monkeypatch):
 
     monkeypatch.setattr("concurrent.futures.ThreadPoolExecutor", pool)
     monkeypatch.setattr(core_pipeline, "execute", execute)
-    monkeypatch.setattr(core_pipeline, "run_gemclean", image)
+    monkeypatch.setattr(core_pipeline, "run_snelclean", image)
 
     def digest(data, image):
         config = tmp_path / "config.yaml"

@@ -12,7 +12,9 @@ import pytest
 from astropy.io import fits
 
 ROOT = Path(__file__).resolve().parents[1]
-_spec = importlib.util.spec_from_file_location("g8", ROOT / "tests/test_g8_gemclean.py")
+_spec = importlib.util.spec_from_file_location(
+    "g8", ROOT / "tests/test_g8_snelclean.py"
+)
 g8 = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(g8)
 
@@ -21,7 +23,7 @@ SIDE = ["-size", "64", "64", "-scale", "20asec", "-no-update-model-required"]
 
 def _run(ms, name, *opts):
     done = subprocess.run(
-        [sys.executable, "-m", "snel.gemclean", "-name", str(name), *SIDE, *opts, str(ms)],
+        [sys.executable, "-m", "snel.snelclean", "-name", str(name), *SIDE, *opts, str(ms)],
         capture_output=True, text=True, check=False,
     )  # fmt: skip
     assert done.returncode == 0, done.stderr[-2000:]

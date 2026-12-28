@@ -183,7 +183,7 @@ SCHEMA = {
             "memory",
             "peak resident memory a stage may use, GiB; flag, calibrate and apply "
             "chunk by time and row to stay within it (research/w3-chunking.md); "
-            "gemclean (image, selfcal) refuses when its estimate is above it "
+            "snelclean (image, selfcal) refuses when its estimate is above it "
             "(research/gemclean-memlimit.md); auto: the smallest of the heavy-lock "
             "booking, the cgroup limit, the Slurm job's memory and 80 % of the "
             "memory available (issue #251)",
@@ -812,12 +812,12 @@ SCHEMA = {
         },
     },
     "image": {
-        "imager": _k("gemclean", "choice", "the imager", ("gemclean",)),
-        "gemclean": _k(
+        "imager": _k("snelclean", "choice", "the imager", ("snelclean",)),
+        "snelclean": _k(
             "auto",
             "str",
-            "the gemclean to run; auto: the installed extension's "
-            "(python -m snel.gemclean), else the path of a gemclean binary",
+            "the snelclean to run; auto: the installed extension's "
+            "(python -m snel.snelclean), else the path of a snelclean binary",
         ),
         "fields": _k(["target"], "fields", "one image per field"),
         "column": _k(
@@ -844,15 +844,15 @@ SCHEMA = {
             3.0, "float?", "stop at this many robust sigma of the residual"
         ),
         "threshold": _k(None, "float?", "stop at this many Jy"),
-        "gain": _k(None, "float?", "loop gain (null: gemclean's 0.1)"),
+        "gain": _k(None, "float?", "loop gain (null: snelclean's 0.1)"),
         "mgain": _k(
-            None, "float?", "major-cycle gain (null: gemclean's measured rule)"
+            None, "float?", "major-cycle gain (null: snelclean's measured rule)"
         ),
-        "nmiter": _k(None, "int?", "maximum major cycles (null: gemclean's 20)"),
+        "nmiter": _k(None, "int?", "maximum major cycles (null: snelclean's 20)"),
         "threads": _k(
             None,
             "int?",
-            "worker threads (null: gemclean's default, RAYON_NUM_THREADS, which "
+            "worker threads (null: snelclean's default, RAYON_NUM_THREADS, which "
             "tools/heavy_lock.py run sets to the hold's slots, else all cores)",
         ),
         "wgridder_accuracy": _k(
@@ -860,7 +860,7 @@ SCHEMA = {
             "float",
             "gridder accuracy (single precision at 1e-5 or coarser; task G7)",
         ),
-        "extra_args": _k([], "strs", "more gemclean options, passed as given"),
+        "extra_args": _k([], "strs", "more snelclean options, passed as given"),
         "channels_out": _k(1, "int", "output channels"),
         "join_channels": _k(False, "bool", "join the output channels"),
         "fit_spectral_pol": _k(
@@ -1022,7 +1022,7 @@ SCHEMA = {
             "bool",
             "rounds before the last write FLAG only, not output_column; the next "
             "round's image reads input_column with the round's gains applied by "
-            "GeMClean's reader, the same values (P9 apply half, "
+            "SnelClean's reader, the same values (P9 apply half, "
             "research/p9-selfcal-io.md section 6); false: every round writes "
             "output_column",
         ),
@@ -1061,7 +1061,7 @@ SCHEMA = {
         "cleanmask_method": _k(
             [],
             "strs",
-            "per image, the mask: wsclean (gemclean's -auto-mask at cleanmask_thr), "
+            "per image, the mask: wsclean (snelclean's -auto-mask at cleanmask_thr), "
             "breizorro (snel.mask on the image before, above "
             "cleanmask_thr times its noise map; for image 1 the image stage's "
             "image of the same run), "
@@ -1082,7 +1082,7 @@ SCHEMA = {
             [],
             "floats",
             "per image, where cleanmask_method is breizorro: clean to this many "
-            "sigma without the mask first (gemclean -auto-mask with "
+            "sigma without the mask first (snelclean -auto-mask with "
             "-fits-mask-after-auto), then inside the automatic mask or the "
             "breizorro mask; the last repeating; []: the breizorro mask from the "
             "first component",
@@ -1191,7 +1191,7 @@ SCHEMA = {
             "nchans": _k(0, "int", "channels imaged; 0: all from firstchan"),
             "npix": _k([900, 900], "size", "image size in pixels"),
             "cell": _k(2.0, "float", "pixel size in arcsec"),
-            "padding": _k(1.2, "float", "gemclean -padding"),
+            "padding": _k(1.2, "float", "snelclean -padding"),
             "weight": _k(
                 "briggs",
                 "choice",
@@ -1203,12 +1203,12 @@ SCHEMA = {
             "niter": _k(1000000, "int", "clean iterations per channel"),
             "gain": _k(0.1, "float", "minor-cycle gain"),
             "mgain": _k(1.0, "float", "major-cycle gain"),
-            "auto_mask": _k(10.0, "float", "gemclean -auto-mask (sigma)"),
-            "auto_threshold": _k(0.5, "float", "gemclean -auto-threshold (sigma)"),
+            "auto_mask": _k(10.0, "float", "snelclean -auto-mask (sigma)"),
+            "auto_threshold": _k(0.5, "float", "snelclean -auto-threshold (sigma)"),
             "multiscale": _k(False, "bool", "multiscale clean"),
             "multiscale_scales": _k([], "ints", "scales in pixels; empty: automatic"),
-            "multiscale_bias": _k(0.6, "float", "gemclean -multiscale-scale-bias"),
-            "batch": _k(16, "int", "channels per gemclean process (memory)"),
+            "multiscale_bias": _k(0.6, "float", "snelclean -multiscale-scale-bias"),
+            "batch": _k(16, "int", "channels per snelclean process (memory)"),
             "mask_iterations": _k(
                 2,
                 "int",
@@ -1226,7 +1226,7 @@ SCHEMA = {
             "extra_args": _k(
                 [],
                 "strs",
-                "more gemclean options, e.g. [-no-fast-subminor] for the 0.7 Högbom defaults",
+                "more snelclean options, e.g. [-no-fast-subminor] for the 0.7 Högbom defaults",
             ),
         },
         "mask": {
@@ -1679,7 +1679,7 @@ def loads(text, source=None):
 _SECONDS = re.compile(r"^\d+(\.\d*)?s$")
 
 
-# gemclean's angle units (core/src/gemclean/cli.rs, parse_angle), in degrees
+# snelclean's angle units (core/src/snelclean/cli.rs, parse_angle), in degrees
 ANGLE_UNITS = {
     "mas": 1 / 3_600_000,
     "masec": 1 / 3_600_000,
@@ -1700,9 +1700,9 @@ def _bare_number(text):
 
 
 def parse_angle(text, plain="deg"):
-    """An angle as gemclean reads it, in radians: a number with the longest
+    """An angle as snelclean reads it, in radians: a number with the longest
     matching unit suffix; a plain number is in `plain` (deg for -scale, asec
-    for -taper-gaussian). Raises ValueError, as gemclean refuses."""
+    for -taper-gaussian). Raises ValueError, as snelclean refuses."""
     text = str(text)
     if _bare_number(text):
         return math.radians(float(text.strip()) * ANGLE_UNITS[plain])
@@ -1822,12 +1822,12 @@ def _check_value(path, key, value, errors):
             }[base]
         )
     if base in ("angle", "angle_asec"):
-        # Read as gemclean reads -scale and -taper-gaussian (issue #328).
+        # Read as snelclean reads -scale and -taper-gaussian (issue #328).
         plain = "asec" if base == "angle_asec" else None
 
         def unitless(number):
             text = f"must have a unit, such as {number}asec, not {value!r}"
-            errors.append((path, text + " (gemclean reads a plain number as degrees)"))
+            errors.append((path, text + " (snelclean reads a plain number as degrees)"))
             return value
 
         if isinstance(value, bool):
@@ -2345,7 +2345,7 @@ def _raw_term_names(raw, section):
 
 
 def parse_pol(text):
-    """WSClean's `-pol` list as gemclean takes it (task G9,
+    """WSClean's `-pol` list as snelclean takes it (task G9,
     research/g9-stokes.md): I, Q, U, V, XX and YY in any case, with `,`, ` `
     or `/` between them, as a sorted list; XY, YX and circular correlations
     are refused."""
@@ -2409,7 +2409,7 @@ def refusals(config, stages):
             no(
                 path,
                 "",
-                "gemclean's -minor-psf was removed (research/minor-psf-158.md); "
+                "snelclean's -minor-psf was removed (research/minor-psf-158.md); "
                 "leave it and its value out",
             )
     if "image" in stages and img["primary_beam"] != "none":  # issue #166
@@ -2613,7 +2613,7 @@ def refusals(config, stages):
                     "image.auto_mask",
                     "",
                     "the automatic mask needs mgain (radler's mask stages are defined on "
-                    "WSClean's -mgain; gemclean's measured rule has no counterpart)",
+                    "WSClean's -mgain; snelclean's measured rule has no counterpart)",
                 )
             )
         if (
@@ -3611,12 +3611,12 @@ def _applies_nearest(config):
 
 
 def _absolute_masked_clean(img):
-    """GeMClean could stop at the mask level instead of the final threshold
+    """SnelClean could stop at the mask level instead of the final threshold
     (#675). The image and cube commands also pass extra_args verbatim."""
     extra = img.get("extra_args", ())
     if img.get("auto_threshold") is not None or "-auto-threshold" in extra:
         return False
-    # Without either threshold GeMClean cleans to 0 Jy, also an absolute one.
+    # Without either threshold SnelClean cleans to 0 Jy, also an absolute one.
     return (
         img.get("auto_mask") is not None
         or img.get("abs_auto_mask") is not None
@@ -3634,7 +3634,7 @@ def _fast_subminor_choice(img):
 
 
 def _fast_subminor_allowed(img):
-    """Högbom with a peak or threshold rule, in gemclean's parse_args order."""
+    """Högbom with a peak or threshold rule, in snelclean's parse_args order."""
     extra = img.get("extra_args", ())
     if img.get("multiscale") or "-multiscale" in extra or "-stop-rule" in extra:
         return False
@@ -3698,7 +3698,7 @@ def _line_changed_080(config):
         line["imcontsub"]["enable"]
         or _absolute_masked_clean(cube)
         or _fast_subminor(cube)
-        # One gemclean run images `batch` channels, not joined.
+        # One snelclean run images `batch` channels, not joined.
         or (cube.get("nchans") != 1 and _separate_multiscale(cube, cube.get("batch")))
         # Each run of a cube had its own -mf-weighting grid (#709): each batch,
         # each channel of a masked iteration, each side of an empty channel.

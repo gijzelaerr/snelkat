@@ -18,7 +18,7 @@ only; never run a stage on them in place.
 | `dev-smoke` | 1934-638 240 s of scan 1, 3C 286 120 s of scan 2, J1609+2641 scans 3 and 5, target 600 s of scan 4; 256 channels; flags before D's flag stage | before every push: flag, calibrate (with the lsm predict; the whole chain, Df included), apply (the target without F: `research/run-speed.md` section 8), image 1,536² at 6″ with 2 channels out, one selfcal round (Sp; Sd as `dev-smoke-sd` and `dev-smoke-sky-sd`, below); why: `CONFIGS` in `tools/dev_bench.py` |
 | `dev-cal` | every calibrator scan (1, 2, 3, 5, 6, 8, 9, 10); 1,024 channels; flags before D's calibrate; **frozen MODEL_DATA** (D's lsm predict of 1934-638, averaged) | every calibrate change: K, G, B, Gsec, F, Gpol, Kcross, Xf, Df against `model.source: column` |
 | `dev-img-3k` | target scan 4; 1,024 channels; flags before D's selfcal; CORRECTED_DATA is D's CORRECTED_1GC (round 1's input) | image changes end to end: 3,072² at 3″, D's multiscale settings |
-| `dev-img-replay` | round 1's 8 dirty images and n × n PSFs, copied with their SHA-256 | minor-loop changes: `gemclean -replay <dump>` (section 4); the 2n-PSF dump itself is made once with `-replay-dump` |
+| `dev-img-replay` | round 1's 8 dirty images and n × n PSFs, copied with their SHA-256 | minor-loop changes: `snelclean -replay <dump>` (section 4); the 2n-PSF dump itself is made once with `-replay-dump` |
 
 One frozen MS can serve several configurations (`CONFIGS` in `tools/dev_bench.py`). For
 `dev-smoke` they answer different questions:
@@ -144,10 +144,10 @@ comparable.
 
 ## 4. Minor-loop replay
 
-`gemclean ... -replay-dump <dir>` (joined channels) also writes each output
+`snelclean ... -replay-dump <dir>` (joined channels) also writes each output
 channel's dirty image and 2n × 2n PSF, f64 in gridder layout, with the
 channel weight, central frequency and beam settings in FITS cards
-(`replay-NNNN-dirty.fits`, `replay-NNNN-psf2n.fits`). `gemclean <clean
+(`replay-NNNN-dirty.fits`, `replay-NNNN-psf2n.fits`). `snelclean <clean
 options> -replay <dir>` then deconvolves that directory with no
 visibilities: the major cycle is `dirty − B m` with the image-domain beam of
 the dumped PSF, so gridding is out of the loop. It writes
@@ -167,8 +167,8 @@ this code, writes about 12 GB:
 
 ```sh
 CLEAN="-mgain 0.9 -auto-threshold 3.0 -join-channels -fit-spectral-pol 2   -auto-mask 5.0 -multiscale -multiscale-cache-gb 24 -j 16"
-python -m snel.gemclean -name dump/dump -size 6144 6144 -scale 3asec   -weight briggs 0.5 -niter 1 -nmiter 1 $CLEAN -wgridder-accuracy 0.0001   -average-channels 4 -channels-out 8 -data-column CORRECTED_1GC -field 3   -unit-weights -no-update-model-required   -replay-dump ~/rang-data/dev-fixtures/dev-img-replay-2n <D>/1752418159.ms
-python -m snel.gemclean -name r1 -niter 1000000 -nmiter 1 $CLEAN   -replay ~/rang-data/dev-fixtures/dev-img-replay-2n
+python -m snel.snelclean -name dump/dump -size 6144 6144 -scale 3asec   -weight briggs 0.5 -niter 1 -nmiter 1 $CLEAN -wgridder-accuracy 0.0001   -average-channels 4 -channels-out 8 -data-column CORRECTED_1GC -field 3   -unit-weights -no-update-model-required   -replay-dump ~/rang-data/dev-fixtures/dev-img-replay-2n <D>/1752418159.ms
+python -m snel.snelclean -name r1 -niter 1000000 -nmiter 1 $CLEAN   -replay ~/rang-data/dev-fixtures/dev-img-replay-2n
 ```
 
 `CORRECTED_1GC` is round 1's input (D's selfcal moved it there). Check the

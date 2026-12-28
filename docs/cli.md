@@ -15,7 +15,7 @@ steps flagging the corrected calibrators ({gh}`research/c2e-calibrate.md`),
 then the polcal section's Gpol, KCROSS, Xf and Df
 ({gh}`research/c6w-polwire.md`), `apply` applies those solutions to
 CORRECTED_DATA, with the parallactic angle when `apply.parang` is set, and `image` runs
-`gemclean`; `selfcal` runs CARACal's self-calibration rounds (image, model
+`snelclean`; `selfcal` runs CARACal's self-calibration rounds (image, model
 into MODEL_DATA, an Sp, Sa or Sd solve, apply; {gh}`research/c5-selfcal.md`).
 State and outputs go into a run directory (default `<ms>.snel-run`):
 `snel run` skips finished stages and resumes at a failed one. Before
@@ -28,7 +28,7 @@ The Stimela2 recipe `recipes/snel-chain.yaml` runs `flag`, `calibrate`,
 (`stimela run recipes/snel-chain.yaml config=config.yaml ms=my.ms`; the cabs
 are in `recipes/snel-cabs.yaml`, {gh}`research/w5-stimela.md`), and so does
 the Stimela Ninja recipe `recipes/snel_ninja.py` ({doc}`howto/stimela`). The tutorial
-{doc}`tutorials/notebooks/00-ms-to-image` runs `snel run` and `gemclean`
+{doc}`tutorials/notebooks/00-ms-to-image` runs `snel run` and `snelclean`
 on a simulated MS and explains each section of the configuration and each
 output ({gh}`examples/ms-to-image/config.yaml`).
 
@@ -63,15 +63,15 @@ correlation over the line-free channels, before the regrid as CARACal runs
 it; `snel line regrid MS OUT --outframe BARY --nchan N --start F --width
 W` writes a new MS Doppler-regridded per row to BARY or LSRK (nearest or
 linear), as CASA `mstransform` regridms; `snel line doppler-factors MS
-OUT` writes every row's frame factor for gemclean's `-doppler-factors` (each
+OUT` writes every row's frame factor for snelclean's `-doppler-factors` (each
 visibility gridded at its own frame frequency, no resampled MS; equal to a
 nearest regrid at the input width, issue #226); `snel line cube NAME` stacks
-gemclean's per-channel files into one FITS cube with per-plane beams, and
+snelclean's per-channel files into one FITS cube with per-plane beams, and
 `snel line imcontsub CUBE --mask MASK` subtracts contsub's per-pixel
 B-spline continuum; `snel line qa CUBE --ms MS` writes the per-channel
 rms against the predicted natural noise, flag fraction and continuum
 residual; `snel line image MS --name NAME --batch K -- OPTIONS` makes
-the cube with gemclean in channel batches (each channel as a one-channel
+the cube with snelclean in channel batches (each channel as a one-channel
 run, `--mask` a mask cube); `snel line mask CUBE` makes that mask by
 smooth+clip (SoFiA-2's algorithm in Rust, CARACal's kernels) and `snel
 line sofia CUBE --outdir DIR` runs an installed SoFiA-2 for the catalogue; `snel
@@ -83,7 +83,7 @@ section onto the `line` stage of `snel run`.
 **Agents** ({doc}`mcp`): `snel mcp` serves `listobs`, `config check`,
 run status, receipts and FITS statistics to an agent over the Model Context
 Protocol (stdio, extra `snelkat[mcp]`); `--allow-write` adds `run` and
-`gemclean`, each confirmed by a token and preceded by a flag-version backup.
+`snelclean`, each confirmed by a token and preceded by a flag-version backup.
 
 `snel check` runs the full local checks on any platform. Every call
 writes a receipt (schema `snel.receipt` version 7: the command, its inputs,
@@ -100,7 +100,7 @@ XLA thread pools are capped at one thread where their variables are unset,
 unless `--no-pin-threads` is given or `SNEL_PIN_THREADS=0` is set;
 `RAYON_NUM_THREADS` sets the core's own threads.
 
-`gemclean`, the imager the `image` stage runs, is its own command with
+`snelclean`, the imager the `image` stage runs, is its own command with
 WSClean-style options; its usage is at the end of this page
 ({gh}`research/gemclean.md`, {gh}`research/g8-wheel.md`).
 
@@ -117,7 +117,7 @@ commands for a Measurement Set (each takes a config.yaml and an MS):
   flag            CONFIG MS: flag with the Tricolour port, writing FLAG (an MSv4 store too)
   calibrate       CONFIG MS: solve the calibration terms, writing tables (an MSv4 store too: complex terms)
   apply           CONFIG MS: apply the complex solutions, writing CORRECTED_DATA (an MSv4 store too)
-  image           CONFIG MS: image with gemclean (an MSv4 store too, read only)
+  image           CONFIG MS: image with snelclean (an MSv4 store too, read only)
   selfcal         CONFIG MS: self-calibrate in rounds (image, model, solve, apply)
   run             CONFIG MS: the stages of run.stages in order, resuming
 
@@ -144,7 +144,7 @@ other commands:
   report          RUN [--out DIR] [--no-ms]: report.json and a static report.html of a run
   replay          RECEIPT --into DIR [--input RECORDED=PATH] [--check]: rerun a receipt's command and compare its outputs
   qa              IMAGE [--racs F] [--nvss F] [--sumss F]: astrometry and flux scale against survey catalogues
-  stability       K --out DIR [--amplitude A] -- GEMCLEAN ARGS: how far a clean moves under input changes far below the noise
+  stability       K --out DIR [--amplitude A] -- SNELCLEAN ARGS: how far a clean moves under input changes far below the noise
   polfromgain     MS TABLE [--caltable OUT]: a calibrator's Q, U from a G table (CASA's polfromgain)
   spool           submit | status | stop SPOOL: spool workers, local or by Slurm or PBS
   dask            script CONFIG: the Dask executor's Slurm or PBS worker job script
@@ -260,7 +260,7 @@ usage: snel image [-h] [--run-dir RUN_DIR] [--force] [--keep-stale-code]
                   [--strict-inputs]
                   config ms
 
-image with gemclean (an MSv4 store too, read only). Validates the
+image with snelclean (an MSv4 store too, read only). Validates the
 configuration for the stages it runs first. A finished stage is skipped, or
 refused when its configuration or the contents of its input files (strategy,
 sky model, masks) changed, unless forced. A failed or stale one runs again; a
@@ -387,7 +387,7 @@ data:
   weights: as_is  # as_is: WEIGHT_SPECTRUM, else WEIGHT per channel; uniform: 1 (CARACal's prep.specweights), used in memory by calibrate
   write_weights: false  # true (needs weights: uniform): the apply stage first writes WEIGHT, SIGMA and WEIGHT_SPECTRUM = 1 (and SIGMA_SPECTRUM if present) on every row, as CASA initweights(wtmode='ones', dowtsp=True) and CARACal's prep.specweights: uniform, so tools reading the MS later see the weights snelkat used; the original weights are kept as weight version snel_original (snel weightversions; issue #536) (issue #48, research/calwt-48.md)
   scans: []  # SCAN_NUMBERs to use (empty: every scan)
-  memory_limit_gb: 8.0  # peak resident memory a stage may use, GiB; flag, calibrate and apply chunk by time and row to stay within it (research/w3-chunking.md); gemclean (image, selfcal) refuses when its estimate is above it (research/gemclean-memlimit.md); auto: the smallest of the heavy-lock booking, the cgroup limit, the Slurm job's memory and 80 % of the memory available (issue #251)
+  memory_limit_gb: 8.0  # peak resident memory a stage may use, GiB; flag, calibrate and apply chunk by time and row to stay within it (research/w3-chunking.md); snelclean (image, selfcal) refuses when its estimate is above it (research/gemclean-memlimit.md); auto: the smallest of the heavy-lock booking, the cgroup limit, the Slurm job's memory and 80 % of the memory available (issue #251)
   chunk_rows: null  # a cap on the rows of every chunk (null: what memory_limit_gb allows); a solve chunk still holds one solution interval
   executor: local  # where chunk tasks run: local, this machine (research/chunk-task-api.md); spool, workers on any nodes serving data.spool (research/multinode-executor.md); dask, Dask workers through distributed, an optional dependency (research/multinode-4.md)
   spool: null  # executor spool: an absolute directory on a filesystem every worker mounts; start workers with python -m snel.core_spool worker DIR
@@ -520,8 +520,8 @@ apply:
     weights: null  # the ONNX weights file of the learned mode
     force: false  # run a mode whose gates the weights file has not passed, or outside its envelope (experiments only; recorded in the receipt)
 image:
-  imager: gemclean  # the imager
-  gemclean: auto  # the gemclean to run; auto: the installed extension's (python -m snel.gemclean), else the path of a gemclean binary
+  imager: snelclean  # the imager
+  snelclean: auto  # the snelclean to run; auto: the installed extension's (python -m snel.snelclean), else the path of a snelclean binary
   fields: ["target"]  # one image per field
   column: auto  # auto: CORRECTED_DATA once this run's apply has finished, else DATA
   name: image  # the file prefix in <run>/image/<field>/
@@ -532,12 +532,12 @@ image:
   niter: 1000000  # maximum number of components
   auto_threshold: 3.0  # stop at this many robust sigma of the residual
   threshold: null  # stop at this many Jy
-  gain: null  # loop gain (null: gemclean's 0.1)
-  mgain: null  # major-cycle gain (null: gemclean's measured rule)
-  nmiter: null  # maximum major cycles (null: gemclean's 20)
-  threads: null  # worker threads (null: gemclean's default, RAYON_NUM_THREADS, which tools/heavy_lock.py run sets to the hold's slots, else all cores)
+  gain: null  # loop gain (null: snelclean's 0.1)
+  mgain: null  # major-cycle gain (null: snelclean's measured rule)
+  nmiter: null  # maximum major cycles (null: snelclean's 20)
+  threads: null  # worker threads (null: snelclean's default, RAYON_NUM_THREADS, which tools/heavy_lock.py run sets to the hold's slots, else all cores)
   wgridder_accuracy: 0.0001  # gridder accuracy (single precision at 1e-5 or coarser; task G7)
-  extra_args: []  # more gemclean options, passed as given
+  extra_args: []  # more snelclean options, passed as given
   channels_out: 1  # output channels
   join_channels: false  # join the output channels
   fit_spectral_pol: null  # terms of the polynomial fit across joined channels
@@ -580,16 +580,16 @@ selfcal:
   input_column: CORRECTED_1GC  # the 1GC-corrected data solved; CORRECTED_1GC is copied from apply.column after this run's apply
   model_column: MODEL_DATA  # the model of each round's image, solved against when write_model is true
   write_model: false  # predict each round's model into model_column and solve against the column; false: predicted in memory inside the solve, the same solutions, model_column not written (P9, research/p9-selfcal-io.md)
-  apply_in_imager: false  # rounds before the last write FLAG only, not output_column; the next round's image reads input_column with the round's gains applied by GeMClean's reader, the same values (P9 apply half, research/p9-selfcal-io.md section 6); false: every round writes output_column
+  apply_in_imager: false  # rounds before the last write FLAG only, not output_column; the next round's image reads input_column with the round's gains applied by SnelClean's reader, the same values (P9 apply half, research/p9-selfcal-io.md section 6); false: every round writes output_column
   output_column: CORRECTED_DATA  # the column written
   refant: null  # reference antenna (null: calibrate.refant); auto: the first of CARACal's choice
   average_time: false  # Sp and Sa solve on data and model averaged in time within each solution interval (calibrate.average_time's estimator; CubiCal solves every sample); false: every row solved (task E2)
   gain_clip: [0.5, 2.0]  # gain amplitudes kept, [low, high] (CARACal's cal_gain_cliplow and cliphigh); [] for none
   minuvw_m: 0.0  # baselines shorter than this (metres) are not solved
   clean_cutoff: []  # per image, the auto_threshold (sigma) of image 1, 2, ..., the final image, the last repeating (CARACal's clean_cutoff); []: image.auto_threshold
-  cleanmask_method: []  # per image, the mask: wsclean (gemclean's -auto-mask at cleanmask_thr), breizorro (snel.mask on the image before, above cleanmask_thr times its noise map; for image 1 the image stage's image of the same run), none, or a FITS mask path (relative to this file; {field} is the field name); the last repeating (CARACal's cleanmask_method); []: image's mask settings
+  cleanmask_method: []  # per image, the mask: wsclean (snelclean's -auto-mask at cleanmask_thr), breizorro (snel.mask on the image before, above cleanmask_thr times its noise map; for image 1 the image stage's image of the same run), none, or a FITS mask path (relative to this file; {field} is the field name); the last repeating (CARACal's cleanmask_method); []: image's mask settings
   cleanmask_thr: []  # per image, the automatic mask's sigma where cleanmask_method is wsclean and the mask threshold where it is breizorro (there 6.5 when not given), the last repeating (CARACal's cleanmask_thr)
-  cleanmask_shallow: []  # per image, where cleanmask_method is breizorro: clean to this many sigma without the mask first (gemclean -auto-mask with -fits-mask-after-auto), then inside the automatic mask or the breizorro mask; the last repeating; []: the breizorro mask from the first component
+  cleanmask_shallow: []  # per image, where cleanmask_method is breizorro: clean to this many sigma without the mask first (snelclean -auto-mask with -fits-mask-after-auto), then inside the automatic mask or the breizorro mask; the last repeating; []: the breizorro mask from the first component
   cleanmask_boxsize: 50  # breizorro masks: the side of the noise map's box in pixels
   cleanmask_dilate: 0  # breizorro masks: grow the mask by a disc of this radius in pixels
   cleanmask_fill_holes: false  # breizorro masks: fill the closed holes of the mask
@@ -626,24 +626,24 @@ line:
     nchans: 0  # channels imaged; 0: all from firstchan
     npix: [900, 900]  # image size in pixels
     cell: 2.0  # pixel size in arcsec
-    padding: 1.2  # gemclean -padding
+    padding: 1.2  # snelclean -padding
     weight: briggs  # visibility weighting
     robust: 0.0  # briggs robustness
     taper: 0.0  # Gaussian taper FWHM in arcsec; 0: none
     niter: 1000000  # clean iterations per channel
     gain: 0.1  # minor-cycle gain
     mgain: 1.0  # major-cycle gain
-    auto_mask: 10.0  # gemclean -auto-mask (sigma)
-    auto_threshold: 0.5  # gemclean -auto-threshold (sigma)
+    auto_mask: 10.0  # snelclean -auto-mask (sigma)
+    auto_threshold: 0.5  # snelclean -auto-threshold (sigma)
     multiscale: false  # multiscale clean
     multiscale_scales: []  # scales in pixels; empty: automatic
-    multiscale_bias: 0.6  # gemclean -multiscale-scale-bias
-    batch: 16  # channels per gemclean process (memory)
+    multiscale_bias: 0.6  # snelclean -multiscale-scale-bias
+    batch: 16  # channels per snelclean process (memory)
     mask_iterations: 2  # imaging runs: the first with the auto-mask, each later one with a smooth+clip mask of the previous cube (L9; CARACal wscl_sofia_niter)
     mask_converge: 1.1  # stop when the cube's rms fell by this factor or less since the previous run (CARACal wscl_sofia_converge)
     velocity: false  # a radio-velocity axis (freq_to_vel)
     drop_stokes: false  # no Stokes axis (remove_stokes_axis)
-    extra_args: []  # more gemclean options, e.g. [-no-fast-subminor] for the 0.7 Högbom defaults
+    extra_args: []  # more snelclean options, e.g. [-no-fast-subminor] for the 0.7 Högbom defaults
   mask:
     kernels_xy: [0.0, 3.0, 6.0]  # Gaussian FWHM in pixels
     kernels_z: [0, 3, 7, 15]  # boxcar widths in channels
@@ -915,7 +915,7 @@ options:
                         the channels; WSClean's -channels-out grouping), in
                         DIR/dynspec.csv (research/ts-p2.md)
   --weights {ms,unit}   visibility weights: unit (the default), every
-                        correlation 1 with flags still applied, as gemclean
+                        correlation 1 with flags still applied, as snelclean
                         -unit-weights; or ms, the MS's WEIGHT_SPECTRUM (else
                         WEIGHT), the default before 0.5.0, which reproduces
                         earlier light curves (research/ts-p3.md, ts-p4.md)
@@ -935,15 +935,15 @@ spectral-line steps:
   subtract   MS [--add]: CORRECTED_DATA -= MODEL_DATA, guarded against a second subtraction (L5, CARACal subtractmodelcol)
   uvcontsub  MS [--fitspw SEL] [--exclude SEL] [--fitorder N]: subtract a polynomial continuum per row and correlation fitted over line-free channels (L7, CASA uvcontsub)
   regrid     MS OUT [--outframe BARY] [--nchan N --start F --width W]: Doppler-regrid to BARY or LSRK on one grid, into a new MS (L6, CASA mstransform regridms)
-  doppler-factors MS OUT [--outframe BARY]: the frame factor of every row, for gemclean -doppler-factors (Doppler correction in the gridder, no resampled MS; #226), and the common grid as -doppler-grid
-  cube       NAME [--kind image] [--ms MS] [--velocity] [--drop-stokes]: one FITS cube from gemclean's per-channel files, per-plane beams in a BEAMS table (L10)
+  doppler-factors MS OUT [--outframe BARY]: the frame factor of every row, for snelclean -doppler-factors (Doppler correction in the gridder, no resampled MS; #226), and the common grid as -doppler-grid
+  cube       NAME [--kind image] [--ms MS] [--velocity] [--drop-stokes]: one FITS cube from snelclean's per-channel files, per-plane beams in a BEAMS table (L10)
   imcontsub  CUBE [--mask MASK] [--segments KMS]: image-plane continuum subtraction, contsub's per-pixel B-spline (L12, CARACal imcontsub)
   qa         CUBE [--ms MS]: per-channel rms against the predicted natural noise, flag fraction and continuum residual, as JSON (L13)
   mask       CUBE [-o MASK]: a 3-D clean mask by smooth+clip and a linker (L9, SoFiA-2's algorithm, CARACal's kernels)
   sofia      CUBE --outdir DIR [--set KEY=VALUE]: run an installed SoFiA-2 for the source catalogue (L14; GPL-3.0+, a separate program)
   transfer-model MS --name NAME [--channels-out N] [--spectral-pol K]: predict the continuum model images into MODEL_DATA at the native channels (L4)
   caracal    CONFIG: map a CARACal 1.2.2 line section onto snelkat's `line` keys, and name every key snelkat refuses
-  image      MS --name NAME [--batch K] [--mask CUBE] -- OPTIONS: a cube by gemclean in channel batches, each channel as a one-channel run (L8)
+  image      MS --name NAME [--batch K] [--mask CUBE] -- OPTIONS: a cube by snelclean in channel batches, each channel as a one-channel run (L8)
 ```
 
 ```text
@@ -1029,7 +1029,7 @@ usage: snel line doppler-factors [-h] [--outframe {BARY,LSRK}] [--field FIELD]
                                  [--align {extreme,rms}]
                                  ms out
 
-the frame factor of every row, for gemclean -doppler-factors (Doppler
+the frame factor of every row, for snelclean -doppler-factors (Doppler
 correction in the gridder, no resampled MS; #226), and the common grid as
 -doppler-grid
 
@@ -1057,11 +1057,11 @@ usage: snel line cube [-h] [-o OUT] [--kind {image,residual,model,psf,dirty}]
                       [--keep-empty] [--overwrite]
                       name
 
-one FITS cube from gemclean's per-channel files, per-plane beams in a BEAMS
+one FITS cube from snelclean's per-channel files, per-plane beams in a BEAMS
 table (L10)
 
 positional arguments:
-  name                  gemclean's -name: reads <name>-NNNN-<kind>.fits
+  name                  snelclean's -name: reads <name>-NNNN-<kind>.fits
 
 options:
   -h, --help            show this help message and exit
@@ -1246,7 +1246,7 @@ usage: snel line image [-h] --name NAME [--channels CHANNELS] [--batch BATCH]
                        [--mask MASK]
                        ms
 
-a cube by gemclean in channel batches, each channel as a one-channel run (L8)
+a cube by snelclean in channel batches, each channel as a one-channel run (L8)
 
 positional arguments:
   ms                   the Measurement Set (line MS, one spectral window)
@@ -1255,10 +1255,10 @@ options:
   -h, --help           show this help message and exit
   --name NAME          writes NAME-NNNN-<kind>.fits
   --channels CHANNELS  first~last channel (default every channel)
-  --batch BATCH        channels per gemclean process (16)
+  --batch BATCH        channels per snelclean process (16)
   --mask MASK          mask cube, one plane per channel
 
-gemclean's own options (-size, -scale, -weight, -niter, ...) follow --
+snelclean's own options (-size, -scale, -weight, -niter, ...) follow --
 ```
 
 ## `mcp`
@@ -1273,7 +1273,7 @@ install 'snelkat[mcp]'. Stages: flag, calibrate, apply, image, selfcal.
 
 options:
   -h, --help     show this help message and exit
-  --allow-write  also offer run and gemclean, each confirmed by a token from a
+  --allow-write  also offer run and snelclean, each confirmed by a token from a
                  first call that writes nothing; every MS write saves a flag
                  version first
   --root DIR     accept only path arguments inside DIR (repeatable; default:
@@ -1860,18 +1860,18 @@ options:
                         extension are those of the last successful build
 ```
 
-## `gemclean`
+## `snelclean`
 
 ```text
-$ gemclean -h
-gemclean: usage: gemclean [options] <ms> [<ms> ...]
-       gemclean -version
+$ snelclean -h
+snelclean: usage: snelclean [options] <ms> [<ms> ...]
+       snelclean -version
 
   Several Measurement Sets are imaged as one, their rows concatenated in the
   order given; they must share the band and the imaged field's phase centre,
   and the model column is written to each (issue #135).
 
-  -name <prefix>            output prefix (default gemclean)
+  -name <prefix>            output prefix (default snelclean)
   -size <width> <height>    image size in pixels (square, even)
   -scale <angle>            pixel size: 8asec, 1.5amin, 0.002deg, 500mas (plain number: degrees)
   -weight <mode> [robust]   natural | uniform | briggs <robust> (default uniform)
@@ -2142,7 +2142,7 @@ WSClean options not implemented (refused, with this reason;
                             not implemented (research/g4-masks.md; CARACal's selfcal leaves
                             -local-rms off by default)
   -multiscale-convolution-padding, -no-multiscale-fast-subminor
-                            not implemented: gemclean's shape convolutions are linear and its
+                            not implemented: snelclean's shape convolutions are linear and its
                             multiscale loop is the sub-minor one (research/g5-multiscale.md)
   -deconvolution-channels, -squared-channel-joining, -channel-division-frequencies,
   -divide-channels-by-gaps
@@ -2181,11 +2181,11 @@ Every `SNEL_*` variable that the package or the Rust core reads. Each receipt re
 | `SNEL_DF1_LIB` | no longer read | retired | was a prebuilt w-gridder library loaded through ctypes (DF1); W4-3 removed the fallback | `research/w4-3-kernels.md` | `-` |
 | `SNEL_PREDICT_METHOD` | unset (recurrence) | speed | `direct` evaluates the component predict's phase with sin and cos at every channel (the africanus loop, bit for bit); the default recurrence agrees within 1e-9 of the summed component flux | `research/speed-research.md` | `core/src/predict.rs` |
 | `SNEL_LIGHTCURVE_METHOD` | unset (recurrence) | speed | `direct` evaluates the light-curve DFT's phase factor with sin and cos at every sample (the kernels before issue #482's recurrence, bit for bit); the default recurrence agrees within 1e-9 of the weighted mean visibility amplitude | `research/results/lc-phasor-482/README.md` | `core/src/lightcurve.rs` |
-| `SNEL_GEMCLEAN_SIMD` | unset (the best the CPU has) | speed | `scalar`, `avx2` or `avx512` caps gemclean's kernels; the gather sum agrees to rounding only | `research/gemclean.md` | `core/src/gemclean/kernels.rs` |
+| `SNEL_CLEAN_SIMD` | unset (the best the CPU has) | speed | `scalar`, `avx2` or `avx512` caps snelclean's kernels; the gather sum agrees to rounding only | `research/gemclean.md` | `core/src/snelclean/kernels.rs` |
 | `SNEL_WGRIDDER_SIMD` | unset (AVX-512 where available) | speed | `avx2` or `baseline` caps the w-gridder's instruction set | `research/df2-wgridder-speed.md` | `core/src/wgridder.rs` |
-| `SNEL_WGRIDDER_PLANE_GROUP` | 1; 4 within 2 GiB of grids in gemclean | speed | w-planes gridded together; 1 takes the least memory | `research/gemclean.md` | `core/src/wgridder.rs` |
-| `SNEL_GEMCLEAN_PERTURB` | unset | result | SEED,A: every visibility gemclean reads times 1 + A u (u uniform in the complex unit square), for `snel stability`; unset, nothing changes | `research/clean-stability-383.md` | `core/src/gemclean/input.rs` |
-| `SNEL_GEMCLEAN_TRACE` | unset | output | one line on stderr as each gemclean and w-gridder stage starts (seconds, stage, threads, resident set), to locate a crash | `research/gemclean-57.md` | `core/src/gemclean/memory.rs` |
+| `SNEL_WGRIDDER_PLANE_GROUP` | 1; 4 within 2 GiB of grids in snelclean | speed | w-planes gridded together; 1 takes the least memory | `research/gemclean.md` | `core/src/wgridder.rs` |
+| `SNEL_CLEAN_PERTURB` | unset | result | SEED,A: every visibility snelclean reads times 1 + A u (u uniform in the complex unit square), for `snel stability`; unset, nothing changes | `research/clean-stability-383.md` | `core/src/snelclean/input.rs` |
+| `SNEL_CLEAN_TRACE` | unset | output | one line on stderr as each snelclean and w-gridder stage starts (seconds, stage, threads, resident set), to locate a crash | `research/gemclean-57.md` | `core/src/snelclean/memory.rs` |
 | `SNEL_PROFILE` | unset (off) | output | `1` writes `profile/<stage>.json` in the run directory for every stage a run executes (wall, CPU of the process, its threads and its children, peak memory, bytes read and written, page faults; issue #443); `spy` also records the stage with py-spy when it is installed; results are equal either way | `research/profile-flag-image.md` | `python/snel/core_stage_profile.py` |
 | `SNEL_WGRIDDER_TIMING` | unset | output | phase timings of the w-gridder on stderr | `research/df2-wgridder-speed.md` | `core/src/wgridder.rs` |
 | `SNEL_C1_LIB` | no longer read | retired | was a prebuilt closure-score library loaded through ctypes (C1); W4-3 moved the kernel into the extension | `research/w4-3-kernels.md` | `-` |

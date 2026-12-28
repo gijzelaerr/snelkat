@@ -8,7 +8,7 @@ entry of `state.json` (`"profile"`):
 
 - `wall_seconds`;
 - `cpu`: user and system seconds of this process (`self`) and of the child
-  processes it waited for during the stage (`children`: gemclean, the
+  processes it waited for during the stage (`children`: snelclean, the
   calibrate chain's concurrent section, `data.processes` workers);
 - `threads`: CPU seconds per thread of this process from `/proc/self/task`
   (Linux), the main thread apart from the others, which are the Rust core's
@@ -22,7 +22,7 @@ entry of `state.json` (`"profile"`):
   `wchar` count every read and write call, `read_bytes` and `write_bytes` what
   reached the storage layer).
 
-The stage's own phase timers (calibrate per term, flag per group, gemclean's
+The stage's own phase timers (calibrate per term, flag per group, snelclean's
 `seconds`) stay where the stage writes them: its summary in `state.json` and
 its own reports. No `core_profile.profile()` is opened around the stage,
 because an open profile makes some readers run serially (`applycal`'s overlap,

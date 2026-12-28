@@ -2,7 +2,7 @@
 """Issue #502: selfcal skips the solve of a round whose model is empty (no
 clean component) with a warning, and applies the last solved round's gains
 again (unit gains when none), instead of solving against a zero model. The
-MS and the stand-in gemclean are C5's (tests/test_c5_selfcal.py), run
+MS and the stand-in snelclean are C5's (tests/test_c5_selfcal.py), run
 through a Python script so that Windows runs them too."""
 
 import importlib.util
@@ -41,13 +41,13 @@ def write_model(path, flux):
     return path
 
 
-def fake_gemclean(tmp_path, empty_in=()):
-    """A stand-in gemclean writing `<name>-model.fits` (a c5.FLUX Jy point
+def fake_snelclean(tmp_path, empty_in=()):
+    """A stand-in snelclean writing `<name>-model.fits` (a c5.FLUX Jy point
     at the phase centre, or all zero when the image directory is one of
     `empty_in`, e.g. `round-2`) and `<name>-image.fits`."""
     point = write_model(tmp_path / "point-model.fits", c5.FLUX)
     zero = write_model(tmp_path / "zero-model.fits", 0.0)
-    script = tmp_path / "fake-gemclean.py"
+    script = tmp_path / "fake-snelclean.py"
     script.write_text(
         textwrap.dedent(
             f"""\
@@ -64,10 +64,10 @@ def fake_gemclean(tmp_path, empty_in=()):
         encoding="utf-8",
     )
     if os.name == "nt":
-        path = tmp_path / "fake-gemclean.cmd"
+        path = tmp_path / "fake-snelclean.cmd"
         path.write_text(f'@"{sys.executable}" "{script}" %*\r\n', encoding="utf-8")
     else:
-        path = tmp_path / "fake-gemclean"
+        path = tmp_path / "fake-snelclean"
         path.write_text(
             f'#!/bin/sh\nexec "{sys.executable}" "{script}" "$@"\n', encoding="utf-8"
         )
@@ -75,7 +75,7 @@ def fake_gemclean(tmp_path, empty_in=()):
     return path
 
 
-def write_config(tmp_path, gemclean, rounds=2):
+def write_config(tmp_path, snelclean, rounds=2):
     terms = "[{type: Sp, solint: 3}" + (
         ", {type: Sa, solint: 3}]" if rounds > 1 else "]"
     )
@@ -83,7 +83,7 @@ def write_config(tmp_path, gemclean, rounds=2):
         f"""\
         version: 1
         fields: {{target: [TGT]}}
-        image: {{gemclean: '{gemclean.as_posix()}', size: 32, scale: 2asec}}
+        image: {{snelclean: '{snelclean.as_posix()}', size: 32, scale: 2asec}}
         selfcal:
           rounds: {rounds}
           terms: {terms}
@@ -99,7 +99,7 @@ def write_config(tmp_path, gemclean, rounds=2):
 def run_selfcal(tmp_path, empty_in=(), rounds=2):
     tmp_path.mkdir(parents=True, exist_ok=True)
     ms, _, _ = c5.make_ms(tmp_path / "x.ms", "pa")
-    config = write_config(tmp_path, fake_gemclean(tmp_path, empty_in), rounds)
+    config = write_config(tmp_path, fake_snelclean(tmp_path, empty_in), rounds)
     core_cli.dispatch(["selfcal", str(config), str(ms)])
     run = Path(str(ms) + ".snel-run")
     summary = json.loads((run / "selfcal" / "summary.json").read_text("utf-8"))

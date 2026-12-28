@@ -1,5 +1,5 @@
 //! Issue #57: a simulated MeerKAT L-band MS of the reported shape, for the
-//! gemclean SIGSEGV reproduction (research/gemclean-57.md).
+//! snelclean SIGSEGV reproduction (research/gemclean-57.md).
 //!
 //! Copyright (C) 2026 Gijs Molenaar. Licensed under the MIT License;
 //! see `LICENSES/MIT.txt`.
@@ -19,8 +19,8 @@
 //! (whole channels, 12 %), about 20 % of the remaining cells at random, and
 //! NaN data under every zero weight.
 
-use snelkat_core::gemclean::input::{self, MsArrays};
-use snelkat_core::gemclean::sim::{self, Rng, SimSpec, Sky};
+use snelkat_core::snelclean::input::{self, MsArrays};
+use snelkat_core::snelclean::sim::{self, Rng, SimSpec, Sky};
 use std::f64::consts::PI;
 use std::path::Path;
 

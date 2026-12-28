@@ -27,7 +27,7 @@ the full-band DFT, bit-identical to `lightcurve_dft_grouped`; WSClean's
 The light curve itself does not change with M. Weights: the default
 `weights="unit"` (TS-P3 and TS-P4, research/ts-p3.md, research/ts-p4.md)
 weighs every correlation 1 in place of WEIGHT_SPECTRUM, flags still applied,
-as gemclean's `-unit-weights`; `weights="ms"`, the default before TS-P4,
+as snelclean's `-unit-weights`; `weights="ms"`, the default before TS-P4,
 reads WEIGHT_SPECTRUM (else WEIGHT) and reproduces earlier outputs.
 
 Stokes I and its weight follow WSClean's `-pol I` (`core_weights.stokes_i`):
@@ -41,7 +41,7 @@ read.
 With `polarization="V"` (`--stokes V`; issue #62, research/ts-v-62.md) every
 output is of Stokes V in place of I: WSClean 3.7's `-pol V` for linear feeds,
 `V = -i (XY - YX) / 2`, weight `min(4 w_XY, 4 w_YX)`, zero when a hand is
-flagged (`snel._core.lightcurve_stokes`, gemclean's own rule); FLAG_ROW, the
+flagged (`snel._core.lightcurve_stokes`, snelclean's own rule); FLAG_ROW, the
 weights options, the DFT, snapshots and dynamic spectra as for I. The
 default `"I"` is the I path unchanged.
 
@@ -88,7 +88,7 @@ SLAB_CELLS = 2**23
 SLAB_MAX_GAP = 256
 # --weights (research/ts-p3.md 1a): "unit", the default since TS-P4
 # (research/ts-p4.md), weighs every correlation 1, flags still applied
-# (gemclean's -unit-weights); "ms" reads WEIGHT_SPECTRUM (else WEIGHT), the
+# (snelclean's -unit-weights); "ms" reads WEIGHT_SPECTRUM (else WEIGHT), the
 # earlier default.
 WEIGHTS = ("ms", "unit")
 # --stokes (research/ts-v-62.md): the polarisations a light curve is made of.
@@ -345,7 +345,7 @@ def model_provenance(ms, field_id, model_column):
     finished cleanly after every stage attempt that changes the data, flags or
     model), stale (with `why`), or unknown (no run directory, no imaging stage
     has ever started, or a column snel run does not track). A column
-    written outside the run (gemclean or WSClean on their own) is not seen.
+    written outside the run (snelclean or WSClean on their own) is not seen.
     Only MODEL_DATA is tracked: the image stage writes it with
     `image.write_model`; the selfcal stage's final image writes no model, so
     after selfcal the column holds an earlier model."""
@@ -979,7 +979,7 @@ def light_curves(
             raise LightcurveError(
                 text + "; image with image.write_model: true after the last "
                 "stage, or pass --no-model; if MODEL_DATA was written outside the "
-                "run since (gemclean, WSClean -predict), pass --allow-stale-model"
+                "run since (snelclean, WSClean -predict), pass --allow-stale-model"
             )
         provenance["allowed"] = True
         if log:

@@ -217,7 +217,7 @@ Memory is never lent: book `--mem` at the job's peak. Background:
 `OPENBLAS_NUM_THREADS` equal to `--slots` (an exclusive run: what the lock
 books, the host's cores) unless the command's environment sets them, and lists
 what it set in `RANG_HEAVY_THREADS_SET`. snelkat's defaults follow them: rayon
-pools without an explicit size, GeMClean without `-j`, `image.threads` and
+pools without an explicit size, SnelClean without `-j`, `image.threads` and
 `data.threads` left null, and `snel.check`'s pytest workers. An explicit value
 above the booking (`-j 16`, `image.threads: 16`) still runs; `run` and
 `snel run` warn at start, and `status` marks the hold `CPU OVER` when its

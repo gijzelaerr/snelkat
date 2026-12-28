@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 """Image arms on the ESO 137-006 cut fixtures (research/dev-img-eso.md).
 
-    python tools/dev_img_cut.py arm NAME --out DIR [--fixture F] [--timeout S] -- <gemclean args>
+    python tools/dev_img_cut.py arm NAME --out DIR [--fixture F] [--timeout S] -- <snelclean args>
     python tools/dev_img_cut.py masks --out DIR
     python tools/dev_img_cut.py read --out DIR [--full-size research/results/wide-mask/score.json]
     python tools/dev_img_cut.py hindcast --out DIR [--fixture F]
@@ -85,7 +85,7 @@ def fixture_ms(fixture, ms=None):
 
 def command(ms, prefix, extra):
     return [
-        *(sys.executable, "-m", "snel.gemclean", "-name", str(prefix)),
+        *(sys.executable, "-m", "snel.snelclean", "-name", str(prefix)),
         *BEFORE,
         *extra,
         *AFTER,
@@ -104,7 +104,7 @@ def run_arm(name, out, ms, extra, threads, timeout=None):
         env[var] = str(threads)
     record = {"arm": name, "args": extra, "threads": threads, "ms": str(ms)}
     started = time.perf_counter()
-    with open(folder / "gemclean.log", "w", encoding="utf-8") as log:
+    with open(folder / "snelclean.log", "w", encoding="utf-8") as log:
         try:
             done = subprocess.run(
                 cmd,
@@ -258,7 +258,7 @@ def read(out, full_size=None):
 def hindcast(out, ms, threads, full_size=None):
     m0 = run_arm("M0", out, ms, ARMS["M0"], threads)
     if m0["exit"] != 0:
-        raise SystemExit("M0 failed: see M0/gemclean.log")
+        raise SystemExit("M0 failed: see M0/snelclean.log")
     run_arm("M0b", out, ms, ARMS["M0b"], threads)
     make_masks(out)
     for name in ("M1", "M2", "M3"):

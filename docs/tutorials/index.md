@@ -34,7 +34,7 @@ strength and say so. Nothing to install.
 | {doc}`I4. The measurement equation <notebooks/i4-measurement-equation>` | Jones terms one at a time on simulated truth, correction, the reference antenna | 12 s |
 | {doc}`I5. RFI and flagging <notebooks/i5-rfi-and-flagging>` | real RFI, the static mask, `snel flag` scored against a truth mask, the project's null results | 17 s |
 | {doc}`I6. Calibration <notebooks/i6-calibration>` | K, G, B, flux scale and apply with `snel`; every table against the truth; residuals against the noise, per antenna | 16 s |
-| {doc}`I7. Imaging and deconvolution <notebooks/i7-imaging-and-deconvolution>` | dirty image and PSF, Högbom's CLEAN by hand, GeMClean, noise and flux against the truth | 45 s |
+| {doc}`I7. Imaging and deconvolution <notebooks/i7-imaging-and-deconvolution>` | dirty image and PSF, Högbom's CLEAN by hand, SnelClean, noise and flux against the truth | 45 s |
 | {doc}`I8. Polarisation <notebooks/i8-polarisation>` | Stokes parameters, parallactic angle, Df, KCROSS and Xf, calibrated p and χ against the simulated truth (absolute angle on real data is under investigation), Stokes images | 26 s |
 | {doc}`I9. Time-domain basics <notebooks/i9-time-domain>` | dispersion, dedispersion, DM search, folding, scattering, why images average transients away | 6 s |
 
@@ -51,7 +51,7 @@ configuration from `examples/ms-to-image/` and need a source checkout.
 
 {doc}`notebooks/00-ms-to-image` takes a MeerKAT Measurement Set to a
 calibrated, deconvolved image with `snel run config.yaml my.ms` and
-`gemclean` ({gh}`research/e4-tutorial.md`). It runs on A1 small, snelkat's
+`snelclean` ({gh}`research/e4-tutorial.md`). It runs on A1 small, snelkat's
 simulated L-band observation (16 antennas, 64 channels, 41 MB, written from
 seeds in about 4 s; {gh}`research/a1-simtruth.md`), so every number is
 checked against the truth, and the whole notebook takes under a minute on a
@@ -79,8 +79,8 @@ Two notebooks for astronomers who run the chain on their own data.
 
 | Notebook | What you do |
 | --- | --- |
-| {doc}`8. Reading snelkat's reports and judging an image <notebooks/08-reports-and-image-quality>` | read `state.json`, the stage summaries, the receipts and GeMClean's `-report.json`; judge an image by its noise against the radiometer equation, residual tails, dynamic range, local noise near bright sources, PSF sidelobes, flux against known sources and CLEAN's stop reason, on calibrated and uncalibrated A1 small |
-| {doc}`9. CPU and GPU paths <notebooks/09-cpu-and-gpu>` | which parts have a GPU path (the w-stacking gridder only, `--features gpu`); the CPU reference on the fixture; comparing two paths at a tolerance relative to the peak; thread-count independence; X2's measured GPU figures; GeMClean's SIMD tiers |
+| {doc}`8. Reading snelkat's reports and judging an image <notebooks/08-reports-and-image-quality>` | read `state.json`, the stage summaries, the receipts and SnelClean's `-report.json`; judge an image by its noise against the radiometer equation, residual tails, dynamic range, local noise near bright sources, PSF sidelobes, flux against known sources and CLEAN's stop reason, on calibrated and uncalibrated A1 small |
+| {doc}`9. CPU and GPU paths <notebooks/09-cpu-and-gpu>` | which parts have a GPU path (the w-stacking gridder only, `--features gpu`); the CPU reference on the fixture; comparing two paths at a tolerance relative to the peak; thread-count independence; X2's measured GPU figures; SnelClean's SIMD tiers |
 
 Both run on every documentation build: 8 on A1 small, written in the
 notebook, and 9 on the public fixture. Without a GPU build and adapter, as

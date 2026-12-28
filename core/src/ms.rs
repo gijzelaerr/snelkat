@@ -3724,9 +3724,9 @@ mod tests {
         let nrow = 20_000;
         let ids: Vec<i32> = (0..nrow).map(|i| (i % 7) as i32).collect();
         let time: Vec<f64> = (0..nrow).map(|i| i as f64).collect();
-        crate::gemclean::input::write_ms(
+        crate::snelclean::input::write_ms(
             &path,
-            &crate::gemclean::input::MsArrays {
+            &crate::snelclean::input::MsArrays {
                 uvw: &vec![1.0; 3 * nrow],
                 antenna1: &ids,
                 antenna2: &ids,

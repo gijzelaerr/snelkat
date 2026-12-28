@@ -8,7 +8,7 @@ import hashlib
 import pytest
 from snel import core_ms
 from snel.formats import flagversions
-from test_w2_commands import cli, fake_gemclean, make_ms, pytestmark, write_config  # noqa: F401
+from test_w2_commands import cli, fake_snelclean, make_ms, pytestmark, write_config  # noqa: F401
 
 STAGES = "run: {stages: [flag, calibrate, apply, image]}\n"
 BAD_STRATEGY = "strategies:\n  - name: x\n    task: no_such_task\n"
@@ -59,7 +59,7 @@ CASES = [
         {},
         "nope.fits",
     ),
-    ("missing-gemclean", None, {}, "image.gemclean"),
+    ("missing-snelclean", None, {}, "image.snelclean"),
     (
         "memory-limit",
         _append("data: {memory_limit_gb: 0.0001}\n"),
@@ -98,12 +98,12 @@ def _snapshot(ms):
 )
 def test_a_refused_run_writes_nothing(tmp_path, capsys, case, edit, files, why):
     ms = make_ms(tmp_path / "x.ms")
-    gemclean = (
-        tmp_path / "no-such-gemclean"
-        if case == "missing-gemclean"
-        else fake_gemclean(tmp_path)
+    snelclean = (
+        tmp_path / "no-such-snelclean"
+        if case == "missing-snelclean"
+        else fake_snelclean(tmp_path)
     )
-    config = write_config(tmp_path, STAGES, gemclean=gemclean)
+    config = write_config(tmp_path, STAGES, snelclean=snelclean)
     if edit is not None:
         config.write_text(edit(config.read_text(encoding="utf-8")), encoding="utf-8")
     for name, text in files.items():

@@ -104,8 +104,8 @@ learned-train = ["torch>=2.5", "onnx>=1.17"]
 
 [project.scripts]
 snel = "snel.core_cli:main"
-# GeMClean from the extension, not a second binary (task G8, research/g8-wheel.md).
-gemclean = "snel.gemclean:main"
+# SnelClean from the extension, not a second binary (task G8, research/g8-wheel.md).
+snelclean = "snel.snelclean:main"
 
 [tool.maturin]
 # The PyO3 extension snel._core (research/core-j-packaging.md) is built
@@ -123,7 +123,7 @@ module-name = "snel._core"
 # without this list cargo's file list puts the whole tree in the sdist.
 # .cargo/config.toml (x86-64-v3 for local builds) stays out: an sdist build
 # targets the builder's baseline CPU.
-# data/ stays in (11 kB): gemclean's simulator includes data/meerkat.itrf.txt
+# data/ stays in (11 kB): snelclean's simulator includes data/meerkat.itrf.txt
 # at compile time, so an sdist without it does not build (found by G8). The
 # VLA, WSRT and KAT-7 tables only feed core/examples/, which stays out (owner
 # decision E5-11, research/e5-prereview.md).

@@ -37,7 +37,7 @@ the ANTENNA table of the public SKA fixture (1672727931, scan 9): every
 antenna is offset by 35.27-35.29 m, and the positions relative to m000 agree
 within 4 cm, so baselines are unaffected. A byte copy ships as package data,
 `python/snel/data/meerkat.itrf.txt` (task V3b), so the A1 simulation runs
-from a wheel; GeMClean's simulator compiles in this one.
+from a wheel; SnelClean's simulator compiles in this one.
 
 ## VLA (C configuration), WSRT and KAT-7 ITRF positions
 

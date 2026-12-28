@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 """Step L8 (#208, #210): `snel line image`: a cube made in channel
-batches equals one-channel gemclean runs byte for byte, and a mask cube
+batches equals one-channel snelclean runs byte for byte, and a mask cube
 gives each channel the one-channel run with its own plane."""
 
 import importlib.util
@@ -17,7 +17,9 @@ pytestmark = pytest.mark.skipif(
     not core_ms_write.has_creator(), reason="extension built without the table writer"
 )
 ROOT = Path(__file__).resolve().parents[1]
-_spec = importlib.util.spec_from_file_location("g8", ROOT / "tests/test_g8_gemclean.py")
+_spec = importlib.util.spec_from_file_location(
+    "g8", ROOT / "tests/test_g8_snelclean.py"
+)
 g8 = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(g8)
 OPTS = [
@@ -29,7 +31,7 @@ OPTS = [
 
 def one_channel(ms, name, c, extra=()):
     done = subprocess.run(
-        [sys.executable, "-m", "snel.gemclean", "-name", str(name),
+        [sys.executable, "-m", "snel.snelclean", "-name", str(name),
          "-channel-range", str(c), str(c + 1), *OPTS, *map(str, extra), str(ms)],
         capture_output=True, text=True, check=False,
     )  # fmt: skip
@@ -61,7 +63,7 @@ def test_a_mask_cube_gives_each_channel_its_plane(tmp_path):
     fits.PrimaryHDU(mask, h).writeto(tmp_path / "m.fits")
     out = line_image.run(ms, tmp_path / "c", OPTS, channels=(2, 5), batch=8,
                          mask=tmp_path / "m.fits")  # fmt: skip
-    assert out["batches"] == 1  # one gemclean run, a plane per channel
+    assert out["batches"] == 1  # one snelclean run, a plane per channel
     for k, c in enumerate(range(2, 5)):
         plane = tmp_path / f"p{k}.fits"
         line_image._write_planes(h, mask[k : k + 1], plane)
@@ -81,7 +83,7 @@ def test_a_mask_cube_gives_each_channel_its_plane(tmp_path):
 @pytest.mark.parametrize("masked", [False, True])
 def test_mf_weighting_never_depends_on_the_batch(tmp_path, masked):
     """Issue #709: `-mf-weighting` shares one weight grid among the channels of
-    a gemclean run. `line image` gives the images of one run on all channels,
+    a snelclean run. `line image` gives the images of one run on all channels,
     as WSClean, or refuses."""
     ms = g8.tiny_ms(tmp_path / "x.ms")
     mask = np.zeros((3, 64, 64), np.float32)
@@ -102,7 +104,7 @@ def test_mf_weighting_never_depends_on_the_batch(tmp_path, masked):
         with pytest.raises(line_image.LineImageError, match="depend on the batch"):
             images("r", batch, "-mf-weighting")
     done = subprocess.run(
-        [sys.executable, "-m", "snel.gemclean", "-name", str(tmp_path / "g"),
+        [sys.executable, "-m", "snel.snelclean", "-name", str(tmp_path / "g"),
          "-channel-range", "2", "5", "-channels-out", "3", *OPTS, "-mf-weighting",
          *(["-fits-mask", str(cube)] if masked else []), str(ms)],
         capture_output=True, text=True, check=False,
@@ -192,7 +194,7 @@ def _flag_xx(ms, channel):
         t.putcol("FLAG", flag)
 
 
-def test_mf_weighting_counts_the_samples_that_gemclean_images(tmp_path):
+def test_mf_weighting_counts_the_samples_that_snelclean_images(tmp_path):
     """Stokes I needs both parallel hands: a channel with only XX flagged is
     empty, but not for `-pol YY` (#709, second review)."""
     ms = g8.tiny_ms(tmp_path / "x.ms")
@@ -227,7 +229,7 @@ def test_a_stokes_cube_is_no_channel_mask(tmp_path):
     with pytest.raises(line_image.LineImageError, match="STOKES"):
         line_image.run(ms, tmp_path / "c", OPTS, channels=(0, 4), mask=mask)
     done = subprocess.run(
-        [sys.executable, "-m", "snel.gemclean", "-name", str(tmp_path / "d"), *OPTS,
+        [sys.executable, "-m", "snel.snelclean", "-name", str(tmp_path / "d"), *OPTS,
          "-channel-range", "0", "4", "-channels-out", "4", "-fits-mask", str(mask),
          str(ms)],
         capture_output=True, text=True, check=False,
@@ -251,7 +253,7 @@ def test_a_stokes_cube_is_no_channel_mask(tmp_path):
     ],
 )
 def test_the_mask_axis_direction_from_every_card(tmp_path, cards, flipped):
-    """The planes gemclean gets ascend in frequency, whichever card turns the
+    """The planes snelclean gets ascend in frequency, whichever card turns the
     axis; the written cube says so and nothing else (review of PR 706)."""
     planes = np.arange(3, dtype=np.float32)[:, None, None] * np.ones((1, 4, 4), "f4")
     path = tmp_path / "m.fits"
@@ -284,8 +286,8 @@ def test_one_channel_takes_a_mask_with_stokes_before_frequency(tmp_path):
 
 @pytest.mark.parametrize("empty", [0, 1])
 @pytest.mark.parametrize("extra", [["-multiscale"], ["-auto-mask", "4"]])
-def test_gemclean_takes_a_mask_plane_per_output_channel(tmp_path, extra, empty):
-    """#210 in gemclean itself, on its other masked loops: channel k of one
+def test_snelclean_takes_a_mask_plane_per_output_channel(tmp_path, extra, empty):
+    """#210 in snelclean itself, on its other masked loops: channel k of one
     run with a mask cube is the one-channel run with plane k."""
     ms = g8.tiny_ms(tmp_path / "x.ms")
     mask = np.zeros((3, 64, 64), np.float32)
@@ -295,14 +297,14 @@ def test_gemclean_takes_a_mask_plane_per_output_channel(tmp_path, extra, empty):
         mask[:2] = mask[1::-1].copy()
     line_image._write_planes(fits.Header(), mask, tmp_path / "m.fits")
 
-    def gemclean(*args):
+    def snelclean(*args):
         return subprocess.run(
-            [sys.executable, "-m", "snel.gemclean", *map(str, args)],
+            [sys.executable, "-m", "snel.snelclean", *map(str, args)],
             capture_output=True, text=True, check=False,
         )  # fmt: skip
 
     cube = ["-channel-range", 2, 5, "-channels-out", 3, "-fits-mask"]
-    done = gemclean(
+    done = snelclean(
         "-name", tmp_path / "c", *cube, tmp_path / "m.fits", *OPTS, *extra, ms
     )
     assert done.returncode == 0, done.stderr[-2000:]
@@ -320,7 +322,7 @@ def test_gemclean_takes_a_mask_plane_per_output_channel(tmp_path, extra, empty):
     # Joined channels share one loop, and a cube of another length fits no run.
     for bad, why in ((["-join-channels"], "-join-channels"),
                      (["-channels-out", 2], "one per output channel")):  # fmt: skip
-        done = gemclean(
+        done = snelclean(
             "-name", tmp_path / "d", *cube, tmp_path / "m.fits", *OPTS, *bad, ms
         )
         assert done.returncode != 0 and why in done.stderr
@@ -341,7 +343,7 @@ def test_refusals_and_command_line(tmp_path):
 
 
 def test_a_channel_without_weighted_visibilities_gets_empty_planes(tmp_path):
-    """Gate L-1 row L8 (#208): gemclean refuses a batch with an output
+    """Gate L-1 row L8 (#208): snelclean refuses a batch with an output
     channel that has no weighted visibilities; `line image` writes that
     channel's planes empty, as WSClean does, and the others are the
     one-channel runs byte for byte."""

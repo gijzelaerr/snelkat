@@ -7,7 +7,7 @@ import json
 import numpy as np
 import pytest
 from snel import core_pipeline, reweight
-from test_w2_commands import cli, fake_gemclean, make_ms, pytestmark, write_config  # noqa: F401
+from test_w2_commands import cli, fake_snelclean, make_ms, pytestmark, write_config  # noqa: F401
 
 STAGES = "run: {stages: [flag, calibrate, apply, image]}\n"
 
@@ -17,7 +17,7 @@ def _config(tmp_path, minsamp):
         tmp_path,
         STAGES + f"apply: {{reweight: {{mode: stokes_v, minsamp: {minsamp}}}}}\n",
         name=f"c{minsamp}.yaml",
-        gemclean=fake_gemclean(tmp_path),
+        snelclean=fake_snelclean(tmp_path),
     )
     text = path.read_text(encoding="utf-8").replace(
         "image:\n", "image:\n  fields: [CAL]\n"

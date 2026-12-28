@@ -2,7 +2,7 @@
 """Gate 3c's dirty rows after #437 (research/g3c-small-inversion.md section 7,
 post hoc 2026-12-09): WSClean's dirty call in the UHF and S-band gates gets
 -no-min-grid-resolution (the clean call does not); the dirty tolerance is the
-frozen 1e-6 when GeMClean runs at 1e-6 and the 1e-4 floor otherwise; the gate 3c
+frozen 1e-6 when SnelClean runs at 1e-6 and the 1e-4 floor otherwise; the gate 3c
 rerun's dirty arms run both imagers at 1e-6. Containers and the scorer are
 stubbed."""
 
@@ -18,7 +18,7 @@ import pytest
 RES = Path(__file__).resolve().parents[1] / "research/results"
 SG = RES / "sband-gate/scripts"
 G3R = RES / "gate3c-rerun/g3r.py"
-GEM = ["gemclean", "-name", "/x/image", "-size", "6144", "6144", "-scale", "1asec",
+GEM = ["snelclean", "-name", "/x/image", "-size", "6144", "6144", "-scale", "1asec",
        "-niter", "100000", "-wgridder-accuracy", "0.0001", "-unit-weights",
        "-j", "8", "/x/a.ms"]  # fmt: skip
 
@@ -72,7 +72,7 @@ def test_gate3c_component_cap_and_depth_are_distinct(
     )
     gate = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(gate)
-    log = tmp_path / "gemclean.log"
+    log = tmp_path / "snelclean.log"
     line = f"joined: 12 components, 3 major cycles, 0 resyncs, stop {reason}; Q/Q0 1e-3"
     if cap or depth:
         line += "; residual_peak_abs 5e-2 Jy, target_threshold 1e-3 Jy"

@@ -270,19 +270,19 @@ Copyright (C) 1996,1997,1999,2000
 Associated Universities, Inc. Washington DC, USA.
 
 -------------------------------------------------------------------------------
-WSClean 3.7 and its submodules, followed in GeMClean (core/src/gemclean.rs,
-core/src/gemclean/)
+WSClean 3.7 and its submodules, followed in SnelClean (core/src/snelclean.rs,
+core/src/snelclean/)
 
 Read in WSClean v3.7 (4f395b28, 2026-02-14) with the submodules it pins:
 radler 76fe4474, aocommon aa4d6a47 and schaapcommon b553fd25; and WSClean
 53e25d59 on master (2026-11-13, "Fix an issue in CalculateMsLimits", merge
-request !1068), followed in core/src/gemclean/multiscale.rs.
+request !1068), followed in core/src/snelclean/multiscale.rs.
 
 radler 76fe4474 (LGPL-3.0-only): radler.cc, algorithms/generic_clean.cc,
 algorithms/deconvolution_algorithm.cc, algorithms/subminor_loop.cc,
 algorithms/multiscale_algorithm.cc,
 algorithms/multiscale/multiscale_transforms.h, image_set.h, image_set.cc and
-math/gain_calculations.h (under cpp/); followed in core/src/gemclean/mask.rs,
+math/gain_calculations.h (under cpp/); followed in core/src/snelclean/mask.rs,
 joined.rs, multiscale.rs and stokes.rs. Each file's notice, verbatim:
 
 // SPDX-License-Identifier: LGPL-3.0-only
@@ -300,8 +300,8 @@ from radler, and so is the extension snel._core while it contains them.
 
 WSClean 3.7's own sources (among them math/imageoperations.cpp,
 main/wsclean.cpp, main/settings.cpp, gridding/msgridderdata.h and, at
-53e25d59, gridding/msprovidercollection.cpp); followed in core/src/gemclean.rs,
-core/src/gemclean/cli.rs, input.rs, multiscale.rs, predict.rs, spectral.rs,
+53e25d59, gridding/msprovidercollection.cpp); followed in core/src/snelclean.rs,
+core/src/snelclean/cli.rs, input.rs, multiscale.rs, predict.rs, spectral.rs,
 stokes.rs and core/src/weights.rs. Its source files carry no notice. WSClean's
 README: "WSClean is released under the GPL license version 3, and comes
 without any warranty." From debian/copyright of wsclean 3.7-3 (License:
@@ -313,20 +313,20 @@ Copyright: 2008-2015 A. R. Offringa
 
 aocommon aa4d6a47: include/aocommon/polarization.h (Polarization::ParseList)
 and include/aocommon/image.h (Image::MedianAndStdDevFromMAD); followed in
-core/src/gemclean/stokes.rs and mask.rs. Neither file carries a notice;
+core/src/snelclean/stokes.rs and mask.rs. Neither file carries a notice;
 aocommon's LICENSE is the GPL, version 3, and its uvector.h says
 "distributed under the GPL license version 3".
 
 schaapcommon b553fd25 (GPL-3.0-or-later). Its notices, verbatim:
 
 src/fitters/gaussianfitter.cc (Fit2DGaussianCentred); followed in
-core/src/gemclean.rs:
+core/src/snelclean.rs:
 Copyright (C) 2022 ASTRON (Netherlands Institute for Radio Astronomy)
 
-src/fitters/spectralfitter.cc; followed in core/src/gemclean/spectral.rs:
+src/fitters/spectralfitter.cc; followed in core/src/snelclean/spectral.rs:
 Copyright (C) 2022 ASTRON (Netherlands Institute for Radio Astronomy)
 
-src/reordering/reordering.cc; followed in core/src/gemclean/stokes.rs (and
+src/reordering/reordering.cc; followed in core/src/snelclean/stokes.rs (and
 core/src/weights.rs, above):
 Copyright (C) 2024 ASTRON (Netherlands Institute for Radio Astronomy)
 
@@ -522,7 +522,7 @@ GPL-2.0-or-later, compatible with GPL-3.0-or-later. The function is not
 rewritten here.
 
 schaapcommon b553fd25 reordering.cc (notice above) is also followed in
-core/src/gemclean/input.rs (stokes_cell).
+core/src/snelclean/input.rs (stokes_cell).
 
 EIDOS 1.1.2 (PyPI sdist): eidos/spatial.py recon_par, re-expressed in
 python/snel/beam_holography.py (EidosBeam._reconstruct, about 24 lines, a

@@ -122,7 +122,7 @@ def test_the_antenna_table_is_package_data_and_a_byte_copy():
 
     package = ROOT / "python" / "snel" / "data" / "meerkat.itrf.txt"
     assert simtruth.ITRF.resolve() == package.resolve()
-    # GeMClean's simulator compiles data/meerkat.itrf.txt in: keep them equal.
+    # SnelClean's simulator compiles data/meerkat.itrf.txt in: keep them equal.
     assert package.read_bytes() == (ROOT / "data" / "meerkat.itrf.txt").read_bytes()
     xyz, diameter, names = simtruth.antenna_table()
     assert xyz.shape == (64, 3) and set(diameter) == {13.5} and names[0] == "m000"

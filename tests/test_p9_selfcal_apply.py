@@ -2,7 +2,7 @@
 """P9's apply half (research/p9-selfcal-io.md section 6): with
 `selfcal.apply_in_imager`, a round before the last writes FLAG only, and the
 next round's image reads the input column with that round's gains applied by
-GeMClean's reader (`-apply-diagonal-gains`). The flags, the values GeMClean
+SnelClean's reader (`-apply-diagonal-gains`). The flags, the values SnelClean
 images and the stage's products are bit for bit those of the column path. MS
 files are written inside each test."""
 
@@ -41,8 +41,8 @@ def _extension():
         from snel import _core
     except ImportError:
         pytest.skip("the extension is not built")
-    if not hasattr(_core, "gemclean_main"):
-        pytest.skip("the extension has no gemclean")
+    if not hasattr(_core, "snelclean_main"):
+        pytest.skip("the extension has no snelclean")
     return _core
 
 
@@ -146,7 +146,7 @@ def _image(ms, out, column, gains=None):
     _extension()
     out.mkdir()
     argv = [
-        sys.executable, "-m", "snel.gemclean", "-name", str(out / "img"),
+        sys.executable, "-m", "snel.snelclean", "-name", str(out / "img"),
         "-size", "64", "64", "-scale", "20asec", "-weight", "briggs", "0",
         "-niter", "200", "-mgain", "0.8", "-auto-threshold", "1", "-j", "2",
         "-data-column", column,
@@ -158,7 +158,7 @@ def _image(ms, out, column, gains=None):
     return {p.name: p.read_bytes() for p in sorted(out.glob("*.fits"))}
 
 
-def test_gemclean_images_the_gains_applied_as_the_column(tmp_path):
+def test_snelclean_images_the_gains_applied_as_the_column(tmp_path):
     ms, _, _ = c5.make_ms(tmp_path / "x.ms", "pa", noise=0.05)
     sol = spoil(solved(ms))
     nrows = len(column(ms, "TIME"))
@@ -180,7 +180,7 @@ def test_gemclean_images_the_gains_applied_as_the_column(tmp_path):
     out = tmp_path / "short"
     out.mkdir()
     done = subprocess.run(
-        [sys.executable, "-m", "snel.gemclean", "-name", str(out / "img"),
+        [sys.executable, "-m", "snel.snelclean", "-name", str(out / "img"),
          "-size", "64", "64", "-scale", "20asec", "-niter", "0",
          "-data-column", "DATA", "-apply-diagonal-gains", str(short),
          "-no-update-model-required", str(ms)],
@@ -200,10 +200,10 @@ def test_apply_in_imager_is_off_by_default_and_out_of_the_hash():
 def write_config(tmp_path, extra=""):
     path = c5.write_config(tmp_path, extra)
     text = path.read_text(encoding="utf-8")
-    fake = text.split("gemclean: ", 1)[1].split(",", 1)[0]
+    fake = text.split("snelclean: ", 1)[1].split(",", 1)[0]
     text = text.replace(
-        f"gemclean: {fake}, size: 32, scale: 2asec",
-        "gemclean: auto, size: 64, scale: 20asec, niter: 200",
+        f"snelclean: {fake}, size: 32, scale: 2asec",
+        "snelclean: auto, size: 64, scale: 20asec, niter: 200",
     )
     path.write_text(text, encoding="utf-8")
     return path

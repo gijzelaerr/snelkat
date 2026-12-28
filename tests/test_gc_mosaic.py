@@ -26,7 +26,7 @@ FLUX = 0.010  # Jy/beam, true (beam-corrected)
 
 
 def write_pointing(path, centre):
-    """A gemclean-like 4-axis image: one point source seen through the beam."""
+    """A snelclean-like 4-axis image: one point source seen through the beam."""
     w = WCS(naxis=4)
     w.wcs.ctype = ["RA---SIN", "DEC--SIN", "FREQ", "STOKES"]
     w.wcs.crval = [centre.ra.deg, centre.dec.deg, FREQ_MHZ * 1e6, 1.0]

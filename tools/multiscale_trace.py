@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""Read a `gemclean -multiscale-trace` file (research/speed-research-2.md, section 8).
+"""Read a `snelclean -multiscale-trace` file (research/speed-research-2.md, section 8).
 
     python tools/multiscale_trace.py <trace.jsonl> [<image-report.json>]
 

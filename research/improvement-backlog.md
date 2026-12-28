@@ -88,7 +88,7 @@ The 25 entries with the highest gain per effort: size S or M, engineering (v0.7.
 byte-identity or a written tolerance. Agents take them in this order when a host is idle (gates and
 profiles first, so each speed change is checked and ranked; the field cache before what shares it;
 the two `selfcal-fastest` dependents after that branch merges). #412 (row 16) and #410 (the `heavy_lock` bug) are being implemented by Antigravity on branches
-`multiscale-mask-rows` and `heavy-lock-winfix`: skip them. Next after the wave: #329 (column check), #164 (gemclean help), #163 (FITS headers), #316 (pip quickstart), #242 (reader LRU, v0.9.0 since the split).
+`multiscale-mask-rows` and `heavy-lock-winfix`: skip them. Next after the wave: #329 (column check), #164 (snelclean help), #163 (FITS headers), #316 (pip quickstart), #242 (reader LRU, v0.9.0 since the split).
 
 | # | Issue | Title | Kind | Effort | Why now |
 | --- | --- | --- | --- | --- | --- |
@@ -191,7 +191,7 @@ Open:
 | #114 Stream Sd and CASA-rule solve intervals larger than the memory budget | io: selfcal: stream Sd and the CASA-rule solves when an interval exceeds memory |
 | #115 calibrate: several spectral windows in one MS | io: ms: run stages on Measurement Sets with several data descriptions; usability: io: accept MSs with several data descriptions (spectral windows) |
 | #117 selfcal: retest the channel-averaged target copy (P4) with a corrected measure | io: selfcal: retest the solve on a channel-averaged copy (P4) |
-| #160 memory: Clean up `-reorder` temp files after a killed run and check disk space … | io: gemclean: make temporary files that a killed run cannot leave behind; usability: defaults: clean up GeMClean temporary files after a killed run, and say where … |
+| #160 memory: Clean up `-reorder` temp files after a killed run and check disk space … | io: snelclean: make temporary files that a killed run cannot leave behind; usability: defaults: clean up SnelClean temporary files after a killed run, and say where … |
 | #168 primary beam: A linear mosaic tool in the package (from the Galactic Centre … | survey: mosaic: `snel pbcor` and `snel mosaic` commands |
 | #187 flag: run AOFlagger-style strategies on the port's kernels | survey: flag: AOFlagger `firstpass_QUV` strategy at parity |
 | #197 flag: ship ready-to-use strategies, or fetch CARACal's by name and hash | usability: install: ship CARACal's MeerKAT Tricolour strategies, or name them as presets |
@@ -215,7 +215,7 @@ Open:
 
 Related but kept apart (cross-linked in their bodies): kept-state replay for calibrate and for selfcal;
 the stage-specific thread-count tests (imaging, selfcal, light curves) and the chain-wide determinism
-matrix; the memory estimates of GeMClean paths, MSv4 stores and `config check`; byte-identical
+matrix; the memory estimates of SnelClean paths, MSv4 stores and `config check`; byte-identical
 Windows-Linux images (portable maths) and the measured image tolerance in CI.
 
 Release conflicts resolved in merging (for the coordinator to overrule):
@@ -321,7 +321,7 @@ Expected gain as the inventory states it, shortened; the issue holds the full te
 | --- | --- | --- | --- | --- | --- |
 | #117 | selfcal: retest the channel-averaged target copy (P4) with a corrected measure | speed | M | v0.9.0 | selfcal 0.8-0.85x on D-size runs (estimate from speed-research P4, not measured) |
 | #118 | selfcal: kept-state replay for chunked Sp and Sa solves | speed | M | v0.9.0 | chunked Sp/Sa solves 0.5-0.7x (by analogy with Sd's 1,957 -> 772 s; not measured for diag) |
-| #119 | selfcal: use GeMClean's last major-cycle model visibilities for the round's solve | speed | M | v0.9.0 | at most 5-8 % of selfcal (the dl4s bound) |
+| #119 | selfcal: use SnelClean's last major-cycle model visibilities for the round's solve | speed | M | v0.9.0 | at most 5-8 % of selfcal (the dl4s bound) |
 | #120 | selfcal: per-round quality report and an opt-in keep-or-revert rule | quality | M | v0.9.0 | no regressions from a bad round; fewer wasted rounds (not measured) |
 | #122 | selfcal: chained terms in one round (Sd+Sa, short Sp with long Sa) | quality | M | v0.9.0 | not measured; residual rms and truth-gate phase error against the one-term rounds |
 | #123 | selfcal: an opt-in amplitude normalisation for Sa that keeps the flux scale | quality | S | v0.9.0 | flux-scale drift from amplitude rounds removed (not measured) |
@@ -352,14 +352,14 @@ Expected gain as the inventory states it, shortened; the issue holds the full te
 | #155 | multiscale: Reduce find-maxima cost (136 s, 15 % of the f32 image) | speed | M | v0.9.0 | 30-50 % of the 221 s (find maxima + map convolutions) [E], 7-12 % of the image. |
 | #157 | memory: Joined-channel Stokes I memory from 8.4 × WSClean toward 2 × | speed | M | v0.9.0 | 30-50 % of peak memory on S1 and the pilot [E]; selfcal of a full L-band image within the 8 GB default. |
 | #158 | memory: An image-size PSF minor cycle as an option (`-minor-psf n`) | speed | M | v0.9.0 | the 2n build (up to 40 % of wall on wide fields), about 0.8 GB per beam set at 2,048², and the 2n half of the resync [E]. |
-| #411 | imaging: faster FFTs in the convolver and gridder (8-column SIMD-interleaved transforms, BSD-3 pocketfft … | speed | M | v0.9.0 | 1.4-1.8x faster 2D convolutions, 25-35 % lower gemclean wall and `-j1` CPU time on dev-img-3k, ESO 137-006 and UHF (estimate). |
+| #411 | imaging: faster FFTs in the convolver and gridder (8-column SIMD-interleaved transforms, BSD-3 pocketfft … | speed | M | v0.9.0 | 1.4-1.8x faster 2D convolutions, 25-35 % lower snelclean wall and `-j1` CPU time on dev-img-3k, ESO 137-006 and UHF (estimate). |
 | #412 | multiscale: skip inverse row FFTs of mask-empty row pairs in find_maxima (byte-identical) | speed | S | v0.7.0 | masked find_maxima 2-3x faster (estimate); find_maxima is 15 % of the f32 image. |
 | #413 | multiscale: carry the integrated residual spectrum in Fourier space across sub-minor loops | speed | M | v0.9.0 | 8-12 % of image wall time (estimate). |
 | #147 | multiscale: Local-RMS thresholding and masking (`-local-rms`) | quality | M | v0.9.0 | parity first. Then, on ESO 137-006, fewer deep negatives at equal ring rms [E]. |
 | #151 | joined channels: Logarithmic spectral fit (`-fit-spectral-log-pol`) | quality | M | v0.9.0 | parity; physically interpretable α maps. |
 | #152 | joined polarisations: Squared-sum joining (`-squared-channel-joining`) against WSClean 3.8 | quality | M | v0.9.0 | cleans Faraday-rotated polarised emission that the linear join misses. |
 | #394 | qa: `snel qa` for astrometry and flux against RACS, NVSS and SUMSS | quality | M | v0.7.0 | a quantitative image check per run, as CARACal users have. |
-| #135 | gridding: Accept several Measurement Sets (and fields of one mosaic) in one gemclean run | usability | M | v0.7.0 | removes a CASA `concat` (hours of I/O on full tracks); enables deep multi-track images. |
+| #135 | gridding: Accept several Measurement Sets (and fields of one mosaic) in one snelclean run | usability | M | v0.7.0 | removes a CASA `concat` (hours of I/O on full tracks); enables deep multi-track images. |
 | #136 | gridding: Rectangular images (`-size W H`, W ≠ H) | usability | M | v0.9.0 | up to 2 × fewer pixels on elongated fields. |
 | #137 | gridding: Phase-centre shift (`-shift RA DEC`) | usability | S | v0.9.0 | no MS rewrite; a prerequisite for cheap facet or cutout images. |
 | #138 | weighting: Expose `-weighting-rank-filter` and `-super-weight` on the command line | usability | S | v0.9.0 | parity; super-uniform weighting for sidelobe control. |
@@ -371,12 +371,12 @@ Expected gain as the inventory states it, shortened; the issue holds the full te
 | #159 | memory: A memory estimate on every path, and a refusal message that says what to change | usability | M | v0.9.0 | no swap thrash on shared hosts; a self-service fix for users. |
 | #160 | memory: Clean up `-reorder` temp files after a killed run and check disk space first | usability | S | v0.9.0 | no lost disk and no late EDQUOT failures. |
 | #165 | usability: `image.size: auto` and `image.scale: auto` from the MS | usability | S | v0.9.0 | one less expert decision; correct sampling by default. |
-| #166 | primary beam: Write PB and PB-corrected images from `gemclean` and `snel image` | usability | M | v0.7.0 | the product every astronomer needs, without a separate script. |
+| #166 | primary beam: Write PB and PB-corrected images from `snelclean` and `snel image` | usability | M | v0.7.0 | the product every astronomer needs, without a separate script. |
 | #168 | primary beam: A linear mosaic tool in the package (from the Galactic Centre example) | usability | M | v0.7.0 | mosaics such as the GC RCW 41 tutorial from one command. |
 | #170 | products: Component source list (`-save-source-list`) | usability | M | v0.9.0 | interop with DP3, killMS and the DD library without re-fitting images. |
 | #171 | products: Spectral cubes in one FITS file, with per-plane beams | usability | S | v0.7.0 | no external stacking step for spectral and polarisation users. |
 | #172 | products: An image quality report per image (rms map, DR, negative model, ring statistics) | usability | S | v0.9.0 | comparable numbers across runs and notes; agents can judge an image without custom code. |
-| #328 | config check: parse angles, sizes and units the way gemclean will | usability | S | v0.7.0 | catches unit mistakes that today produce a valid but useless image after hours. |
+| #328 | config check: parse angles, sizes and units the way snelclean will | usability | S | v0.7.0 | catches unit mistakes that today produce a valid but useless image after hours. |
 | #154 | multiscale: Close the f32 dynamic-range question with an extended source above 1e5 | correctness | S | v0.9.0 | a settled default; no silent sub-σ errors on bright extended fields. |
 | #162 | correctness: Byte-identical images across thread counts, as a test | correctness | S | v0.9.0 | reproducible images across hosts with different core counts. |
 | #163 | correctness: FITS headers with DATE-OBS, TELESCOP, OBJECT, RADESYS and the observation's centre | correctness | S | v0.7.0 | images that downstream tools read without manual header edits. |
@@ -386,7 +386,7 @@ Expected gain as the inventory states it, shortened; the issue holds the full te
 | #393 | formal: test the theorems' hypotheses in the code at runtime | correctness | S | v0.9.0 | the proofs bind to the shipped code, not only to the model. |
 | #408 | gate 3c: attribute the UHF and S-band dirty L-infinity misses against WSClean (small inversion, kernel choice) | correctness | S | v0.7.0 | the #11 and #18 3c dirty misses attributed (and closed under matched settings). |
 | #409 | gate 3c: test the 2n-PSF linear minor loop against radler's n-PSF circular update on an uncropped sky (#7) | correctness | S | v0.7.0 | #7 attributed; possibly a v0.8.0 quality result if the exact 2n loop is closer to truth on wide fields. |
-| #156 | multiscale: Compare deconvolution against WSClean 3.8 + radler at matched accuracy | speed | M | v0.8.0 | a current answer to "is GeMClean's minor cycle competitive", and which radler changes to borrow. |
+| #156 | multiscale: Compare deconvolution against WSClean 3.8 + radler at matched accuracy | speed | M | v0.8.0 | a current answer to "is SnelClean's minor cycle competitive", and which radler changes to borrow. |
 | #167 | primary beam: Beam-corrected spectral index for joined channels | quality | M | v0.8.0 | unbiased α to the half-power point (bias of order 1 in α at the half-power point uncorrected [E]). |
 | #419 | multiscale: scale-selective positivity (`-no-negative-from-scale`) against deep negative bowls | quality | S | v0.8.0 | no negative bowls on extended fields; may re-enable warm-start selfcal (0.67x selfcal time). |
 | #377 | oracles: a CASA `tclean` cross-check for dirty and PSF images | correctness | M | v0.8.0 | a third independent imaging oracle for the users who come from CASA (vision: "an open better CASA"). |
@@ -465,7 +465,7 @@ Expected gain as the inventory states it, shortened; the issue holds the full te
 | #242 | reader: replace the tiled reader's clear-all cache with a sized LRU | speed | S | v0.9.0 | none on today's tile shapes; on a channel-split MS above 64 tiles per row band (e.g. `[4, 32, 64]` tiles on 4,096 channels: 128 tiles per band) each tile is read once … |
 | #243 | reader: hint sequential access to the OS (fadvise, FILE_FLAG_SEQUENTIAL_SCAN) | speed | S | v0.9.0 | 0-30 % on cold reads of a chunk (to be measured on dev-cal, nash and glacier); zero on warm reads. |
 | #244 | calibrate: read rows in solve order instead of argsort-copying four arrays | speed | M | v0.9.0 | one copy of every large array per chunk less (peak memory of a chunk about 2 x lower in preparation); wall share inside the about 460 s of NumPy preparation on dev-cal, … |
-| #245 | selfcal: time GeMClean's apply-on-read at D size, then decide its default | speed | S | v0.9.0 | 0.15-0.7 ks per run on D [E, the note's]; zero for two-round runs. Small; listed because the decision is open, not because the gain is large. |
+| #245 | selfcal: time SnelClean's apply-on-read at D size, then decide its default | speed | S | v0.9.0 | 0.15-0.7 ks per run on D [E, the note's]; zero for two-round runs. Small; listed because the decision is open, not because the gain is large. |
 | #246 | writer: write disjoint tiles from several threads in one process | speed | M | v0.9.0 | apply 1.5-3 x where storage bandwidth allows (to be measured on dev-cal and the w3 cut on nash's disks and glacier's NVMe); also lifts the spool/Dask apply scaling above … |
 | #247 | writer: measure and batch the per-chunk flush and fsync | speed | S | v0.9.0 | unknown locally; on network storage possibly 10-30 % of apply and flag write time with small chunks (to be measured on a cluster filesystem when #4's allocation exists). |
 | #248 | writer: offer channel-splitting tile shapes for the columns snelkat adds | speed | M | v0.9.0 | channel-chunked solves read 1/k of the column per chunk (k chunks); 0 for row-wise reads; to be measured. |
@@ -485,7 +485,7 @@ Expected gain as the inventory states it, shortened; the issue holds the full te
 | #340 | errors: no Python tracebacks for I/O faults in pipeline commands (audit row 12) | usability (bug) | S | v0.7.0 | no tracebacks for data problems. |
 | #363 | io: `snel split`/`average` for MeerKAT 4k/32k data before the chain | usability | M | v0.7.0 | no CASA needed before snelkat; this is the first step every user runs. |
 | #403 | io: report bytes read and written per stage and per term | usability | S | v0.9.0 | every profile answers "I/O or compute" without py-spy; feeds the reader entries. |
-| #254 | msv4: check GeMClean's memory estimate and limit on a store | correctness | S | v0.9.0 | a store image is refused with the figure instead of being killed by the OOM killer. |
+| #254 | msv4: check SnelClean's memory estimate and limit on a store | correctness | S | v0.9.0 | a store image is refused with the figure instead of being killed by the OOM killer. |
 | #270 | ms: test reader and writer on tables past 4 GiB files and 2^31 cells | correctness | S | v0.9.0 | no silent offset overflow on long tracks (a 10.6 h full-resolution track is about 4e10 cells). |
 | #375 | oracles: archive-free MS reader error tests (audit row 24) | correctness | S | v0.9.0 | reader error paths tested on every push. |
 | #378 | fuzz: the binary table readers (aipsio, ISM, tiled, multifile, blosc) | correctness | M | v0.9.0 | no panics or UB on corrupt data; clean refusals. |
@@ -537,7 +537,7 @@ Expected gain as the inventory states it, shortened; the issue holds the full te
 | #347 | watch: MCP tools for events and snapshots | usability | S | v0.9.0 | agents can judge a run while it is running. |
 | #356 | MCP: job cancel, image preview and table summaries | usability | S | v0.9.0 | an agent can stop a bad run and judge images and solutions. |
 | #357 | MCP: stages and overrides on the `run` tool; a configuration-writing tool | usability | S | v0.9.0 | an agent can drive the chain end to end with MCP alone. |
-| #360 | Stimela: selfcal, lightcurve, mask and gemclean cabs, and contribute them to cult-cargo | usability | S | v0.9.0 | snelkat drops into existing Stimela recipes. |
+| #360 | Stimela: selfcal, lightcurve, mask and snelclean cabs, and contribute them to cult-cargo | usability | S | v0.9.0 | snelkat drops into existing Stimela recipes. |
 | #361 | Stimela: run the Stimela 2 recipe test in CI (Ninja already runs there) | usability | S | v0.9.0 | the recipes don't rot between releases. |
 | #364 | run: name the changed keys when a finished stage is refused | usability | S | v0.9.0 | the user sees what changed. |
 | #424 | run: `snelkat auto <ms>` data probe and a calibration health check before apply | usability | M | v0.9.0 | multi-hour apply/image/selfcal runs on broken solutions avoided; agent fault-recovery tasks pass. |
@@ -576,7 +576,7 @@ Expected gain as the inventory states it, shortened; the issue holds the full te
 | Issue | Title | Kind | Effort | Release | Expected gain |
 | --- | --- | --- | --- | --- | --- |
 | #139 | weighting: Document robust conventions across imagers (Briggs, Obit, CASA) in the how-to | usability | S | v0.9.0 | avoids mismatched comparisons. |
-| #164 | usability: Fix the gemclean help text (garbled `-reorder`/`-temp-dir` block, a broken message) | usability (bug) | S | v0.7.0 | correct help for users and agents (MCP reads it). |
+| #164 | usability: Fix the snelclean help text (garbled `-reorder`/`-temp-dir` block, a broken message) | usability (bug) | S | v0.7.0 | correct help for users and agents (MCP reads it). |
 | #209 | docs: update the flagging how-to for F6-F8, MSv4 and averaged data | usability | S | v0.9.0 | fewer wrong configs; agents answering from docs give current facts. |
 | #211 | docs: add a real-data flagging notebook with before/after occupancy | usability | M | v0.9.0 | astronomers see what snelkat's flagging does on their kind of data. |
 | #240 | docs: add a how-to page for light curves and dynamic spectra | usability | S | v0.9.0 | fewer biased light curves from misuse. |
@@ -592,7 +592,7 @@ Expected gain as the inventory states it, shortened; the issue holds the full te
 | #349 | tutorials: a real-data end-to-end tutorial on a public MeerKAT block, including selfcal | usability | M | v0.9.0 | the path testers ask for, on public data. |
 | #350 | tutorials: notebooks for light curves, UHF and full polarisation through `snel` | usability | M | v0.9.0 | shipped features are findable. |
 | #351 | examples: separate user examples from ~350 research scripts | usability | M | v0.9.0 | a newcomer finds the two examples. |
-| #352 | docs: a "for WSClean users" page on gemclean option coverage | usability | S | v0.9.0 | WSClean users move with no trial and error. |
+| #352 | docs: a "for WSClean users" page on snelclean option coverage | usability | S | v0.9.0 | WSClean users move with no trial and error. |
 | #354 | migration: a "for oxkat users" page mapping 1GC, 2GC and 3GC steps | usability | S | v0.9.0 | oxkat users can migrate. |
 | #355 | docs: installation page split into user install and developer build | usability | S | v0.9.0 | a two-screen install page. |
 | #358 | MCP: resources and prompts (docs and skills served over MCP) | usability | S | v0.9.0 | any MCP client gets snelkat's procedures and limits; this is the "agentic radio astronomy" aim (vision.md). |

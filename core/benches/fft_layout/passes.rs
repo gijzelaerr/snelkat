@@ -85,7 +85,7 @@ pub fn run(smoke: bool, file: File) -> io::Result<()> {
             for &(n, m) in grids {
                 wgridder::bench_grid(&mut run, n, m)?;
             }
-            gemclean::bench_convolver(&mut run, if smoke { 64 } else { 4096 })
+            snelclean::bench_convolver(&mut run, if smoke { 64 } else { 4096 })
         })?;
     }
     println!(

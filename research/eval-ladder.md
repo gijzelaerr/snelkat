@@ -38,7 +38,7 @@ to arms of 1-3 h on real data.
 
 | Tier | Answers in | What | Verdict | State |
 | --- | --- | --- | --- | --- |
-| T0 | seconds to minutes | unit and kernel tests, `gemclean -replay` | pass / fail | exists |
+| T0 | seconds to minutes | unit and kernel tests, `snelclean -replay` | pass / fail | exists |
 | T1 | under 10 min | quick check: gain-hash and output-hash gates | same / not same | exists |
 | T1s | under 10 min an arm | **the scorecard**: one stage on simulated truth, scored | better / worse / no change, against truth | this note |
 | T2 | 1-2 h | a real cut against its oracle (`dev-img-3k`, #65's cut, an ESO 137-006 cut); dev fixtures for bytes and times | the frozen rule of the change's note, on the cut | exists, per task |

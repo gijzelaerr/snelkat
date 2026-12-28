@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""Step L10 (#171): `snel line cube` stacks GeMClean's per-channel
+"""Step L10 (#171): `snel line cube` stacks SnelClean's per-channel
 FITS into one cube: planes byte-identical, the spectral axis, SPECSYS,
 RESTFRQ, per-plane beams in a BEAMS table, VRAD, no Stokes axis and
 blanked empty channels."""
@@ -13,7 +13,7 @@ N, NCHAN, F0, DF = 16, 5, 1.4190e9, 26123.046875
 
 
 def write_channels(tmp_path, kind="image", beams=None, zero=(), name="cube"):
-    """Per-channel files as gemclean writes them (NAXIS 4, FREQ, STOKES)."""
+    """Per-channel files as snelclean writes them (NAXIS 4, FREQ, STOKES)."""
     rng = np.random.default_rng(1)
     planes = []
     for c in range(NCHAN):

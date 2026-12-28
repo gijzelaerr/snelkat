@@ -185,12 +185,12 @@ VOLATILE = re.compile(
     r"|_version$|\.json$|^io$)"
 )
 
-# Keys of gemclean's `memory_estimate` (and its `inputs` and `phases`) made
+# Keys of snelclean's `memory_estimate` (and its `inputs` and `phases`) made
 # from the resident memory measured at the check, which changes run to run:
 # the estimate, the phases' bytes and, with -multiscale, the cache budget and
-# the channels at once planned from it (core/src/gemclean/memlimit.rs,
+# the channels at once planned from it (core/src/snelclean/memlimit.rs,
 # `Estimate::to_json`, and cli.rs, `check_memory_multiscale`; the same keys
-# as tests/test_gemclean_report_determinism.py leaves out). Generic names
+# as tests/test_snelclean_report_determinism.py leaves out). Generic names
 # such as `bytes`, so only inside `memory_estimate`.
 MEMORY_ESTIMATE_VOLATILE = frozenset(
     ("bytes", "gib", "resident", "resident_peak", "cache_hold", "channels_at_once")

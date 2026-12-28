@@ -34,7 +34,7 @@ Check the install:
 
 ```sh
 snel -h
-gemclean -h
+snelclean -h
 ```
 
 To work on snelkat itself, install from a clone instead ({doc}`installation`,
@@ -63,7 +63,7 @@ snel config check config.yaml a1-small.ms
 `config.yaml` ({gh}`examples/ms-to-image/config.yaml` in the repository) is CARACal's continuum chain in
 Stokes I: the Tricolour port on DATA; K, G, B on the flux calibrator
 J1939-6342 (PKS 1934−638, Stevens-Reynolds 2016); G and the flux scale F on
-the gain calibrator; applied to the target; one 1024² GeMClean image at 3″,
+the gain calibrator; applied to the target; one 1024² SnelClean image at 3″,
 Briggs 0. `config check` validates the whole file against the schema and the
 MS and reports every problem at once, exit 2 if there is one.
 
@@ -96,18 +96,18 @@ against a true 0.500 Jy, residual rms 0.70 mJy, restoring beam 29.0″ × 4.97�
 On other platforms the numbers differ in the last digits; images are not
 byte-identical across platforms ({doc}`limits`).
 
-## 5. Image directly with gemclean
+## 5. Image directly with snelclean
 
-`gemclean` takes WSClean-style options and images a Measurement Set without a
+`snelclean` takes WSClean-style options and images a Measurement Set without a
 configuration:
 
 ```sh
-gemclean -name direct -size 1024 1024 -scale 3asec -weight briggs 0 \
+snelclean -name direct -size 1024 1024 -scale 3asec -weight briggs 0 \
     -niter 20000 -auto-threshold 3 -data-column CORRECTED_DATA \
     -no-update-model-required a1-small.ms
 ```
 
-`-no-update-model-required` keeps MODEL_DATA as it is; by default `gemclean`
+`-no-update-model-required` keeps MODEL_DATA as it is; by default `snelclean`
 writes the model column, as WSClean does.
 
 ## Next

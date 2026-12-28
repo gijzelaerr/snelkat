@@ -192,7 +192,7 @@ def test_mask_all_baselines_refuses_another_strategy(tmp_path):
 
 
 def test_memory_estimate_is_hashed_without_measured_memory(tmp_path):
-    """gemclean's `memory_estimate` holds the resident memory at the check and
+    """snelclean's `memory_estimate` holds the resident memory at the check and
     what is made from it; two runs differing only there hash the same, and
     `bytes` outside the estimate still counts."""
 

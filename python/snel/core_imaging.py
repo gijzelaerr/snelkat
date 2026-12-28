@@ -401,7 +401,7 @@ def read_ms_inputs(ms, channels=CHANNELS):
     and frequencies, the phase centre, and the rows WSClean images (field 0,
     cross-correlations, data description 0).
 
-    A row with a non-finite UVW is flagged as gemclean's reader flags it
+    A row with a non-finite UVW is flagged as snelclean's reader flags it
     (#381, issue #507): left out of `rows`, its UVW and weights 0, counted
     in `nonfinite_uvw_rows` (present only when above 0) with a warning. The
     gridders refuse such a row when it carries weight."""
@@ -429,14 +429,14 @@ def read_ms_inputs(ms, channels=CHANNELS):
         "nrow": len(uvw),
     }
     bad = ~np.isfinite(out["UVW"]).all(axis=1)
-    if bad.any():  # issue #507: gemclean's reader rule (#381)
+    if bad.any():  # issue #507: snelclean's reader rule (#381)
         out["UVW"][bad] = 0.0
         out["WEIGHT_SPECTRUM"][bad] = 0.0
         out["rows"] &= ~bad
         out["nonfinite_uvw_rows"] = int(bad.sum())
         warnings.warn(
             f"{ms}: {int(bad.sum())} rows with non-finite UVW flagged (UVW and "
-            "weights 0; issue #507, as gemclean's reader since #381)",
+            "weights 0; issue #507, as snelclean's reader since #381)",
             UserWarning,
             stacklevel=2,
         )

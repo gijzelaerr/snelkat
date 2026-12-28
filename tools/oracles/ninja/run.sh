@@ -23,7 +23,7 @@ mkdir -p "$run/timing" "$run/logs" "$run/out" "$run/.code" "$run/gen"
 git -C "$root" rev-parse HEAD > "$run/.code/head.txt"
 git -C "$root" diff HEAD > "$run/.code/diff.patch"
 (cd "$root" && git ls-files --others --exclude-standard | tar czf "$run/.code/untracked.tgz" -T -)
-{ command -v snel ninja gemclean python
+{ command -v snel ninja snelclean python
   python -c "import sys, importlib.metadata as m; print(sys.version.split()[0], *(f'{p} {m.version(p)}' for p in ('snel', 'stimela-ninja', 'dosho', 'pydantic', 'casacure')))"
 } > "$run/out/environment.txt"
 
@@ -111,10 +111,10 @@ echo "S2 receipts: $(receipts "$run/S2/rd")" > "$run/out/force.txt"
 check "one cab alone: flag ran twice, the second time with --force" [ "$(receipts "$run/S2/rd")" = "flag:0 flag:0" ]
 check "one cab alone: --force did not skip the finished stage" [ "$(grep -c ', skipped$' "$run/logs/S2-flag-force.log")" = 0 ]
 
-# A stage that fails (image exits 1: gemclean missing): the recipe fails after
+# A stage that fails (image exits 1: snelclean missing): the recipe fails after
 # the three stages before it; with the configuration repaired it resumes at
 # image.
-sed 's#^image:#image:\n  gemclean: /nonexistent/gemclean#' "$config" > "$run/F/config.yaml"; cp "$run/strategy.yaml" "$run/F/"
+sed 's#^image:#image:\n  snelclean: /nonexistent/snelclean#' "$config" > "$run/F/config.yaml"; cp "$run/strategy.yaml" "$run/F/"
 (cd "$run/F" && step F-fail 1 ninja run "$recipe:chain" --config "$run/F/config.yaml" --ms "$run/F/$name") || status=1
 check "failure: ninja names image and exit status 1" grep -q "step 'image' in recipe 'snel-chain' failed (returncode 1)" "$run/logs/F-fail.log"
 check "failure: flag, calibrate and apply done, image failed" [ "$(stages "$run/F/$name.snel-run")" = "flag=done calibrate=done apply=done image=failed" ]

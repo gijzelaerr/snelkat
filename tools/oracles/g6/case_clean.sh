@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MIT
-# G6 after-clean cases (research/g6-predict.md, criteria 4, 2, 7): gemclean images
-# a fresh copy and writes MODEL_DATA (the default); gemclean -predict of the FITS it
+# G6 after-clean cases (research/g6-predict.md, criteria 4, 2, 7): snelclean images
+# a fresh copy and writes MODEL_DATA (the default); snelclean -predict of the FITS it
 # wrote goes to MODEL_PRED (unless SKIP_SELF=1) and WSClean -predict of them to
 # MODEL_WSCLEAN; the FITS files are compared with a stored run REF_PREFIX.
-#   bash case_clean.sh OUTDIR GEMCLEAN LABEL MS REF_PREFIX SIZE SCALE gemclean-args...
-# gemclean-args: the imaging options after -name (channel options included).
+#   bash case_clean.sh OUTDIR SNELCLEAN LABEL MS REF_PREFIX SIZE SCALE snelclean-args...
+# snelclean-args: the imaging options after -name (channel options included).
 set -eu
 O=$1; GEM=$2; L=$3; MS=$4; REF=$5; SIZE=$6; SCALE=$7; shift 7
 ARGS=("$@")
@@ -22,7 +22,7 @@ for ((i = 0; i < ${#ARGS[@]}; i++)); do
 done
 exec 9>"$HOME/.rang-heavy.lock"; flock 9
 { date -Iseconds; cat /proc/loadavg; } > "$O/$L-load.txt"
-gem "$L" -name "$O/$L-img/g" "${ARGS[@]}" -memory-report "$O/$L.ms" > "$O/$L-gemclean.log" 2>&1
+gem "$L" -name "$O/$L-img/g" "${ARGS[@]}" -memory-report "$O/$L.ms" > "$O/$L-snelclean.log" 2>&1
 if [ "${SKIP_SELF:-0}" != 1 ]; then
   gem "$L-self" -predict -name "$O/$L-img/g" -field 0 -j 16 "${CH[@]}" -model-column MODEL_PRED \
     "$O/$L.ms" > "$O/$L-self.log" 2>&1

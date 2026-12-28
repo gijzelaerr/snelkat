@@ -34,7 +34,7 @@ the A steps writing CORRECTED_DATA and FLAG of the calibrators; task C2e,
 research/c2e-calibrate.md), `apply` (the complex terms on their own
 solution bins, `snel.applycal.apply_complex`, or the CASA tables through
 `snel.applycal.applycal`, into CORRECTED_DATA with FLAG OR'd; tasks W2b and
-C2e), `image` (`gemclean` on a data column) and `selfcal` (task C5,
+C2e), `image` (`snelclean` on a data column) and `selfcal` (task C5,
 research/c5-selfcal.md: CARACal's rounds of image, model (predicted inside
 the solve, or into MODEL_DATA with `selfcal.write_model`; P9), solve and
 apply, one Sp, Sa or Sd term per round through
@@ -55,7 +55,7 @@ model (research/msv4-calibrate.md; weights by research/msv4-weights.md,
 rows in the store's order): the same run directory, with flag versions and
 the journal in `<store>.flagversions/` (`snel.msv4_flags`), the apply
 stage into the store's `corrected` group (research/msv4-apply.md), and the
-image stage, GeMClean reading the store through `snel.msv4.ImageSource` in
+image stage, SnelClean reading the store through `snel.msv4.ImageSource` in
 the store's row order and writing nothing into it (research/msv4-image.md).
 selfcal refuses a store.
 
@@ -573,7 +573,7 @@ def check_data(config, info, stages):
             ALL_STAGES,
             f"{ms} uses {len(info['ddids'])} data descriptions {info['ddids']} "
             f"(spectral windows {info['spws']}); snelkat reads one: write-back, the "
-            "solves and gemclean take one window and one correlation setup. Split one "
+            "solves and snelclean take one window and one correlation setup. Split one "
             "window out first, for example with CASA split or mstransform (spw=...)",
         )
     corr = tuple(int(c) for c in info["corr_type"])
@@ -626,7 +626,7 @@ def check_data(config, info, stages):
             f"{ms} has no WEIGHT_SPECTRUM or WEIGHT (data.weights: as_is reads them); "
             "set data.weights: uniform to solve with unit weights",
         )
-    # gemclean reads WEIGHT where row 0 of WEIGHT_SPECTRUM holds no cell, as
+    # snelclean reads WEIGHT where row 0 of WEIGHT_SPECTRUM holds no cell, as
     # WSClean does, and no weights with data.weights: uniform (task W6).
     if not weights and config["data"]["weights"] == "as_is":
         no(
@@ -637,7 +637,7 @@ def check_data(config, info, stages):
     if len(info["ddids"]) == 1 and info["ddid"] != 0:
         no(
             ("image", "selfcal"),
-            f"every row is on DATA_DESC_ID {info['ddid']}; gemclean images data "
+            f"every row is on DATA_DESC_ID {info['ddid']}; snelclean images data "
             "description 0 only",
         )
     return out
@@ -1833,7 +1833,7 @@ def _resolve_mask(value, config_path, log=None):
     """A FITS mask path (`image.fits_mask`, a selfcal `cleanmask_method`)
     relative to the configuration file, as `flag.strategy` and
     `calibrate.model.lsm` (E5-41, research/e5-prereview.md). Before v0.2.0 it
-    was passed to gemclean as given, so relative to the working directory:
+    was passed to snelclean as given, so relative to the working directory:
     a mask found only there is still used, with a deprecation warning."""
     path = _resolve_path(value, config_path)
     old = Path(value).expanduser()
@@ -1856,7 +1856,7 @@ def _with_mask(img, config_path, log=None):
 
 
 def _mask_keys(config, stages):
-    """[(key, value)] of the FITS masks a run of `stages` passes to gemclean.
+    """[(key, value)] of the FITS masks a run of `stages` passes to snelclean.
     Masks with `{field}` are left out: they need the MS's field names
     (`_field_mask_keys`, issue #554)."""
     masks = []
@@ -1923,7 +1923,7 @@ def _field_mask_keys(config, info, stages):
 
 
 def _missing_masks(config, config_path, stages, info=None):
-    """Masks a run of `stages` would pass to gemclean that exist neither
+    """Masks a run of `stages` would pass to snelclean that exist neither
     beside the configuration file nor in the working directory; with the
     MS's fields (`info`), also each field's `{field}` mask (issue #554)."""
     keys = _mask_keys(config, stages) + _field_mask_keys(config, info, stages)
@@ -2249,10 +2249,10 @@ def _missing_model_files(config, config_path, stages, info=None):
     """Input files a run of `stages` reads that are missing or unusable, as
     refusal messages: the `calibrate.model.lsm` sky model, `flag.strategy`
     and the A terms' strategies (which must also parse and encode,
-    `strategy_problems`), the FITS masks (`_missing_masks`) and a gemclean
+    `strategy_problems`), the FITS masks (`_missing_masks`) and a snelclean
     binary that is not there (issue #388). Relative paths are relative to
-    the configuration file, as the run resolves them (`image.gemclean`, as
-    `find_gemclean`, to the working directory).
+    the configuration file, as the run resolves them (`image.snelclean`, as
+    `find_snelclean`, to the working directory).
     Needs no MS, so `config check` refuses them with or without `--ms`
     (issue #323)."""
     why = "paths are relative to the configuration file"
@@ -2282,12 +2282,12 @@ def _missing_model_files(config, config_path, stages, info=None):
         for text in strategy_problems(path.read_text(encoding="utf-8-sig")):
             out.append(f"{key}: {path}: {text}")
     out += _missing_masks(config, config_path, stages, info)
-    gemclean = config["image"]["gemclean"]
-    if ({"image", "selfcal"} & set(stages)) and gemclean != "auto":
-        # find_gemclean's check, before anything is written (issue #388)
-        path = Path(gemclean).expanduser()
+    snelclean = config["image"]["snelclean"]
+    if ({"image", "selfcal"} & set(stages)) and snelclean != "auto":
+        # find_snelclean's check, before anything is written (issue #388)
+        path = Path(snelclean).expanduser()
         if not path.is_file():
-            out.append(f"image.gemclean: no file {path} (or auto, the extension's)")
+            out.append(f"image.snelclean: no file {path} (or auto, the extension's)")
     return out
 
 
@@ -2321,10 +2321,10 @@ def store_image_problems(config):
     img, out = config["image"], []
     if img["write_model"]:
         out.append("image.write_model: a MODEL_DATA write into a store is not built")
-    if img["gemclean"] != "auto":
+    if img["snelclean"] != "auto":
         out.append(
-            f"image.gemclean {img['gemclean']}: a gemclean binary reads MSv2 only; "
-            "a store is imaged by the extension's (image.gemclean: auto)"
+            f"image.snelclean {img['snelclean']}: a snelclean binary reads MSv2 only; "
+            "a store is imaged by the extension's (image.snelclean: auto)"
         )
     return out
 
@@ -4605,8 +4605,8 @@ def target_flag_pass(ms, info, config, flag_plan, column, w, ex, plan):
     }
 
 
-class Gemclean:
-    """The gemclean to run: `argv` (the command before gemclean's options),
+class Snelclean:
+    """The snelclean to run: `argv` (the command before snelclean's options),
     `path` (the file whose sha256 the receipt records) and `label`."""
 
     def __init__(self, argv, path, label):
@@ -4616,32 +4616,32 @@ class Gemclean:
         return self.label
 
 
-def find_gemclean(setting):
-    """The gemclean to run (task G8, research/g8-wheel.md): `auto` is the
-    extension's entry, `python -m snel.gemclean` of this interpreter, run as
+def find_snelclean(setting):
+    """The snelclean to run (task G8, research/g8-wheel.md): `auto` is the
+    extension's entry, `python -m snel.snelclean` of this interpreter, run as
     a subprocess and recorded by the sha256 of `snel._core`; any other value
-    is the path of a gemclean binary (a source build). There is no search of
+    is the path of a snelclean binary (a source build). There is no search of
     PATH or of the checkout's core/target: a stale binary found silently
     would break the provenance."""
     if setting != "auto":
         path = Path(setting).expanduser()
         if not path.is_file():
-            raise StageFailed(f"image.gemclean: {path} not found")
-        return Gemclean([str(path)], path, str(path))
-    if not hasattr(core.extension(), "gemclean_main"):
+            raise StageFailed(f"image.snelclean: {path} not found")
+        return Snelclean([str(path)], path, str(path))
+    if not hasattr(core.extension(), "snelclean_main"):
         raise StageFailed(
-            f"image: the extension {core.library_path()} has no gemclean (built before "
-            "task G8); rebuild it, or set image.gemclean to a gemclean binary"
+            f"image: the extension {core.library_path()} has no snelclean (built before "
+            "task G8); rebuild it, or set image.snelclean to a snelclean binary"
         )
-    argv = [sys.executable, "-m", "snel.gemclean"]
-    return Gemclean(argv, core.library_path(), " ".join(argv))
+    argv = [sys.executable, "-m", "snel.snelclean"]
+    return Snelclean(argv, core.library_path(), " ".join(argv))
 
 
 def _safe(name):
     return "".join(c if c.isalnum() or c in "-_." else "_" for c in name)
 
 
-def gemclean_arguments(
+def snelclean_arguments(
     img,
     column,
     field_id,
@@ -4651,9 +4651,9 @@ def gemclean_arguments(
     unit_weights=False,
     memory_limit_gb=None,
 ):
-    """gemclean's argv for `img` (an image section). `memory_limit_gb`
+    """snelclean's argv for `img` (an image section). `memory_limit_gb`
     (`data.memory_limit_gb`, passed by `image` and `selfcal`) becomes
-    `-memory-limit`: gemclean checks its own estimated peak against it
+    `-memory-limit`: snelclean checks its own estimated peak against it
     before the PSF pass (issue #34, research/gemclean-memlimit.md)."""
     args = ["-name", str(prefix), "-size", *[str(v) for v in img["size"]]]
     args += ["-scale", img["scale"], "-weight", img["weight"]]
@@ -4705,7 +4705,7 @@ def gemclean_arguments(
     ):
         if img.get(key) is not None:
             args += [flag, str(img[key])]
-    # Leave the default to gemclean, which sees the final stop rule after extra_args.
+    # Leave the default to snelclean, which sees the final stop rule after extra_args.
     if img.get("fast_subminor") is not None:
         args.append("-fast-subminor" if img["fast_subminor"] else "-no-fast-subminor")
     # Issue #551: selfcal.cleanmask_shallow, never set on the image section.
@@ -4725,7 +4725,7 @@ def gemclean_arguments(
                 args += [flag, str(img[key])]
         if img["multiscale_shape"] != "tapered-quadratic":
             args += ["-multiscale-shape", img["multiscale_shape"]]
-        # Off and on explicitly; null leaves GeMClean's default
+        # Off and on explicitly; null leaves SnelClean's default
         # (research/p10-fourier-minor.md section 9).
         if img["multiscale_fourier_resync"] is not None:
             no = "" if img["multiscale_fourier_resync"] else "no-"
@@ -4736,7 +4736,7 @@ def gemclean_arguments(
         args += ["-scans", ",".join(str(int(s)) for s in scans)]
     if unit_weights:
         args.append("-unit-weights")
-    # gemclean never writes the MS itself here: MODEL_DATA, when asked for,
+    # snelclean never writes the MS itself here: MODEL_DATA, when asked for,
     # goes through WriteBack after it (task G6, research/g6-predict.md).
     args.append("-no-update-model-required")
     if memory_limit_gb is not None:
@@ -4746,13 +4746,13 @@ def gemclean_arguments(
 
 
 def _memory_limit(config):
-    """The GiB gemclean may use: `data.memory_limit_gb` whole (gemclean runs
+    """The GiB snelclean may use: `data.memory_limit_gb` whole (snelclean runs
     alone; the chunk tasks of `data.processes` do not run beside it)."""
     return core_chunks.limit_gb(config["data"])
 
 
 def _extra_flag(extra, flag, count=0):
-    """The values of `flag` in gemclean's extra arguments (the last use),
+    """The values of `flag` in snelclean's extra arguments (the last use),
     True for a flag without values, or None."""
     found = None
     for i, a in enumerate(extra):
@@ -4762,7 +4762,7 @@ def _extra_flag(extra, flag, count=0):
 
 
 def _gridder_single(img, extra):
-    """gemclean's gridder precision (task G7, research/g7-defaults.md): the
+    """snelclean's gridder precision (task G7, research/g7-defaults.md): the
     last of -single and -double in the extra arguments, else single for an
     accuracy of 1e-5 or coarser."""
     last = None
@@ -4775,7 +4775,7 @@ def _gridder_single(img, extra):
 
 
 def _average_channels_used(img, prefix):
-    """The averaging factor gemclean used for `prefix`: its report's
+    """The averaging factor snelclean used for `prefix`: its report's
     `averaging.used` when `average_channels_max_loss` may have lowered it
     (research/gate3c-averaging.md), else `image.average_channels`. Refused
     when the report does not give it: a model predicted with another factor
@@ -4790,7 +4790,7 @@ def _average_channels_used(img, prefix):
             raise ValueError(f"averaging.used is {used!r}, not 1 to {most}")
     except (OSError, ValueError, KeyError, TypeError) as exc:
         raise Refused(
-            f"{path}: cannot read the number of channels gemclean averaged "
+            f"{path}: cannot read the number of channels snelclean averaged "
             f"({type(exc).__name__}: {exc}). With image.average_channels_max_loss "
             "it may be below image.average_channels, and the model must be "
             "predicted with the same number; make the images again"
@@ -4799,7 +4799,7 @@ def _average_channels_used(img, prefix):
 
 
 def write_model(img, ms, field_id, prefix, scans=()):
-    """MODEL_DATA from the model images gemclean wrote for `field_id`
+    """MODEL_DATA from the model images snelclean wrote for `field_id`
     (task G6): the binary's predictor, written through WriteBack."""
     extra = [str(a) for a in img["extra_args"]]
     rng = _extra_flag(extra, "-channel-range", 2)
@@ -4878,7 +4878,7 @@ def _primary_beam_images(img, prefix, info):
 def stage_image(ctx):
     config, info, ms, run = ctx["config"], ctx["info"], ctx["ms"], ctx["run"]
     img = _with_mask(config["image"], ctx.get("config_path"), ctx.get("log"))
-    binary = find_gemclean(img["gemclean"])
+    binary = find_snelclean(img["snelclean"])
     column = img["column"]
     if column == "auto":
         applied = run.state["stages"].get("apply", {}).get("status") == "done"
@@ -4912,11 +4912,11 @@ def stage_image(ctx):
         unit = config["data"]["weights"] == "uniform"
         argv = [
             *binary.argv,
-            *gemclean_arguments(
+            *snelclean_arguments(
                 img, column, field, prefix, ms, scans, unit, _memory_limit(config)
             ),
         ]
-        log = field_dir / "gemclean.log"
+        log = field_dir / "snelclean.log"
         started = time.perf_counter()
         with log.open("w", encoding="utf-8", newline="\n") as fh:
             fh.write(" ".join(argv) + "\n")
@@ -4928,7 +4928,7 @@ def stage_image(ctx):
         if done.returncode:
             tail = log.read_text(encoding="utf-8", errors="replace").splitlines()[-5:]
             raise StageFailed(
-                f"image: gemclean exited {done.returncode} on field {name}; "
+                f"image: snelclean exited {done.returncode} on field {name}; "
                 f"{log}: " + " | ".join(tail)
             )
         files = sorted(p for p in field_dir.iterdir() if p.is_file() and p != log)
@@ -4942,19 +4942,19 @@ def stage_image(ctx):
             "field": name,
             "argv": argv,
             "wall_seconds": seconds,
-            "clean": gemclean_stop(log),
+            "clean": snelclean_stop(log),
             "files": {p.name: _sha256_file(p) for p in files},
             "model": model,
         }
         if img["primary_beam"] != "none":
-            # Issue #166: kept apart from gemclean's files, which selfcal
+            # Issue #166: kept apart from snelclean's files, which selfcal
             # round 1 may reuse.
             record["primary_beam"] = _primary_beam_images(img, prefix, info)
         images.append(record)
-        warnings += _gemclean_warnings(log, f"image: field {name}", say)
+        warnings += _snelclean_warnings(log, f"image: field {name}", say)
     summary = {
-        "gemclean": str(binary),
-        "gemclean_sha256": _sha256_file(binary.path),
+        "snelclean": str(binary),
+        "snelclean_sha256": _sha256_file(binary.path),
         "column": column,
         "images": images,
         # research/run-speed.md H1: selfcal round 1 takes these images only
@@ -5083,8 +5083,8 @@ def _copy_column(w, source, target, first=0):
             w.write(target, start, init(start, n))
 
 
-def run_gemclean(binary, argv, log):
-    """Run gemclean with `argv` (its first element the binary), its output
+def run_snelclean(binary, argv, log):
+    """Run snelclean with `argv` (its first element the binary), its output
     in `log`; returns the wall time. Raises StageFailed on failure."""
     started = time.perf_counter()
     with log.open("w", encoding="utf-8", newline="\n") as fh:
@@ -5094,7 +5094,7 @@ def run_gemclean(binary, argv, log):
     if done.returncode:
         tail = log.read_text(encoding="utf-8", errors="replace").splitlines()[-5:]
         raise StageFailed(
-            f"gemclean exited {done.returncode}; {log}: " + " | ".join(tail)
+            f"snelclean exited {done.returncode}; {log}: " + " | ".join(tail)
         )
     return time.perf_counter() - started
 
@@ -5106,27 +5106,27 @@ def selfcal_round_term(config, k):
     return terms[min(k, len(terms)) - 1]
 
 
-_GEMCLEAN_STOP = re.compile(
+_SNELCLEAN_STOP = re.compile(
     r"(\d+) components, (\d+) major cycles,(?: \d+ resyncs,)? stop (\w+)"
 )
-_GEMCLEAN_BUDGET = re.compile(
+_SNELCLEAN_BUDGET = re.compile(
     r"; residual_peak_abs ([\d.eE+-]+) Jy, target_threshold ([\d.eE+-]+) Jy"
 )
 
 
-def gemclean_stop(log):
+def snelclean_stop(log):
     """Read the first diverged channel group or otherwise the last summary.
     Older logs omit the peak and target in Jy."""
     found = None
     for line in Path(log).read_text(encoding="utf-8", errors="replace").splitlines():
-        m = _GEMCLEAN_STOP.search(line)
+        m = _SNELCLEAN_STOP.search(line)
         if m:
             found = {
                 "components": int(m.group(1)),
                 "major_cycles": int(m.group(2)),
                 "stop": m.group(3),
             }
-            if budget := _GEMCLEAN_BUDGET.search(line, m.end()):
+            if budget := _SNELCLEAN_BUDGET.search(line, m.end()):
                 found["residual_peak_abs"] = float(budget[1])
                 found["target_threshold"] = float(budget[2])
             if found["stop"] == "Diverged":
@@ -5134,13 +5134,13 @@ def gemclean_stop(log):
     return found
 
 
-def _gemclean_warnings(log, where, say):
-    """The warnings about its CLEAN loop in a gemclean `log` (issue #678: a
+def _snelclean_warnings(log, where, say):
+    """The warnings about its CLEAN loop in a snelclean `log` (issue #678: a
     diverged run or cycles that lost much of their predicted gain), each
-    said and returned with `where` in front. Gemclean exits 0 with them."""
+    said and returned with `where` in front. Snelclean exits 0 with them."""
     found = []
     for line in Path(log).read_text(encoding="utf-8", errors="replace").splitlines():
-        if line.startswith("warning: gemclean "):
+        if line.startswith("warning: snelclean "):
             found.append(f"{where}: {line.removeprefix('warning: ')}")
             say(f"snel: warning: {found[-1]}")
     return found
@@ -5165,7 +5165,7 @@ def _image_stage_reuse(ctx, field, argv, column, same_column, binary):
     `(field directory, image record, column it imaged)`. They are when the
     image stage of this run directory finished after every other stage
     that writes the MS except selfcal, before any selfcal attempt, with the
-    same GeMClean binary and argv up to `-name` and `-data-column`, on
+    same SnelClean binary and argv up to `-name` and `-data-column`, on
     `column` or a column that `same_column` says holds the same values,
     no FITS mask and no model written, and its files still have the
     digests it recorded."""
@@ -5181,7 +5181,7 @@ def _image_stage_reuse(ctx, field, argv, column, same_column, binary):
     if summary.get("selfcal_attempts_before") != 0:
         return None
     # The argv is the same for two releases of the installed extension (#674).
-    if summary.get("gemclean_sha256") != _sha256_file(binary.path):
+    if summary.get("snelclean_sha256") != _sha256_file(binary.path):
         return None
     started = entry.get("started") or ""
     for stage, other in stages.items():
@@ -5208,7 +5208,7 @@ def _image_stage_reuse(ctx, field, argv, column, same_column, binary):
         p = where / name
         if not p.is_file() or _sha256_file(p) != digest:
             return None
-    if not (where / "gemclean.log").is_file():
+    if not (where / "snelclean.log").is_file():
         return None
     return where, record, imaged
 
@@ -5295,7 +5295,7 @@ def _selfcal_image(
     """Image `k` (1-based; rounds + 1 is the final image) of `field` from
     `column` in directory `where` (task C5), with that image's settings
     (`core_config.selfcal_image_settings`, task C5b): `(prefix, record)`.
-    `gains`: a `cal_selfcal.write_row_gains` file GeMClean applies to
+    `gains`: a `cal_selfcal.write_row_gains` file SnelClean applies to
     `column` as it reads it (`-apply-diagonal-gains`, P9's apply half,
     research/p9-selfcal-io.md section 6).
     `same_column(name)` (image 1 only, research/run-speed.md H1): whether
@@ -5318,14 +5318,14 @@ def _selfcal_image(
     prefix = where / img["name"]
     argv = [
         *binary.argv,
-        *gemclean_arguments(
+        *snelclean_arguments(
             img, column, field, prefix, ms, scans, unit, _memory_limit(config)
         ),
     ]
     if gains is not None:
         at = argv.index("-data-column") + 2
         argv[at:at] = ["-apply-diagonal-gains", str(gains)]
-    log = where / "gemclean.log"
+    log = where / "snelclean.log"
     found = None
     if same_column is not None:
         found = _image_stage_reuse(ctx, field, argv, column, same_column, binary)
@@ -5337,7 +5337,7 @@ def _selfcal_image(
             if not name.startswith(old):
                 raise StageFailed(f"selfcal: image file {name} lacks prefix {old}")
             shutil.copyfile(source / name, where / (prefix.name + name[len(old) :]))
-        shutil.copyfile(source / "gemclean.log", log)
+        shutil.copyfile(source / "snelclean.log", log)
         files = sorted(p for p in where.iterdir() if p.is_file() and p != log)
         return prefix, {
             "image": k,
@@ -5346,14 +5346,14 @@ def _selfcal_image(
             "auto_threshold": img["auto_threshold"],
             "auto_mask": img["auto_mask"],
             "fits_mask": img["fits_mask"],
-            "clean": gemclean_stop(log),
+            "clean": snelclean_stop(log),
             "wall_seconds": time.perf_counter() - started,
             "reused_from": str(source),
             "reused_column": imaged,
             "files": _selfcal_hashes(files, hash_threads),
         }
     try:
-        seconds = run_gemclean(binary, argv, log)
+        seconds = run_snelclean(binary, argv, log)
     except StageFailed as exc:
         name = ctx["info"]["fields"][field]
         raise StageFailed(f"selfcal: field {name}: {exc}") from exc
@@ -5368,7 +5368,7 @@ def _selfcal_image(
         "auto_threshold": img["auto_threshold"],
         "auto_mask": img["auto_mask"],
         "fits_mask": img["fits_mask"],
-        "clean": gemclean_stop(log),
+        "clean": snelclean_stop(log),
         "wall_seconds": seconds,
         "files": _selfcal_hashes(files, hash_threads),
     }
@@ -5448,7 +5448,7 @@ def stage_selfcal(ctx):
     # selfcal.solver_flags as it runs (issue #436: `auto` is quartical when
     # every term is Sd, off otherwise).
     flag_pass = core_config.selfcal_solver_flags(sc)
-    binary = find_gemclean(img["gemclean"])
+    binary = find_snelclean(img["snelclean"])
     refant = selfcal_refant(config, info)
     scans = config["data"]["scans"] or ()
     weights = weight_column(info, config["data"]["weights"])
@@ -5459,7 +5459,7 @@ def stage_selfcal(ctx):
     out_dir = run.stage_dir("selfcal", fresh=True)
     marker = run.path / "selfcal-input.json"
     written = {}
-    # Rounds skipped on an empty model (#502), gemclean's own warnings (#678).
+    # Rounds skipped on an empty model (#502), snelclean's own warnings (#678).
     warnings = []
     say = ctx.get("log") or print
     targets = resolve_fields(img["fields"], config, info, "image.fields")
@@ -5509,7 +5509,7 @@ def stage_selfcal(ctx):
         field_dir.mkdir()
         rounds = []
         # P9's apply half (research/p9-selfcal-io.md section 6): the gains of
-        # the round before, applied by GeMClean as it reads the input column.
+        # the round before, applied by SnelClean as it reads the input column.
         row_gains = None
         before = None
         if core_config.selfcal_image_index(sc["cleanmask_method"], 1) == "breizorro":
@@ -5529,15 +5529,15 @@ def stage_selfcal(ctx):
                 previous=before,
             )  # fmt: skip
             before = prefix
-            warnings += _gemclean_warnings(
-                where / "gemclean.log", f"selfcal: field {name}: image {k}", say
+            warnings += _snelclean_warnings(
+                where / "snelclean.log", f"selfcal: field {name}: image {k}", say
             )
             term = selfcal_round_term(config, k)
             if core_model.empty_model(prefix, img["channels_out"]):
                 # Issue #502: no clean component, so a solve would fit the
                 # data to a zero model (unit gains, or with CASA's zero-Hessian
                 # rule every gain and the whole field flagged). As with
-                # gemclean's stop (reported, not acted on) the rounds go on:
+                # snelclean's stop (reported, not acted on) the rounds go on:
                 # the round's term is not solved and the gains of the last
                 # solved round (unit gains when none) are applied again, so
                 # the output column and the next image are as that left them.
@@ -5667,8 +5667,8 @@ def stage_selfcal(ctx):
             sc["rounds"] + 1,
             previous=before,
         )
-        warnings += _gemclean_warnings(
-            field_dir / "final" / "gemclean.log",
+        warnings += _snelclean_warnings(
+            field_dir / "final" / "snelclean.log",
             f"selfcal: field {name}: final image",
             say,
         )
@@ -5680,8 +5680,8 @@ def stage_selfcal(ctx):
     source["copied_now"] = copy
     source["copy"] = mode
     summary = {
-        "gemclean": str(binary),
-        "gemclean_sha256": _sha256_file(binary.path),
+        "snelclean": str(binary),
+        "snelclean_sha256": _sha256_file(binary.path),
         "chunking": plan.describe(),
         "rounds": sc["rounds"],
         "refant": refant,
@@ -6410,13 +6410,13 @@ __all__ = [
     "count_rows",
     "default_run_dir",
     "execute",
-    "find_gemclean",
-    "gemclean_arguments",
+    "find_snelclean",
     "inspect_ms",
     "inspect_store",
     "is_store",
     "resolve_fields",
     "restore_before",
+    "snelclean_arguments",
     "solution_grid",
     "solve_partition",
     "write_flags",

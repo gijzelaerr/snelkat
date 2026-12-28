@@ -54,7 +54,7 @@ confirms before the tag and the PyPI upload.
 | #15 | Direction-dependent calibration, DD1-DD15, and the convention decision |
 | #58, #60 | Flagging inside the solver; the K solve fallback |
 | #48 | Noise-tracking weights for native data (opt-in) |
-| #34 | Self-calibration within 8 GB; GeMClean respects the memory limit |
+| #34 | Self-calibration within 8 GB; SnelClean respects the memory limit |
 | #49, #50 | Self-calibration I/O, 4-16 % faster |
 | — | Parallel model prediction: 2.8 h for D's model step on nash, against about 77 h projected before |
 
@@ -77,7 +77,7 @@ against its oracle.
 | #9 | Light curves from residual snapshots | **Met 2026-11-29 under protocol 3** (research/ts-p1.md section 16); real-data control with a known variable moves to #62 |
 | #62 | Stokes V light curves (TRON IV burst as a real-data control) | Frozen and read |
 | #7 | Native data: gate 3c, if not met in v0.5.0 | Scatter within 1 % or a recorded limit |
-| #57 | GeMClean crash on a 10.6 h track | Reproduced and fixed, or a recorded limit |
+| #57 | SnelClean crash on a 10.6 h track | Reproduced and fixed, or a recorded limit |
 | #59 | MeerKAT known-RFI preset (LCP's bands) | Shipped, off by default |
 | #49 | Self-calibration copy share on E2-N | Measured on nash |
 | #61 | A compact UHF beam model | Owner decision on the CC BY-NC licence of derived products, then measured |
@@ -231,7 +231,7 @@ The owner released 0.2.0 with the finish line met in part (finish-plan.md, decis
 | #7 | Native MeerKAT data (E2-N), frozen E2 protocol unseen | M (fetch + one E2 run) | the data source (owner) |
 | #14 | Absolute polarisation angle χ | M | chi-offset's result |
 | #6 | Self-calibration beyond model absorption: arms 1-2 (rounds and intervals, phase-only first round) | M | — |
-| #22 | GeMClean: join polarisations on the squared sum | S | upstream check (WSClean !1068, radler !238) |
+| #22 | SnelClean: join polarisations on the squared sum | S | upstream check (WSClean !1068, radler !238) |
 | #23 | Multiscale flux miss on compact sources (DF5-O A1) | S to measure, M to fix | — |
 | #13 | The imaging floor, 40-60 × thermal: attribute or reject each cause | M | — |
 | #8 | Open CASA tasks: tfcrop parity, FLAG_ROW on a fresh split, the next tasks | M | V8b merged |
@@ -262,7 +262,7 @@ Nothing was scored from the stopped runs.
 | — | e2a-kzero: `calibrate.k_zero_start` as default | arm 3B done; zs and zsd stopped in self-calibration round 2; off after flag and calibrate | rerun zs and zsd from the start: `~/rang-data/outputs/e2a-kzero-20261117` (1.8 TB) was found absent on nash on 2026-11-19; score; owner decides the default |
 | #40 | F5 flagger (Landman's review) | moved to v0.4.0 on the owner's word, 2026-11-19 (first task of [dl-plan.md](dl-plan.md)) | there |
 | — | The flag-state split in E2-A's and E2-B's 3b oracle scripts | not started | as in `research/e2n-followup.md` |
-| #34 | GeMClean's 9.3 GiB peak above the 8 GiB default | open | — |
+| #34 | SnelClean's 9.3 GiB peak above the 8 GiB default | open | — |
 
 #### v0.4.0: deep learning
 
@@ -279,7 +279,7 @@ approved on 2026-11-13, kept for the record.
 | #3 | Multi-node stage 1: chunk task API, multi-process on one node | M | — |
 | #5 | MSv4 / xarray-ms interoperability (stage 3 of the scoping note) | L | #3's ChunkSpec |
 | #4 | Multi-node stage 2: a multi-node executor (Slurm/PBS job arrays or Dask, chosen by a short comparison; Simon Perkins, 2026-11-13: Dask's maintenance and task-scaling limits) | L | #3 |
-| #12 | GPU gridding in GeMClean, CPU path the reference | L | — |
+| #12 | GPU gridding in SnelClean, CPU path the reference | L | — |
 | #28 | Close-to-threshold stop rule (fewer major cycles at the same false flux) | M | — |
 
 **Done when:**
@@ -301,7 +301,7 @@ Scoping note: [multi-node-scope.md](multi-node-scope.md).
 | #18 | S band | M | #11's pattern |
 | #9 | Time series P1: residual snapshot light curves, then dynamic spectra | M | owner approves P1 |
 | #15 | Direction-dependent calibration and facets, first piece | L | a scoping note; #4 helps |
-| #57 | GeMClean segfault on long tracks (3.6e9 visibilities), first of the testers' list | S-M | — |
+| #57 | SnelClean segfault on long tracks (3.6e9 visibilities), first of the testers' list | S-M | — |
 | #58 | Flagging inside the solver (QuartiCal-style MAD flags per solve) with a mild raw strategy | M | #51 |
 | #48 | Weights that track the noise: empirical weights from the residuals | M | — |
 | #59 | MeerKAT known-RFI preset (LCP's bands) | S | — |

@@ -10,7 +10,7 @@
 
 snelkat takes a MeerKAT Measurement Set from raw visibilities to a calibrated image. It flags with
 Tricolour's strategies, solves CARACal's calibration terms (K, G, B, A, F and polarisation) into CASA
-tables, applies them, self-calibrates with QuartiCal's solver and images with GeMClean, a WSClean-style
+tables, applies them, self-calibrates with QuartiCal's solver and images with SnelClean, a WSClean-style
 imager. All of it runs on one Rust core, driven from Python (`import snel`) and one command,
 `snel`. The project aims to be a home for agentic radio astronomy. Until version 0.6.0 it was called
 rang (PyPI `rang-core`); the [changelog](https://github.com/gijzelaerr/snelkat/blob/main/CHANGELOG.md)
@@ -42,7 +42,7 @@ not shown, December 2026:
   end but are not validated ([known limits](https://snelkat.github.io/docs/limits.html)).
 - **Against CARACal 1.2.2 as shipped ([#430](https://github.com/gijzelaerr/snelkat/issues/430)), in
   part.** On one UHF self-calibration and imaging cut, a development row, snelkat's images are within every
-  frozen bound of CARACal's and of a WSClean + QuartiCal stand-in, with GeMClean's opt-in
+  frozen bound of CARACal's and of a WSClean + QuartiCal stand-in, with SnelClean's opt-in
   `-major-iteration-mode single`. With the default `dual` they are not: faint flux stays in the residual, as
   with WSClean 3.7's default. Cost on that cut against the stand-in tuned for the
   host (nash, Linux, 16 cores of one socket, medians of 3): snelkat 1,517 s, the stand-in 1,627 s (ratio
@@ -55,7 +55,7 @@ not shown, December 2026:
   rows are [#605](https://github.com/gijzelaerr/snelkat/issues/605), for v0.8.0. snelkat is not claimed to replace CARACal
   ([report](https://github.com/gijzelaerr/snelkat/blob/main/research/caracal-compare-430.md)).
 - **Speed against WSClean and CASA, not settled.** The timings on record come from one Windows desktop with
-  WSL 2 and are to be rerun on a Linux host (nash) after this release. There, on the real pilot, GeMClean was
+  WSL 2 and are to be rerun on a Linux host (nash) after this release. There, on the real pilot, SnelClean was
   1.52 times faster than WSClean on 16 threads and 1.31 times slower on one, level and 1.24 times slower on
   WSClean's own OS layer, at 2.0–2.4 times the memory ([G7](https://github.com/gijzelaerr/snelkat/blob/main/research/g7-defaults.md)). On two small test sets CASA's
   chunked `gaincal` G solve took 75–350 times as long as snelkat's ([L5c](https://github.com/gijzelaerr/snelkat/blob/main/research/l5c-casa-gaincal.md)).
@@ -82,7 +82,7 @@ snel run config.yaml my.ms             # flag, calibrate, apply, image, selfcal
 
 [The first tutorial](https://snelkat.github.io/docs/tutorials/notebooks/00-ms-to-image.html) takes a
 simulated MeerKAT MS to an image in under a minute. `snel -h` lists the commands (`flag`,
-`calibrate`, `apply`, `image`, `selfcal`, `run`, `formats`, `line`, `mcp`); `gemclean -h` the imager's
+`calibrate`, `apply`, `image`, `selfcal`, `run`, `formats`, `line`, `mcp`); `snelclean -h` the imager's
 options.
 
 ## Documentation
@@ -105,7 +105,7 @@ papers as well as snelkat ([full list and licences](https://snelkat.github.io/do
 | [QuartiCal](https://github.com/ratt-ru/QuartiCal), J. S. Kenyon et al. | the full-Jones and delay solvers, `mad_flags` | Kenyon et al. ([arXiv:2412.10072](https://arxiv.org/abs/2412.10072)); CubiCal, Kenyon et al. 2018 ([arXiv:1805.03410](https://arxiv.org/abs/1805.03410)); Smirnov & Tasse 2015 ([arXiv:1502.06974](https://arxiv.org/abs/1502.06974)) |
 | [Tricolour](https://github.com/ratt-ru/tricolour), B. V. Hugo et al.; katsdpsigproc (SARAO) | the SumThreshold strategies and static masks | Hugo et al. 2022 ([arXiv:2206.09179](https://arxiv.org/abs/2206.09179)); SumThreshold, Offringa et al. 2010 ([arXiv:1002.1957](https://arxiv.org/abs/1002.1957)) |
 | [AOFlagger](https://gitlab.com/aroffringa/aoflagger), A. R. Offringa | the rule behind the `input_flags: missing` option (flagged samples left out of SumThreshold's windows, as in its masked kernel; written to the rule, no AOFlagger code); an oracle for the flagger | Offringa et al. 2012 ([arXiv:1201.3364](https://arxiv.org/abs/1201.3364)) |
-| [WSClean](https://gitlab.com/aroffringa/wsclean) and radler, A. R. Offringa et al. | imaging weights, the w-stacking gridder, the automatic mask, multiscale and joined CLEAN in GeMClean | Offringa et al. 2014 ([arXiv:1407.1943](https://arxiv.org/abs/1407.1943)); Offringa & Smirnov 2017 ([arXiv:1706.06786](https://arxiv.org/abs/1706.06786)) |
+| [WSClean](https://gitlab.com/aroffringa/wsclean) and radler, A. R. Offringa et al. | imaging weights, the w-stacking gridder, the automatic mask, multiscale and joined CLEAN in SnelClean | Offringa et al. 2014 ([arXiv:1407.1943](https://arxiv.org/abs/1407.1943)); Offringa & Smirnov 2017 ([arXiv:1706.06786](https://arxiv.org/abs/1706.06786)) |
 | [ducc0](https://gitlab.mpcdf.mpg.de/mtr/ducc), M. Reinecke | the wgridder | Arras et al. 2021 ([arXiv:2010.10122](https://arxiv.org/abs/2010.10122)); the ES kernel, Barnett et al. 2019 ([arXiv:1808.06736](https://arxiv.org/abs/1808.06736)) |
 | [codex-africanus](https://github.com/ratt-ru/codex-africanus), S. J. Perkins et al. | the component predictor | Perkins et al. ([arXiv:2412.12052](https://arxiv.org/abs/2412.12052)) |
 | [CARACal](https://github.com/caracal-pipeline/caracal), G. I. G. Józsa et al. | the recipe, configuration keys and reference-antenna rule; the baseline of the v0.7.0 gate | Józsa et al. 2020 ([arXiv:2006.02955](https://arxiv.org/abs/2006.02955)) |

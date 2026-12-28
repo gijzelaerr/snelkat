@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""Task G7 (research/g7-defaults.md): gemclean's gridder defaults as snelkat sees them."""
+"""Task G7 (research/g7-defaults.md): snelclean's gridder defaults as snelkat sees them."""
 
 from snel import core_config, core_pipeline
 
@@ -8,7 +8,7 @@ def test_image_accuracy_default_is_coarse():
     assert core_config.SCHEMA["image"]["wgridder_accuracy"].default == 1e-4
 
 
-def test_model_precision_follows_gemclean():
+def test_model_precision_follows_snelclean():
     single = core_pipeline._gridder_single
     assert single({"wgridder_accuracy": 1e-4}, [])
     assert not single({"wgridder_accuracy": 1e-6}, [])

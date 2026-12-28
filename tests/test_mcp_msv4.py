@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: MIT
 """The MCP tools on an MSv4 store (issue 472): a store is taken where
-`snel run` and `gemclean` take one (config_check, run_status, run,
-a read-only gemclean) and refused, saying why, where they do not (listobs,
-a gemclean that writes the store, an image prefix inside a store).
+`snel run` and `snelclean` take one (config_check, run_status, run,
+a read-only snelclean) and refused, saying why, where they do not (listobs,
+a snelclean that writes the store, an image prefix inside a store).
 
 The refusals need only a directory that `snel.msv4.is_store` calls a store
 and run without the `[msv4]` extra; the plans and jobs use the public
@@ -88,14 +88,14 @@ def test_run_status_on_a_store_creates_nothing(bare, tmp_path):
     assert _files(tmp_path) == before
 
 
-def test_gemclean_refuses_to_write_a_store(bare, tmp_path):
+def test_snelclean_refuses_to_write_a_store(bare, tmp_path):
     tools = mcp_tools.Tools(allow_write=True)
     for options in ([], ["-update-model-required"], ["-predict"]):
         with pytest.raises(mcp_tools.ToolError, match="-no-update-model-required"):
-            tools.gemclean(bare, tmp_path / "img", options)
+            tools.snelclean(bare, tmp_path / "img", options)
     for prefix in (bare / "img", bare / "part_0" / "img"):
         with pytest.raises(mcp_tools.ToolError, match="inside the MSv4 store"):
-            tools.gemclean(bare, prefix, ["-no-update-model-required"])
+            tools.snelclean(bare, prefix, ["-no-update-model-required"])
     assert not list(tmp_path.glob("img*"))
 
 
@@ -189,7 +189,7 @@ def test_run_on_a_store_refuses_other_stages(store, tmp_path):
 @pytest.fixture
 def image_store(tmp_path):
     """test_msv4_image's synthetic store: one window (m05 has two, which
-    gemclean refuses on a store as on an MS)."""
+    snelclean refuses on a store as on an MS)."""
     import test_msv4_image as image
     import xarray as xr
 
@@ -212,7 +212,7 @@ def image_store(tmp_path):
 
 
 @needs_msv4
-def test_gemclean_reads_a_store(image_store, tmp_path):
+def test_snelclean_reads_a_store(image_store, tmp_path):
     store = image_store
     tools = mcp_tools.Tools(allow_write=True)
     options = [
@@ -221,11 +221,11 @@ def test_gemclean_reads_a_store(image_store, tmp_path):
     ]  # fmt: skip
     prefix = tmp_path / "img"
     before = _files(store)
-    first = tools.gemclean(store, prefix, options)
+    first = tools.snelclean(store, prefix, options)
     plan = first["plan"]
     assert plan["msv4_store"] and not plan["writes_ms"]
     assert plan["flag_versions_saved_first"] == [] and plan["ms_columns"] == []
-    out = tools.gemclean(
+    out = tools.snelclean(
         store, prefix, options, confirm=first["confirm"], wait_seconds=300
     )
     log = tools.job_log(out["job_file"])["log"]

@@ -21,7 +21,7 @@ MSv4 converter; 0.5.0 (2026-12-02) added MeerKAT UHF runs (not validated,
 issue #11) and calibrate, apply and image on MSv4 stores; 0.4.0
 (2026-11-22) added the contract for learned stages ({doc}`learned`), with no
 weights shipped; 0.3.0 (2026-11-19) added native-data runs, the MSv4 read path and the MCP server. 0.2.0 (2026-11-14) was the first with the user chain (`snel run`,
-`flag`, `calibrate`, `apply`, `image`, `selfcal`, `config`) and `gemclean`;
+`flag`, `calibrate`, `apply`, `image`, `selfcal`, `config`) and `snelclean`;
 0.1.0 (2026-11-02) predates the chain. There are no pre-releases.
 
 The wheel carries the compiled core, so no Rust compiler is needed for the

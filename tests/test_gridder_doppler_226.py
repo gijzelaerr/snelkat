@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""Issue #226 (research/gridder-doppler-226.md): gemclean's Doppler
+"""Issue #226 (research/gridder-doppler-226.md): snelclean's Doppler
 correction in the gridder. With unit factors and the grid on the input
 channels, `bin` and `split` give plain `-channels-out N` exactly (check P0);
 a grid one channel up takes the next input channel; the
@@ -12,7 +12,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 from snel import core_ms_write as tables
-from snel import gemclean, line_regrid
+from snel import line_regrid, snelclean
 
 pytestmark = pytest.mark.skipif(
     not tables.has_creator(), reason="extension built without the table writer"
@@ -112,7 +112,7 @@ def write_factors(path, k, frame=b"BARY    "):
 
 
 def run(prefix, ms, extra):
-    return gemclean.main(["-name", str(prefix), *IMAGE, *extra, str(ms)])
+    return snelclean.main(["-name", str(prefix), *IMAGE, *extra, str(ms)])
 
 
 def dirty(prefix, n):
@@ -172,7 +172,7 @@ def test_factor_sidecar_holds_row_factors(tmp_path):
     k = np.frombuffer(raw[24:], "<f8")
     np.testing.assert_array_equal(k, line_regrid.row_factors(str(ms), "LSRK"))
     assert summary["grid"]["width_hz"] > 0 and summary["grid"]["nchan"] >= 1
-    assert summary["gemclean"].startswith(f"-doppler-factors {out} -doppler-grid ")
+    assert summary["snelclean"].startswith(f"-doppler-factors {out} -doppler-grid ")
 
 
 @pytest.mark.parametrize(

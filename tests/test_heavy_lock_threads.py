@@ -93,7 +93,7 @@ def test_child_env_passes_only_lock_set_names_to_wsl(monkeypatch):
 
 def test_over_booking_detection():
     env = {"RAYON_NUM_THREADS": "16", "OMP_NUM_THREADS": "1"}
-    cmd = ["gemclean", "-j", "16", "-jx", "-j8", "image.threads=12", "--threads=3"]
+    cmd = ["snelclean", "-j", "16", "-jx", "-j8", "image.threads=12", "--threads=3"]
     found = hl.over_booking(cmd, 4, env)
     assert found == ["RAYON_NUM_THREADS=16", "-j 16", "-j8", "image.threads=12"]
     # values the lock itself exported are never "over"
@@ -259,7 +259,7 @@ print("RESULT " + json.dumps({
 
 def test_booked_job_measured_cores_within_slots(tmp_path):
     """A shared hold of 2 slots runs a rayon kernel at its default threads
-    (the core's global pool, as snelkat's solves and GeMClean without -j): the
+    (the core's global pool, as snelkat's solves and SnelClean without -j): the
     measured cores, process CPU time over wall, stay at or below the slots,
     and the kernel's work is spread over exactly `slots` threads."""
     pytest.importorskip("snel._core")

@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 # G6 case A (research/g6-predict.md): A1's small MS, field 3, the probe's flags,
 # MODEL_DATA and MODEL_WSCLEAN pre-filled with 7+7j; the probe's WSClean model.
-#   bash case_a.sh OUTDIR GEMCLEAN
+#   bash case_a.sh OUTDIR SNELCLEAN
 set -eu
 O=$1; GEM=$2
 source "$(dirname "$(readlink -f "$0")")/lib.sh"
@@ -13,7 +13,7 @@ rm -rf "$O/a.ms"; cp -r "$A1" "$O/a.ms"
 casa_py /g6/prep.py "$O/a.ms" --flags 3 --sentinel MODEL_DATA MODEL_WSCLEAN
 casa_py /g6/compare.py "$O/a.ms" --hashes "$O/a-before.json"
 THREADS=4
-gem a -predict -name "$PROBE/w" -field 3 -j 4 "$O/a.ms" > "$O/a-gemclean.log" 2>&1
+gem a -predict -name "$PROBE/w" -field 3 -j 4 "$O/a.ms" > "$O/a-snelclean.log" 2>&1
 wsc a -predict -gridder wgridder -no-min-grid-resolution -wgridder-accuracy 1e-6 -pol I \
   -size 512 512 -scale 2asec -field 3 -j 4 -model-column MODEL_WSCLEAN -name "$PROBE/w" \
   "$O/a.ms" > "$O/a-wsclean.log" 2>&1

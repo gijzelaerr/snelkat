@@ -357,7 +357,7 @@ def test_the_tree_stream_holds_the_worktrees_files(tmp_path):
 def test_a_rust_change_adds_linux_clippy():
     """memlimit-71 (2026-12-03): `cfg!(target_os = "linux") || ...` is a
     constant assertion only on Linux, so only Linux's clippy refused it."""
-    assert ca.touches_rust(["core/tests/gemclean_memlimit.rs"])
+    assert ca.touches_rust(["core/tests/snelclean_memlimit.rs"])
     assert ca.touches_rust(["Cargo.lock"])
     assert not ca.touches_rust(["python/snel/core_cli.py", "docs/x.md"])
     script = ca.linux_script(ROOT, [], 4, rust=True)

@@ -14,8 +14,8 @@ use crate::{Ro, Rw, c_slice, c_slice_mut, detach};
 use numpy::Complex32;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
-use snelkat_core::gemclean::stokes::{Pol, form_linear};
 use snelkat_core::lightcurve::{dft_sums, dft_sums_grouped, dft_sums_with_groups};
+use snelkat_core::snelclean::stokes::{Pol, form_linear};
 
 /// The DFT sums of one interval: (numerator per position, weight sum,
 /// samples with a nonzero weight).
@@ -102,7 +102,7 @@ pub fn lightcurve_dft_with_groups(
 }
 
 /// Stokes `pol` ("Q", "U" or "V") cells of linear-feed data for the light
-/// curves (`research/ts-v-62.md`), by `gemclean::stokes::form_linear`
+/// curves (`research/ts-v-62.md`), by `snelclean::stokes::form_linear`
 /// (WSClean 3.7's `-pol V`: V = −i (XY − YX) / 2, weight
 /// min(4 w_XY, 4 w_YX), zero when a hand is flagged or not finite). `data`
 /// is complex64 `(..., 4)` in XX, XY, YX, YY order, `weights` float32 and
