@@ -3520,8 +3520,8 @@ struct TsmW {
     /// The columns' roles and names (header column order).
     roles: Vec<TsmRole>,
     names: Vec<String>,
-    /// Data columns' rank in a tile (descending pixel size, stable).
-    rank: Vec<usize>,
+    /// Header indices of data columns in the reader's tile order.
+    tile_order: Vec<usize>,
     /// The cell dimensionality (`nrCoordVector_p`).
     ncell: usize,
     files: BTreeMap<usize, File>,
@@ -3658,15 +3658,8 @@ impl TsmW {
                 .map(|d| d.size())
                 .unwrap_or(0)
         };
-        let data: Vec<usize> = (0..h.dtypes.len())
-            .filter(|&c| roles[c] == TsmRole::Data)
-            .collect();
-        let mut order = data.clone();
-        order.sort_by_key(|&c| std::cmp::Reverse(size(c)));
-        let mut rank = vec![usize::MAX; h.dtypes.len()];
-        for (r, &c) in order.iter().enumerate() {
-            rank[c] = r;
-        }
+        let data = (0..h.dtypes.len()).filter(|&c| roles[c] == TsmRole::Data);
+        let tile_order = crate::ms::tile_order(data, size);
         let ncell = if h.is_cell() {
             h.nrdim as usize
         } else {
@@ -3677,7 +3670,7 @@ impl TsmW {
             h,
             roles,
             names,
-            rank,
+            tile_order,
             ncell,
             files: BTreeMap::new(),
             changed: false,
@@ -4527,17 +4520,18 @@ impl TsmW {
 
     fn bucket_size(&self, cube: &TsmCube) -> usize {
         let pixels = product(&cube.tile);
-        (0..self.h.dtypes.len())
-            .filter(|&c| self.roles[c] == TsmRole::Data)
-            .map(|c| self.tile_bytes(c, pixels))
+        self.tile_order
+            .iter()
+            .map(|&c| self.tile_bytes(c, pixels))
             .sum()
     }
 
     fn offset_in_tile(&self, col: usize, cube: &TsmCube) -> usize {
         let pixels = product(&cube.tile);
-        (0..self.h.dtypes.len())
-            .filter(|&c| self.roles[c] == TsmRole::Data && self.rank[c] < self.rank[col])
-            .map(|c| self.tile_bytes(c, pixels))
+        self.tile_order
+            .iter()
+            .take_while(|&&c| c != col)
+            .map(|&c| self.tile_bytes(c, pixels))
             .sum()
     }
 

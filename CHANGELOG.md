@@ -12,6 +12,13 @@ the release notes are the section of this file for that version.
 
 ### Behaviour changes (changes results)
 
+- **Columns of equal element size that share one tiled storage manager are read and written in casacore's order** (#747).
+  0.7.0 and earlier could silently read or overwrite the wrong column when equal-size columns (for example DATA, MODEL_DATA and
+  CORRECTED_DATA) shared a TiledColumnStMan or TiledShapeStMan: a read returned another column's values, and a write to one
+  column changed another. casacore stores equal sizes in reverse of the table description's order. Measurement Sets with one
+  column per tiled manager, which is what CASA, the SARAO archive and snelkat write, were never affected; none of the 150 MSs
+  checked on nash had a multi-column tiled manager. To check an MS, with an open python-casacore table `t`:
+  `any(d["TYPE"].startswith("Tiled") and len(d["COLUMNS"]) > 1 for d in t.getdminfo().values())`.
 - **Bandpass solves with `calibrate.average_time` now divide the data by the model before averaging** (#94), as CASA does:
   `calibrate.bandpass_model_divided` is on by default where `average_time` is. The bandpass no longer picks up the drift of
   K and G inside its interval. In simulation its error fell to as little as 0.37 of the old default's and was never higher

@@ -22,6 +22,17 @@ limit, not solved (below).
 
 ## Known problems in 0.7.0
 
+**Columns of equal size in one tiled storage manager are swapped (issue #747).** 0.7.0
+and earlier read and write the wrong column, without an error or a warning, when two or more
+columns of the same element size (for example DATA, MODEL_DATA and CORRECTED_DATA, all complex)
+share one TiledColumnStMan or TiledShapeStMan. A read returns another column's values; a write
+to one column, such as an apply into CORRECTED_DATA, overwrites another, such as DATA. Tables
+with one column per tiled manager, as CASA, the SARAO archive and snelkat write them, are not
+affected; none of the 150 Measurement Sets we checked has a manager with several columns. To
+check an MS, with an open python-casacore table `t`:
+`any(d["TYPE"].startswith("Tiled") and len(d["COLUMNS"]) > 1 for d in t.getdminfo().values())`.
+Fixed in 0.8.0.
+
 **The strategies for a polarisation calibrator of unknown model do not run
 (issue #97).** A calibrate with a Df term of `poltype: Dflls` that pre-applies
 an `Xfparang+QU` table, as the calibration how-to showed, stops with
