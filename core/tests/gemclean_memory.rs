@@ -755,3 +755,103 @@ fn two_jobs_share_a_temp_dir_without_sharing_files() {
     }
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+/// Files as a version of the fix for issue #735 named them; it reused such
+/// names, and truncated what had them.
+const NOT_OURS: [&str; 3] = ["snel-0-0.tmp", "snel-0-1.tmp", "snel-0-2.spill"];
+
+/// A small joined IQUV job in `<dir>`, with `-temp-dir <dir>/tmp`, runs to
+/// its end while `others` keeps what it returns, and leaves the files that
+/// were in `tmp` as they were.
+fn runs_beside<T>(dir: &std::path::Path, others: impl Fn(&std::path::Path) -> T) {
+    let ms = dir.join("case.ms");
+    write_case(&ms, NANT, DUMPS, NCHAN);
+    let tmp = dir.join("tmp");
+    std::fs::create_dir_all(&tmp).unwrap();
+    let held = others(&tmp);
+    let there = |tmp: &std::path::Path| {
+        let mut files: Vec<_> = std::fs::read_dir(tmp)
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            // A file in removal can't be read.
+            .map(|p| (std::fs::read(&p).unwrap_or_default(), p))
+            .collect();
+        files.sort();
+        files
+    };
+    let before = there(&tmp);
+    let done = Command::new(env!("CARGO_BIN_EXE_gemclean"))
+        .args(["-name", dir.join("g").to_str().unwrap()])
+        .args(["-size", "64", "64", "-scale", "4asec", "-niter", "100"])
+        .args(["-mgain", "0.8", "-pol", "IQUV", "-join-polarizations"])
+        .args(["-data-column", "DATA", "-no-update-model-required"])
+        .args(["-j", "2", "-temp-dir", tmp.to_str().unwrap()])
+        .arg(&ms)
+        .output()
+        .unwrap();
+    let said = String::from_utf8_lossy(&done.stderr);
+    assert!(done.status.success(), "{said}");
+    assert_eq!(there(&tmp), before);
+    drop(held);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+/// Files in `-temp-dir` that are not the job's stay as they were.
+#[test]
+fn a_job_leaves_files_it_did_not_make_alone() {
+    runs_beside(&fresh_dir("gemclean-not-ours"), |tmp| {
+        for name in NOT_OURS {
+            std::fs::write(tmp.join(name), name).unwrap();
+        }
+    });
+}
+
+/// Also while a reader keeps them open without sharing their removal, as
+/// after a job whose files could not be removed.
+#[cfg(windows)]
+#[test]
+fn a_job_runs_beside_files_a_reader_holds() {
+    use std::os::windows::fs::OpenOptionsExt;
+    runs_beside(&fresh_dir("gemclean-held"), |tmp| {
+        NOT_OURS.map(|name| {
+            std::fs::write(tmp.join(name), name).unwrap();
+            let mut open = std::fs::OpenOptions::new();
+            open.read(true).share_mode(1).open(tmp.join(name)).unwrap()
+        })
+    });
+}
+
+/// And while the lock file of another job, in that version, is being removed:
+/// Windows then refuses its name with "access denied".
+#[cfg(windows)]
+#[test]
+fn a_job_starts_while_another_ones_file_is_removed() {
+    runs_beside(&fresh_dir("gemclean-going"), |tmp| {
+        in_removal(&tmp.join("snel-0.lock"))
+    });
+}
+
+/// The name of `file` in removal until `file` is closed, as while Windows
+/// deletes it: `FileDispositionInfo` with `DeleteFile` set.
+#[cfg(windows)]
+fn in_removal(path: &std::path::Path) -> std::fs::File {
+    use std::os::windows::{fs::OpenOptionsExt, io::AsRawHandle};
+    unsafe extern "system" {
+        fn SetFileInformationByHandle(
+            file: *mut std::ffi::c_void,
+            class: i32,
+            info: *const std::ffi::c_void,
+            size: u32,
+        ) -> i32;
+    }
+    std::fs::write(path, b"x").unwrap();
+    const DELETE: u32 = 0x0001_0000;
+    let mut open = std::fs::OpenOptions::new();
+    let file = open.access_mode(DELETE).open(path).unwrap();
+    let on = 1u8;
+    // SAFETY: an open handle, and one byte of the size given.
+    let done =
+        unsafe { SetFileInformationByHandle(file.as_raw_handle(), 4, (&raw const on).cast(), 1) };
+    assert_ne!(done, 0, "{}", std::io::Error::last_os_error());
+    file
+}

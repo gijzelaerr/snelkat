@@ -803,11 +803,11 @@ fn joined<M: Measurement>(
     // once per cycle for the working maps and the integrated map, and one
     // at a time in each resync. A cycle's file goes when its last residual
     // has been replaced.
-    let residual_file = |cycle: usize| -> Result<Option<Arc<TempFile>>, String> {
+    let residual_file = || -> Result<Option<Arc<TempFile>>, String> {
         match spill {
-            Some(path) if !read_back => Ok(Some(Arc::new(TempFile::create(
-                path.with_extension(format!("residual-{cycle}.tmp")),
-            )?))),
+            Some(path) if !read_back => {
+                Ok(Some(Arc::new(TempFile::create(&path.with_extension(""))?)))
+            }
             _ => Ok(None),
         }
     };
@@ -817,7 +817,7 @@ fn joined<M: Measurement>(
             None => Ok(r),
         }
     };
-    let generation = residual_file(0)?;
+    let generation = residual_file()?;
     let mut residuals = Vec::with_capacity(kc);
     let mut qs = Vec::with_capacity(kc);
     for (k, (m, _)) in channels.iter().enumerate() {
@@ -1184,7 +1184,7 @@ fn joined<M: Measurement>(
         let taken = before.map(|b| (b, touched, residuals.clone(), qs.clone()));
         memory::mark(&format!("cycle {}: minor", attempts + 1));
         let tm = Instant::now();
-        let generation = residual_file(attempts + 1)?;
+        let generation = residual_file()?;
         for (k, (m, _)) in channels.iter().enumerate() {
             let (r, qk) = m.residual(&models.dense(k))?;
             release_unless_next_shares(channels, k)?;

@@ -96,7 +96,7 @@ impl<'a> Case<'a> {
 fn resync_matches_separate_passes() {
     let mut next = xorshift(632);
     let path = std::env::temp_dir().join(format!("snel-632-{}.tmp", std::process::id()));
-    let file = Arc::new(TempFile::create(path).unwrap());
+    let file = Arc::new(TempFile::create(&path).unwrap());
     for n in [33, 64] {
         let len = n * n;
         let beams: Vec<_> = [(n + 1, false), (7, true), (n / 2, false)]
