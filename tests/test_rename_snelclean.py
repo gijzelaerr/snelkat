@@ -8,7 +8,19 @@ import sys
 from pathlib import Path
 
 import pytest
-from snel import core_config, core_pipeline, legacy, line_image, watch
+from snel import (
+    _core,
+    core_config,
+    core_pipeline,
+    legacy,
+    line_image,
+    line_stage,
+    snelclean,
+    stability,
+    watch,
+)
+from snel import gemclean as alias
+from test_w2_commands import make_ms
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
@@ -31,6 +43,70 @@ def test_the_old_command_differs_by_one_line_on_stderr(args):
     assert old.stderr == NOTICE + new.stderr
     # The pipeline must not take the notice for a warning about the CLEAN loop.
     assert not NOTICE.startswith(legacy.IMAGER_WARNINGS)
+
+
+def test_the_old_command_keeps_its_default_file_names(tmp_path, monkeypatch, capfd):
+    """Without -name, `gemclean -predict` read gemclean-model.fits; it must not
+    take a model that snelclean wrote."""
+    pytest.importorskip("astropy")
+    monkeypatch.chdir(tmp_path)
+    ms = make_ms(tmp_path / "x.ms")
+    image = ["-size", "64", "64", "-scale", "20asec", "-data-column", "DATA"]
+    image += ["-no-update-model-required", str(ms)]
+
+    def run(module, *args):
+        done = _run(module, *args)
+        assert done.returncode == 0, done.stderr
+        return done
+
+    run("snel.snelclean", "-niter", "0", *image)
+    assert (tmp_path / "snelclean-model.fits").is_file()
+    predict = _run("snel.gemclean", "-predict", str(ms))
+    assert predict.returncode == 2 and "gemclean-model" in predict.stderr
+    run("snel.gemclean", "-niter", "20", *image)
+    assert (tmp_path / "gemclean-model.fits").is_file()
+    run("snel.gemclean", "-predict", str(ms))
+    assert (tmp_path / "gemclean-predict-report.json").is_file()
+    assert not (tmp_path / "snelclean-predict-report.json").exists()
+
+    given = []
+    monkeypatch.setattr(snelclean, "main", given.append)
+    alias.main(["-name", "a", "x.ms"])
+    alias.main([])
+    assert given == [["-name", "a", "x.ms"], []]
+
+
+def test_an_old_name_of_the_variable_does_not_perturb_the_baseline(
+    tmp_path, monkeypatch
+):
+    pytest.importorskip("astropy")
+    ms = make_ms(tmp_path / "x.ms")
+    for old in legacy.old_variables(stability.ENV):
+        monkeypatch.setenv(old, "7,0.1")
+    args = ["-size", "64", "64", "-scale", "20asec", "-data-column", "DATA", str(ms)]
+    with pytest.warns(FutureWarning, match="gemclean_args is now snelclean_args"):
+        stability.run(1, tmp_path / "s", 0.0, gemclean_args=args)
+    assert "perturbed" not in (tmp_path / "s" / "run-0.log").read_text()
+    assert "seed 1 " in (tmp_path / "s" / "run-1.log").read_text()
+
+
+def test_the_old_python_names():
+    for module, old, new in (
+        (core_pipeline, "find_gemclean", "find_snelclean"),
+        (core_pipeline, "gemclean_arguments", "snelclean_arguments"),
+        (core_pipeline, "Gemclean", "Snelclean"),
+        (line_stage, "gemclean_args", "snelclean_args"),
+    ):
+        with pytest.warns(FutureWarning, match=f"{old} is now {new}"):
+            assert getattr(module, old) is getattr(module, new)
+    for name in ("no_such_name", "gemclean_no_such_name"):
+        with pytest.raises(AttributeError, match=name):
+            getattr(core_pipeline, name)
+    assert _core.GemcleanPredictor is _core.SnelcleanPredictor
+    with pytest.warns(FutureWarning, match="gemclean_args"):
+        assert line_image.mf_weighting(gemclean_args=["-mf-weighting"])
+    with pytest.raises(TypeError, match="give only one"):
+        line_image.mf_weighting(["x"], gemclean_args=[], snelclean_args=[])
 
 
 def _config(image):

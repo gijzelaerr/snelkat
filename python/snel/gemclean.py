@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: MIT
 """The old name of `snel.snelclean`: the command `gemclean` and
 `python -m snel.gemclean` run SnelClean, after one line on stderr. Options,
-output, files and exit codes are those of `snelclean`."""
+output and exit codes are those of `snelclean`. Without `-name` the files are
+`gemclean-*`, as they were, for reading (`-predict`) and for writing."""
 
 import sys
 
@@ -16,7 +17,10 @@ def main(argv=None):
         file=sys.stderr,
         flush=True,
     )
-    return snelclean.main(argv)
+    args = sys.argv[1:] if argv is None else [str(a) for a in argv]
+    if args and "-name" not in args:
+        args = ["-name", legacy.OLD_IMAGER, *args]
+    return snelclean.main(args)
 
 
 if __name__ == "__main__":

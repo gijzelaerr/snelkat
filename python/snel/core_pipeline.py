@@ -4616,6 +4616,10 @@ class Snelclean:
         return self.label
 
 
+def __getattr__(name):
+    return legacy.attribute(__name__, name)
+
+
 def find_snelclean(setting):
     """The snelclean to run (task G8, research/g8-wheel.md): `auto` is the
     extension's entry, `python -m snel.snelclean` of this interpreter, run as

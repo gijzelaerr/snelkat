@@ -58,6 +58,9 @@ Write tools exist only with `--allow-write` and carry `destructiveHint`:
 | `run` | `config`, `ms`, `run_dir`, `force`, `confirm`, `wait_seconds` | `snel run CONFIG MS` |
 | `snelclean` | `ms`, `name`, `options`, `confirm`, `wait_seconds` | `snelclean OPTIONS -name NAME MS`; options from an allowlist of snelclean's own |
 
+The tools `gemclean` and `gemclean_options` are the old names of `snelclean` and
+`snelclean_options`; they stop working in 0.10.0.
+
 The `snelclean` tool accepts both `-fast-subminor` and `-no-fast-subminor`.
 It follows the same [Högbom defaults](howto/image-your-ms.md) as the CLI.
 Use `-auto-mask-nmiter` to set the masked cycle limit independently.

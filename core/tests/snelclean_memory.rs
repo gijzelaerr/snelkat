@@ -458,7 +458,7 @@ fn reorder_keeps_the_bytes_and_lowers_the_peak_heap() {
     );
     // SNELCLEAN_MEMORY_KEEP keeps the case's MS for the identity sweeps
     // (research/gemclean-memory3.md).
-    if std::env::var_os("SNELCLEAN_MEMORY_KEEP").is_some() {
+    if memory_variable("KEEP").is_some() {
         println!("kept {}", ms.display());
     } else {
         std::fs::remove_dir_all(&dir).unwrap();
@@ -496,7 +496,14 @@ const IMAGE_BOUND_IMAGES: f64 = 44.0;
 /// The snelclean binary under test: this build's, or `SNELCLEAN_MEMORY_BIN`
 /// (to measure another build on the same case).
 fn snelclean_binary() -> String {
-    std::env::var("SNELCLEAN_MEMORY_BIN").unwrap_or_else(|_| env!("CARGO_BIN_EXE_snelclean").into())
+    memory_variable("BIN").unwrap_or_else(|| env!("CARGO_BIN_EXE_snelclean").into())
+}
+
+/// `SNELCLEAN_MEMORY_<what>`, else the same under the imager's old name.
+fn memory_variable(what: &str) -> Option<String> {
+    ["SNELCLEAN", "GEMCLEAN"]
+        .iter()
+        .find_map(|name| std::env::var(format!("{name}_MEMORY_{what}")).ok())
 }
 
 #[test]

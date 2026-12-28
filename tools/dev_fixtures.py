@@ -431,11 +431,9 @@ def replay_images(round_dir, out):
     files = sorted(round_dir.glob("image-*-dirty.fits")) + sorted(
         round_dir.glob("image-*-psf.fits")
     )
-    files += [
-        p
-        for p in (round_dir / "snelclean.log", round_dir / "image-report.json")
-        if p.exists()
-    ]
+    # A round of before 2026-12-28 has its log under the imager's old name.
+    logs = ("snelclean.log", "gemclean.log", "image-report.json")
+    files += [round_dir / name for name in logs if (round_dir / name).exists()]
     rec = {}
     for p in files:
         shutil.copy2(p, fdir / p.name)

@@ -72,6 +72,7 @@ MF_EMPTY = (
 )
 
 
+@legacy.old_keyword
 def mf_weighting(snelclean_args):
     """Whether these options turn on one weight grid for all channels."""
     given = [str(a) for a in snelclean_args if str(a) in MF_WEIGHTING]
@@ -291,6 +292,7 @@ def _held_sides(ms, tmp, args, lo, c, hi, log):
     return held
 
 
+@legacy.old_keyword
 def check_empty(ms, snelclean_args, channels, folder, log=None):
     """Refuse `-mf-weighting` on `channels` when an empty one lies between
     others, before a caller changes the MS. snelclean decides, with the options
@@ -319,6 +321,7 @@ def check_empty(ms, snelclean_args, channels, folder, log=None):
     )
 
 
+@legacy.old_keyword
 def run(
     ms,
     name,

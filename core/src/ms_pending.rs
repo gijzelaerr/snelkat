@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use crate::aipsio::{Record, Value, tp};
+use crate::legacy::same_operation;
 use crate::ms::{ColumnData, Cursor, DataType, MsError, Result, Table};
 use crate::ms_desc::TableDat;
 
@@ -166,7 +167,7 @@ impl Pending {
         Ok(())
     }
 
-    fn encode(&self) -> Result<String> {
+    pub(crate) fn encode(&self) -> Result<String> {
         self.validate(self.nrows)?;
         let value = serde_json::to_string(self).map_err(invalid)?;
         if value.len() >= LIMIT {
@@ -339,12 +340,13 @@ impl ModelMarks {
             .position(|a| a.columns.iter().any(|c| c.name == name))
         {
             let a = &mark.attempts[i];
+            let is = |operation: &str| same_operation(&a.operation, operation);
             if a.columns.as_slice() != std::slice::from_ref(&column)
-                || !(a.operation == init || (!added && a.operation == update))
+                || !(is(&init) || (!added && is(&update)))
             {
                 return Err(a.interrupted(&table.path, name));
             }
-            initialize = a.operation == init;
+            initialize = is(&init);
             mark.attempts.remove(i);
         }
         let finish = (!mark.attempts.is_empty())

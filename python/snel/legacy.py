@@ -30,7 +30,13 @@ Of the imager (`IMAGER`, `OLD_IMAGER`):
 - the log `gemclean.log` (`imager_log`) and the marks in it (`IMAGER_WARNINGS`,
   `IMAGER_CYCLES`), which a gemclean binary of before still writes;
 - `SNEL_GEMCLEAN_*`, now `SNEL_CLEAN_*` (`environment`);
-- the command `gemclean` and `python -m snel.gemclean` (snel/gemclean.py).
+- the command `gemclean` and `python -m snel.gemclean` (snel/gemclean.py), whose
+  files are `gemclean-*` when `-name` is not given;
+- the keyword argument `gemclean_args` (`old_keyword`) and the functions and
+  classes with the old name in a module (`attribute`), with a warning; the MCP
+  tools `gemclean` and `gemclean_options` (snel/mcp_server.py) and
+  `snel._core.GemcleanPredictor`. The functions `snel._core.gemclean_*` have no
+  old name.
 
 tools/rename_to_snelkat.py and tools/rename_to_snelclean.py leave this file
 alone. The Rust side is core/src/legacy.rs.
@@ -38,7 +44,9 @@ alone. The Rust side is core/src/legacy.rs.
 
 from __future__ import annotations
 
+import functools
 import os
+import sys
 import warnings
 from pathlib import Path
 
@@ -213,6 +221,42 @@ def hashed(part):
     if image.get("imager") == IMAGER:
         image["imager"] = OLD_IMAGER
     return {**part, "image": image}
+
+
+def _warn_name(old, new):
+    warnings.warn(
+        f"{old} is now {new}; the old name stops working in {IMAGER_UNTIL}",
+        FutureWarning,
+        stacklevel=3,
+    )
+
+
+def old_keyword(function):
+    """`function`, whose argument `snelclean_args` may also be given by its old
+    name `gemclean_args`, with a warning."""
+    new, old = IMAGER + "_args", OLD_IMAGER + "_args"
+
+    @functools.wraps(function)
+    def call(*args, **kwargs):
+        if old in kwargs:
+            if new in kwargs:
+                raise TypeError(f"{old} is the old name of {new}; give only one")
+            _warn_name(old, new)
+            kwargs[new] = kwargs.pop(old)
+        return function(*args, **kwargs)
+
+    return call
+
+
+def attribute(module, name):
+    """The `__getattr__` of `module` (its `__name__`): what the imager's old
+    name in `name` is called now, with a warning."""
+    new = name.replace(OLD_IMAGER, IMAGER).replace("Gemclean", "Snelclean")
+    found = vars(sys.modules[module])
+    if new == name or new not in found:
+        raise AttributeError(f"module {module!r} has no attribute {name!r}")
+    _warn_name(f"{module}.{name}", new)
+    return found[new]
 
 
 def imager_log(folder):

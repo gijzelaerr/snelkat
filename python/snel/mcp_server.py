@@ -17,6 +17,7 @@ import functools
 import sys
 from typing import Any
 
+from . import legacy
 from .mcp_tools import STAGES, ToolError, Tools
 
 INSTALL = "the MCP server needs the extra: pip install 'snelkat[mcp]'"
@@ -59,7 +60,7 @@ def build(roots=(), allow_write=False, tools=None):
         openWorldHint=False,
     )
 
-    def register(fn, annotations):
+    def register(fn, annotations, name=None, description=None):
         @functools.wraps(fn)
         def call(*args, **kwargs):
             try:
@@ -67,7 +68,19 @@ def build(roots=(), allow_write=False, tools=None):
             except (ToolError, OSError, ValueError, KeyError) as exc:
                 raise SdkToolError(str(exc)) from exc
 
-        server.add_tool(call, name=fn.__name__, annotations=annotations)
+        server.add_tool(
+            call,
+            name=name or fn.__name__,
+            description=description,
+            annotations=annotations,
+        )
+
+    def register_old_name(fn, annotations):
+        """The tool `fn` under the imager's old name too."""
+        name = fn.__name__
+        text = f"The old name of {name}, until {legacy.IMAGER_UNTIL}: use that."
+        old = name.replace(legacy.IMAGER, legacy.OLD_IMAGER)
+        register(fn, annotations, old, text)
 
     def listobs(ms: str, text: bool = False) -> dict[str, Any]:
         """Summarise a Measurement Set as CASA's listobs does (snel.listobs,
@@ -160,6 +173,7 @@ def build(roots=(), allow_write=False, tools=None):
         qa,
     ):
         register(fn, read)
+    register_old_name(snelclean_options, read)
     if not tools.allow_write:
         return server
 
@@ -197,6 +211,7 @@ def build(roots=(), allow_write=False, tools=None):
 
     register(run, write)
     register(snelclean, write)
+    register_old_name(snelclean, write)
     return server
 
 

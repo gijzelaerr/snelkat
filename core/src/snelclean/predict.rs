@@ -914,9 +914,10 @@ fn prepare_single(
         layout,
         &attempt_id(),
         &format!(
-            "snelclean -predict -field {} -model-column {column} {} (with original model images and options)",
+            "snelclean -predict -field {} -model-column {column} {} {}",
             sel.field,
-            ms.display()
+            ms.display(),
+            crate::legacy::FROM_IMAGES
         ),
     )?;
     Ok((w, plan))
@@ -1696,6 +1697,70 @@ pub(crate) mod tests {
         run(&cmd);
         assert_eq!(model(&ms, "MODEL_DATA"), want);
         std::fs::remove_dir_all(root).unwrap();
+    }
+
+    /// The mark of `ms` as the old name wrote it, with `drop` left out of it.
+    fn marked_before_the_rename(ms: &Path, drop: &str) {
+        let mut w = open_target(ms).unwrap();
+        let mark = Table::open(ms)
+            .unwrap()
+            .pending()
+            .unwrap()
+            .encode()
+            .unwrap();
+        let name = format!("| {} ", crate::legacy::OLD_NAME);
+        let old = mark.replace("| snelclean ", &name).replace(drop, "");
+        assert!(old != mark && old.contains(&name));
+        w.publish("test", 1000, Some(old)).unwrap();
+        w.close().unwrap();
+    }
+
+    /// A model write left unfinished under the old name is completed by the
+    /// same command under the new one, and by no other.
+    #[test]
+    fn an_interrupted_write_of_before_the_rename_is_completed() {
+        for existing in [true, false] {
+            let root = fresh_dir("model-renamed");
+            let cmd = setup(&root, existing);
+            let ms = root.join("a.ms");
+            let seed = root.join("seed.ms");
+            copy_dir(&ms, &seed);
+            run(&cmd);
+            let want = model(&ms, "MODEL_DATA");
+            std::fs::remove_dir_all(&ms).unwrap();
+            copy_dir(&seed, &ms);
+            let mut child = paused(&cmd, "chunk after flush", 1);
+            child.kill().unwrap();
+            child.wait().unwrap();
+            marked_before_the_rename(&ms, "\0");
+            let mut other = cmd.clone();
+            other[1] = root.join("sky2").display().to_string();
+            for kind in ["-image", "-model"] {
+                let from = root.join(format!("sky{kind}.fits"));
+                std::fs::copy(from, root.join(format!("sky2{kind}.fits"))).unwrap();
+            }
+            let before = files(&ms);
+            assert_eq!(crate::snelclean::cli::main(&other), 2);
+            assert!(files(&ms) == before);
+            run(&cmd);
+            assert_eq!(model(&ms, "MODEL_DATA"), want);
+            assert!(Table::open(&ms).unwrap().pending().is_none());
+            // The old command's own default of -name is not the new one's.
+            let mut child = paused(&cmd, "chunk after flush", 1);
+            child.kill().unwrap();
+            child.wait().unwrap();
+            marked_before_the_rename(&ms, &format!("-name {} ", cmd[1]));
+            assert_eq!(crate::snelclean::cli::main(&cmd), 2);
+            let rerun = format!("rerun `{} -predict", crate::legacy::OLD_NAME);
+            blocked_by(&ms, &rerun);
+            std::fs::remove_dir_all(root).unwrap();
+        }
+    }
+
+    fn blocked_by(ms: &Path, text: &str) {
+        let e = Table::open(ms).unwrap().read_column("MODEL_DATA", 0, 0);
+        let e = e.err().unwrap().to_string();
+        assert!(e.contains(text), "{e}");
     }
 
     #[test]

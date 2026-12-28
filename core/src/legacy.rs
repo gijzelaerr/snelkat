@@ -6,6 +6,7 @@
 //! From Python `snel.legacy` has already done this; the `snelclean` binary and
 //! the Rust tests read the variables without it.
 
+use std::borrow::Cow;
 use std::collections::BTreeSet;
 use std::env::VarError;
 use std::ffi::OsString;
@@ -47,15 +48,42 @@ fn lookup(
     (None, None)
 }
 
+/// The default of `-name` under the old name of the imager; the command
+/// `gemclean` (python/snel/gemclean.py) still passes it.
+pub const OLD_NAME: &str = "gemclean";
+
+/// What ends the command recorded for a model column that `snel` wrote itself:
+/// no command line, so without a `-name` to default.
+pub const FROM_IMAGES: &str = "(with original model images and options)";
+
+/// A recorded command as `snelclean` would be given it. `gemclean` without
+/// `-name` read and wrote `gemclean-*`, and `snelclean` without it other files.
+/// A value with a word `-name` in it hides the default: such a command
+/// compares as different and is refused, never taken for another one.
+fn present(command: &str) -> Cow<'_, str> {
+    let Some(options) = command.strip_prefix("gemclean ") else {
+        return command.into();
+    };
+    if options.ends_with(FROM_IMAGES) || options.split(' ').any(|word| word == "-name") {
+        format!("snelclean {options}").into()
+    } else {
+        format!("snelclean -name {OLD_NAME} {options}").into()
+    }
+}
+
 /// Whether two recorded commands are the same, `gemclean` being the old name
 /// of `snelclean`: an unfinished model write may be from before the rename.
 pub fn same_command(a: &str, b: &str) -> bool {
-    let options = |c: &str| {
-        c.strip_prefix("snelclean ")
-            .or_else(|| c.strip_prefix("gemclean "))
-            .map(str::to_owned)
-    };
-    a == b || options(a).is_some_and(|a| Some(a) == options(b))
+    present(a) == present(b)
+}
+
+/// [`same_command`] for operations of SNEL_PENDING, `<kind> | <command>`; the
+/// kinds, which name the rows and channels, must be equal.
+pub fn same_operation(a: &str, b: &str) -> bool {
+    match (a.split_once(" | "), b.split_once(" | ")) {
+        (Some((kind, a)), Some((other, b))) => kind == other && same_command(a, b),
+        _ => a == b,
+    }
 }
 
 /// `std::env::var_os`, reading the old name when `name` is unset.
@@ -120,11 +148,44 @@ mod tests {
     }
 
     #[test]
+    fn an_operation_is_the_same_on_the_same_rows_only() {
+        let new = "model update ab | snelclean -name a b.ms";
+        assert!(same_operation(new, new));
+        assert!(same_operation(
+            "model update ab | gemclean -name a b.ms",
+            new
+        ));
+        assert!(!same_operation(
+            "model update cd | gemclean -name a b.ms",
+            new
+        ));
+        assert!(!same_operation(
+            "model init ab | gemclean -name a b.ms",
+            new
+        ));
+        assert!(same_operation("apply", "apply") && !same_operation("apply", new));
+    }
+
+    #[test]
     fn a_command_is_the_same_under_the_old_name_only() {
         let new = "snelclean -name a b.ms";
         assert!(same_command(new, new));
         assert!(same_command("gemclean -name a b.ms", new));
         assert!(!same_command("gemclean -name c b.ms", new));
         assert!(!same_command("wsclean -name a b.ms", new));
+        // Each name had its own default for `-name`.
+        assert!(same_command(
+            "gemclean -predict b.ms",
+            "snelclean -name gemclean -predict b.ms"
+        ));
+        assert!(!same_command(
+            "gemclean -predict b.ms",
+            "snelclean -predict b.ms"
+        ));
+        let ours = format!("-predict -field 0 b.ms {FROM_IMAGES}");
+        assert!(same_command(
+            &format!("gemclean {ours}"),
+            &format!("snelclean {ours}")
+        ));
     }
 }
