@@ -684,6 +684,123 @@ fn reorder_with_a_grid_of_every_polarisation_keeps_the_bytes() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
+/// The frozen bounds on joined Stokes I's peak heap, in n² `f64` images of
+/// [`IMAGE_SIDE`]: without and with `-reorder` (research/joined-memory-157.md).
+/// Measured on Linux (`HugePageAlloc`) on 2026-12-27: 50.37 and 26.08; main
+/// `72c1b796`, which ignored `-reorder` here, 52.37 for both.
+const STOKES_I_BOUND_IMAGES: [f64; 2] = [51.4, 30.0];
+
+/// Issue #157: with one polarisation and joined channels, `-reorder` parks the
+/// visibilities, plans, beam spectra and PSFs in a temporary file. The FITS files
+/// are those without it, no file is left, and either peak stays under its bound.
+#[test]
+fn joined_stokes_i_reorder_keeps_the_bytes_and_lowers_the_peak_heap() {
+    let dir = fresh_dir("gemclean-stokes-i");
+    let ms = dir.join("case.ms");
+    write_case(&ms, NANT, DUMPS, NCHAN);
+    let tmp = dir.join("tmp");
+    std::fs::create_dir_all(&tmp).unwrap();
+    let side = IMAGE_SIDE.to_string();
+    let run = |tag: &str, extra: &[&str]| -> (Vec<(String, Vec<u8>)>, f64) {
+        let out_dir = dir.join(tag);
+        std::fs::create_dir_all(&out_dir).unwrap();
+        let out = Command::new(gemclean_binary())
+            .args(["-name", out_dir.join("g").to_str().unwrap()])
+            .args(["-size", &side, &side, "-scale", "2asec"])
+            .args(["-weight", "briggs", "0", "-niter", "20000", "-mgain", "0.9"])
+            .args(["-auto-threshold", "3", "-auto-mask", "5", "-save-masks"])
+            .args(["-channels-out", "4", "-join-channels"])
+            .args(["-data-column", "DATA", "-no-update-model-required"])
+            .args(["-memory-report", "-j", "2"])
+            .args(extra)
+            .arg(&ms)
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "{}{}",
+            String::from_utf8_lossy(&out.stdout),
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let report = std::fs::read_to_string(out_dir.join("g-report.json")).unwrap();
+        let mut files: Vec<(String, Vec<u8>)> = std::fs::read_dir(&out_dir)
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            .filter(|p| p.extension().is_some_and(|x| x == "fits"))
+            .map(|p| {
+                (
+                    p.file_name().unwrap().to_string_lossy().into_owned(),
+                    std::fs::read(&p).unwrap(),
+                )
+            })
+            .collect();
+        files.sort();
+        let images = peak_of_clean(&report) as f64 / (IMAGE_SIDE * IMAGE_SIDE * 8) as f64;
+        (files, images)
+    };
+    let (plain, held) = run("plain", &[]);
+    let (reorder, parked) = run("reorder", &["-reorder", "-temp-dir", tmp.to_str().unwrap()]);
+    println!("clean peak heap {held:.2} images of {IMAGE_SIDE}², {parked:.2} with -reorder");
+    assert!(plain.len() >= 25, "{} FITS files", plain.len());
+    let names = |f: &[(String, Vec<u8>)]| f.iter().map(|x| x.0.clone()).collect::<Vec<_>>();
+    assert_eq!(names(&plain), names(&reorder));
+    for ((name, a), (_, b)) in plain.iter().zip(&reorder) {
+        assert!(a == b, "-reorder changed {name}");
+    }
+    let left: Vec<_> = std::fs::read_dir(&tmp).unwrap().collect();
+    assert!(left.is_empty(), "-reorder left temporary files: {left:?}");
+    for (images, bound) in [held, parked].into_iter().zip(STOKES_I_BOUND_IMAGES) {
+        assert!(images > 0.0, "the binary's allocator does not count");
+        assert!(
+            images <= bound,
+            "the clean's peak heap is {images:.2} images, over the frozen bound {bound}"
+        );
+    }
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// The most `-reorder` may add to a small run's peak heap: the peak moves by
+/// about 1 % from run to run with the order the threads work in.
+const SMALL_SLACK: f64 = 1.02;
+
+/// On small images and few visibilities `-reorder` holds no more than the run
+/// without it: its buffers are no larger than what they read or write. With
+/// buffers of 4 MiB the first case needed more than twice the heap.
+#[test]
+fn joined_stokes_i_reorder_holds_no_more_on_small_images() {
+    let dir = fresh_dir("gemclean-small");
+    let ms = dir.join("case.ms");
+    write_case(&ms, 10, 10, 16);
+    for side in ["64", "128"] {
+        let peak = |tag: &str| {
+            let name = dir.join(format!("{tag}-{side}"));
+            let out = Command::new(gemclean_binary())
+                .args(["-name", name.to_str().unwrap()])
+                .args(["-size", side, side, "-scale", "8asec"])
+                .args(["-weight", "briggs", "0", "-niter", "2000", "-mgain", "0.9"])
+                .args(["-auto-threshold", "3", "-auto-mask", "5"])
+                .args(["-channels-out", "4", "-join-channels"])
+                .args(["-data-column", "DATA", "-no-update-model-required"])
+                .args(["-memory-report", "-j", "2", tag])
+                .arg(&ms)
+                .output()
+                .unwrap();
+            let said = String::from_utf8_lossy(&out.stderr);
+            assert!(out.status.success(), "{said}");
+            let report = format!("{}-report.json", name.display());
+            peaks(&std::fs::read_to_string(report).unwrap()).0
+        };
+        let (plain, reorder) = (peak("-no-reorder"), peak("-reorder"));
+        println!("{side}²: peak heap {plain} bytes, {reorder} with -reorder");
+        assert!(plain > 0, "the binary's allocator does not count");
+        assert!(
+            reorder as f64 <= SMALL_SLACK * plain as f64,
+            "{side}²: {reorder} bytes with -reorder, {plain} without"
+        );
+    }
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
 /// Two jobs that clean at the same moment with one file name in `-name` and
 /// one `-temp-dir` write what each writes alone. Before, the dirty images and
 /// each cycle's residuals went to files named after `-name` only: one job

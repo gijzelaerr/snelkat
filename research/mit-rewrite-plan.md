@@ -578,6 +578,10 @@ Tracking issue: **#326** "MIT: rewrite every non-MIT part" (v0.8.0, with checkbo
   big, at most 2 eps rms and 6 eps largest. The gate also reports the new kernel against 0.7.0's. Adjointness,
   equal hashes at every thread count and the per-fixture image tolerances stay. Measured for 0.7.0 and ducc0 0.42.0
   in `research/results/mit-m4-limits/`.
+  *Added later on 2026-12-28:* a new kernel with more than twice 0.7.0's error in any case needs a stated cause
+  before it replaces the old one, even inside the limits. With thousands of w turns at 1e-12 both 0.7.0 and ducc0
+  miss the limits (largest 3.3 eps against a 50-digit reference; cause unknown, issue #744); there the gate uses
+  the 50-digit reference and reports the miss against 0.7.0's.
 
 **2026-12-21, replaces decision 5 below and adds to the unit gates:** the rewrite is its own track (milestone
 "MIT rewrite"), tied to no release. A unit is bit-equal with the current code where it can be; where it cannot, it has
