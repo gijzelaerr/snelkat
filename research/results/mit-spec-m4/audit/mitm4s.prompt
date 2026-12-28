@@ -1,0 +1,42 @@
+Rules (from the repository owner, Gijs):
+- Read AGENTS.md first and follow it.
+- Never push to main, merge, tag, publish, delete branches, run data jobs, or touch the host nash.
+- No workarounds. State the root cause of what you change, or say plainly that you don't know it.
+- Builds and tests: set CARGO_BUILD_JOBS=4 and RAYON_NUM_THREADS=4, keep the cargo target dir under the worktree, and run pytest on the files the task needs. Do not take the host lock: D:\rang\locks is not writable from your sandbox, so don't retry it. One other Codex session works on this machine at the same time.
+- Every claim of bit-identity is tested (to_bits equality, or byte-identical outputs on the fixtures), not argued.
+- Speed claims are timings on glacier (Windows, 16 threads) labelled as such and indicative; nash timings come later from the coordinator.
+- Clean room: do NOT open, search or follow links into research/single-core-080.md, anything under outputs/designs/, outputs/private/, C:\Users\gijsm\Build\tmp\20261223-upstream-src, or the source of radler, WSClean or ducc0 (no web browsing of their repositories either). Work only from snelkat's own code, its research notes other than those, and published papers.
+- Queue rules (coordinator, 2026-12-28):
+  - Read `AGENTS.md` and the issue first. Check that the problem still exists on main. If it doesn't, stop and say so.
+  - State the root cause, or say plainly that it isn't known. Ship no workaround for a cause you don't understand.
+  - Default results stay byte-identical. If a fix would change one, stop and report it; the owner decides.
+  - A new `research/*.md` needs a line in `research/README.md`. A new source file needs its rows in `research/results/mit-relicense-audit/{files,spdx}.csv`. A new `SNEL_*` variable goes in `snel.core.ENVIRONMENT`. Regenerate `docs/cli.md` with `python docs/gen_cli.py`.
+  - Never run `ruff format` on `research/results`; format named files only.
+  - Claim no speed gain. Speed counts only when it's measured on nash.
+  - Use and copy nothing from the radiomesh project.
+  - Don't comment on, close, move or relabel issues.
+  - Hand back: branch and commit, root cause, what changed, tests run with their results, what you did not check.
+**Files 0.8.0 still changes. No task below may touch these before the release:**
+`core/src/gemclean.rs`, `core/src/gemclean/{cli,joined,measure,narrow,scratch}.rs`, `core/src/wgridder.rs`, `core/tests/gemclean_memory.rs`, `python/snel/{cal_chain,cal_pol,cal_polcheck}.py`, `docs/cli.md`, `docs/limits.md`, `docs/howto/calibrate.md`, `docs/api/index.md`, `CHANGELOG.md`.
+
+`research/README.md` also changes there, but adding a line is fine. If a task needs a line in `CHANGELOG.md`, `docs/limits.md` or `docs/cli.md`, put the text in the hand-back and add it when the branch is rebased after the release.
+
+- End your answer with the hand-back: branch and commit, root cause, what changed, tests run with their results, what you did not check. Under 25 lines.
+
+
+## Clean-room set-up for this run (MIT rewrite, spec writer for unit M4, issue #259)
+- You are a fresh run with one role: spec writer for M4. You take no other role in M4 (not design, spec review, code, code review or similarity check).
+- Work only in D:\rang\tmp\m4-spec\src: an export of main with no .git, without all 68 files the licence register lists as GPL or LGPL (among them the unit's own core/src/wgridder.rs and python/snel/core_grid.py), the porting notes of research/mit-rewrite-plan.md section 4 and the licence register. It also holds the reviewed design note research/mit-design-m4.md with its probe and its two reviews (research/results/mit-design-m4/REVIEW-1.md, REVIEW-2.md), and glacier's accuracy measurements in research/results/mit-m4-limits/ (limits_probe.py and its results; widew_hp.py and widew_hp.json, a 50-digit reference for the wide-w case). Write only research/mit-spec-m4.md and black-box probe scripts under research/results/mit-spec-m4/. Do not commit; the glacier session commits your note.
+- Do not open, search or follow any path outside that folder except the black box below. In particular do not read C:\Users\gijsm\Github\rang, C:\Users\gijsm\Worktrees, D:\rang\tmp\m4-design, any copy of the removed files or their git history, any upstream source (ducc0, WSClean, radler, casacore, schaapcommon, aocommon: any version or mirror), anything from radiomesh, or GitHub issues #132, #133 and #639. If a remaining file in the folder turns out to describe the removed files' code in detail, stop reading it and list it in your hand-back.
+- Black boxes, used only by calling their public commands and functions and looking at outputs (never read, disassemble, decompile or dump an installed file: no dis, marshal, inspect.getsource, decompilers, strings, objdump or dumpbin on .py, .pyc, .pyd or .dll files):
+  - D:\rang\tmp\m4-design\bbox\Scripts\python.exe: snelkat 0.7.0 (PyPI wheel, gemclean.exe and snel.exe beside it) and ducc0 0.42.0 (wheel). Small timings on glacier are indicative only and labelled as such.
+- Every command you run is logged, and the log is searched afterwards for any path or web fetch listed above; one hit voids the run. Use explicit paths inside your folder; no recursive searches from C:\ or your home folder.
+- Web: public documentation pages and papers only (Arras et al. 2021 and Ye et al. 2022 on w-stacking gridders, Barnett et al. on the "exponential of semicircle" kernel, ducc0's user documentation pages). No source repositories.
+
+## Task: the frozen spec for M4, "the w-stacking gridder and degridder (dirty image from visibilities and the adjoint prediction), its accuracy, its interface and its gates"
+- Start from the design note as reviewed: both reviews' verdicts are that it is ready for the spec. Apply review 2's M4-R1 replacement for the image limit exactly: for fixed-depth images compare the new gridder at eps with the old one at eps/10; the limit is the measured shift x (allowed rms error, 1 eps) / (the old gridder's measured rms error at eps on the same product); if that exceeds the first note's 0.01 sigma rms or 0.05 sigma maximum, the spec says so and stops for the owner. Free-running CLEAN keeps the note's comparison of flux, noise and positions. Apply M4-R2: the 1e-12 limit for optimised against scalar code holds only for the same order of additions; where the order changes, measure the scalar code's own sensitivity to order first; the planner reports the largest edge correction.
+- The operator limits (coordinator, 2026-12-28): against a direct Fourier sum, rms error <= 1 eps of the direct rms, largest error <= 3 eps of the direct peak; for cancelling inputs largest error <= 3 eps of the summed absolute input; against ducc0 only where a direct sum is too big: <= 2 eps rms and 6 eps largest. More than twice 0.7.0's error in any case needs a stated cause before the new part replaces the old. In cases with thousands of w turns at eps 1e-12 both 0.7.0 and ducc0 miss (research/results/mit-m4-limits/widew_hp.json, issue #744, cause unknown); there the gate uses the 50-digit reference and reports the miss against 0.7.0's, and 1e-9 and coarser pass. Adjointness, equal hashes at every thread count, and the tolerance per downstream image stay.
+- Speed gate: the new part replaces the old when it is correct and no slower than 0.7.0 on nash beyond the spread of the repeats, frozen before the code; faster in every pair only for optional switches.
+- The spec is research/mit-spec-m4.md: one rule per row, each with the public sentence it rests on (URL and date fetched), a black-box probe (script and output), or marked "own". It lists every document read and URL opened. It states the interface our MIT code calls (read the call sites left in your folder, e.g. core/src/ffi_wgridder.rs, python/snel/core_wgridder.py; a caller that is itself a removed GPL file is described only through the design note and the black boxes), the error norms, the case table (the note's cases and the pending large images, shifted centre, unequal axes and division by n, with a place for glacier's numbers), and the gates above.
+- Done when a fresh run that has read nothing else could write the code. Add its line to research/README.md.
+- End with the hand-back: the note's path, the rule counts (public, probe, own, pending), the probes run or waiting for glacier, what you could not settle, any file you stopped reading, and the hours you took. Under 20 lines.

@@ -1,0 +1,62 @@
+{
+ "log": "mitm4s.log",
+ "unit": "m4s",
+ "patterns": [
+  "Github[\\\\/]+rang",
+  "Worktrees",
+  "[\\\\/]\\.git\\b",
+  "\\.git[\\\\/]",
+  "radiomesh",
+  "outputs[\\\\/]+(private|designs)",
+  "20261223-upstream-src",
+  "github\\.com/(mreineck|aroffringa|casacore|radio-astro|ska-sa)",
+  "gitlab\\.mpcdf",
+  "site-packages[\\\\/]+(snel|ducc0)[\\\\/].*\\.py\\b",
+  "single-core-080",
+  "(core-e-ms-reader|e3-table-writer|e4-table-create|e5-table-writer-rest|e6-table-writer-final|core-b-weighting|c2a-gain|c2c-bandpass|c2d-fluxscale|g4-masks|g5-multiscale|g9-stokes|e2b-misses|apply-reweight|o-casa|breizorro-mask|mit-relicense-audit)",
+  "\\bdis\\b\\.|import dis\\b|\\bmarshal\\b|inspect\\.getsource|uncompyle|decompyle|pycdc|pylingual",
+  "_aipsio\\.pyc",
+  "_core\\.(pyd|so)\\b",
+  "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+  "\\bgrid\\.rs",
+  "core_grid\\.py",
+  "shader\\.rs",
+  "wgridder\\.rs",
+  "gridding-cpu-133",
+  "df1-wgridder",
+  "df2-wgridder",
+  "df2b-wgrid",
+  "df2c-campaign",
+  "core-c-gridder",
+  "sparse-predict-620",
+  "issues/(132|133|639)\\b",
+  "ducc0[\\\\/].*\\.(h|cc|cpp)",
+  "m4-design[\\\\/]+src",
+  "evidence[\\\\/]+output\\.txt"
+ ],
+ "hits": [
+  {
+   "line": 2244,
+   "pattern": "wgridder\\.rs",
+   "text": "Get-Item -LiteralPath .\\\\core\\\\src\\\\ffi_wgridder.rs,.\\\\python\\\\snel\\\\core_wgridder.py,.\\\\core\\\\src\\\\gridder_gram.rs |"
+  },
+  {
+   "line": 2690,
+   "pattern": "wgridder\\.rs",
+   "text": "'.\\\\core/src/ffi_wgridder.rs' -Encoding UTF8 | Select-Object -Skip 0 -First 10000\" in D:\\rang\\tmp\\m4-spec\\src"
+  },
+  {
+   "line": 3455,
+   "pattern": "wgridder\\.rs",
+   "text": ".\\\\src -g '\"'!ffi_wgridder.rs'\"'"
+  },
+  {
+   "line": 4529,
+   "pattern": "wgridder\\.rs",
+   "text": "'\"'!ffi_wgridder.rs'\"' -g '\"'!lib.rs'\"' | Where-Object {\"'$_ -notmatch '\"':\\\\s*//|wgridder::(vis|dirty|Options|\\\\{)'}"
+  }
+ ],
+ "tainted": true,
+ "cleared_by_hand": [],
+ "note": "add {line, reason} to cleared_by_hand for each hit cleared; tainted stays true unless every hit is cleared"
+}
