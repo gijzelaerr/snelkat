@@ -108,6 +108,21 @@ jobs:
           cargo test --locked --release -q
           cargo test --locked --release -q --manifest-path core/Cargo.toml
 
+  # Temporary, on this example branch only: the core's Rust tests on Windows.
+  rust-windows:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - name: Rust toolchain
+        run: |
+          rustup toolchain install "$RUST_VERSION" --profile minimal
+          echo "RUSTUP_TOOLCHAIN=$RUST_VERSION" >> "$GITHUB_ENV"
+      - name: cargo test
+        run: |
+          cargo test --locked --release --lib --manifest-path core/Cargo.toml -- legacy predict ms_pending
+          cargo test --locked --release --lib -q --manifest-path core/Cargo.toml
+
   pytest:
     name: pytest ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
