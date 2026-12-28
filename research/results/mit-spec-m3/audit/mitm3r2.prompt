@@ -1,0 +1,52 @@
+Rules (from the repository owner, Gijs):
+- Read AGENTS.md first and follow it.
+- Never push to main, merge, tag, publish, delete branches, run data jobs, or touch the host nash.
+- No workarounds. State the root cause of what you change, or say plainly that you don't know it.
+- Builds and tests: set CARGO_BUILD_JOBS=4 and RAYON_NUM_THREADS=4, keep the cargo target dir under the worktree, and run pytest on the files the task needs. Do not take the host lock: D:\rang\locks is not writable from your sandbox, so don't retry it. One other Codex session works on this machine at the same time.
+- Every claim of bit-identity is tested (to_bits equality, or byte-identical outputs on the fixtures), not argued.
+- Speed claims are timings on glacier (Windows, 16 threads) labelled as such and indicative; nash timings come later from the coordinator.
+- Clean room: do NOT open, search or follow links into research/single-core-080.md, anything under outputs/designs/, outputs/private/, C:\Users\gijsm\Build\tmp\20261223-upstream-src, or the source of radler, WSClean or ducc0 (no web browsing of their repositories either). Work only from snelkat's own code, its research notes other than those, and published papers.
+- Queue rules (coordinator, 2026-12-28):
+  - Read `AGENTS.md` and the issue first. Check that the problem still exists on main. If it doesn't, stop and say so.
+  - State the root cause, or say plainly that it isn't known. Ship no workaround for a cause you don't understand.
+  - Default results stay byte-identical. If a fix would change one, stop and report it; the owner decides.
+  - A new `research/*.md` needs a line in `research/README.md`. A new source file needs its rows in `research/results/mit-relicense-audit/{files,spdx}.csv`. A new `SNEL_*` variable goes in `snel.core.ENVIRONMENT`. Regenerate `docs/cli.md` with `python docs/gen_cli.py`.
+  - Never run `ruff format` on `research/results`; format named files only.
+  - Claim no speed gain. Speed counts only when it's measured on nash.
+  - Use and copy nothing from the radiomesh project.
+  - Don't comment on, close, move or relabel issues.
+  - Hand back: branch and commit, root cause, what changed, tests run with their results, what you did not check.
+**Files 0.8.0 still changes. No task below may touch these before the release:**
+`core/src/gemclean.rs`, `core/src/gemclean/{cli,joined,measure,narrow,scratch}.rs`, `core/src/wgridder.rs`, `core/tests/gemclean_memory.rs`, `python/snel/{cal_chain,cal_pol,cal_polcheck}.py`, `docs/cli.md`, `docs/limits.md`, `docs/howto/calibrate.md`, `docs/api/index.md`, `CHANGELOG.md`.
+
+`research/README.md` also changes there, but adding a line is fine. If a task needs a line in `CHANGELOG.md`, `docs/limits.md` or `docs/cli.md`, put the text in the hand-back and add it when the branch is rebased after the release.
+
+- End your answer with the hand-back: branch and commit, root cause, what changed, tests run with their results, what you did not check. Under 25 lines.
+
+
+## Clean-room set-up for this run (MIT rewrite, spec writer for unit M3, issue #257)
+- An earlier spec for M3 was voided because its runs read rules in our GPL code. Nothing from it (note, probes or outputs) is in your folder; don't look for it or ask for it.
+- You are a fresh run with one role: spec writer for M3. You take no other role in M3 (not spec review, code, code review or similarity check).
+- Work only in D:\rang\tmp\m3-spec2\src: an export of main with no .git, without all 68 files the licence register lists as GPL or LGPL (among them the unit's own: core/src/ms_schema.rs) and without examples/check_bandpass.py, the porting notes of research/mit-rewrite-plan.md section 4 and the licence register. Write only research/mit-spec-m3.md and black-box probe scripts under research/results/mit-spec-m3/. Do not commit; the glacier session commits your note.
+- Do not open, search or follow any path outside that folder except the black boxes below. In particular do not read C:\Users\gijsm\Github\rang, C:\Users\gijsm\Worktrees, any copy of core/src/ms_schema.rs or its git history, CASA or casacore source (any version, mirror, or doxygen source listing), QuartiCal or other upstream source, anything from radiomesh, or GitHub issues. If a remaining file in the folder turns out to describe the removed file's code or rules read in upstream source, stop reading it and list it in your hand-back.
+- Black boxes, used only by calling their public commands and functions and looking at outputs (never read, disassemble, decompile or dump an installed file: no dis, marshal, inspect.getsource, decompilers, strings, objdump or dumpbin):
+  - D:\rang\tmp\m4-design\bbox\Scripts\python.exe: snelkat 0.7.0 from PyPI (snel.exe beside it), our present implementation.
+  - CASA 6.7.6 under WSL: wsl -d Ubuntu -- /opt/casa/bin/python -I <script>, with the script and its inputs inside your folder (it is /mnt/d/rang/tmp/m3-spec2/src there). If WSL can't be started from your sandbox, write the probe scripts and the outputs you need, and stop; glacier runs them and gives you only their outputs.
+  - Inputs: the Measurement Sets and tables under tests/data and the fixtures in your folder.
+- Every command you run is logged, and the log is searched afterwards for any path or web fetch listed above; one hit voids the run. Use explicit paths inside your folder; no recursive searches from C:\ or your home folder.
+- Web: public documentation pages only (casadocs task pages and chapters, AIPS++ notes, papers). No source repositories.
+
+## Follow-up task (round 2), same unit and same folder
+The previous spec run in this folder prepared research/results/mit-spec-m3/snel_probe.py and casa_probe.py and stopped before writing the spec. Glacier ran them as asked: snel_probe.py --hold with the 0.7.0 black box, then casa_probe.py in the container rang-o-casa:6.7.6.14 (CASA 6.7.6.14, network off, the folder mounted at the same path) while the tables were held, then Enter. Outputs: snel-output-glacier-1.jsonl (237 lines before the hold plus the rest), snel-stderr-glacier-1.txt, casa-output-glacier-1.jsonl (174 lines, exit 0), casa-stderr-glacier-1.txt (its measures-data warning is CASA's usual one in that container). The held tables were removed by the probe afterwards.
+- Write research/mit-spec-m3.md from those outputs and the public documentation, as the task below asks, add its README line, and list what remains.
+- You stopped reading python/snel/core_ms_write.py last time: keep away from that comment.
+- End with the same hand-back as before (under 20 lines), with the rule counts.
+
+The previous run's task, for reference:
+## Task: the frozen spec for M3, "MS v2 and NewCalTable schema: column names, types, units and required keywords"
+- Sources: AIPS++ Note 229 (column names, types, units, required keywords), the casadocs calibration-table description, and table.dat files written by CASA's casatools under WSL, read as data.
+- The spec is research/mit-spec-m3.md: one rule per row, each with the public sentence it rests on, the document's URL and the date you fetched it, or a black-box probe (script and output) that shows it. A rule with neither is marked "own". It also lists every document read and every URL opened.
+- It states the interface the new code must keep (the functions and types our MIT code calls; read the call sites in your folder; a caller that is itself a removed GPL file is described to you only through the interfaces and black boxes) and the gate: names, types, units and keywords identical; python-casacore, casacure and CASA open every created table; comment strings may differ (byte identity of table.dat is given up unless the owner accepts them as interface data).
+- Where the black boxes disagree with the documentation, record both and which the present code does; the spec follows the present behaviour, and a fault goes in a list "for a later fix".
+- Done when the note is complete enough that a fresh run that has read nothing else could write the code. Add its line to research/README.md.
+- End with the hand-back: the note's path, the number of rules (public, probe, own), the probes run, what you could not settle, any file you stopped reading, and the hours you took. Under 20 lines.

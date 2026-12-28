@@ -574,3 +574,30 @@ or agree a new one between those units. There is no basis here to invent
 an old private signature. Keep the JSONL and stderr files with the scripts
 when committing this note and its index entry. No implementation, review,
 similarity check or release decision is part of this record.
+
+## Amendments from review 3 (2026-12-28), binding
+
+Review 3 (Claude, clean room) gave the verdict "fix first (small)" and wrote the fixes below. They are copied here from
+the review without any change of content, by the glacier session, which writes no spec text of its own. Where they
+differ from a rule above, they win. The code starts from the spec with these amendments; no further spec review.
+
+**Fix before code**
+
+1. **The order of the table keywords is missing (B002, B025).** The CASA reader sorts them, so the probe could not show it. python-casacore does show it:
+   - MS MAIN: `MS_VERSION`, `ANTENNA`, `DATA_DESCRIPTION`, `FEED`, `FLAG_CMD`, `FIELD`, `HISTORY`, `OBSERVATION`, `POINTING`, `POLARIZATION`, `PROCESSOR`, `SPECTRAL_WINDOW`, `STATE`. Note that `FLAG_CMD` comes before `FIELD`.
+   - Calibration MAIN: `ParType`, `MSName`, `VisCal`, `PolBasis`, `CASA_Version`, `OBSERVATION`, `ANTENNA`, `FIELD`, `SPECTRAL_WINDOW`, `HISTORY`.
+   - Inside `MEASINFO`: `type`, `Ref`; or `type`, `VarRefCol`, `TabRefTypes`, `TabRefCodes`. `QuantumUnits` comes before `MEASINFO`.
+   - Add the order to the gate as well (O17).
+2. **The open keyword widths can be closed (B038, P04).** The casacore query `show table <path> tabkey colkey` prints the stored types. `TabRefCodes` is an array of `uInt` (32 bits), not the `uint64` that CASA reports. `MS_VERSION` is `Float`. The other keywords are `String`, arrays of `String`, or tables.
+3. **The writer can't connect the data yet.** The spec rightly says that the types between the schema and the table constructors are unknown to it. Give the writer a file with only those declarations, as step 2 of the clean-room protocol allows, or agree on a new interface with M1. This is for the coordinator, not for the spec writer.
+
+**Smaller, also open in the spec and now measured**
+
+- Two different extra columns with the same name: the last one wins (complex, then float `DATA` gives one float column).
+- A calibration child table accepts a number of rows other than zero (3 gives 3).
+- Only an empty `vis_cal` is refused. An empty MS name, basis and version are accepted.
+
+**Gate.** O15 to O20 cover the rules, once the keyword order is in. Comments may differ, as the plan says.
+
+
+Point 3 is done by the coordinator: the writer gets a declarations-only file (see the code brief).
