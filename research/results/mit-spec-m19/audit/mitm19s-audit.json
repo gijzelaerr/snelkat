@@ -1,0 +1,95 @@
+{
+ "log": "C:/Users/gijsm/AppData/Local/Temp/claude/s/148702095479/scratchpad/mitm19s.log",
+ "unit": "m19",
+ "patterns": [
+  "Github[\\\\/]+rang",
+  "Worktrees",
+  "[\\\\/]\\.git\\b",
+  "\\.git[\\\\/]",
+  "radiomesh",
+  "outputs[\\\\/]+(private|designs)",
+  "20261223-upstream-src",
+  "github\\.com/(mreineck|aroffringa|casacore|radio-astro|ska-sa)",
+  "gitlab\\.mpcdf",
+  "site-packages[\\\\/]+(snel|ducc0)[\\\\/].*\\.py\\b",
+  "single-core-080",
+  "(core-e-ms-reader|e3-table-writer|e4-table-create|e5-table-writer-rest|e6-table-writer-final|core-b-weighting|c2a-gain|c2c-bandpass|c2d-fluxscale|g4-masks|g5-multiscale|g9-stokes|e2b-misses|apply-reweight|o-casa|breizorro-mask|mit-relicense-audit)",
+  "\\bdis\\b\\.|import dis\\b|\\bmarshal\\b|inspect\\.getsource|uncompyle|decompyle|pycdc|pylingual",
+  "_aipsio\\.pyc",
+  "_core\\.(pyd|so)\\b",
+  "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+  "reweight\\.rs",
+  "\\breweight\\.py",
+  "StatWt"
+ ],
+ "hits": [
+  {
+   "line": 345,
+   "pattern": "StatWt",
+   "text": ".\\\\tests\\\\data -Name; Get-ChildItem -LiteralPath .\\\\research -Filter 'mit-spec*' -Name; rg -l -i 'statwt|reweight'"
+  },
+  {
+   "line": 505,
+   "pattern": "StatWt",
+   "text": "\"C:\\\\Program Files\\\\PowerShell\\\\7\\\\pwsh.exe\" -NoProfile -Command \"rg -n 'reweight|statwt'"
+  },
+  {
+   "line": 506,
+   "pattern": "reweight\\.rs",
+   "text": ".\\\\core\\\\py\\\\src\\\\reweight.rs .\\\\core\\\\py\\\\src\\\\lib.rs .\\\\core\\\\src\\\\lib.rs .\\\\python\\\\snel\\\\core_cli.py"
+  },
+  {
+   "line": 542,
+   "pattern": "reweight\\.rs",
+   "text": ".\\\\core\\\\py\\\\src\\\\reweight.rs; rg -n '\"'^def |''^from .*reweight|''^import .*reweight|atol|rtol|[Cc][Aa][Ss][Aa]'\"'"
+  },
+  {
+   "line": 543,
+   "pattern": "(core-e-ms-reader|e3-table-writer|e4-table-create|e5-table-writer-rest|e6-table-writer-final|core-b-weighting|c2a-gain|c2c-bandpass|c2d-fluxscale|g4-masks|g5-multiscale|g9-stokes|e2b-misses|apply-reweight|o-casa|breizorro-mask|mit-relicense-audit)",
+   "text": ".\\\\tests -g 'test_*reweight*.py'; Get-ChildItem -LiteralPath .\\\\research\\\\results\\\\apply-reweight -Name; Get-ChildItem"
+  },
+  {
+   "line": 650,
+   "pattern": "(core-e-ms-reader|e3-table-writer|e4-table-create|e5-table-writer-rest|e6-table-writer-final|core-b-weighting|c2a-gain|c2c-bandpass|c2d-fluxscale|g4-masks|g5-multiscale|g9-stokes|e2b-misses|apply-reweight|o-casa|breizorro-mask|mit-relicense-audit)",
+   "text": "-Name -Filter '*ms*'; Get-ChildItem -LiteralPath .\\\\research\\\\results\\\\apply-reweight | Select-Object Name,Length;"
+  },
+  {
+   "line": 810,
+   "pattern": "(core-e-ms-reader|e3-table-writer|e4-table-create|e5-table-writer-rest|e6-table-writer-final|core-b-weighting|c2a-gain|c2c-bandpass|c2d-fluxscale|g4-masks|g5-multiscale|g9-stokes|e2b-misses|apply-reweight|o-casa|breizorro-mask|mit-relicense-audit)",
+   "text": ".\\\\research\\\\results\\\\apply-reweight\\\\g12-256ch-rev1.json,"
+  },
+  {
+   "line": 811,
+   "pattern": "(core-e-ms-reader|e3-table-writer|e4-table-create|e5-table-writer-rest|e6-table-writer-final|core-b-weighting|c2a-gain|c2c-bandpass|c2d-fluxscale|g4-masks|g5-multiscale|g9-stokes|e2b-misses|apply-reweight|o-casa|breizorro-mask|mit-relicense-audit)",
+   "text": ".\\\\research\\\\results\\\\apply-reweight\\\\g1-flags-minsamp200.json; Get-Content -LiteralPath"
+  },
+  {
+   "line": 814,
+   "pattern": "StatWt",
+   "text": ".\\\\python\\\\snel\\\\core_ms_write.py | Select-Object -First 80; rg -l '\\\\breweight\\\\.|statwt'"
+  },
+  {
+   "line": 815,
+   "pattern": "(core-e-ms-reader|e3-table-writer|e4-table-create|e5-table-writer-rest|e6-table-writer-final|core-b-weighting|c2a-gain|c2c-bandpass|c2d-fluxscale|g4-masks|g5-multiscale|g9-stokes|e2b-misses|apply-reweight|o-casa|breizorro-mask|mit-relicense-audit)",
+   "text": ".\\\\research\\\\results\\\\apply-reweight .\\\\recipes .\\\\examples -g '*.py'\" in D:\\rang\\tmp\\m19-spec\\src"
+  },
+  {
+   "line": 1160,
+   "pattern": "StatWt",
+   "text": "'(?i)G1|[0-9]+(\\\\.\\\\d+)?e[-\u00d4\u00ea\u00c6]\\\\d+|10\\\\\"'^'\"\\\\{?-\\\\d+|[0-9.]+ ?%|tolerance|statwt|[<\u00d4\u00eb\u00f1] ?[0-9.]+'"
+  },
+  {
+   "line": 1161,
+   "pattern": "(core-e-ms-reader|e3-table-writer|e4-table-create|e5-table-writer-rest|e6-table-writer-final|core-b-weighting|c2a-gain|c2c-bandpass|c2d-fluxscale|g4-masks|g5-multiscale|g9-stokes|e2b-misses|apply-reweight|o-casa|breizorro-mask|mit-relicense-audit)",
+   "text": ".\\\\research\\\\apply-reweight.md; rg -n '\"'^def make_ms|''^def |''^from |''^import '\"' .\\\\tests\\\\test_w2_commands.py |"
+  },
+  {
+   "line": 1251,
+   "pattern": "StatWt",
+   "text": "'*weight*' -Name; rg -n 'G1|statwt' .\\\\research\\\\README.md -o | Select-Object -First 20; rg -n 'reweight|statwt'"
+  }
+ ],
+ "tainted": true,
+ "cleared_by_hand": [],
+ "note": "add {line, reason} to cleared_by_hand for each hit cleared; tainted stays true unless every hit is cleared"
+}
