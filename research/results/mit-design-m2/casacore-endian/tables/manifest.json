@@ -1,0 +1,289 @@
+{
+ "python-casacore": "3.8.1",
+ "tables": [
+  {
+   "name": "StandardStMan-big.tab",
+   "manager": "StandardStMan",
+   "endian_asked": "big",
+   "rows": 5,
+   "readback_ok": true,
+   "dminfo_types": [
+    "StandardStMan"
+   ],
+   "sentinel_0x01020304": {
+    "table.dat": {
+     "big": 0,
+     "little": 0,
+     "bytes": 1363
+    },
+    "table.f0": {
+     "big": 0,
+     "little": 0,
+     "bytes": 2816
+    },
+    "table.f0i": {
+     "big": 1,
+     "little": 0,
+     "bytes": 656
+    },
+    "table.info": {
+     "big": 0,
+     "little": 0,
+     "bytes": 20
+    },
+    "table.lock": {
+     "big": 0,
+     "little": 0,
+     "bytes": 325
+    }
+   },
+   "table_dat_first_48_bytes_hex": "bebebebe0000054f000000055461626c650000000200000005000000000000000a506c61696e5461626c65000003c800",
+   "files": [
+    "table.dat",
+    "table.f0",
+    "table.f0i",
+    "table.info",
+    "table.lock"
+   ]
+  },
+  {
+   "name": "StandardStMan-little.tab",
+   "manager": "StandardStMan",
+   "endian_asked": "little",
+   "rows": 5,
+   "readback_ok": true,
+   "dminfo_types": [
+    "StandardStMan"
+   ],
+   "sentinel_0x01020304": {
+    "table.dat": {
+     "big": 0,
+     "little": 0,
+     "bytes": 1363
+    },
+    "table.f0": {
+     "big": 0,
+     "little": 0,
+     "bytes": 2816
+    },
+    "table.f0i": {
+     "big": 0,
+     "little": 1,
+     "bytes": 656
+    },
+    "table.info": {
+     "big": 0,
+     "little": 0,
+     "bytes": 20
+    },
+    "table.lock": {
+     "big": 0,
+     "little": 0,
+     "bytes": 325
+    }
+   },
+   "table_dat_first_48_bytes_hex": "bebebebe0000054f000000055461626c650000000200000005000000010000000a506c61696e5461626c65000003c800",
+   "files": [
+    "table.dat",
+    "table.f0",
+    "table.f0i",
+    "table.info",
+    "table.lock"
+   ]
+  },
+  {
+   "name": "IncrementalStMan-big.tab",
+   "manager": "IncrementalStMan",
+   "endian_asked": "big",
+   "rows": 5,
+   "readback_ok": true,
+   "dminfo_types": [
+    "IncrementalStMan"
+   ],
+   "sentinel_0x01020304": {
+    "table.dat": {
+     "big": 0,
+     "little": 0,
+     "bytes": 1299
+    },
+    "table.f0": {
+     "big": 0,
+     "little": 0,
+     "bytes": 33362
+    },
+    "table.f0i": {
+     "big": 1,
+     "little": 0,
+     "bytes": 812
+    },
+    "table.info": {
+     "big": 0,
+     "little": 0,
+     "bytes": 20
+    },
+    "table.lock": {
+     "big": 0,
+     "little": 0,
+     "bytes": 325
+    }
+   },
+   "table_dat_first_48_bytes_hex": "bebebebe0000050f000000055461626c650000000200000005000000000000000a506c61696e5461626c65000003d700",
+   "files": [
+    "table.dat",
+    "table.f0",
+    "table.f0i",
+    "table.info",
+    "table.lock"
+   ]
+  },
+  {
+   "name": "IncrementalStMan-little.tab",
+   "manager": "IncrementalStMan",
+   "endian_asked": "little",
+   "rows": 5,
+   "readback_ok": true,
+   "dminfo_types": [
+    "IncrementalStMan"
+   ],
+   "sentinel_0x01020304": {
+    "table.dat": {
+     "big": 0,
+     "little": 0,
+     "bytes": 1299
+    },
+    "table.f0": {
+     "big": 0,
+     "little": 0,
+     "bytes": 33362
+    },
+    "table.f0i": {
+     "big": 0,
+     "little": 1,
+     "bytes": 812
+    },
+    "table.info": {
+     "big": 0,
+     "little": 0,
+     "bytes": 20
+    },
+    "table.lock": {
+     "big": 0,
+     "little": 0,
+     "bytes": 325
+    }
+   },
+   "table_dat_first_48_bytes_hex": "bebebebe0000050f000000055461626c650000000200000005000000010000000a506c61696e5461626c65000003d700",
+   "files": [
+    "table.dat",
+    "table.f0",
+    "table.f0i",
+    "table.info",
+    "table.lock"
+   ]
+  },
+  {
+   "name": "TiledColumnStMan-big.tab",
+   "manager": "TiledColumnStMan",
+   "endian_asked": "big",
+   "rows": 5,
+   "readback_ok": true,
+   "dminfo_types": [
+    "StandardStMan",
+    "TiledColumnStMan"
+   ],
+   "sentinel_0x01020304": {
+    "table.dat": {
+     "big": 0,
+     "little": 0,
+     "bytes": 1395
+    },
+    "table.f0": {
+     "big": 0,
+     "little": 0,
+     "bytes": 280
+    },
+    "table.f0_TSM0": {
+     "big": 1,
+     "little": 0,
+     "bytes": 576
+    },
+    "table.f1": {
+     "big": 0,
+     "little": 0,
+     "bytes": 896
+    },
+    "table.info": {
+     "big": 0,
+     "little": 0,
+     "bytes": 20
+    },
+    "table.lock": {
+     "big": 0,
+     "little": 0,
+     "bytes": 329
+    }
+   },
+   "table_dat_first_48_bytes_hex": "bebebebe0000056f000000055461626c650000000200000005000000000000000a506c61696e5461626c65000003e000",
+   "files": [
+    "table.dat",
+    "table.f0",
+    "table.f0_TSM0",
+    "table.f1",
+    "table.info",
+    "table.lock"
+   ]
+  },
+  {
+   "name": "TiledColumnStMan-little.tab",
+   "manager": "TiledColumnStMan",
+   "endian_asked": "little",
+   "rows": 5,
+   "readback_ok": true,
+   "dminfo_types": [
+    "StandardStMan",
+    "TiledColumnStMan"
+   ],
+   "sentinel_0x01020304": {
+    "table.dat": {
+     "big": 0,
+     "little": 0,
+     "bytes": 1395
+    },
+    "table.f0": {
+     "big": 0,
+     "little": 0,
+     "bytes": 281
+    },
+    "table.f0_TSM0": {
+     "big": 0,
+     "little": 1,
+     "bytes": 576
+    },
+    "table.f1": {
+     "big": 0,
+     "little": 0,
+     "bytes": 896
+    },
+    "table.info": {
+     "big": 0,
+     "little": 0,
+     "bytes": 20
+    },
+    "table.lock": {
+     "big": 0,
+     "little": 0,
+     "bytes": 329
+    }
+   },
+   "table_dat_first_48_bytes_hex": "bebebebe0000056f000000055461626c650000000200000005000000010000000a506c61696e5461626c65000003e000",
+   "files": [
+    "table.dat",
+    "table.f0",
+    "table.f0_TSM0",
+    "table.f1",
+    "table.info",
+    "table.lock"
+   ]
+  }
+ ]
+}

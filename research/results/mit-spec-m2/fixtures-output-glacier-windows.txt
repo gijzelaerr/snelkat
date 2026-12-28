@@ -1,0 +1,38 @@
+B r0 TableDesc 43..1804 records 76,129 ColumnSet 1804 SSM 2046
+B r7-index2 9 (0, 84, 85, 197, 281, 337, 393, 422, 0, 0, 0) (0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1)
+B r8-index-gone 1 (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0) (0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1)
+B strarray groups ssm/ism, rank -1, SSM offsets 0:60:420
+C r0 B=49hex W@597,1109 S@709 heap@3600 V@793 -> 16,32,56
+C r5 @4616/4868 8/9 columns, r7 @5640/5830 ends 20,39 -> 8,9
+C t07 VAR 1,0,22 FIXED 1,66,10 strarray VAR2 spans buckets 4/5
+D t06 runs 0,4,7 S@537 ARR@529 t07 ISM runs 0,3 p/q@36,41
+K additional empty keyword controls 7
+msv2-removed-cols a505af1ea6228eb93d4603cb845648c679cbbe330b7d7df7bae80da2bc55be8f
+msv2-edge 57a3a34785a608d639b7e6088acc8db6d27cb4ff04568434c59953082ca0bc10
+strarray 12203e80e6145d859015262421724e89738f7ea160bbf9a74d1a3270d9445098
+K INCR {'name': 'INCR', 'dtype': 'str', 'is_array': True, 'option': 0, 'ndim': 1, 'shape': [], 'max_length': 0, 'manager_type': 'IncrementalStMan', 'manager_name': 'StandardStMan', 'manager_seq': 1, 'supported': True} {'comment': '', 'dataManagerType': 'StandardStMan', 'dataManagerGroup': 'StandardStMan', 'keywords': {}}
+K {'whole+list': 72, 'cell': 521, 'tables': 14, 'undefined': 9}
+Q {"path":"tests\\data\\msv2-removed-cols\\r0-base","nrows":40,"little_endian":true,"columns":[{"name":"I","dtype":"int32","is_array":false,"option":0,"ndim":0,"shape":[],"max_length":0,"manager_type":"StandardStMan","manager_name":"StandardStMan","manager_seq":0,"supported":true},{"name":"D","dtype":
+Q W [3, [2], 7, 0] 0000d0400000e0400000f040000000410000084100001041
+Q flags [7, [], 0, 0] 01000001000001
+Q string [2, [], 11, 2] 05000000726f772d300a000000726f772d31726f772d31
+Q end [0, [4], 7, 0] 
+Q empty [0, [4], 7, 0] 
+Q emptyVar OSError V: rows of V differ in shape; read fewer rows at once
+Q endVar [0, [], 8, 0] 
+Q emptyIncr [0, [2], 11, 0] 
+Q emptyUnset OSError UNSET_VAR: row 0 of UNSET_VAR has no array (bits per row 96, bucket 0)
+Q zeroAxis [2, [0], 11, 0] 
+Q blank [1, [2], 11, 2] 0000000000000000
+Q range OSError rows 40..41 exceed the 40 rows of the table
+Q list OSError row 40 exceeds the 40 rows of the table
+Q absent OSError column NONE does not exist
+Q wide OSError W: slice 1+10 of axis 0 is outside a cell of 4
+Q zero OSError W: slice 0+0 of axis 0 is outside a cell of 4
+Q rank OSError I: a slice of 1 axes for cells of 0 axes
+Q negative [1, [3], 7, 0] 0000003f0000803f0000c03f
+Q mixed OSError V: rows of V differ in shape; read fewer rows at once
+Q axes [1, [3, 2], 11, 6] 060000007232633078300600000072326331783006000000
+Q one [1, [3, 1], 11, 3] 060000007232633078310600000072326331783106000000
+Q two [1, [2, 1], 11, 2] 0600000072326331783006000000723263327830
+Q iscelldefined absent

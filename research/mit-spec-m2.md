@@ -513,3 +513,59 @@ assertions. A separate consistency check verified unique consecutive rule
 IDs, counts by evidence class, local links, all four digests, the single
 index entry and Python syntax. No build, pytest, new casacore run, pipeline
 or timing campaign was performed in this spec-only export.
+
+## Amendments from review 4 (2026-12-28), binding
+
+Review 4 (Claude, clean room) wrote the text below. It is copied here from the review without any change of content,
+by the glacier session, which writes no spec text of its own. Where it differs from a rule above, it wins.
+
+### Fix first, both small
+
+1. **The six paired tables and the design note are not on the branch.** The spec links `results/mit-design-m2/casacore-endian/` and `mit-design-m2.md`. The design note is on `codex/mit-m2-design`. The pair folder is on none of the `mit` branches, that one included. `pairs.py` stops at once on a checkout and `fixtures.py` stops halfway. Commit them, or remove the need for them.
+2. **The spec never mentions #375.** The plan says that #375 comes before M2's code. Add it to G01.
+
+### The 17 pending rules
+
+| Rule | State | What I measured, ready to paste |
+|---|---|---|
+| A13 arrays | Settled for v3 | `u rank, u extents[rank], u count, elements`. No origins. Bool elements are packed, low bit first. Refuse v1, v2 and rank 0 until seen. |
+| A20 keyword tags | Settled for those seen | Scalars use the column code: 0 Bool, 8 Double, 10 DComplex, 11 String, 29 Int64. Table reference 12, record 25. Arrays: 13 Bool, 16 Short, 18 Int, 19 uInt, 20 Float, 21 Double, 22 Complex, 23 DComplex, 24 String, 30 Int64. Refuse others by name. |
+| A21 keyword framing | Settled | All keyword numbers are big-endian, also in little-endian tables. An array field stores IPosition [-1]. A table field stores an empty description name. A nested record declared empty carries its own TableRecord. Python axes are the reverse of file axes. |
+| E11 other producers | Partly | Both orders are right for SSM v2 and v3, ISM v4 and v5. Refuse the rest until the census. |
+| F01, F02, F03 | Settled by the runs above | Save glacier's own run too. |
+| F04 calibration tables | Open | The synthetic ones pass. Real G, B and K tables are still needed. |
+| H06 indirect | Mostly | 3 axes, Bool and strings are right in both orders. The extra ISM word was always 1. A reference of 0 means no value. Files above 4 GiB are open. |
+| I13 ISM runs | Settled | Several buckets, out-of-order bucket numbers and removed rows are right. A direct Bool array starts on a byte in each cell. Direct string arrays start with a total that includes itself. With one element the bytes follow directly, with more each has its own length. A table of 0 rows has one interval [0,0]. |
+| I14 wide rows | Open | Refuse with a clear error. |
+| Q09 | Settled, except the comparison with old main | An empty row list is checked as if the whole column was asked for, then returns 0 rows. This one rule explains Q06. A bad UTF-8 byte becomes U+FFFD without an error. |
+| S14 Bool packing | Settled | Direct Bool arrays in SSM are packed on across rows without padding, low bit first. Indirect ones start on a byte in each cell. |
+| S23 strings | Mostly | A bounded string ends at the first zero byte or at the maximum (52 of 52 right). The shape flag was always 1. Refuse 0. |
+| S25 | Mostly | Removed rows and direct matrices are right. Wide indexes are open. |
+| T18 locks | Partly, next table | Contention and reopening after a change are open. |
+| T19 old layouts | Open | Needs glacier's census. |
+
+T18 and Q09, damaged tables in 0.7.0:
+
+| Damage | 0.7.0 |
+|---|---|
+| `table.lock` missing, empty, or sync length 0 | Uses the row count of `table.dat` |
+| Both row counts present but different | The count in `table.lock` wins |
+| `table.lock` says more rows than are stored | Opens. A read past the end gives an error with the row. |
+| `table.lock` cut short, or its magic is wrong | OSError at open |
+| `table.info` missing, or a wrong column count in the sync record | Ignored |
+| Unknown byte-order word (2) | Read as little-endian. The spec's refusal (E10) is better. |
+| Data file cut short | Opens. Only reads past the cut fail. |
+| Data file missing | OSError at open |
+
+**One gate must change.** G06 and G07 ask for the same keywords as python-casacore. Two differences are normal: 0.7.0 returns a string array as a NumPy object array where casacore gives a list, and a table reference as `Table: ././SUB` where casacore gives the full path. State that 0.7.0's form is the contract.
+
+### What can be written now
+
+- `table.dat`, keywords and bindings (B), with the tags above.
+- StandardStMan (C1) and IncrementalStMan (C2), both byte orders.
+- The Rust, C and Python interface, requests and errors.
+
+Waiting: wide rows, old versions, files above 4 GiB, real calibration tables, and all tiled data. The reader can't replace the old one before the tiled part exists.
+
+
+**Coordinator (2026-12-28):** these parts can be written now: table.dat, keywords and bindings, both non-tiled managers, and the interfaces. #375 comes before M2's code (G01). Tiled storage, for the later tiled part (issue #747, P0): casacore stores the columns of one tiled manager in order of element size, largest first, and columns of equal size in reverse of the table description's order (not the dminfo COLUMNS order).
