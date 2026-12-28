@@ -62,12 +62,14 @@ import json
 import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tarfile
 import threading
 import time
 from datetime import datetime, timezone
+from functools import cache
 from pathlib import Path, PureWindowsPath
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -532,23 +534,46 @@ def stream_tree(root: Path, fileobj) -> None:
     """Write the worktree's files (tracked, and untracked but not ignored,
     as `git ls-files` lists them) to `fileobj` as a tar stream.
 
-    The reader cannot tell an empty or partial mirror from a complete one.
-    Fail the producer if any listed file is unavailable.
+    Omit unstaged deletions (including the old names of renames), nested
+    repositories/worktrees, directory symlinks and Windows junctions.
+    File symlinks are archived as links. A dangling link, any other missing
+    file or an empty stream must fail here: the reader cannot tell a partial
+    mirror from a complete one.
     """
-    names = subprocess.run(
-        ["git", "ls-files", "-z", "-co", "--exclude-standard"],
-        cwd=root,
-        check=True,
-        capture_output=True,
-    ).stdout.decode("utf-8", "surrogateescape")
-    if not names:
-        raise OSError(f"git ls-files returned no files in {root}")
+
+    def listed(*args):
+        result = subprocess.run(
+            ["git", "ls-files", "-z", *args], cwd=root, check=True, capture_output=True
+        )
+        return filter(
+            None, result.stdout.decode("utf-8", "surrogateescape").split("\0")
+        )
+
+    @cache
+    def through_junction(directory):
+        # Git for Windows lists the files inside a junction individually.
+        if directory == root:
+            return False
+        return through_junction(directory.parent) or (
+            directory.lstat().st_reparse_tag == stat.IO_REPARSE_TAG_MOUNT_POINT
+        )
+
+    deleted = set(listed("-d"))
+    names = listed("-co", "--exclude-standard")
     with tarfile.open(fileobj=fileobj, mode="w|") as tar:
-        for name in filter(None, names.split("\0")):
+        for name in names:
+            if name in deleted:
+                continue
             path = root / name
+            if os.name == "nt" and through_junction(path.parent):
+                continue
             if not path.is_file():
+                if path.is_dir() and (path.is_symlink() or (path / ".git").exists()):
+                    continue
                 raise OSError(f"missing or not a regular file: {path}")
             tar.add(path, arcname=name, recursive=False)
+        if not tar.members:
+            raise OSError(f"no files to mirror in {root}")
 
 
 def wsl_ready(distro: str) -> bool:

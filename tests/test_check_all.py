@@ -7,7 +7,9 @@ import importlib.util
 import io
 import json
 import os
+import subprocess
 import sys
+import tarfile
 from pathlib import Path
 
 import pytest
@@ -30,8 +32,6 @@ ca = _load()
 
 
 def test_mirror_input_error_fails_check(tmp_path):
-    import tarfile
-
     def feed(stream):
         # A source-side error between complete tar members. The reader can
         # consume the prefix successfully and has no list of expected files.
@@ -339,35 +339,99 @@ def test_wsl_path():
     assert ca.wsl_path("/home/x") == "/home/x"
 
 
-def test_the_tree_stream_holds_the_worktrees_files(tmp_path):
-    import io
-    import subprocess
-    import tarfile
+def _streamed_names(root):
+    buf = io.BytesIO()
+    ca.stream_tree(root, buf)
+    buf.seek(0)
+    with tarfile.open(fileobj=buf) as tar:
+        return sorted(tar.getnames())
 
+
+def test_the_tree_stream_holds_the_worktrees_files(tmp_path):
     _tree(tmp_path, {"a.py": "x\n", "sub/b.txt": "y\n", "ignored.log": "z\n"})
     (tmp_path / ".gitignore").write_text("*.log\n", encoding="utf-8")
     subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
-    buf = io.BytesIO()
-    ca.stream_tree(tmp_path, buf)
-    buf.seek(0)
-    with tarfile.open(fileobj=buf) as tar:
-        assert sorted(tar.getnames()) == [".gitignore", "a.py", "sub/b.txt"]
+    assert _streamed_names(tmp_path) == [".gitignore", "a.py", "sub/b.txt"]
 
 
-@pytest.mark.parametrize("missing", [False, True], ids=["empty", "missing-tracked"])
-def test_tree_stream_requires_every_listed_file(tmp_path, missing):
-    import subprocess
-    import tarfile
+@pytest.mark.parametrize("change", ["delete", "rename", "repo", "gitfile", "link"])
+def test_tree_stream_mirrors_the_current_worktree(tmp_path, change, monkeypatch):
+    root = tmp_path / "tree"
+    _tree(root, {"keep": "x"})
+    subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+    expected = ["keep"]
+    if change in ("delete", "rename"):
+        _tree(root, {"old": "y"})
+        subprocess.run(["git", "add", "old"], cwd=root, check=True)
+        if change == "delete":
+            (root / "old").unlink()
+        else:
+            (root / "old").rename(root / "new")
+            expected.append("new")
+    elif change == "link":
+        _tree(tmp_path, {"elsewhere/file": "outside"})
+        try:
+            (root / "link").symlink_to(tmp_path / "elsewhere", target_is_directory=True)
+        except OSError as exc:
+            if getattr(exc, "winerror", None) != 1314:
+                raise
+            # Without Windows Developer Mode, simulate the directory link
+            # while still asking Git for the actual list of names.
+            link = root / "link"
+            link.touch()
+            for method, value in (
+                ("is_symlink", True),
+                ("is_dir", True),
+                ("is_file", False),
+            ):
+                original = getattr(Path, method)
+                monkeypatch.setattr(
+                    Path,
+                    method,
+                    lambda p, v=value, fn=original: v if p == link else fn(p),
+                )
+    else:
+        # A linked worktree uses a .git file pointing at its Git directory.
+        args = (
+            ["--separate-git-dir", str(tmp_path / "metadata")]
+            if change == "gitfile"
+            else []
+        )
+        subprocess.run(["git", "init", "-q", *args, "nested"], cwd=root, check=True)
+        _tree(root, {"nested/private": "outside"})
+    assert _streamed_names(root) == expected
 
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows directory junctions")
+def test_tree_stream_omits_files_below_a_junction(tmp_path):
+    import _winapi
+
+    root = tmp_path / "tree"
+    _tree(tmp_path, {"tree/keep": "x", "external/sub/file": "outside"})
+    subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+    _winapi.CreateJunction(str(tmp_path / "external"), str(root / "junction"))
+    assert _streamed_names(root) == ["keep"]
+
+
+@pytest.mark.parametrize("missing", [False, True], ids=["empty", "vanished"])
+def test_tree_stream_requires_every_listed_file(tmp_path, missing, monkeypatch):
     subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
     if missing:
         _tree(tmp_path, {"a.py": "first", "b.py": "second"})
         subprocess.run(["git", "add", "b.py"], cwd=tmp_path, check=True)
-        (tmp_path / "b.py").unlink()
+        # A file that disappears after enumeration is a broken stream.
+        open_tar = tarfile.open
+
+        def vanish(**kwargs):
+            (tmp_path / "b.py").unlink()
+            return open_tar(**kwargs)
+
+        monkeypatch.setattr(tarfile, "open", vanish)
 
     with pytest.raises(OSError, match="b.py" if missing else "no files"):
         ca.stream_tree(tmp_path, io.BytesIO())
 
+    monkeypatch.undo()
     _tree(tmp_path, {"a.py": "first", "b.py": "second"})
     buf = io.BytesIO()
     ca.stream_tree(tmp_path, buf)

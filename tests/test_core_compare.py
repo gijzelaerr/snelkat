@@ -66,7 +66,11 @@ def test_compare_requires_a_judged_value(empty):
 @pytest.mark.parametrize(
     "name, keys, result",
     [
-        ("actions", core_compare.ACT_CONFIG_EQUAL, {"selected": {"trial": "clean"}}),
+        (
+            "actions",
+            core_compare.ACT_CONFIG_EQUAL,
+            {"selected": {"trial": "clean"}, "actions": [{"trial": "clean"}]},
+        ),
         (
             "prospective",
             core_compare.PRO_CONFIG_EQUAL,
@@ -150,11 +154,51 @@ def test_unwrap_reads_the_new_archive_and_the_legacy_layouts():
     assert unwrap(result) is result
 
 
+@pytest.mark.parametrize(
+    "empty", [{}, {"records": []}, {"status": "ok"}, {"condition": 1}]
+)
+def test_imaging_requires_judged_values(tmp_path, empty):
+    source = tmp_path / "result.json"
+    source.write_text(json.dumps(empty))
+    result = core_compare.run(
+        "imaging", [str(source), str(source), str(tmp_path / "receipt.json")]
+    )
+    assert result["exit"] == 1 and not result["passed"] and result["failures"]
+
+
+@pytest.mark.parametrize(
+    "name, key, config",
+    [
+        ("actions", "actions", core_compare.ACT_CONFIG_EQUAL),
+        ("prospective", "cases", core_compare.PRO_CONFIG_EQUAL),
+        ("trend", "records", ()),
+    ],
+)
+@pytest.mark.parametrize("empty", [[], None])
+def test_unrelated_values_cannot_replace_trials(tmp_path, name, key, config, empty):
+    result = {
+        "tv": 1.0,
+        "selected": {"trial": "clean"},
+        "configuration": dict.fromkeys(config, 1),
+    }
+    if empty is not None:
+        result[key] = empty
+    core, oracle, receipt = [
+        tmp_path / p for p in ("core.json", "oracle.json", "out.json")
+    ]
+    core.write_text(json.dumps(result))
+    oracle.write_text(json.dumps({"schema": "snel.archive", "result": result}))
+    verdict = core_compare.run(name, [core, oracle, receipt])
+    assert verdict["exit"] == 1 and not verdict["passed"]
+    assert any(f["path"] == [key] for f in json.loads(receipt.read_text())["failures"])
+
+
 def test_run_returns_the_verdict_contract(tmp_path, capsys):
     result = tmp_path / "result.json"
     oracle = tmp_path / "oracle.json"
-    result.write_text(json.dumps({"records": [], "tv": 1.0}))
-    oracle.write_text(json.dumps({"raw_result": {"records": [], "tv": 1.0}}))
+    data = {"records": [{"tv": 1.0}]}
+    result.write_text(json.dumps(data))
+    oracle.write_text(json.dumps({"raw_result": data}))
     verdict = core_compare.run(
         "trend", [str(result), str(oracle), str(tmp_path / "r.json")]
     )
@@ -198,6 +242,67 @@ def test_backends_requires_nonempty_data(tmp_path, suffix):
     bad = check([])
     assert bad["exit"] == 1 and not bad["passed"]
     assert check([0])["passed"]
+
+
+@pytest.mark.parametrize("table", [False, True])
+def test_backends_counts_only_fits_hdus_with_data(tmp_path, table):
+    from astropy.io import fits
+
+    paths = [tmp_path / p for p in ("reference", "candidate", "receipt.json")]
+    for root in paths[:2]:
+        root.mkdir()
+
+    def check(size):
+        for root in paths[:2]:
+            hdus = [fits.PrimaryHDU()]
+            if table:
+                hdus.append(fits.BinTableHDU(np.zeros(size, dtype=[("x", "f4")])))
+            elif size:
+                hdus.append(fits.ImageHDU(np.zeros(size)))
+            fits.HDUList(hdus).writeto(root / "data.fits", overwrite=True)
+        return core_compare.run("backends", paths)
+
+    bad = check(0)
+    assert bad["exit"] == 1 and bad["counts"]["fits_hdus"] == 0
+    good = check(1)
+    assert good["passed"] and good["counts"]["fits_hdus"] == 1
+
+
+@pytest.mark.parametrize(
+    "left, right",
+    [
+        ({"a": []}, {}),
+        ({}, {"a": {}}),
+        ({"a": [[]]}, {"a": []}),
+        ({"a": []}, {"a": {}}),
+    ],
+)
+def test_backends_compares_empty_containers_without_counting_them(
+    tmp_path, left, right
+):
+    paths = [tmp_path / p for p in ("reference", "candidate", "receipt.json")]
+    for root in paths[:2]:
+        root.mkdir()
+
+    def check(a, b):
+        for root, data in zip(paths[:2], (a, b)):
+            (root / "data.json").write_text(json.dumps(data))
+        return core_compare.run("backends", paths)
+
+    bad = check({**left, "x": 1}, {**right, "x": 1})
+    assert bad["exit"] == 1 and not bad["passed"]
+    assert not check(left, left)["passed"]
+    good = check({**left, "x": 1}, {**left, "x": 1, "timings": []})
+    assert good["passed"] and good["counts"]["json_leaves"] == 1
+
+
+def test_backends_ignores_volatile_values_in_an_otherwise_empty_object(tmp_path):
+    paths = [tmp_path / p for p in ("reference", "candidate", "receipt.json")]
+    for root, data in zip(paths[:2], ({}, {"timings": [1]})):
+        root.mkdir()
+        (root / "result.json").write_text(json.dumps({"metadata": data, "x": 1}))
+    verdict = core_compare.run("backends", paths)
+    assert verdict["passed"] and verdict["counts"]["json_leaves"] == 1
 
 
 @pytest.mark.parametrize("missing", ["dirty", "psf"])
@@ -248,11 +353,14 @@ def test_flags_archive_host_requires_complete_controls(tmp_path, missing):
         for name in ("before-native", "after-native"):
             np.savez(directory / name, FLAG=np.zeros((1, 1, 4), bool), FLAG_ROW=[False])
 
-    def check(archive, host, out):
+    def check(archive, host, out, baseline=None):
+        baseline = baseline or {}
         path = tmp_path / "archive.json"
-        path.write_text(json.dumps({"result": {"controls": archive, "baseline": {}}}))
+        path.write_text(
+            json.dumps({"result": {"controls": archive, "baseline": baseline}})
+        )
         (tmp_path / "result.json").write_text(
-            json.dumps({"controls": host, "baseline": {}})
+            json.dumps({"controls": host, "baseline": baseline})
         )
         return core_compare.run(
             "flags", ["archive-host", path, tmp_path, tmp_path / out]
@@ -260,7 +368,14 @@ def test_flags_archive_host_requires_complete_controls(tmp_path, missing):
 
     good = check(controls, controls, "good")
     assert good["exit"] == 0 and good["passed"]
-    assert good["counts"] == {"fields_compared": 68}
+    assert good["counts"] == {"fields_compared": 68, "baseline_fields_compared": 0}
+    with_baseline = check(
+        controls, controls, "baseline", {"metrics": {"added_count": 0}}
+    )
+    assert with_baseline["counts"] == {
+        "fields_compared": 69,
+        "baseline_fields_compared": 1,
+    }
 
     archive, host = deepcopy(controls), deepcopy(controls)
     if missing == "all":
@@ -319,6 +434,8 @@ def test_flags_run_requires_samples_for_each_comparison(tmp_path, empty):
             "archive_added_count": dict.fromkeys(hashes, 0),
         }
         for parent in (core, oracle):
+            control = {"steps": 1} if parent == core else {"stages": ["window"]}
+            receipt["controls"] = dict.fromkeys(hashes, control)
             (parent / "receipt.json").write_text(json.dumps(receipt))
         return core_compare.flags_run(core, host, oracle, tmp_path)
 
