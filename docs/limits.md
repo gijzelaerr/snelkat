@@ -181,6 +181,14 @@ above 20 times the noise came within 5 % of the true flux at 4 s, and sources at
   ({doc}`learned`), but no weights file ships (below).
 - **GPU paths need a source build** with the core's `gpu` feature; the wheels
   are CPU only ({doc}`installation`).
+- **Gridder accuracy below 1e-11 with thousands of phase turns** (issue #744).
+  The gridder computes phases in double precision. For wide-field cases whose
+  phases run through thousands of turns, the rounding of those phases alone
+  gives errors above an accuracy of 1e-12: 0.7.0 measured 1.0e-12 at 3,753
+  turns and 3.3e-12 at 9,388, where a plain direct sum in double precision gives
+  5.5e-13 and 1.5e-12. At 1e-9 the error hardly depends on the turns. An
+  accuracy request below about 1e-11 is therefore not met there; meeting it
+  would need phases in extended precision.
 - **GPU tolerances.** The f64 GPU gridder agrees with the CPU path to 1e-10 of
   the image peak on the comparator inputs and 1e-12 on the unit tests
   ({gh}`research/x2-wgpu.md`, criteria 4 and 7); the PSF normalisation is
