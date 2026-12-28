@@ -141,9 +141,11 @@ def weight_sums(weights, imaging):
         raise ValueError("weights and imaging weights must match")
     product = q * factors
     included = product != 0
+    # A21: converting inside sum changes NumPy's reduction blocks on large
+    # arrays. Widen after the f32 product and preserve zeros in its sum.
     return _sums(
-        q[included].sum(dtype=np.float64),
-        product.sum(dtype=np.float64),
+        q[included].astype(np.float64).sum(),
+        product.astype(np.float64).sum(),
         product.max(initial=0.0),
         np.count_nonzero(included),
     )

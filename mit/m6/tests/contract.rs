@@ -23,6 +23,51 @@ fn words(grid: &WeightGrid) -> Vec<u64> {
     grid.cells().iter().map(|x| x.to_bits()).collect()
 }
 
+/// Diagnostic only. Run explicitly in release mode, outside the parallel test suite.
+#[test]
+#[ignore = "9832 grid stage timings"]
+fn profile_grid_stages() {
+    use std::hint::black_box;
+    use std::time::Instant;
+    let (n, c, side) = (20_000, 64, 9832);
+    let mut state = 263_u64;
+    let mut uniform = || {
+        state = state.wrapping_mul(6364136223846793005).wrapping_add(1);
+        (state >> 32) as f64 / 4294967296.0
+    };
+    let uvw: Vec<_> = (0..3 * n).map(|_| 5000. * uniform() - 2500.).collect();
+    let wave: Vec<_> = (0..c)
+        .map(|i| 0.18 + 0.17 * i as f64 / (c - 1) as f64)
+        .collect();
+    let q: Vec<_> = (0..n * c).map(|_| (0.1 + 0.9 * uniform()) as f32).collect();
+    let selected = vec![true; n];
+    let scale = 8. * std::f64::consts::PI / 648000.;
+    let mut factors = vec![0.; n * c];
+    println!("ms: allocate, accumulate, finish, filter, lookup");
+    for window in [0, 16] {
+        for i in 0..4 {
+            let start = Instant::now();
+            let mut g = WeightGrid::new(Briggs(0.5), side, side, scale, scale, 1.).unwrap();
+            let allocated = Instant::now();
+            g.grid_rows(&uvw, &wave, &q, &selected).unwrap();
+            let accumulated = Instant::now();
+            g.finish().unwrap();
+            let finished = Instant::now();
+            g.rank_filter(3., window);
+            let filtered = Instant::now();
+            g.lookup_rows(&uvw, &wave, &selected, &mut factors).unwrap();
+            let end = Instant::now();
+            black_box((&g, &factors));
+            let steps = [start, allocated, accumulated, finished, filtered, end];
+            let ms: Vec<_> = steps
+                .windows(2)
+                .map(|s| (s[1] - s[0]).as_secs_f64() * 1e3)
+                .collect();
+            println!("rank {window} run {i}: {ms:.3?}");
+        }
+    }
+}
+
 #[test]
 fn shape_and_padding() {
     assert_eq!(padded_size(512, 1.2), 616);
@@ -32,6 +77,12 @@ fn shape_and_padding() {
     assert_eq!(WeightGrid::shape(616, 11, 0.75), (822, 16));
     assert_eq!(WeightGrid::shape(5, 7, 2.0), (4, 4));
     assert!(WeightGrid::new(Natural, 1, 1, 1.0, 1.0, 3.0).is_err());
+    for (width, height) in [(1, 616), (616, 1)] {
+        assert_eq!(
+            WeightGrid::new(Natural, width, height, 1., 1., 3.).unwrap_err(),
+            "empty weight grid"
+        );
+    }
     assert!(WeightGrid::new(Natural, 8, 8, 0.0, 1.0, 1.0).is_err());
     assert!(WeightGrid::new(Natural, 8, 8, 1.0, 1.0, f64::NAN).is_err());
 }
@@ -136,6 +187,136 @@ fn stokes_complex_and_hand_order() {
     let (vis, q) = stokes_i_from_linear(&[f32::MAX; 8], &[2.; 4], &[0; 4], 1).unwrap();
     assert_eq!(vis, [0., 0.]);
     assert_eq!(q, [8.]);
+}
+
+#[test]
+fn unusable_yy_forces_positive_zero() {
+    for xx in [-1., f32::NAN, -0., f32::NEG_INFINITY] {
+        for (re, im, flag) in [(4., 2., 2), (f32::INFINITY, 2., 0), (4., f32::NAN, 0)] {
+            let z = [2., -2., 0., 0., 0., 0., re, im];
+            let (vis, q) =
+                stokes_i_from_linear(&z, &[xx, 1., 1., -2.], &[0, 0, 0, flag], 1).unwrap();
+            assert_eq!(q[0].to_bits(), 0);
+            assert_eq!(vis, if flag == 0 { [0., 0.] } else { [3., 0.] });
+        }
+    }
+}
+
+#[test]
+fn outer_tukey_starts_strictly_after_the_absolute_difference() {
+    for (b, d) in [
+        (256_f64, 288_f64),
+        (256., 384.),
+        (400., 464.),
+        (256., 500.),
+        (256., 512.),
+        (256., 640.),
+    ] {
+        let mut g = WeightGrid::new(Natural, 1024, 2, 1. / 1024., 0.5, 1.).unwrap();
+        for r in 0..=401 {
+            g.grid_sample(r as f64, 0., 1.);
+        }
+        g.finish().unwrap();
+        g.apply_tapers(&UvTapers {
+            max_uv_l: b,
+            tukey: d,
+            ..Default::default()
+        });
+        for r in 0..=401 {
+            let r = r as f64;
+            let expected = if r > b {
+                0.
+            } else if r <= (b - d).abs() {
+                1.
+            } else {
+                (1. - (std::f64::consts::PI * ((b - r) / d)).cos()) / 2.
+            };
+            assert_eq!(
+                g.sample(r, 0.).to_bits(),
+                expected.to_bits(),
+                "b={b} d={d} r={r}"
+            );
+        }
+    }
+}
+
+#[test]
+fn all_grid_outputs_match_at_one_two_four_and_eight_threads() {
+    // Non-word-aligned rows, repeated samples, empty rows, near-cancellation
+    // and very different magnitudes stress both A15 and A17.
+    let n = 9217;
+    let wave = [1., 1., 1., 0.625, 0.75, 1.25, 2., 3., 4.];
+    let uvw: Vec<_> = (0..n)
+        .flat_map(|r| {
+            [
+                (r * 37 % 531) as f64 - 260.,
+                (r * 113 % 327) as f64 - 147.,
+                0.,
+            ]
+        })
+        .collect();
+    let selected: Vec<_> = (0..n).map(|r| r % 17 != 0).collect();
+    let q: Vec<_> = (0..n)
+        .flat_map(|r| {
+            let a = if r % 251 == 0 { 2_f32.powi(54) } else { 2.0 };
+            [a, 1., -a, 0., 3., 1.25, (r % 31) as f32, 2., 5.]
+        })
+        .collect();
+    let tapers = UvTapers {
+        gaussian_beam: 0.001,
+        inner_tukey: 12.,
+        max_uv_l: 200.,
+        tukey: 232.,
+        edge: 4.,
+        edge_tukey: 8.,
+        ..Default::default()
+    };
+    let run = |threads| {
+        let pool = rayon::ThreadPoolBuilder::new()
+            .num_threads(threads)
+            .build()
+            .unwrap();
+        pool.install(|| {
+            assert_eq!(rayon::current_num_threads(), threads);
+            let mut bytes = Vec::new();
+            for (class, level, size) in [
+                (Natural, 0., 0),
+                (Uniform, 1., 5),
+                (Briggs(0.125), 1.01, 16),
+                (Briggs(-0.43), 0., 0),
+            ] {
+                let mut g = WeightGrid::new(class, 514, 302, 1. / 514., 1. / 302., 1.).unwrap();
+                g.grid_rows(&uvw, &wave, &q, &selected).unwrap();
+                bytes.extend(g.total().to_ne_bytes());
+                bytes.extend(g.cells().iter().flat_map(|v| v.to_ne_bytes()));
+                g.finish().unwrap();
+                g.rank_filter(level, size);
+                bytes.extend(g.cells().iter().flat_map(|v| v.to_ne_bytes()));
+                g.apply_tapers(&tapers);
+                bytes.extend(g.cells().iter().flat_map(|v| v.to_ne_bytes()));
+                let mut factors = vec![f32::NAN; q.len()];
+                g.lookup_rows(&uvw, &wave, &selected, &mut factors).unwrap();
+                bytes.extend(factors.iter().flat_map(|v| v.to_ne_bytes()));
+                let s = weight_sums(&q, &factors).unwrap();
+                assert!(s.count > 0);
+                bytes.extend(s.count.to_ne_bytes());
+                bytes.extend(s.visibility_weight_sum.to_ne_bytes());
+                bytes.extend(s.total_weight.to_ne_bytes());
+                bytes.extend(s.max_gridded_weight.to_ne_bytes());
+            }
+            bytes
+        })
+    };
+    let reference = run(1);
+    for threads in [2, 4, 8] {
+        let got = run(threads);
+        assert_eq!(reference.len(), got.len());
+        assert_eq!(
+            reference.iter().zip(got).position(|(&a, b)| a != b),
+            None,
+            "first differing byte at {threads} threads"
+        );
+    }
 }
 
 #[test]

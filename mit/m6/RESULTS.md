@@ -2,6 +2,9 @@
 
 # M6 code writer, round 1
 
+This is the historical first run. See [RULES.md](RULES.md) for the
+amended rules, Rayon dependency, rerun and current integration gates.
+
 2026-12-28 on glacier, Windows, 16 logical CPUs. The supplied main export
 has no Git metadata. Its M6 declarations identify 864b3b1aa. The MIT bindings
 require two units excluded by the licence split in #263. The replacement

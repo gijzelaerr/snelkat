@@ -48,6 +48,32 @@ def test_wavelength_extended_division():
     assert result.tobytes() == reference.tobytes()
 
 
+def test_empty_grid_shape_is_queryable_but_imaging_rejects_it():
+    for width, height in [(1, 616), (616, 1), (1, 1)]:
+        assert 0 in w.grid_shape(width, height, 3.0)
+        with np.testing.assert_raises_regex(RuntimeError, "code 1"):
+            w.imaging_weights(
+                [[0, 0, 0]], [1], [[1]], [1], width=width, height=height, super_weight=3
+            )
+
+
+def test_invalid_yy_cannot_poison_density():
+    data = np.ones((4, 4), "c8")
+    data[1, 3] = complex(0, np.inf)
+    flags = np.zeros_like(data, "u1")
+    flags[[0, 2], 3] = 1
+    q = np.ones_like(data, "f4")
+    q[:, 0] = [-1, np.nan, -0.0, 1]
+    _, weights = w.stokes_i(data, q, flags)
+    assert weights.tobytes() == np.array([0, 0, 0, 4], "f4").tobytes()
+    for mode in ("uniform", "briggs"):
+        result = w.imaging_weights(
+            np.zeros((4, 3)), [1], weights[:, None], [1] * 4, mode
+        )
+        assert np.isfinite(result["grid"]).all()
+        assert result["sums"]["count"] == 1
+
+
 def test_stokes_axes_flags_and_mismatch():
     shape = (2, 3, 4)
     data = np.ones(shape, "c8")
@@ -107,6 +133,17 @@ def test_native_and_numpy_maxima():
     assert np.isnan(w.weight_sums([[np.nan]], result["weights"])["max_gridded_weight"])
     with np.testing.assert_raises(ValueError):
         w.weight_sums(np.ones((2, 2)), np.ones(4))
+
+
+def test_large_standalone_sums():
+    q = np.ones(70000, "f4")
+    q[0] = 2**54
+    factors = np.ones_like(q)
+    factors[1::4] = 0
+    values = w.weight_sums(q, factors)
+    products = (q * factors).astype("f8")
+    expected = np.array([q[products != 0].astype("f8").sum(), products.sum()])
+    assert np.array(list(values.values())[:2]).tobytes() == expected.tobytes()
 
 
 if __name__ == "__main__":

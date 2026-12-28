@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 //! Test host for the unchanged MIT C ABI and a synthetic caller of the
-//! Rust-only taper entry point. The kernel itself only depends on std.
+//! Rust-only taper entry point.
 use m6::weights;
 use weights::{UvTapers, WeightClass, WeightSettings, imaging_weights_tapered};
 

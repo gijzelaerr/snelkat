@@ -117,7 +117,52 @@ def array_replay():
         "Array buffers including packed sums", len(candidate), "matched byte for byte"
     )
     wavelengths(wheel)
+    hand_controls(wheel)
+    sum_controls(wheel)
     differential(wheel)
+
+
+def sum_controls(wheel):
+    """A21. Separate the reduction of the selected weights from that of all products."""
+    rng = np.random.default_rng(263)
+    for i in range(100):
+        n = rng.integers(17000, 300000)
+        q = rng.uniform(0, 10, n).astype("f4")
+        f = rng.uniform(0, 1, n).astype("f4")
+        f[rng.random(n) < 0.25] = 0
+        if i % 2 == 0:
+            q[:2] = [2**54, 1]
+            f[:2] = 1
+        got = w.weight_sums(q, f)
+        expected = wheel.weight_sums(q, f)
+        bytes_equal(
+            f"A21 case {i}",
+            np.array(list(got.values())),
+            np.array(list(expected.values())),
+        )
+    print("A21 matched 100 large standalone sums")
+
+
+def hand_controls(wheel):
+    """Exercise the asymmetric A08 rule, including signed zero and NaN."""
+    data = np.ones((6, 5, 4), "c8")
+    q = np.ones(data.shape, "f4")
+    flags = np.zeros(data.shape, "u1")
+    q[..., 0] = [-1, np.nan, -0.0, -np.inf, 1]
+    flags[0, :, 3] = 2
+    data[1, :, 3] = np.nan
+    data[2, :, 3] = complex(1, np.inf)
+    data[3, :, 3] = complex(-np.inf, 1)
+    flags[4, :, 0] = 1
+    q[4, :, 3] = -1
+    q[5, :, 3] = np.nan
+    got = w.stokes_i(data, q, flags)
+    ref = wheel.stokes_i(data, q, flags)
+    for a, b in zip(got, ref, strict=True):
+        bytes_equal("A08", a, b)
+    bytes_equal("unusable YY", got[1][:4], np.zeros((4, 5), "f4"))
+    bytes_equal("flagged XX", got[1][4], np.full(5, -4, "f4"))
+    print("A08 matched", got[1].size, "hand pairs")
 
 
 def wavelengths(wheel):
@@ -137,9 +182,13 @@ def differential(wheel):
     """Cover varying rectangular dimensions, occupancy and rank windows."""
     rng = np.random.default_rng(263)
     filters = (None, (1, 5), (3, 16), (1.01, 2), (1, 1), (0.999, 8), (1, 30))
-    for i in range(240):
+    for i in range(252):
         n = int(rng.integers(1, 90))
         c = int(rng.integers(1, 20))
+        large = i >= 240
+        if large:
+            # Cross the parallel threshold, tile ends and partial mask words.
+            n, c = [(7003, 39), (137, 2048), (65, 4097)][i % 3]
         uvw = rng.uniform(-15, 15, (n, 3))
         wave = rng.uniform(0.15, 0.35, c)
         q = rng.uniform(0, 10, (n, c)).astype("f4")
@@ -152,8 +201,8 @@ def differential(wheel):
             selected,
             ("natural", "uniform", "briggs")[i % 3],
             (-0.9, 0.5, 0.0, 0.125)[i % 4],
-            14 + i % 5,
-            28 + i % 7,
+            (510 if large else 14) + i % 5,
+            (302 if large else 28) + i % 7,
             0.01,
             (0.75, 1.0, 1.1, 2.0, 3.0)[i % 5],
             filters[i % 7],
@@ -174,7 +223,7 @@ def differential(wheel):
                 np.array(list(left.values())),
                 np.array(list(right.values())),
             )
-    print("240 additional seeded array comparisons passed")
+    print("240 small and 12 multi-tile seeded array comparisons passed")
 
 
 def read_fixture(sky, directory, kind):
@@ -433,6 +482,44 @@ def outer_controls(sky, directory, fixture):
     print("T09 single-output controls matched", 5)
 
 
+def check_headers(sky, directory, name, headers):
+    paths = sorted(
+        p for p in directory.glob(name + "-*dirty.fits") if "MFS" not in p.name
+    )
+    returned = [sky.fits.getheader(p) for p in paths]
+    raw = np.array(
+        [[h[k] for h in returned] for k in ("WSCIMGWG", "WSCNVIS", "WSCVWSUM")],
+        "f8",
+    )
+    bytes_equal(name, fits_values(headers), raw)
+    return raw
+
+
+def wide_taper_controls(directory):
+    """T08. Keep anchors inside all cuts so the CLI returns every plane."""
+    sky = load_probe("sky_probe")
+    sky.ANCHORS = [(0, 0), (-1, 0), (0, 1), (1, 0)]
+    sky.POINTS = [(i, 0) for i in range(15)]
+    cases = [(256, 288), (256, 384), (400, 464), (256, 500), (256, 512), (256, 640)]
+    sky.TAPERS = {f"wide{b}_{d}": f"-maxuv-l {b} -taper-tukey {d}" for b, d in cases}
+    wide = directory / "wide"
+    wide.mkdir()
+    with contextlib.redirect_stdout(io.StringIO()):
+        sky.probe(wide, list(sky.TAPERS))
+    fixture = read_fixture(sky, wide, "scan")
+    for _, name, opts in sky.jobs():
+        if name not in sky.TAPERS:
+            continue
+        headers, _, _, _ = sky_weights(fixture, name, opts)
+        raw = check_headers(sky, wide, name, headers)
+        b, d = map(int, name.removeprefix("wide").split("_"))
+        if d - b <= b and (d - b) % 32 == 0:
+            assert raw[0, 1 + (d - b) // 32] - raw[0, 0] == 1.0
+    print(
+        "T08 wide tapers matched", len(cases), "scans of", len(sky.POINTS) + 1, "planes"
+    )
+
+
 def sky_replay():
     sky = load_probe("sky_probe")
     frozen = receipt("sky_probe")
@@ -455,21 +542,7 @@ def sky_replay():
                 results[name] = result
                 format_sky(kind, name, result)
                 if np.all(result[0][1] > 0):
-                    paths = sorted(
-                        p
-                        for p in directory.glob(name + "-*dirty.fits")
-                        if "MFS" not in p.name
-                    )
-                    headers = [sky.fits.getheader(p) for p in paths]
-                    raw = np.array(
-                        [
-                            [h[k] for h in headers]
-                            for k in ("WSCIMGWG", "WSCNVIS", "WSCVWSUM")
-                        ],
-                        "f8",
-                    )
-                    bytes_equal(name, fits_values(result[0]), raw)
-                    nplanes += len(paths)
+                    nplanes += check_headers(sky, directory, name, result[0]).shape[1]
             print("checked statuses and plane counts", len(results))
         compare_lines(
             "standalone sky adapter", candidate.getvalue().splitlines(), frozen
@@ -477,6 +550,7 @@ def sky_replay():
         print("Full precision header triples matched", nplanes)
         readback(results)
         outer_controls(sky, directory, fixtures["scan"])
+        wide_taper_controls(directory)
 
 
 if __name__ == "__main__":

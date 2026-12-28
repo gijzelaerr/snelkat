@@ -5,6 +5,7 @@
 //! rank filtering and tapers. A lookup returns only the imaging factor.
 //! Statistical weights remain with the caller, including for flagged samples.
 
+use rayon::prelude::*;
 use std::f64::consts::{LN_2, LN_10, PI};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -67,7 +68,27 @@ pub struct WeightGrid {
     scale_x: f64,
     scale_y: f64,
     cells: Vec<f64>,
+    // One bit per cell ever accumulated. Cancellation and cuts can leave
+    // marked zeros. The public dense grid stays contiguous for the ABI.
+    touched: Vec<u64>,
     total: f64,
+}
+
+const BLOCK: usize = 4096;
+
+/// Enumerate set bits in increasing cell order, including across word boundaries.
+fn marked(words: &[u64]) -> impl Iterator<Item = usize> + '_ {
+    words.iter().enumerate().flat_map(|(i, &word)| {
+        let mut bits = word;
+        std::iter::from_fn(move || {
+            if bits == 0 {
+                return None;
+            }
+            let offset = bits.trailing_zeros() as usize;
+            bits &= bits - 1;
+            Some(64 * i + offset)
+        })
+    })
 }
 
 fn check_rows(
@@ -110,6 +131,11 @@ impl WeightGrid {
             .try_reserve_exact(size)
             .map_err(|_| "cannot allocate weight grid")?;
         cells.resize(size, 0.0);
+        let mut touched = Vec::new();
+        touched
+            .try_reserve_exact(size.div_ceil(64))
+            .map_err(|_| "cannot allocate grid index")?;
+        touched.resize(size.div_ceil(64), 0);
         Ok(Self {
             class,
             width,
@@ -117,6 +143,7 @@ impl WeightGrid {
             scale_x,
             scale_y,
             cells,
+            touched,
             total: 0.0,
         })
     }
@@ -163,6 +190,7 @@ impl WeightGrid {
     pub fn grid_sample(&mut self, u: f64, v: f64, weight: f32) {
         if let Some(i) = self.index(u, v) {
             self.cells[i] += f64::from(weight);
+            self.touched[i / 64] |= 1 << (i % 64);
             self.total += f64::from(weight);
         }
     }
@@ -176,6 +204,10 @@ impl WeightGrid {
     ) -> Result<(), &'static str> {
         check_rows(uvw, wavelength, selected, weights.len())?;
         let channels = wavelength.len();
+        if weights.len() >= 4 * BLOCK && rayon::current_num_threads() > 1 {
+            self.grid_parallel(uvw.as_chunks::<3>().0, wavelength, weights, selected);
+            return Ok(());
+        }
         for (row, (xyz, &use_row)) in uvw.as_chunks::<3>().0.iter().zip(selected).enumerate() {
             if use_row {
                 let q = &weights[row * channels..(row + 1) * channels];
@@ -189,26 +221,117 @@ impl WeightGrid {
         Ok(())
     }
 
+    // Partition by destination, never by partial sums. Each band has one
+    // writer, consuming its contributions in original batch, row, channel
+    // order. The global total must visit *all* bands in sample order (A15).
+    fn grid_parallel(
+        &mut self,
+        xyz: &[[f64; 3]],
+        wave: &[f64],
+        weights: &[f32],
+        selected: &[bool],
+    ) {
+        let channels = wave.len();
+        let band_len = self
+            .cells
+            .len()
+            .div_ceil(2 * rayon::current_num_threads())
+            .next_power_of_two()
+            .max(64);
+        let bands = self.cells.len().div_ceil(band_len);
+        let rows_per_block = BLOCK.div_ceil(channels);
+        // Bound scratch independently of the number of rows in the call.
+        let rows_per_tile = (64 * BLOCK / channels).max(1);
+        for base in (0..xyz.len()).step_by(rows_per_tile) {
+            let end = (base + rows_per_tile).min(xyz.len());
+            let blocks: Vec<_> = xyz[base..end]
+                .par_chunks(rows_per_block)
+                .enumerate()
+                .map(|(block, rows)| {
+                    let mut by_band = vec![Vec::new(); bands];
+                    let mut admitted = Vec::with_capacity(rows.len() * channels);
+                    for (r, point) in rows.iter().enumerate() {
+                        let row = base + block * rows_per_block + r;
+                        if !selected[row] {
+                            continue;
+                        }
+                        let q = &weights[row * channels..(row + 1) * channels];
+                        for (&lambda, &weight) in wave.iter().zip(q) {
+                            if weight != 0.0
+                                && let Some(i) = self.index(point[0] / lambda, point[1] / lambda)
+                            {
+                                by_band[i / band_len].push((i % band_len, weight));
+                                admitted.push(weight);
+                            }
+                        }
+                    }
+                    (by_band, admitted)
+                })
+                .collect();
+            rayon::join(
+                || {
+                    for (_, admitted) in &blocks {
+                        for &weight in admitted {
+                            self.total += f64::from(weight);
+                        }
+                    }
+                },
+                || {
+                    self.cells
+                        .par_chunks_mut(band_len)
+                        .zip(self.touched.par_chunks_mut(band_len / 64))
+                        .enumerate()
+                        .for_each(|(band, (cells, touched))| {
+                            for (by_band, _) in &blocks {
+                                for &(j, weight) in &by_band[band] {
+                                    cells[j] += f64::from(weight);
+                                    touched[j / 64] |= 1 << (j % 64);
+                                }
+                            }
+                        })
+                },
+            );
+        }
+    }
+
+    /// The declared batch interface returns a Result. Empty input is valid.
     pub fn finish(&mut self) -> Result<(), &'static str> {
         // Briggs (3.15, 3.17). The denominator was accumulated in sample
         // order, whereas the sum of squares must follow grid order.
         let k = if let WeightClass::Briggs(robust) = self.class {
-            let mean = self.cells.iter().map(|d| d * d).sum::<f64>() / self.total;
+            let squares = marked(&self.touched)
+                .map(|i| {
+                    let d = self.cells[i];
+                    d * d
+                })
+                .sum::<f64>();
+            let mean = squares / self.total;
             let f = 5.0 * (-LN_10 * robust).exp();
             f * f / mean
         } else {
             0.0
         };
-        for cell in &mut self.cells {
-            if *cell != 0.0 {
-                *cell = match self.class {
-                    WeightClass::Natural => 1.0,
-                    WeightClass::Uniform => 1.0 / *cell,
-                    WeightClass::Briggs(_) => 1.0 / (1.0 + *cell * k),
-                };
-            }
-        }
+        let class = self.class;
+        self.transform(|_, d| match class {
+            WeightClass::Natural => 1.0,
+            WeightClass::Uniform => 1.0 / d,
+            WeightClass::Briggs(_) => 1.0 / (1.0 + d * k),
+        });
         Ok(())
+    }
+
+    fn transform(&mut self, f: impl Fn(usize, f64) -> f64 + Sync) {
+        self.cells
+            .par_chunks_mut(BLOCK)
+            .zip(self.touched.par_chunks(BLOCK / 64))
+            .enumerate()
+            .for_each(|(block, (cells, words))| {
+                for j in marked(words) {
+                    if cells[j] != 0.0 {
+                        cells[j] = f(block * BLOCK + j, cells[j]);
+                    }
+                }
+            });
     }
 
     pub fn rank_filter(&mut self, limit: f64, window: usize) {
@@ -217,34 +340,50 @@ impl WeightGrid {
             return;
         }
 
-        // Read from one snapshot. Sliding sums would change the rounding
-        // order. Each clipped window includes the centre and omits +h.
-        let w = self.width;
-        let snapshot = self.cells.clone();
-        for (y, row) in self.cells.chunks_exact_mut(w).enumerate() {
-            let top = y.saturating_sub(h);
-            let end = (y + h).min(self.height / 2);
-            let band = &snapshot[top * w..end * w];
-            for (x, cell) in row.iter_mut().enumerate() {
-                if *cell == 0.0 {
-                    continue;
-                }
-                let left = x.saturating_sub(h);
-                let right = (x + h).min(w);
-                let mut sum = 0.0;
-                let mut count = 0usize;
-                for line in band.chunks_exact(w) {
-                    for &factor in &line[left..right] {
-                        sum += factor;
-                        count += usize::from(factor != 0.0);
+        // Read the original grid until all windows are complete. Save only
+        // changed cells, avoiding a second dense grid for sparse coverage.
+        let changes: Vec<_> = self
+            .touched
+            .par_chunks(BLOCK / 64)
+            .enumerate()
+            .map(|(block, words)| {
+                let mut changes = Vec::new();
+                for j in marked(words) {
+                    let i = block * BLOCK + j;
+                    if self.cells[i] != 0.0 {
+                        let ceiling = self.window_mean(i, h) * limit;
+                        if self.cells[i] > ceiling {
+                            changes.push((i, ceiling));
+                        }
                     }
                 }
-                let ceiling = sum / count as f64 * limit;
-                if *cell > ceiling {
-                    *cell = ceiling;
-                }
+                changes
+            })
+            .collect();
+        for (i, ceiling) in changes.into_iter().flatten() {
+            self.cells[i] = ceiling;
+        }
+    }
+
+    // Sliding sums would change the rounding order. Each clipped window
+    // includes the centre and omits +h.
+    fn window_mean(&self, i: usize, h: usize) -> f64 {
+        let w = self.width;
+        let (y, x) = (i / w, i % w);
+        let top = y.saturating_sub(h);
+        let end = (y + h).min(self.height / 2);
+        let band = &self.cells[top * w..end * w];
+        let left = x.saturating_sub(h);
+        let right = (x + h).min(w);
+        let mut sum = 0.0;
+        let mut count = 0usize;
+        for line in band.chunks_exact(w) {
+            for &factor in &line[left..right] {
+                sum += factor;
+                count += usize::from(factor != 0.0);
             }
         }
+        sum / count as f64
     }
 
     pub fn apply_tapers(&mut self, t: &UvTapers) {
@@ -252,18 +391,16 @@ impl WeightGrid {
             return;
         }
         let (w, h) = (self.width as f64, self.height as f64);
-        let u_edge = 0.5 / self.scale_x;
-        let v_edge = 0.5 / self.scale_y;
-        for (y, row) in self.cells.chunks_exact_mut(self.width).enumerate() {
-            let v = y as f64 / (h * self.scale_y);
-            for (x, cell) in row.iter_mut().enumerate() {
-                if *cell != 0.0 {
-                    let u = (x as f64 - w * 0.5) / (w * self.scale_x);
-                    let radius = (u * u + v * v).sqrt();
-                    *cell *= t.factor(radius, u_edge - u.abs(), v_edge - v);
-                }
-            }
-        }
+        let (width, sx, sy) = (self.width, self.scale_x, self.scale_y);
+        let u_edge = 0.5 / sx;
+        let v_edge = 0.5 / sy;
+        self.transform(|i, cell| {
+            let (y, x) = (i / width, i % width);
+            let v = y as f64 / (h * sy);
+            let u = (x as f64 - w * 0.5) / (w * sx);
+            let radius = (u * u + v * v).sqrt();
+            cell * t.factor(radius, u_edge - u.abs(), v_edge - v)
+        });
     }
 
     #[inline]
@@ -280,16 +417,22 @@ impl WeightGrid {
     ) -> Result<(), &'static str> {
         check_rows(uvw, wavelength, selected, out.len())?;
         let channels = wavelength.len();
-        for (row, (xyz, &use_row)) in uvw.as_chunks::<3>().0.iter().zip(selected).enumerate() {
-            let dst = &mut out[row * channels..(row + 1) * channels];
-            if use_row {
-                for (value, &lambda) in dst.iter_mut().zip(wavelength) {
-                    *value = self.sample(xyz[0] / lambda, xyz[1] / lambda) as f32;
-                }
-            } else {
-                dst.fill(0.0);
-            }
+        if out.is_empty() {
+            return Ok(());
         }
+        out.par_chunks_mut(channels)
+            .with_min_len(BLOCK.div_ceil(channels))
+            .enumerate()
+            .for_each(|(row, dst)| {
+                if selected[row] {
+                    let xyz = &uvw[3 * row..3 * row + 3];
+                    for (value, &lambda) in dst.iter_mut().zip(wavelength) {
+                        *value = self.sample(xyz[0] / lambda, xyz[1] / lambda) as f32;
+                    }
+                } else {
+                    dst.fill(0.0);
+                }
+            });
         Ok(())
     }
 }
@@ -319,7 +462,13 @@ impl UvTapers {
     fn factor(&self, r: f64, dx: f64, dy: f64) -> f64 {
         let mut gain = transition(r - self.min_uv_l, self.inner_tukey);
         if self.max_uv_l > 0.0 {
-            gain *= transition(self.max_uv_l - r, self.tukey);
+            if r > self.max_uv_l {
+                return 0.0;
+            }
+            // T08: even a taper wider than its limit has a flat centre.
+            if self.tukey > 0.0 && r > (self.max_uv_l - self.tukey).abs() {
+                gain *= transition(self.max_uv_l - r, self.tukey);
+            }
         } else if self.tukey > 0.0 && r > 0.0 {
             // T09/W03: without an outer limit only the origin survives.
             return 0.0;
@@ -396,16 +545,15 @@ pub fn stokes_i_from_linear(
     let statistical = weights.as_chunks::<4>().0;
     let flagged = flags.as_chunks::<4>().0;
     for ((z, w), mask) in hands.iter().zip(statistical).zip(flagged) {
-        let hand = |i: usize| {
-            if mask[i] == 0 && z[2 * i].is_finite() && z[2 * i + 1].is_finite() {
-                4.0 * w[i]
-            } else {
-                0.0
-            }
-        };
-        let (xx, yy) = (hand(0), hand(3));
-        // Ordered comparison also specifies which hand wins NaNs and ties.
-        q.push(if yy < xx { yy } else { xx });
+        let usable = |i: usize| mask[i] == 0 && z[2 * i].is_finite() && z[2 * i + 1].is_finite();
+        // A08 is asymmetric. Invalid YY overrides even a negative or NaN XX.
+        q.push(if usable(3) {
+            let xx = if usable(0) { 4.0 * w[0] } else { 0.0 };
+            let yy = 4.0 * w[3];
+            if yy < xx { yy } else { xx }
+        } else {
+            0.0
+        });
         let re = (z[0] + z[6]) * 0.5;
         let im = (z[1] + z[7]) * 0.5;
         if re.is_finite() && im.is_finite() {
