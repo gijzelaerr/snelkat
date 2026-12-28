@@ -109,3 +109,138 @@ variables, so GeMClean's image is unsplit.
 - **Run root:** `nash:~/rang-data/outputs/20261225-chain/speed` (40 G).
 - **Receipts:** `results/speed-main-vs-070/receipts/` holds the six result.json files, compare.json and the input
   check.
+
+## Amendment 1 (2026-12-27, before any run): main `72c1b796`, image bounds, and one L-band pair
+
+**Progress figure on a development commit, not for the paper.** The harness writes this label in every
+`score.json`, and it goes with the figure wherever that is quoted.
+
+The result above is for main `fdd42285`. Since then the fast CLEAN loop became the default with an
+automatic mask, and the reader change of #637 merged. The first changes the images, so equal hashes can
+no longer be the test. Frozen image bounds take its place. No new limit is made here.
+
+Code: [rerun72.py](results/speed-main-vs-070/rerun72.py) and
+[chain72.sh](results/speed-main-vs-070/chain72.sh). They call `speed.py`,
+[fsd.py](results/fast-subminor-depth/fsd.py) and [r3rf.py](results/fast-subminor-r3/r3rf.py) with other
+run roots and builds. Run root: `nash:~/rang-data/outputs/20261228-speed/`.
+
+### What stays and what changes
+
+| | 25 December | This rerun |
+| --- | --- | --- |
+| V | v0.7.0, `3e354051` | the same |
+| M | main `fdd42285` | main `72c1b796` |
+| Configuration | the row's own, for both | the same: each version runs at its own defaults |
+| UHF | R0s, three interleaved pairs, 16 cores of node 1 | the same cut, order, staging and validity rule |
+| Images | equal hashes, no bound | the frozen bounds below |
+| L band | none | R3's target, one pair |
+
+The input is copied from the first of three stored copies that exists (`20261221-fair-430`,
+`20261223-wsc38/q`, `20261226-r667`). Whichever it is, its tree hash must equal amendment 14's.
+
+### Checked before anything runs
+
+`rerun72.py preflight` lists every file from other run roots that the scoring and the L band read. Among
+them are the images, logs and scores of WSClean 3.8's three R0s rounds (`20261223-wsc38/q`, `q38-1` to
+`q38-3`) and of its R3 run (`20261224-r3rf`). If one is missing, or a `bounds.json` differs from the
+frozen one (SHA-256 `d70f8520…7e26`), the chain stops there. Nothing has been built, copied or run then.
+
+### Image bounds
+
+Both sets are those of [fast-subminor-r3.md](fast-subminor-r3.md), on the final image against Q(3.8):
+
+1. the five #430 bounds, read by `bounds.py` from the frozen `bounds.json`;
+2. the six T2 bounds: the auto-mask reached in the same major cycle, major cycles within one, model flux
+   within 1 %, difference rms at most 0.10 of WSClean's residual rms, residual rms and peak within 1 %.
+
+UHF has three Q(3.8) rounds, and an image must meet every bound against each of them. This is how
+[fast-subminor-depth.md](fast-subminor-depth.md) compared on this cut. Round 1 of each arm is scored. A
+later round whose FITS files differ from round 1's in any byte is scored too. L band has one Q(3.8) run.
+
+- **M meets all bounds on a band:** its speed ratio on that band counts, with the label.
+- **M misses one:** no speed ratio is quoted for that band. The miss is reported and its cause looked for.
+- **V misses one:** reported. It does not decide about M.
+- M against V is reported without a limit.
+
+The main code reports the end of the mask phase with one of two lines ("threshold reached" or "mask
+construction ended"). `fsd.images` reads both, for both arms.
+
+### L band
+
+One pair, V then M, on R3's target (MeerKAT L band, 2,268,000 rows). It is **a single pair**: it has no
+spread and no median, and is quoted as such. The target is hard-linked from `20261224-r3rf`, and its
+fingerprint is checked before and after. Each arm works on its own real copy. The runs, the sampler, the
+two trace variables and the scoring are `r3rf.py`'s, the same for both arms. The wheels are the UHF part's.
+
+### Time and disk
+
+The two parts are started apart, UHF first. The hours are estimates: V's from its measured runs, M's from
+the fast loop's runs on `fdd42285` (UHF) and `9a7c0288` (L band). `72c1b796` has not been timed.
+
+| Part | Exclusive | Shared, at most 16 slots | Room needed |
+| --- | --- | --- | --- |
+| UHF | about 2.3 h in six holds, and two short trials | about 1.5 h (builds, copy, scoring) | 60 GB |
+| L band | about 2.3 h in two holds | about 2 h (scoring) | 275 GB |
+
+`need()` checks the quota before each large step. The harness removes only what it made: a run's MS after
+its result is written, a scoring MS after its scores, and the input copy after the UHF scores. Images,
+gains, logs and other run roots stay.
+
+### Commands
+
+```
+bash chain72.sh uhf     # preflight, builds, trials, six timed runs, scores
+bash chain72.sh l       # needs the UHF part's builds and scores
+```
+
+The chain writes `DONE-uhf` and `DONE-l` with `CHAIN-DONE` or the step it stopped at. The results are
+`compare.json` (times) and `score.json` (bounds), and `l/score.json` for both on L band.
+
+### Checked without nash
+
+`test_rerun72.py` runs the L-band scoring on the receipts of 24 December and gets the published values
+back. It also tests the decision, the choice of rounds and the deletion on stand-ins. No part of the
+chain has run on nash, and no measurement set was read.
+
+## Result of amendment 1, UHF (2026-12-27, nash, measured)
+
+**Progress figure on a development commit, not for the paper.** V is v0.7.0 `3e354051`, M is main `72c1b796`,
+built on nash as above (`receipts-72/BUILD-{V,M}.json`). The command was `bash chain72.sh uhf` from
+`3ed4af51`. It ran from 14:13 to 23:22 SAST, every step rc 0 (`receipts-72/chain-uhf.log`, `DONE-uhf`). The
+input tree equals amendment 14's (63 files, `input-check.json`).
+
+**What was timed:** `snel selfcal` with `rang-selfcal-r0s.yaml` on R0s's flagged, calibrated target, as on
+25 December: self-calibration and its imaging only. Flagging, 1GC calibration and apply are not in it.
+
+The runs went in order V-r1, M-r1, M-r2, V-r2, V-r3, M-r3, all exclusive and valid. The neighbour load
+averaged 0.29-0.31 cores (p95 0.66-0.80).
+
+| Measure | V (r1, r2, r3) | M (r1, r2, r3) | M/V of medians | M/V per round |
+| --- | --- | --- | ---: | --- |
+| Wall (s) | 1,496.6, 1,496.8, 1,499.6 | 907.6, 906.9, 909.2 | **0.606** | 0.606, 0.606, 0.606 |
+| Process-tree CPU (s) | 15,551.7, 15,500.6, 15,517.4 | 9,306.1, 9,308.6, 9,309.1 | **0.600** | 0.598, 0.601, 0.600 |
+| Peak RSS (GB) | 29.66, 29.63, 29.66 | 23.95, 23.71, 23.96 | **0.807** | 0.807, 0.800, 0.808 |
+
+CPU by stage (medians, `attrib.py`, no trace variables, so GeMClean's image is unsplit):
+
+| Stage | V | M | M/V |
+| --- | ---: | ---: | ---: |
+| gemclean: image (unsplit) | 11,846.4 | 6,494.4 | 0.548 |
+| selfcal: calibration (other) | 3,648.3 | 2,791.9 | 0.765 |
+| selfcal: finish | 18.6 | 18.8 | 1.01 |
+| selfcal: waits for gemclean | 3.7 | 3.7 | 1.00 |
+
+- **Bounds:** M and V each meet every bound against all three Q(3.8) rounds: the five #430 bounds and the six
+  T2 bounds (`score.json`, `bounds_met` M and V true, `speed_figure_counts` true). Rounds scored: V-r1 and
+  M-r1. Each arm is byte-identical to itself across its rounds.
+- **M against V, no limit:**
+  - flux (bdsf) 1.000004 and m1 0.99941;
+  - q1_f 1.00044 and q2 1.0010;
+  - final-image difference rms 0.058 of V's residual rms;
+  - residual rms ratio 1.0009, model flux ratio 0.997.
+
+  144 products differ in bytes between the arms, as the fast loop's default predicts.
+- **Run root:** `nash:~/rang-data/outputs/20261228-speed/` (31 GB). **Receipts:**
+  `results/speed-main-vs-070/receipts-72/` (the six result and provenance files, the BUILD records, compare.json,
+  score.json, the image differences, the smoke's compare and the chain log).
+- **L band** (`chain72.sh l`, about 2.3 h exclusive and 275 GB of room) has not run.

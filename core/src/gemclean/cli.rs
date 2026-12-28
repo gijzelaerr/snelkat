@@ -1410,8 +1410,41 @@ struct Cleaned {
     multiscale: Option<String>,
 }
 
-/// The run's beam from its `2n` PSF: the multiscale loop only convolves with
-/// it ([`Beam::convolving`]), the others need it whole.
+/// A plain dirty run: `-niter 0` and nothing else that reads CLEAN's beam or
+/// the PSF beyond the image. `-replay` convolves its models with the beam,
+/// `-replay-dump` writes the whole PSF, and `-start-model` restores a model
+/// with the fitted beam, so its images would change with the PSF's rounding.
+fn plain_dirty(args: &Args) -> bool {
+    let certified = matches!(args.cycle_stop, CycleStop::Certified { .. });
+    args.niter == 0
+        && args.multiscale.is_none()
+        && !certified
+        && args.start_model.is_none()
+        && !args.replay
+        && args.replay_dump.is_none()
+}
+
+/// The PSF on the `2n` grid, holding `held` w-planes' grids at a time. CLEAN's
+/// beam needs all of it, the written PSF and the restoring-beam fit only its
+/// central `n × n`. In a [`plain_dirty`] run that part alone is gridded, at the image's
+/// size as in WSClean, and the rest is zero (research/dirty-psf-222.md).
+fn double_psf<T: Real + Send + Sync>(
+    args: &Args,
+    m: &GridMeasurement<T>,
+    held: usize,
+) -> Result<Vec<f64>, String> {
+    let n = args.size;
+    let wgridding = args.wgridding && !args.beam_no_w;
+    if plain_dirty(args) {
+        Ok(embed_double(n, &m.psf_image_held(n, wgridding, held)?))
+    } else {
+        m.psf_image_held(2 * n, wgridding, held)
+    }
+}
+
+/// The run's beam from its `2n` PSF: none in a [`plain_dirty`] run; the
+/// multiscale loop only convolves with it ([`Beam::convolving`]), the others
+/// need it whole.
 fn make_beam(
     args: &Args,
     n: usize,
@@ -1419,10 +1452,20 @@ fn make_beam(
     patch: usize,
     columns: usize,
 ) -> Result<Beam, String> {
-    if let Some(ms) = &args.multiscale {
+    if plain_dirty(args) {
+        Beam::unused(n, psf2n, patch)
+    } else if let Some(ms) = &args.multiscale {
         Beam::convolving_in(n, psf2n, patch, columns, ms.single)
     } else {
         Beam::from_double_band(n, psf2n, patch, columns)
+    }
+}
+
+/// The joined loop's largest `f` skips the NaN of a beam that was not made
+/// and would report 0; nothing was measured then.
+fn unmeasured_f(args: &Args, integrated: &mut gemclean::Outcome) {
+    if plain_dirty(args) {
+        integrated.f = f64::NAN;
     }
 }
 
@@ -1509,7 +1552,7 @@ fn deconvolve<T: Real + Send + Sync>(
     // With the operator and -beam-no-w the PSF needs no gridding pass of its own.
     let psf2n = match (&gram_operator, args.beam_no_w) {
         (Some(op), true) => op.psf_no_w.clone(),
-        _ => measurement.psf_image_with(2 * n, args.wgridding && !args.beam_no_w)?,
+        _ => double_psf(args, &measurement, PSF_GRIDS_HELD)?,
     };
     let t_psf = t.elapsed().as_secs_f64();
     memory::mark("psf 2n");
@@ -1530,14 +1573,24 @@ fn deconvolve<T: Real + Send + Sync>(
     let restoring = gemclean::fit_restoring_beam(n, &psf2n, fit_estimate);
     memory::mark("beam");
     let scale_deg = args.scale.to_degrees();
+    let about = if beam.f.is_nan() {
+        format!(
+            "beam: not made (no component to take); peak {:.12}",
+            beam.peak
+        )
+    } else {
+        format!(
+            "beam: peak {:.12}, patch ±{}, f {:.4e} outside the patch; {} of {} spectrum columns, {:.2e} left out",
+            beam.peak,
+            beam.patch,
+            beam.f,
+            beam.columns().0,
+            beam.columns().1,
+            beam.dropped_rms()
+        )
+    };
     println!(
-        "beam: peak {:.12}, patch ±{}, f {:.4e} outside the patch; {} of {} spectrum columns, {:.2e} left out; restoring beam {:.3}\" × {:.3}\" PA {:.2}° ({} pixels fitted); PSF {:.2} s, FFT {:.2} s",
-        beam.peak,
-        beam.patch,
-        beam.f,
-        beam.columns().0,
-        beam.columns().1,
-        beam.dropped_rms(),
+        "{about}; restoring beam {:.3}\" × {:.3}\" PA {:.2}° ({} pixels fitted); PSF {:.2} s, FFT {:.2} s",
         restoring.major * scale_deg * 3600.0,
         restoring.minor * scale_deg * 3600.0,
         restoring.pa.to_degrees(),
@@ -3685,7 +3738,7 @@ fn deconvolve_channels<T: Real + Send + Sync>(
             args.epsilon,
             opts,
         )?;
-        let psf2n = m.psf_image_with(2 * n, args.wgridding && !args.beam_no_w)?;
+        let psf2n = double_psf(args, &m, PSF_GRIDS_HELD)?;
         let m = if args.plan_reuse {
             m.prepare()?
         } else {
@@ -3880,11 +3933,12 @@ fn deconvolve_channels<T: Real + Send + Sync>(
         let fit = args
             .fit_spectral_pol
             .map(|terms| PolynomialFit::new(terms, central.to_vec(), weights.to_vec()));
-        let j = if masking.is_some() {
+        let mut j = if masking.is_some() {
             run_joined_masked(&pairs, 1, weights, 1.0, fit.as_ref(), &settings, masking)?
         } else {
             run_joined(&pairs, weights, fit.as_ref(), &settings)?
         };
+        unmeasured_f(args, &mut j.integrated);
         report_masking(args, &[j.auto.as_ref()], &[&j.integrated])?;
         if args.save_masks {
             let models: Vec<&[f64]> = j.model.iter().map(|m| &m[..]).collect();
@@ -4771,7 +4825,7 @@ impl<T: Real + Send + Sync> PolBuild<T> {
             } else {
                 PSF_GRIDS_HELD
             };
-            Some(m.psf_image_held(2 * n, args.wgridding && !args.beam_no_w, held)?)
+            Some(double_psf(args, &m, held)?)
         } else {
             None
         };
@@ -4795,7 +4849,7 @@ impl<T: Real + Send + Sync> PolBuild<T> {
                 } else {
                     n + 1
                 };
-                let mut beam = Beam::from_double_band(n, &psf2n, args.patch, columns)?;
+                let mut beam = make_beam(args, n, &psf2n, args.patch, columns)?;
                 // -reorder: the resyncs read the beam's spectrum from the
                 // file (research/iquv-mem2.md).
                 if let Some(f) = &self.vis_file {
@@ -5030,7 +5084,7 @@ fn deconvolve_pols<T: Real + Send + Sync>(
             // The dirty images wait in a file beside the outputs
             // (research/gemclean-memory.md).
             let spill = spill_path(args, runs_json.len());
-            let (integrated, auto, images) = if args.reorder {
+            let (mut integrated, auto, images) = if args.reorder {
                 let j = run_joined_spill_kept(
                     &pairs,
                     gpol,
@@ -5072,6 +5126,7 @@ fn deconvolve_pols<T: Real + Send + Sync>(
             if let Some(f) = &fit {
                 reference_frequency = Some(f.reference);
             }
+            unmeasured_f(args, &mut integrated);
             log_group(&integrated);
             lost.add(label, &integrated);
             runs_json.push(integrated.to_json(None));
