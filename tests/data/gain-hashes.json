@@ -1,6 +1,6 @@
 {
   "provenance": {
-    "base": "bfbd837d6",
+    "base": "0d2a56dd0",
     "recorded_on": "win32-amd64-ucrt10.0.26100",
     "python": "3.14.11",
     "numpy": "2.5.5",
@@ -36,6 +36,7 @@
     "apply-Df": "80a620ade1ea0de66c8481f60b0750eac9e3ceb588a44045df78d95a3456d442",
     "apply-Xf": "60e95c3e62b562d6b64b54015b53d267100740b0a28e659fdba0062b938564a1",
     "apply-KCROSS": "c9315b42ffb330e086f7931ebec2b809002e0f99c956bd06793a0fb8de361071",
+    "apply-order": "c38fbbd4c08a588fea39014448d6ccaee630fe19e15e3253bd9afe08f14c656e",
     "apply-nearest": "ca8f882e0c2e67225db54729527631ba974cd1904e3abfa062961c951154b7f9",
     "apply-nearest-freq": "199f4dddeca38b85e30ea64afda1e1cee3b0ce9bc3182727c4a39f4337d71f56",
     "apply-linearvalid": "1ff4046a448c16af1696e261af54368f56f860e4fe65e2a40dc114e4568213b8"

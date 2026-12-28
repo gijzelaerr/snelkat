@@ -4,8 +4,10 @@
 
 2026-12-28, glacier, Windows x86-64. The calibration sources at
 `bfbd837d6` matched local main `864b3b1aa`. The gate at `bfbd837d6`
-missed all 12 new faults. The expanded [gate](../../../tools/gain_hash_gate.py)
-caught **12/12 new faults**, bringing the total to **41/42** (33/34 Rust,
+missed the first 12 new faults. The gate at `0d2a56dd0` caught those
+but missed fault 35 because it applied Df and Xf separately.
+The expanded [gate](../../../tools/gain_hash_gate.py)
+caught **13/13 new faults**, bringing the total to **42/43** (34/35 Rust,
 8/8 Python). Only fault 3 passed the gate. The live solves never call
 that helper, whose own Rust test catches the fault. The separate A1
 output gate's fault counts below cover round two only.
@@ -30,6 +32,7 @@ The only MS apply used linear interpolation.
 | 32 | M16 uses linear time interpolation for nearest | Skip the nearest branch in `interpolate_time` | apply-nearest |
 | 33 | M16 includes flagged slots in linearvalid | Bypass `interpolate_valid` | apply-linearvalid |
 | 34 | M16 uses linear frequency interpolation for nearest | Skip the nearest branch in `resample_freq` | apply-nearest-freq |
+| 35 | M16 applies Xf before Df | Swap keys 4 and 5 in `apply.rs` (`Kind::type_key`) | apply-order |
 | P8 | M17 removes the wrong polarisation from gy | Divide gy by √(1 + Qψ) in `cal_pol._remove_pol` | G-polfromgain, CPARAM |
 
 ### Inputs and known answers
@@ -60,6 +63,13 @@ The only MS apply used linear interpolation.
   Samples at 4, 8, 14 and 16 s test ties, the flagged slot, a nearer
   later slot and the endpoint. The middle data channel is equidistant
   from the two solution channels.
+* `apply-order` hashes CORRECTED_DATA and FLAG from one call with Xf,
+  G, K, Df, KCROSS and unflagged B in that order. On the control, both
+  arrays matched the output from presorted tables (B, K, KCROSS, G,
+  Df, Xf) byte for byte. Omitting any one table changed the corrected
+  data. Applying Xf before Df leaves the leakage correction unrotated.
+  The swap changed eight XY and eight YX values on the two outer
+  channels. All flags stayed clear.
 * `G-polfromgain` hashes the corrected G table. The existing POL scan
   is solved once per integration against unit Stokes I. The input table
   uses PHASE_DIR for W1's empty DELAY_DIR. Its eight samples span 7.13°
@@ -74,8 +84,8 @@ the synthetic fixtures. Round three used an isolated build under
 two below. The gate and references from `bfbd837d6` served as the before
 case. The earlier 30 faults were replayed with the round two build in
 `.venv/f104`. Both instrumented controls and the rebuilt, unmodified
-extension matched all [30 hashes](../../../tests/data/gain-hashes.json)
-and both analytic checks. The 21 previous hashes were retained. The new
+extension matched the [30 hashes](../../../tests/data/gain-hashes.json)
+and both analytic checks at that point. The 21 previous hashes were retained. The new
 checks also caught earlier faults 4, 9, 14, 15, 18, P1, P3 and P4.
 
 On the shared workstation, `python tools/gain_hash_gate.py --tables --json`
@@ -85,6 +95,14 @@ conjugate a phase result while holding every hash fixed failed against the
 previous gate and passed against this one. The focused suites passed
 (94 tests in 29.40 s and three polfromgain tests in 2.44 s). A1 small
 matched its output reference in 31.41 s on the unmodified extension.
+
+For fault 35, the calibration code at `0d2a56dd0` matched main
+`864b3b1aa`. An isolated build under `.venv/f104d` swapped only the
+two sort keys. At four threads the previous gate passed the swap in
+5.54 s. The new gate failed only `apply-order` in 5.79 s (digest
+`4e94df03…` instead of `c38fbbd4…`). The rebuilt control passed all
+31 hashes and both analytic checks in 6.22 s including startup.
+All 30 earlier hashes matched in both builds.
 
 ## Round two
 

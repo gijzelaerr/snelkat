@@ -32,6 +32,7 @@ TERMS = {
     "apply-Df",
     "apply-Xf",
     "apply-KCROSS",
+    "apply-order",
     "apply-nearest",
     "apply-nearest-freq",
     "apply-linearvalid",

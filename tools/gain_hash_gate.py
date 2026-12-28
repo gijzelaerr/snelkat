@@ -446,7 +446,7 @@ def phase_checks():
 
 
 def apply_outputs():
-    """Freeze independent corrections on one baseline, in all four correlations."""
+    """Freeze single terms and their application order on all four correlations."""
     from snel import cal_apply
     from snel.formats import caltable
 
@@ -455,8 +455,8 @@ def apply_outputs():
     vis = np.array([2 + 1j, 1 - 2j, 3 + 4j, 4 - 1j], np.complex64)
     data = np.tile(vis, (len(time), len(freq), 1))
 
-    def correct(kind, values, channels, interp="linear", flags=None):
-        table = caltable.from_gains(
+    def table(kind, values, channels, flags=None):
+        return caltable.from_gains(
             kind,
             8 * np.arange(len(values)),
             [0, 1],
@@ -464,6 +464,8 @@ def apply_outputs():
             flags,
             subtables={"SPECTRAL_WINDOW": {"CHAN_FREQ": [channels]}},
         )
+
+    def correct(*tables, interp="linear"):
         out, bad = cal_apply.apply(
             data,
             False,
@@ -471,7 +473,7 @@ def apply_outputs():
             [0] * len(time),
             [1] * len(time),
             freq,
-            [table],
+            tables,
             interp=interp,
         )
         return {"CORRECTED_DATA": out, "FLAG": bad}
@@ -479,24 +481,31 @@ def apply_outputs():
     # Distinct complex leakages on each antenna. Xf and KCROSS share
     # the same X correction across antennas, leaving the cross hands to test it.
     leak = np.array([[1 + 1j, 2 - 2j], [4 - 4j, 1 - 1j]]) / 32
-    df = leak[None, :, None, :] * np.array([1, 2, 0.5])[:, None]
+    df = table("Df", leak[None, :, None, :] * np.array([1, 2, 0.5])[:, None], freq)
     x = (1 + 1j) / np.sqrt(2)
-    xf = np.tile(np.array([x, 1, x.conjugate()])[:, None], (1, 2, 1, 1))
-    kcross = np.tile([1.0, 0.0], (1, 2, 1, 1))
+    phase = np.array([x, 1, x.conjugate()])[:, None]
+    xf = table("Xf", np.tile(phase, (1, 2, 1, 1)), freq)
     pivot = freq[1:2]
+    kcross = table("Kcross", np.tile([1.0, 0.0], (1, 2, 1, 1)), pivot)
+    k = table("K", np.array([[0, 0], [1, -1]])[None, :, None, :], pivot)
+    g = table("G", np.array([[1 + 1j, 2], [1, 1 - 1j]])[None, :, None, :], pivot)
     # B has a missing middle slot on X only. Include a nearest tie in
     # time (4 s) and in frequency (the middle data channel).
     b = np.ones((3, 2, 2, 2), np.complex64)
     b[:, 0] = [[[1, 2], [2, 4]], [[2, 3], [4, 6]], [[4, 1], [8, 2]]]
     flags = np.zeros_like(b, bool)
     flags[1, 0, :, 0] = True
+    flagged_b = table("B", b, freq[::2], flags)
+    bandpass = table("B", b, freq[::2])
     return {
-        "apply-Df": correct("Df", df, freq),
-        "apply-Xf": correct("Xf", xf, freq),
-        "apply-KCROSS": correct("Kcross", kcross, pivot),
-        "apply-nearest": correct("B", b, freq[::2], "nearest", flags),
-        "apply-nearest-freq": correct("B", b, freq[::2], "linear,nearest", flags),
-        "apply-linearvalid": correct("B", b, freq[::2], "linearvalid", flags),
+        "apply-Df": correct(df),
+        "apply-Xf": correct(xf),
+        "apply-KCROSS": correct(kcross),
+        # Supply Xf first. It must rotate the cross hands after Df removes leakage.
+        "apply-order": correct(xf, g, k, df, kcross, bandpass),
+        "apply-nearest": correct(flagged_b, interp="nearest"),
+        "apply-nearest-freq": correct(flagged_b, interp="linear,nearest"),
+        "apply-linearvalid": correct(flagged_b, interp="linearvalid"),
     }
 
 
