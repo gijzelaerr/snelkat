@@ -1,0 +1,26 @@
+2026-12-28 09:32:57	SEVERE	::casa	
+2026-12-28 09:32:57	SEVERE	::casa	The contents of measurespath do not appear to be casarundata. CASA may still work if the data can be found in datapath.
+2026-12-28 09:32:57	SEVERE	::casa	The measures data found at measurespath is not being maintained by casaconfig.
+2026-12-28 09:32:57	SEVERE	::casa	visit https://casadocs.readthedocs.io/en/stable/notebooks/external-data.html for more information
+2026-12-28 09:32:57	SEVERE	::casa	
+2026-12-28 09:32:58	INFO	Simulator::reset() 	Resetting all visibility corruption components
+2026-12-28 09:32:58	INFO	Simulator::reset() 	Reset all image-plane corruption components
+2026-12-28 09:32:59	INFO	NewMSSimulator::initAnt() 	Using local coordinates for the antennas
+2026-12-28 09:32:59	INFO	NewMSSimulator::initAnt() +	Reference position =  -107.37.06.0   +33.54.01.7
+2026-12-28 09:32:59	INFO	NewMSSimulator::initAnt() 	Added rows to ANTENNA table
+2026-12-28 09:32:59	INFO	MSsimulator::initSpWindows() 	Creating new spectral window p, ID 1
+2026-12-28 09:32:59	INFO	MSsimulator::initFeeds() 	Added rows to FEED table
+2026-12-28 09:32:59	INFO	simulator::settimes()	Times 
+2026-12-28 09:32:59	INFO	simulator::settimes()+	     Integration time 1s
+2026-12-28 09:32:59	INFO	simulator::settimes()	     Times will be interpreted as hour angles for first source
+2026-12-28 09:32:59	SEVERE	MeasTable::dUTC(Double) (file /source/casa6/casatools/casacore/measures/Measures/MeasTable.cc, line 4290)	Leap second table TAI_UTC seems out-of-date.
+2026-12-28 09:32:59	SEVERE	MeasTable::dUTC(Double) (file /source/casa6/casatools/casacore/measures/Measures/MeasTable.cc, line 4290)+	Until the table is updated (see the CASA documentation or your system admin),
+2026-12-28 09:32:59	SEVERE	MeasTable::dUTC(Double) (file /source/casa6/casatools/casacore/measures/Measures/MeasTable.cc, line 4290)+	times and coordinates derived from UTC could be wrong by 1s or more.
+2026-12-28 09:32:59	INFO	NewMSSimulator::observe()	First source: test @ 12:00:00.00   +34.00.00.00       J2000
+2026-12-28 09:32:59	INFO	NewMSSimulator::observe()+	Full time range: 31-Dec-2019/12:31:38.0 -- 31-Dec-2019/12:31:39.0 TAI with int = 1
+2026-12-28 09:32:59	INFO	NewMSSimulator::observe()	Calculating a total of 1 integrations
+2026-12-28 09:32:59	INFO	Simulator::reset() 	Resetting all visibility corruption components
+2026-12-28 09:32:59	INFO	Simulator::reset() 	Reset all image-plane corruption components
+2026-12-28 09:32:59	INFO	calibrater::open	****Using NEW VI2-driven calibrater tool****
+2026-12-28 09:32:59	INFO	calibrater::open	Opening MS: /mnt/d/rang/tmp/m3-spec2/src/research/results/mit-spec-m3/tmp6x550xx7/tiny.ms for calibration.
+2026-12-28 09:33:00	INFO	Calibrater::	Initializing nominal selection to the whole MS.

@@ -1,0 +1,237 @@
+{"snelkat": "0.7.0", "hold": true}
+{"case": "default.ms", "result": "closed"}
+{"case": "ms-00-ANTENNA", "ms_subtable": "ANTENNA"}
+{"case": "ms-00-ANTENNA", "result": "closed"}
+{"case": "ms-01-DATA_DESCRIPTION", "ms_subtable": "DATA_DESCRIPTION"}
+{"case": "ms-01-DATA_DESCRIPTION", "result": "closed"}
+{"case": "ms-02-DOPPLER", "ms_subtable": "DOPPLER"}
+{"case": "ms-02-DOPPLER", "result": "failed", "error": ["OSError", "MS subtable DOPPLER is not described (E5)"]}
+{"case": "ms-03-FEED", "ms_subtable": "FEED"}
+{"case": "ms-03-FEED", "result": "closed"}
+{"case": "ms-04-FIELD", "ms_subtable": "FIELD"}
+{"case": "ms-04-FIELD", "result": "closed"}
+{"case": "ms-05-FLAG_CMD", "ms_subtable": "FLAG_CMD"}
+{"case": "ms-05-FLAG_CMD", "result": "closed"}
+{"case": "ms-06-FREQ_OFFSET", "ms_subtable": "FREQ_OFFSET"}
+{"case": "ms-06-FREQ_OFFSET", "result": "failed", "error": ["OSError", "MS subtable FREQ_OFFSET is not described (E5)"]}
+{"case": "ms-07-HISTORY", "ms_subtable": "HISTORY"}
+{"case": "ms-07-HISTORY", "result": "closed"}
+{"case": "ms-08-OBSERVATION", "ms_subtable": "OBSERVATION"}
+{"case": "ms-08-OBSERVATION", "result": "closed"}
+{"case": "ms-09-POINTING", "ms_subtable": "POINTING"}
+{"case": "ms-09-POINTING", "result": "closed"}
+{"case": "ms-10-POLARIZATION", "ms_subtable": "POLARIZATION"}
+{"case": "ms-10-POLARIZATION", "result": "closed"}
+{"case": "ms-11-PROCESSOR", "ms_subtable": "PROCESSOR"}
+{"case": "ms-11-PROCESSOR", "result": "closed"}
+{"case": "ms-12-SOURCE", "ms_subtable": "SOURCE"}
+{"case": "ms-12-SOURCE", "result": "closed"}
+{"case": "ms-13-SPECTRAL_WINDOW", "ms_subtable": "SPECTRAL_WINDOW"}
+{"case": "ms-13-SPECTRAL_WINDOW", "result": "closed"}
+{"case": "ms-14-STATE", "ms_subtable": "STATE"}
+{"case": "ms-14-STATE", "result": "closed"}
+{"case": "ms-15-SYSCAL", "ms_subtable": "SYSCAL"}
+{"case": "ms-15-SYSCAL", "result": "failed", "error": ["OSError", "MS subtable SYSCAL is not described (E5)"]}
+{"case": "ms-16-WEATHER", "ms_subtable": "WEATHER"}
+{"case": "ms-16-WEATHER", "result": "failed", "error": ["OSError", "MS subtable WEATHER is not described (E5)"]}
+{"case": "ms-17-MAIN", "ms_subtable": "MAIN"}
+{"case": "ms-17-MAIN", "result": "closed"}
+{"case": "ms-18-antenna", "ms_subtable": "antenna"}
+{"case": "ms-18-antenna", "result": "failed", "error": ["OSError", "MS subtable antenna is not described (E5)"]}
+{"case": "ms-19-Antenna", "ms_subtable": "Antenna"}
+{"case": "ms-19-Antenna", "result": "failed", "error": ["OSError", "MS subtable Antenna is not described (E5)"]}
+{"case": "ms-20-ANTENNA", "ms_subtable": "ANTENNA "}
+{"case": "ms-20-ANTENNA", "result": "failed", "error": ["OSError", "MS subtable ANTENNA  is not described (E5)"]}
+{"case": "ms-21-NOT_A_TABLE", "ms_subtable": "NOT_A_TABLE"}
+{"case": "ms-21-NOT_A_TABLE", "result": "failed", "error": ["OSError", "MS subtable NOT_A_TABLE is not described (E5)"]}
+{"case": "ms-22-empty", "ms_subtable": ""}
+{"case": "ms-22-empty", "result": "closed"}
+{"case": "lower-via-python", "result": "closed"}
+{"case": "vis.ms", "result": "closed"}
+{"case": "extra.ms", "result": "closed"}
+{"case": "time.ms", "result": "closed"}
+{"case": "collision.ms", "result": "closed"}
+{"case": "repeat.ms", "result": "closed"}
+{"case": "source-extra", "result": "closed"}
+{"case": "ct-00-ANTENNA", "cal_subtable": "ANTENNA"}
+{"case": "ct-00-ANTENNA", "result": "closed"}
+{"case": "ct-01-DATA_DESCRIPTION", "cal_subtable": "DATA_DESCRIPTION"}
+{"case": "ct-01-DATA_DESCRIPTION", "result": "failed", "error": ["ValueError", "DATA_DESCRIPTION is not a calibration subtable"]}
+{"case": "ct-02-DOPPLER", "cal_subtable": "DOPPLER"}
+{"case": "ct-02-DOPPLER", "result": "failed", "error": ["ValueError", "DOPPLER is not a calibration subtable"]}
+{"case": "ct-03-FEED", "cal_subtable": "FEED"}
+{"case": "ct-03-FEED", "result": "failed", "error": ["ValueError", "FEED is not a calibration subtable"]}
+{"case": "ct-04-FIELD", "cal_subtable": "FIELD"}
+{"case": "ct-04-FIELD", "result": "closed"}
+{"case": "ct-05-FLAG_CMD", "cal_subtable": "FLAG_CMD"}
+{"case": "ct-05-FLAG_CMD", "result": "failed", "error": ["ValueError", "FLAG_CMD is not a calibration subtable"]}
+{"case": "ct-06-FREQ_OFFSET", "cal_subtable": "FREQ_OFFSET"}
+{"case": "ct-06-FREQ_OFFSET", "result": "failed", "error": ["ValueError", "FREQ_OFFSET is not a calibration subtable"]}
+{"case": "ct-07-HISTORY", "cal_subtable": "HISTORY"}
+{"case": "ct-07-HISTORY", "result": "closed"}
+{"case": "ct-08-OBSERVATION", "cal_subtable": "OBSERVATION"}
+{"case": "ct-08-OBSERVATION", "result": "closed"}
+{"case": "ct-09-POINTING", "cal_subtable": "POINTING"}
+{"case": "ct-09-POINTING", "result": "failed", "error": ["ValueError", "POINTING is not a calibration subtable"]}
+{"case": "ct-10-POLARIZATION", "cal_subtable": "POLARIZATION"}
+{"case": "ct-10-POLARIZATION", "result": "failed", "error": ["ValueError", "POLARIZATION is not a calibration subtable"]}
+{"case": "ct-11-PROCESSOR", "cal_subtable": "PROCESSOR"}
+{"case": "ct-11-PROCESSOR", "result": "failed", "error": ["ValueError", "PROCESSOR is not a calibration subtable"]}
+{"case": "ct-12-SOURCE", "cal_subtable": "SOURCE"}
+{"case": "ct-12-SOURCE", "result": "failed", "error": ["ValueError", "SOURCE is not a calibration subtable"]}
+{"case": "ct-13-SPECTRAL_WINDOW", "cal_subtable": "SPECTRAL_WINDOW"}
+{"case": "ct-13-SPECTRAL_WINDOW", "result": "closed"}
+{"case": "ct-14-STATE", "cal_subtable": "STATE"}
+{"case": "ct-14-STATE", "result": "failed", "error": ["ValueError", "STATE is not a calibration subtable"]}
+{"case": "ct-15-SYSCAL", "cal_subtable": "SYSCAL"}
+{"case": "ct-15-SYSCAL", "result": "failed", "error": ["ValueError", "SYSCAL is not a calibration subtable"]}
+{"case": "ct-16-WEATHER", "cal_subtable": "WEATHER"}
+{"case": "ct-16-WEATHER", "result": "failed", "error": ["ValueError", "WEATHER is not a calibration subtable"]}
+{"case": "ct-17-MAIN", "cal_subtable": "MAIN"}
+{"case": "ct-17-MAIN", "result": "failed", "error": ["ValueError", "MAIN is not a calibration subtable"]}
+{"case": "ct-18-antenna", "cal_subtable": "antenna"}
+{"case": "ct-18-antenna", "result": "failed", "error": ["ValueError", "antenna is not a calibration subtable"]}
+{"case": "ct-19-Antenna", "cal_subtable": "Antenna"}
+{"case": "ct-19-Antenna", "result": "failed", "error": ["ValueError", "Antenna is not a calibration subtable"]}
+{"case": "ct-20-ANTENNA", "cal_subtable": "ANTENNA "}
+{"case": "ct-20-ANTENNA", "result": "failed", "error": ["ValueError", "ANTENNA  is not a calibration subtable"]}
+{"case": "ct-21-NOT_A_TABLE", "cal_subtable": "NOT_A_TABLE"}
+{"case": "ct-21-NOT_A_TABLE", "result": "failed", "error": ["ValueError", "NOT_A_TABLE is not a calibration subtable"]}
+{"case": "ct-22-empty", "cal_subtable": ""}
+{"case": "ct-22-empty", "result": "failed", "error": ["ValueError", " is not a calibration subtable"]}
+{"case": "raw-g", "cal_main": ["G Jones", false, "target.ms", "Linear", "6.7.6-14", 0]}
+{"case": "raw-g", "result": "closed"}
+{"case": "raw-k", "cal_main": ["K Jones", true, "other.ms", "Circular", "probe-version", 1]}
+{"case": "raw-k", "result": "closed"}
+{"case": "raw-b", "cal_main": ["B Jones", false, "dir/a.ms", "unknown", "v2", 1]}
+{"case": "raw-b", "result": "closed"}
+{"case": "raw-g-float", "cal_main": ["G Jones", true, "target.ms", "Linear", "6.7.6-14", 0]}
+{"case": "raw-g-float", "result": "closed"}
+{"case": "raw-k-complex", "cal_main": ["K Jones", false, "other.ms", "Circular", "probe-version", 0]}
+{"case": "raw-k-complex", "result": "closed"}
+{"case": "raw-custom", "cal_main": ["probe", false, "dir/b.ms", "basis", "test", 0]}
+{"case": "raw-custom", "result": "closed"}
+{"case": "raw-empty", "cal_main": ["", true, "", "", "", 0]}
+{"case": "raw-empty", "result": "failed", "error": ["ValueError", "a calibration table needs a VisCal name"]}
+{"case": "linked-g", "result": "closed"}
+{"case": "linked-k", "result": "closed"}
+{"table": "collision.ms/ANTENNA", "rows": 0, "columns": [["OFFSET", 8, true], ["POSITION", 8, true], ["TYPE", 11, false], ["DISH_DIAMETER", 8, false], ["FLAG_ROW", 0, false], ["MOUNT", 11, false], ["NAME", 11, false], ["STATION", 11, false]]}
+{"table": "collision.ms/DATA_DESCRIPTION", "rows": 0, "columns": [["FLAG_ROW", 0, false], ["POLARIZATION_ID", 5, false], ["SPECTRAL_WINDOW_ID", 5, false]]}
+{"table": "collision.ms/FEED", "rows": 0, "columns": [["POSITION", 8, true], ["BEAM_OFFSET", 8, true], ["POLARIZATION_TYPE", 11, true], ["POL_RESPONSE", 9, true], ["RECEPTOR_ANGLE", 8, true], ["ANTENNA_ID", 5, false], ["BEAM_ID", 5, false], ["FEED_ID", 5, false], ["INTERVAL", 8, false], ["NUM_RECEPTORS", 5, false], ["SPECTRAL_WINDOW_ID", 5, false], ["TIME", 8, false]]}
+{"table": "collision.ms/FIELD", "rows": 0, "columns": [["DELAY_DIR", 8, true], ["PHASE_DIR", 8, true], ["REFERENCE_DIR", 8, true], ["CODE", 11, false], ["FLAG_ROW", 0, false], ["NAME", 11, false], ["NUM_POLY", 5, false], ["SOURCE_ID", 5, false], ["TIME", 8, false]]}
+{"table": "collision.ms/FLAG_CMD", "rows": 0, "columns": [["APPLIED", 0, false], ["COMMAND", 11, false], ["INTERVAL", 8, false], ["LEVEL", 5, false], ["REASON", 11, false], ["SEVERITY", 5, false], ["TIME", 8, false], ["TYPE", 11, false]]}
+{"table": "collision.ms/HISTORY", "rows": 0, "columns": [["APP_PARAMS", 11, true], ["CLI_COMMAND", 11, true], ["APPLICATION", 11, false], ["MESSAGE", 11, false], ["OBJECT_ID", 5, false], ["OBSERVATION_ID", 5, false], ["ORIGIN", 11, false], ["PRIORITY", 11, false], ["TIME", 8, false]]}
+{"table": "collision.ms/OBSERVATION", "rows": 0, "columns": [["TIME_RANGE", 8, true], ["LOG", 11, true], ["SCHEDULE", 11, true], ["FLAG_ROW", 0, false], ["OBSERVER", 11, false], ["PROJECT", 11, false], ["RELEASE_DATE", 8, false], ["SCHEDULE_TYPE", 11, false], ["TELESCOPE_NAME", 11, false]]}
+{"table": "collision.ms/POINTING", "rows": 0, "columns": [["DIRECTION", 8, true], ["ANTENNA_ID", 5, false], ["INTERVAL", 8, false], ["NAME", 11, false], ["NUM_POLY", 5, false], ["TARGET", 8, true], ["TIME", 8, false], ["TIME_ORIGIN", 8, false], ["TRACKING", 0, false]]}
+{"table": "collision.ms/POLARIZATION", "rows": 0, "columns": [["CORR_TYPE", 5, true], ["CORR_PRODUCT", 5, true], ["FLAG_ROW", 0, false], ["NUM_CORR", 5, false]]}
+{"table": "collision.ms/PROCESSOR", "rows": 0, "columns": [["FLAG_ROW", 0, false], ["MODE_ID", 5, false], ["TYPE", 11, false], ["TYPE_ID", 5, false], ["SUB_TYPE", 11, false]]}
+{"table": "collision.ms/SPECTRAL_WINDOW", "rows": 0, "columns": [["MEAS_FREQ_REF", 5, false], ["CHAN_FREQ", 8, true], ["REF_FREQUENCY", 8, false], ["CHAN_WIDTH", 8, true], ["EFFECTIVE_BW", 8, true], ["RESOLUTION", 8, true], ["FLAG_ROW", 0, false], ["FREQ_GROUP", 5, false], ["FREQ_GROUP_NAME", 11, false], ["IF_CONV_CHAIN", 5, false], ["NAME", 11, false], ["NET_SIDEBAND", 5, false], ["NUM_CHAN", 5, false], ["TOTAL_BANDWIDTH", 8, false]]}
+{"table": "collision.ms/STATE", "rows": 0, "columns": [["CAL", 8, false], ["FLAG_ROW", 0, false], ["LOAD", 8, false], ["OBS_MODE", 11, false], ["REF", 0, false], ["SIG", 0, false], ["SUB_SCAN", 5, false]]}
+{"table": "collision.ms", "rows": 0, "columns": [["UVW", 8, true], ["FLAG", 0, true], ["FLAG_CATEGORY", 0, true], ["WEIGHT", 7, true], ["SIGMA", 7, true], ["ANTENNA1", 5, false], ["ANTENNA2", 5, false], ["ARRAY_ID", 5, false], ["DATA_DESC_ID", 5, false], ["EXPOSURE", 8, false], ["FEED1", 5, false], ["FEED2", 5, false], ["FIELD_ID", 5, false], ["FLAG_ROW", 0, false], ["INTERVAL", 8, false], ["OBSERVATION_ID", 5, false], ["PROCESSOR_ID", 5, false], ["SCAN_NUMBER", 5, false], ["STATE_ID", 5, false], ["TIME_CENTROID", 8, false], ["TIME", 5, false]]}
+{"table": "ct-00-ANTENNA", "rows": 0, "columns_like": "collision.ms/ANTENNA"}
+{"table": "ct-04-FIELD", "rows": 0, "columns_like": "collision.ms/FIELD"}
+{"table": "ct-07-HISTORY", "rows": 0, "columns_like": "collision.ms/HISTORY"}
+{"table": "ct-08-OBSERVATION", "rows": 0, "columns_like": "collision.ms/OBSERVATION"}
+{"table": "ct-13-SPECTRAL_WINDOW", "rows": 0, "columns_like": "collision.ms/SPECTRAL_WINDOW"}
+{"table": "default.ms/ANTENNA", "rows": 0, "columns_like": "collision.ms/ANTENNA"}
+{"table": "default.ms/DATA_DESCRIPTION", "rows": 0, "columns_like": "collision.ms/DATA_DESCRIPTION"}
+{"table": "default.ms/FEED", "rows": 0, "columns_like": "collision.ms/FEED"}
+{"table": "default.ms/FIELD", "rows": 0, "columns_like": "collision.ms/FIELD"}
+{"table": "default.ms/FLAG_CMD", "rows": 0, "columns_like": "collision.ms/FLAG_CMD"}
+{"table": "default.ms/HISTORY", "rows": 0, "columns_like": "collision.ms/HISTORY"}
+{"table": "default.ms/OBSERVATION", "rows": 0, "columns_like": "collision.ms/OBSERVATION"}
+{"table": "default.ms/POINTING", "rows": 0, "columns_like": "collision.ms/POINTING"}
+{"table": "default.ms/POLARIZATION", "rows": 0, "columns_like": "collision.ms/POLARIZATION"}
+{"table": "default.ms/PROCESSOR", "rows": 0, "columns_like": "collision.ms/PROCESSOR"}
+{"table": "default.ms/SPECTRAL_WINDOW", "rows": 0, "columns_like": "collision.ms/SPECTRAL_WINDOW"}
+{"table": "default.ms/STATE", "rows": 0, "columns_like": "collision.ms/STATE"}
+{"table": "default.ms", "rows": 0, "columns": [["UVW", 8, true], ["FLAG", 0, true], ["FLAG_CATEGORY", 0, true], ["WEIGHT", 7, true], ["SIGMA", 7, true], ["ANTENNA1", 5, false], ["ANTENNA2", 5, false], ["ARRAY_ID", 5, false], ["DATA_DESC_ID", 5, false], ["EXPOSURE", 8, false], ["FEED1", 5, false], ["FEED2", 5, false], ["FIELD_ID", 5, false], ["FLAG_ROW", 0, false], ["INTERVAL", 8, false], ["OBSERVATION_ID", 5, false], ["PROCESSOR_ID", 5, false], ["SCAN_NUMBER", 5, false], ["STATE_ID", 5, false], ["TIME", 8, false], ["TIME_CENTROID", 8, false]]}
+{"table": "extra.ms/ANTENNA", "rows": 0, "columns_like": "collision.ms/ANTENNA"}
+{"table": "extra.ms/DATA_DESCRIPTION", "rows": 0, "columns_like": "collision.ms/DATA_DESCRIPTION"}
+{"table": "extra.ms/FEED", "rows": 0, "columns_like": "collision.ms/FEED"}
+{"table": "extra.ms/FIELD", "rows": 0, "columns_like": "collision.ms/FIELD"}
+{"table": "extra.ms/FLAG_CMD", "rows": 0, "columns_like": "collision.ms/FLAG_CMD"}
+{"table": "extra.ms/HISTORY", "rows": 0, "columns_like": "collision.ms/HISTORY"}
+{"table": "extra.ms/OBSERVATION", "rows": 0, "columns_like": "collision.ms/OBSERVATION"}
+{"table": "extra.ms/POINTING", "rows": 0, "columns_like": "collision.ms/POINTING"}
+{"table": "extra.ms/POLARIZATION", "rows": 0, "columns_like": "collision.ms/POLARIZATION"}
+{"table": "extra.ms/PROCESSOR", "rows": 0, "columns_like": "collision.ms/PROCESSOR"}
+{"table": "extra.ms/SPECTRAL_WINDOW", "rows": 0, "columns_like": "collision.ms/SPECTRAL_WINDOW"}
+{"table": "extra.ms/STATE", "rows": 0, "columns_like": "collision.ms/STATE"}
+{"table": "extra.ms", "rows": 0, "columns": [["UVW", 8, true], ["FLAG", 0, true], ["FLAG_CATEGORY", 0, true], ["WEIGHT", 7, true], ["SIGMA", 7, true], ["ANTENNA1", 5, false], ["ANTENNA2", 5, false], ["ARRAY_ID", 5, false], ["DATA_DESC_ID", 5, false], ["EXPOSURE", 8, false], ["FEED1", 5, false], ["FEED2", 5, false], ["FIELD_ID", 5, false], ["FLAG_ROW", 0, false], ["INTERVAL", 8, false], ["OBSERVATION_ID", 5, false], ["PROCESSOR_ID", 5, false], ["SCAN_NUMBER", 5, false], ["STATE_ID", 5, false], ["TIME", 8, false], ["TIME_CENTROID", 8, false], ["PROBE", 5, false]]}
+{"table": "linked-g/ANTENNA", "rows": 0, "columns_like": "collision.ms/ANTENNA"}
+{"table": "linked-g/FIELD", "rows": 0, "columns_like": "collision.ms/FIELD"}
+{"table": "linked-g/HISTORY", "rows": 0, "columns_like": "collision.ms/HISTORY"}
+{"table": "linked-g/OBSERVATION", "rows": 0, "columns_like": "collision.ms/OBSERVATION"}
+{"table": "linked-g/SPECTRAL_WINDOW", "rows": 0, "columns_like": "collision.ms/SPECTRAL_WINDOW"}
+{"table": "linked-g", "rows": 0, "columns": [["TIME", 8, false], ["FIELD_ID", 5, false], ["SPECTRAL_WINDOW_ID", 5, false], ["ANTENNA1", 5, false], ["ANTENNA2", 5, false], ["INTERVAL", 8, false], ["SCAN_NUMBER", 5, false], ["OBSERVATION_ID", 5, false], ["CPARAM", 9, true], ["PARAMERR", 7, true], ["FLAG", 0, true], ["SNR", 7, true], ["WEIGHT", 7, true]]}
+{"table": "linked-k/ANTENNA", "rows": 0, "columns_like": "collision.ms/ANTENNA"}
+{"table": "linked-k/FIELD", "rows": 0, "columns_like": "collision.ms/FIELD"}
+{"table": "linked-k/HISTORY", "rows": 0, "columns_like": "collision.ms/HISTORY"}
+{"table": "linked-k/OBSERVATION", "rows": 0, "columns_like": "collision.ms/OBSERVATION"}
+{"table": "linked-k/SPECTRAL_WINDOW", "rows": 0, "columns_like": "collision.ms/SPECTRAL_WINDOW"}
+{"table": "linked-k", "rows": 0, "columns": [["TIME", 8, false], ["FIELD_ID", 5, false], ["SPECTRAL_WINDOW_ID", 5, false], ["ANTENNA1", 5, false], ["ANTENNA2", 5, false], ["INTERVAL", 8, false], ["SCAN_NUMBER", 5, false], ["OBSERVATION_ID", 5, false], ["FPARAM", 7, true], ["PARAMERR", 7, true], ["FLAG", 0, true], ["SNR", 7, true], ["WEIGHT", 7, true]]}
+{"table": "lower-via-python", "rows": 0, "columns_like": "collision.ms/ANTENNA"}
+{"table": "ms-00-ANTENNA", "rows": 0, "columns_like": "collision.ms/ANTENNA"}
+{"table": "ms-01-DATA_DESCRIPTION", "rows": 0, "columns_like": "collision.ms/DATA_DESCRIPTION"}
+{"table": "ms-03-FEED", "rows": 0, "columns_like": "collision.ms/FEED"}
+{"table": "ms-04-FIELD", "rows": 0, "columns_like": "collision.ms/FIELD"}
+{"table": "ms-05-FLAG_CMD", "rows": 0, "columns_like": "collision.ms/FLAG_CMD"}
+{"table": "ms-07-HISTORY", "rows": 0, "columns_like": "collision.ms/HISTORY"}
+{"table": "ms-08-OBSERVATION", "rows": 0, "columns_like": "collision.ms/OBSERVATION"}
+{"table": "ms-09-POINTING", "rows": 0, "columns_like": "collision.ms/POINTING"}
+{"table": "ms-10-POLARIZATION", "rows": 0, "columns_like": "collision.ms/POLARIZATION"}
+{"table": "ms-11-PROCESSOR", "rows": 0, "columns_like": "collision.ms/PROCESSOR"}
+{"table": "ms-12-SOURCE", "rows": 0, "columns": [["DIRECTION", 8, true], ["PROPER_MOTION", 8, true], ["CALIBRATION_GROUP", 5, false], ["CODE", 11, false], ["INTERVAL", 8, false], ["NAME", 11, false], ["NUM_LINES", 5, false], ["SOURCE_ID", 5, false], ["SPECTRAL_WINDOW_ID", 5, false], ["TIME", 8, false]]}
+{"table": "ms-13-SPECTRAL_WINDOW", "rows": 0, "columns_like": "collision.ms/SPECTRAL_WINDOW"}
+{"table": "ms-14-STATE", "rows": 0, "columns_like": "collision.ms/STATE"}
+{"table": "ms-17-MAIN", "rows": 0, "columns_like": "default.ms"}
+{"table": "ms-22-empty", "rows": 0, "columns_like": "default.ms"}
+{"table": "raw-b", "rows": 1, "columns_like": "linked-g"}
+{"table": "raw-custom", "rows": 0, "columns_like": "linked-g"}
+{"table": "raw-g", "rows": 0, "columns_like": "linked-g"}
+{"table": "raw-g-float", "rows": 0, "columns_like": "linked-k"}
+{"table": "raw-k", "rows": 1, "columns_like": "linked-k"}
+{"table": "raw-k-complex", "rows": 0, "columns_like": "linked-g"}
+{"table": "repeat.ms/ANTENNA", "rows": 0, "columns_like": "collision.ms/ANTENNA"}
+{"table": "repeat.ms/DATA_DESCRIPTION", "rows": 0, "columns_like": "collision.ms/DATA_DESCRIPTION"}
+{"table": "repeat.ms/FEED", "rows": 0, "columns_like": "collision.ms/FEED"}
+{"table": "repeat.ms/FIELD", "rows": 0, "columns_like": "collision.ms/FIELD"}
+{"table": "repeat.ms/FLAG_CMD", "rows": 0, "columns_like": "collision.ms/FLAG_CMD"}
+{"table": "repeat.ms/HISTORY", "rows": 0, "columns_like": "collision.ms/HISTORY"}
+{"table": "repeat.ms/OBSERVATION", "rows": 0, "columns_like": "collision.ms/OBSERVATION"}
+{"table": "repeat.ms/POINTING", "rows": 0, "columns_like": "collision.ms/POINTING"}
+{"table": "repeat.ms/POLARIZATION", "rows": 0, "columns_like": "collision.ms/POLARIZATION"}
+{"table": "repeat.ms/PROCESSOR", "rows": 0, "columns_like": "collision.ms/PROCESSOR"}
+{"table": "repeat.ms/SPECTRAL_WINDOW", "rows": 0, "columns_like": "collision.ms/SPECTRAL_WINDOW"}
+{"table": "repeat.ms/STATE", "rows": 0, "columns_like": "collision.ms/STATE"}
+{"table": "repeat.ms", "rows": 0, "columns": [["UVW", 8, true], ["FLAG", 0, true], ["FLAG_CATEGORY", 0, true], ["WEIGHT", 7, true], ["SIGMA", 7, true], ["ANTENNA1", 5, false], ["ANTENNA2", 5, false], ["ARRAY_ID", 5, false], ["DATA_DESC_ID", 5, false], ["EXPOSURE", 8, false], ["FEED1", 5, false], ["FEED2", 5, false], ["FIELD_ID", 5, false], ["FLAG_ROW", 0, false], ["INTERVAL", 8, false], ["OBSERVATION_ID", 5, false], ["PROCESSOR_ID", 5, false], ["SCAN_NUMBER", 5, false], ["STATE_ID", 5, false], ["TIME", 8, false], ["TIME_CENTROID", 8, false], ["DATA", 9, true]]}
+{"table": "source-extra", "rows": 0, "columns": [["DIRECTION", 8, true], ["PROPER_MOTION", 8, true], ["CALIBRATION_GROUP", 5, false], ["CODE", 11, false], ["INTERVAL", 8, false], ["NAME", 11, false], ["NUM_LINES", 5, false], ["SOURCE_ID", 5, false], ["SPECTRAL_WINDOW_ID", 5, false], ["TIME", 8, false], ["REST_FREQUENCY", 8, true], ["TRANSITION", 11, true], ["SYSVEL", 8, true]]}
+{"table": "time.ms/ANTENNA", "rows": 0, "columns_like": "collision.ms/ANTENNA"}
+{"table": "time.ms/DATA_DESCRIPTION", "rows": 0, "columns_like": "collision.ms/DATA_DESCRIPTION"}
+{"table": "time.ms/FEED", "rows": 0, "columns_like": "collision.ms/FEED"}
+{"table": "time.ms/FIELD", "rows": 0, "columns_like": "collision.ms/FIELD"}
+{"table": "time.ms/FLAG_CMD", "rows": 0, "columns_like": "collision.ms/FLAG_CMD"}
+{"table": "time.ms/HISTORY", "rows": 0, "columns_like": "collision.ms/HISTORY"}
+{"table": "time.ms/OBSERVATION", "rows": 0, "columns_like": "collision.ms/OBSERVATION"}
+{"table": "time.ms/POINTING", "rows": 0, "columns_like": "collision.ms/POINTING"}
+{"table": "time.ms/POLARIZATION", "rows": 0, "columns_like": "collision.ms/POLARIZATION"}
+{"table": "time.ms/PROCESSOR", "rows": 0, "columns_like": "collision.ms/PROCESSOR"}
+{"table": "time.ms/SPECTRAL_WINDOW", "rows": 0, "columns_like": "collision.ms/SPECTRAL_WINDOW"}
+{"table": "time.ms/STATE", "rows": 0, "columns_like": "collision.ms/STATE"}
+{"table": "time.ms", "rows": 0, "columns": [["UVW", 8, true], ["FLAG", 0, true], ["FLAG_CATEGORY", 0, true], ["WEIGHT", 7, true], ["SIGMA", 7, true], ["ANTENNA1", 5, false], ["ANTENNA2", 5, false], ["ARRAY_ID", 5, false], ["DATA_DESC_ID", 5, false], ["EXPOSURE", 8, false], ["FEED1", 5, false], ["FEED2", 5, false], ["FIELD_ID", 5, false], ["FLAG_ROW", 0, false], ["INTERVAL", 8, false], ["OBSERVATION_ID", 5, false], ["PROCESSOR_ID", 5, false], ["SCAN_NUMBER", 5, false], ["STATE_ID", 5, false], ["TIME_CENTROID", 8, false], ["TIME", 8, false]]}
+{"table": "vis.ms/ANTENNA", "rows": 0, "columns_like": "collision.ms/ANTENNA"}
+{"table": "vis.ms/DATA_DESCRIPTION", "rows": 0, "columns_like": "collision.ms/DATA_DESCRIPTION"}
+{"table": "vis.ms/FEED", "rows": 0, "columns_like": "collision.ms/FEED"}
+{"table": "vis.ms/FIELD", "rows": 0, "columns_like": "collision.ms/FIELD"}
+{"table": "vis.ms/FLAG_CMD", "rows": 0, "columns_like": "collision.ms/FLAG_CMD"}
+{"table": "vis.ms/HISTORY", "rows": 0, "columns_like": "collision.ms/HISTORY"}
+{"table": "vis.ms/OBSERVATION", "rows": 0, "columns_like": "collision.ms/OBSERVATION"}
+{"table": "vis.ms/POINTING", "rows": 0, "columns_like": "collision.ms/POINTING"}
+{"table": "vis.ms/POLARIZATION", "rows": 0, "columns_like": "collision.ms/POLARIZATION"}
+{"table": "vis.ms/PROCESSOR", "rows": 0, "columns_like": "collision.ms/PROCESSOR"}
+{"table": "vis.ms/SPECTRAL_WINDOW", "rows": 0, "columns_like": "collision.ms/SPECTRAL_WINDOW"}
+{"table": "vis.ms/STATE", "rows": 0, "columns_like": "collision.ms/STATE"}
+{"table": "vis.ms", "rows": 0, "columns": [["UVW", 8, true], ["FLAG", 0, true], ["FLAG_CATEGORY", 0, true], ["WEIGHT", 7, true], ["SIGMA", 7, true], ["ANTENNA1", 5, false], ["ANTENNA2", 5, false], ["ARRAY_ID", 5, false], ["DATA_DESC_ID", 5, false], ["EXPOSURE", 8, false], ["FEED1", 5, false], ["FEED2", 5, false], ["FIELD_ID", 5, false], ["FLAG_ROW", 0, false], ["INTERVAL", 8, false], ["OBSERVATION_ID", 5, false], ["PROCESSOR_ID", 5, false], ["SCAN_NUMBER", 5, false], ["STATE_ID", 5, false], ["TIME", 8, false], ["TIME_CENTROID", 8, false], ["DATA", 9, true], ["CORRECTED_DATA", 9, true], ["MODEL_DATA", 9, true], ["WEIGHT_SPECTRUM", 7, true], ["FLOAT_DATA", 7, true]]}
+{"end": "snel", "descriptions": 22}
+{"ready": "Run casa_probe.py now. Press Enter here after CASA exits."}
