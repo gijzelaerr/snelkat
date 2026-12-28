@@ -33,16 +33,27 @@ dim = dict(npix_x=n, npix_y=n)
 sky = np.zeros((n, n))
 sky[7, 18] = 1
 l, m = (np.array([7, 18]) - n // 2) * pixel
-nm1 = np.sqrt(1 - l * l - m * m) - 1
-delay = uvw @ np.array([l, m, nm1]) / 299792458
-point = np.exp(-2j * np.pi * delay[:, None] * freq)
+r2 = l * l + m * m
+nm1 = -r2 / (1 + np.sqrt(1 - r2))
 
 
-def probe(dtype, eps):
+def probe(dtype, eps, w_scale=1):
+    coords = uvw * [1, 1, w_scale]
+    direction = np.array([l, m, nm1])
+    delay = coords @ direction / 299792458
+    point = np.exp(-2j * np.pi * delay[:, None] * freq)
+    w_turns = np.abs(coords[:, 2, None] * nm1 * freq / 299792458)
+    active_turns = np.max(w_turns[mask != 0])
+    # Scale estimate for binary64 phase rounding, not an accuracy allowance.
+    turns = np.max(np.abs(coords) @ np.abs(direction)) * freq.max() / 299792458
+    floor = 16 * (np.finfo(float).eps / 2) * (1 + 2 * np.pi * turns)
+    print("w scale", w_scale, "max active w turns", active_turns, "roundoff est", floor)
+    if w_scale > 1:
+        assert active_turns >= 20
     data = vis.astype("c8" if dtype == "f4" else "c16")
     w = weight.astype(dtype)
     kw = dict(
-        uvw=uvw,
+        uvw=coords,
         freq=freq,
         pixsize_x=pixel,
         pixsize_y=pixel,
@@ -74,9 +85,12 @@ def probe(dtype, eps):
     errors = [float(relative(a, b)) for a, b in zip(out, ref, strict=True)]
     print("wheel/ducc max/peak D P V", *errors)
     print("point max/peak wheel ducc", relative(pred, exact), relative(ref[2], exact))
+    for name, result in (("wheel", pred), ("ducc", ref[2])):
+        rms_ratio = np.linalg.norm(result - exact) / np.linalg.norm(exact)
+        print(name, "point rms/rms", rms_ratio)
     print("adjoint", abs(lhs - rhs) / max(abs(lhs), abs(rhs)))
     print("PSF reversal max/peak", relative(psf[1:, 1:], psf[:0:-1, :0:-1]))
-    flat = dict(kw, uvw=uvw * [1, 1, 0])
+    flat = dict(kw, uvw=coords * [1, 1, 0])
     p0 = wheel.vis2dirty(vis=np.ones_like(data), **dim, **flat)
     print("zero-w reversal max/peak", relative(p0[1:, 1:], p0[:0:-1, :0:-1]))
     changed = mask.copy()
@@ -91,5 +105,8 @@ def probe(dtype, eps):
 
 
 if __name__ == "__main__":
-    for precision, epsilon in (("f4", 1e-4), ("f8", 1e-6), ("f8", 1e-10)):
+    cases = (("f4", 1e-4), ("f8", 1e-6), ("f8", 1e-10))
+    for precision, epsilon in (*cases, ("f8", 1e-12)):
         probe(precision, epsilon)
+    for precision, epsilon in cases:
+        probe(precision, epsilon, w_scale=32)
