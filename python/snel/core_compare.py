@@ -94,10 +94,13 @@ def compare(
         "difference": (float_tol, difference_abs),
         **(tolerances or {}),
     }
-    if report is None:
+    standalone = report is None
+    if standalone:
         report = {"classes": {}, "excluded": 0, "failures": []}
+    judged = False
 
     def walk(a, c, path):
+        nonlocal judged
         cls = classify(path) if path else "exact"
         if cls == "excluded":
             report["excluded"] += 1
@@ -138,6 +141,8 @@ def compare(
             ok, rel = good, (max(rels) if rels else None)
         else:
             ok, rel = _check(cls, a, c, tolerances, float_tol)
+        if cls != "reported" and (not isinstance(a, list) or a):
+            judged = True
         stats = report["classes"].setdefault(cls, {"compared": 0, "max_rel": 0.0})
         stats["compared"] += 1
         if rel is not None:
@@ -148,6 +153,9 @@ def compare(
             )
 
     walk(archived, core, list(root))
+    # An accumulated report may include empty subtrees alongside real cases.
+    if standalone and not judged and not report["failures"]:
+        report["failures"].append({"path": list(root), "reason": "no values to judge"})
     return report
 
 
@@ -180,6 +188,14 @@ def _write(path, text):
 
 def _read_json(path):
     return json.loads(Path(path).read_text(encoding="utf-8"))
+
+
+def _check_configuration(report, oracle, core, keys):
+    """A required key must be present on both sides, even when its value is null."""
+    config = {k: k in oracle and k in core and oracle[k] == core[k] for k in keys}
+    report["configuration_equal"] = config
+    if not all(config.values()):
+        report["failures"].append({"path": ["configuration"], "reason": str(config)})
 
 
 def _print_walker_summary(report, **extra):
@@ -412,13 +428,9 @@ def _actions(argv):
     if oracle_config is None:
         config_path = oracle_path.parent / "action-config.json"
         oracle_config = _read_json(config_path)
-    config = {
-        k: oracle_config.get(k) == core["configuration"].get(k)
-        for k in ACT_CONFIG_EQUAL
-    }
-    report["configuration_equal"] = config
-    if not all(config.values()):
-        report["failures"].append({"path": ["configuration"], "reason": str(config)})
+    _check_configuration(
+        report, oracle_config, core.get("configuration", {}), ACT_CONFIG_EQUAL
+    )
     report["selected"] = [oracle["selected"]["trial"], core["selected"]["trial"]]
     report["passed"] = not report["failures"]
     report["inputs"] = {"core": str(core_path), "oracle": str(oracle_path)}
@@ -493,13 +505,12 @@ def _prospective(argv):
     core = _read_json(core_path)
     oracle = unwrap(_read_json(oracle_path), "raw_result_projection")
     report = compare(oracle, core, prospective_classify)
-    config = {
-        k: oracle["configuration"].get(k) == core["configuration"].get(k)
-        for k in PRO_CONFIG_EQUAL
-    }
-    report["configuration_equal"] = config
-    if not all(config.values()):
-        report["failures"].append({"path": ["configuration"], "reason": str(config)})
+    _check_configuration(
+        report,
+        oracle.get("configuration", {}),
+        core.get("configuration", {}),
+        PRO_CONFIG_EQUAL,
+    )
     report["selected"] = {
         c["case_id"]: {
             mode: [o["selected"][mode]["mask_id"], c["selected"][mode]["mask_id"]]
@@ -583,14 +594,12 @@ def _signal(argv):
     core = _read_json(core_path)
     oracle = unwrap(_read_json(oracle_path), "raw_result")
     report = compare(oracle, core, signal_classify)
-    config = {
-        k: json.loads(json.dumps(oracle["configuration"].get(k)))
-        == json.loads(json.dumps(core["configuration"].get(k)))
-        for k in SIG_CONFIG_EQUAL
-    }
-    report["configuration_equal"] = config
-    if not all(config.values()):
-        report["failures"].append({"path": ["configuration"], "reason": str(config)})
+    _check_configuration(
+        report,
+        oracle.get("configuration", {}),
+        core.get("configuration", {}),
+        SIG_CONFIG_EQUAL,
+    )
     report["passed"] = not report["failures"]
     report["inputs"] = {"core": str(core_path), "oracle": str(oracle_path)}
     _write(receipt, json.dumps(report, indent=1, default=str) + "\n")
@@ -777,6 +786,10 @@ def tree_sha256(path):
     return digest.hexdigest()
 
 
+def _flag_fraction(flags):
+    return float(flags.mean()) if flags.size else None
+
+
 def flags_archive_host(archive_path, host_run, out):
     import numpy as np
 
@@ -790,27 +803,43 @@ def flags_archive_host(archive_path, host_run, out):
         failures.append("expected four controls on both sides")
     for index, (a, h) in enumerate(pairs):
         label = a.get("native", {}).get("label", "baseline")
+        # The 68 required fields are the 17 per control. The archived
+        # baseline has a different layout (research/core-d-tricolour.md).
+        control = index < len(pairs) - 1
         for path in FLAG_EXACT + FLAG_FLOAT:
             try:
                 va, vh = _get(a, path), _get(h, path)
             except KeyError:
+                if control:
+                    failures.append(
+                        f"{label}: missing {'.'.join(path)} in archive or host"
+                    )
                 continue
             compared += 1
             same = _close(va, vh) if path in FLAG_FLOAT else va == vh
             if not same:
                 failures.append(f"{label}: {'.'.join(path)} archive={va!r} host={vh!r}")
-        if index < 4 and label != FLAG_CONTROLS[index]:
-            failures.append(
-                f"control {index} is {label}, expected {FLAG_CONTROLS[index]}"
-            )
+        if control and index < len(FLAG_CONTROLS):
+            expected = FLAG_CONTROLS[index]
+            host_label = h.get("native", {}).get("label")
+            if label != expected or host_label != expected:
+                failures.append(
+                    f"control {index}: archive={label}, host={host_label}, expected {expected}"
+                )
     snapshots = {}
     for label in FLAG_CONTROLS:
         directory = Path(host_run) / "native" / label
         before = np.load(directory / "before-native.npz")
         after = np.load(directory / "after-native.npz")
-        if not np.array_equal(before["FLAG_ROW"], after["FLAG_ROW"]):
+        before_flags, after_flags = before["FLAG"], after["FLAG"]
+        before_rows, after_rows = before["FLAG_ROW"], after["FLAG_ROW"]
+        if any(
+            not a.size for a in (before_flags, after_flags, before_rows, after_rows)
+        ):
+            failures.append(f"{label}: empty native flag snapshot")
+        if not np.array_equal(before_rows, after_rows):
             failures.append(f"{label}: FLAG_ROW changed by the native run")
-        if not np.all(after["FLAG"] == after["FLAG"][..., :1]):
+        if not np.all(after_flags == after_flags[..., :1]):
             failures.append(f"{label}: after-native flags differ between correlations")
         snapshots[label] = {
             "before_sha256": sha256(
@@ -819,8 +848,8 @@ def flags_archive_host(archive_path, host_run, out):
             "after_sha256": sha256(
                 (directory / "after-native.npz").read_bytes()
             ).hexdigest(),
-            "before_fraction": float(before["FLAG"].mean()),
-            "after_fraction": float(after["FLAG"].mean()),
+            "before_fraction": _flag_fraction(before_flags),
+            "after_fraction": _flag_fraction(after_flags),
         }
     return {
         "mode": "archive-host",
@@ -834,12 +863,13 @@ def flags_archive_host(archive_path, host_run, out):
 
 
 def _flags_differing(a, b):
-    """The number of unequal elements, or a message when the shapes differ
-    (`!=` would broadcast)."""
+    """Count unequal elements only for nonempty arrays with matching shapes."""
     import numpy as np
 
     if a.shape != b.shape:
         return f"shapes differ: {a.shape} != {b.shape}"
+    if not a.size:
+        return "empty arrays"
     return int(np.count_nonzero(a != b))
 
 
@@ -857,18 +887,20 @@ def flags_run(core_run, host_run, oracle_dir, out):
         stages = np.load(core_run / label / "stages.npz")
         oracle_stages = np.load(oracle_dir / label / "stages.npz")
         # 1. Final flags, exact.
-        differ = _flags_differing(core["FLAG"], after["FLAG"])
+        core_flags, host_flags = core["FLAG"], after["FLAG"]
+        differ = _flags_differing(core_flags, host_flags)
         criteria["1"]["detail"][label] = {
             "differences": differ,
-            "elements": int(after["FLAG"].size),
-            "core_fraction": float(core["FLAG"].mean()),
-            "host_fraction": float(after["FLAG"].mean()),
+            "elements": int(host_flags.size),
+            "core_fraction": _flag_fraction(core_flags),
+            "host_fraction": _flag_fraction(host_flags),
         }
         if differ:
             criteria["1"]["pass"] = False
         # 2. Training proposal.
-        added_equal = bool(np.array_equal(core["added"], proposal["added"]))
-        added_count = int(np.count_nonzero(core["added"]))
+        added = core["added"]
+        added_equal = added.size > 0 and bool(np.array_equal(added, proposal["added"]))
+        added_count = int(np.count_nonzero(added))
         archive_count = receipt["archive_added_count"][label]
         criteria["2"]["detail"][label] = {
             "added_equal": added_equal,
@@ -897,8 +929,12 @@ def flags_run(core_run, host_run, oracle_dir, out):
         # 4. Polarised intensity, bit-equal with NaNs equal.
         pol_core = np.load(core_run / label / "intensity.npz")["intensity"]
         pol_oracle = np.load(oracle_dir / label / "intensity.npz")["intensity"]
-        pol_equal = pol_core.dtype == pol_oracle.dtype and bool(
-            np.array_equal(pol_core.view(np.uint32), pol_oracle.view(np.uint32))
+        pol_equal = (
+            pol_core.size > 0
+            and pol_core.dtype == pol_oracle.dtype
+            and bool(
+                np.array_equal(pol_core.view(np.uint32), pol_oracle.view(np.uint32))
+            )
         )
         criteria["4"]["detail"][label] = {"bit_equal": pol_equal}
         if not pol_equal:
@@ -1054,7 +1090,11 @@ def weights_oracle_only(runs):
     for name, run in runs.items():
         report["structure"][name] = _column_structure(run["arrays"])
         if run["archive_label"] is not None:
-            checks = run["archive_checks"]
+            checks = run.get("archive_checks") or {}
+            missing = [kind for kind in ("dirty", "psf") if kind not in checks]
+            if missing:
+                report["archive"][name] = {"missing_checks": missing, "pass": False}
+                continue
             image = max(c["max_abs_pixel_difference"] for c in checks.values())
             header = max(c["header_max_relative_difference"] for c in checks.values())
             worst_image = max(worst_image, image)
@@ -1542,7 +1582,7 @@ def backends_compare_arrays(ref, cand, record):
     for key, x, y in pairs:
         if x.dtype != y.dtype or x.shape != y.shape or x.tobytes() != y.tobytes():
             failures.append(f"{ref}:{key}: arrays differ")
-        else:
+        elif x.size:
             record["arrays"] += 1
     return failures
 
@@ -1623,10 +1663,12 @@ def _backends_main(reference, candidate, receipt, ignore=""):
             record["failures"] += backends_compare_arrays(ref, cand, record)
         elif rel.suffix == ".fits":
             record["failures"] += backends_compare_fits(ref, cand, record)
-        elif ref.read_bytes() == cand.read_bytes():
-            record["bytes_equal_files"] += 1
         else:
-            record["failures"].append(f"{rel}: bytes differ")
+            data = ref.read_bytes()
+            if data != cand.read_bytes():
+                record["failures"].append(f"{rel}: bytes differ")
+            elif data:
+                record["bytes_equal_files"] += 1
     compared = ("json_leaves", "arrays", "fits_hdus", "bytes_equal_files")
     if not record["failures"] and not any(record[k] for k in compared):
         record["failures"].append("nothing to compare in either directory")

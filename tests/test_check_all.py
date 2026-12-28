@@ -354,6 +354,29 @@ def test_the_tree_stream_holds_the_worktrees_files(tmp_path):
         assert sorted(tar.getnames()) == [".gitignore", "a.py", "sub/b.txt"]
 
 
+@pytest.mark.parametrize("missing", [False, True], ids=["empty", "missing-tracked"])
+def test_tree_stream_requires_every_listed_file(tmp_path, missing):
+    import subprocess
+    import tarfile
+
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    if missing:
+        _tree(tmp_path, {"a.py": "first", "b.py": "second"})
+        subprocess.run(["git", "add", "b.py"], cwd=tmp_path, check=True)
+        (tmp_path / "b.py").unlink()
+
+    with pytest.raises(OSError, match="b.py" if missing else "no files"):
+        ca.stream_tree(tmp_path, io.BytesIO())
+
+    _tree(tmp_path, {"a.py": "first", "b.py": "second"})
+    buf = io.BytesIO()
+    ca.stream_tree(tmp_path, buf)
+    buf.seek(0)
+    with tarfile.open(fileobj=buf) as tar:
+        assert tar.extractfile("a.py").read() == b"first"
+        assert tar.extractfile("b.py").read() == b"second"
+
+
 def test_a_rust_change_adds_linux_clippy():
     """memlimit-71 (2026-12-03): `cfg!(target_os = "linux") || ...` is a
     constant assertion only on Linux, so only Linux's clippy refused it."""

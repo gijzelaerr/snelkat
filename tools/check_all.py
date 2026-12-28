@@ -530,17 +530,25 @@ export RAYON_NUM_THREADS=1 PYTHONUTF8=1
 
 def stream_tree(root: Path, fileobj) -> None:
     """Write the worktree's files (tracked, and untracked but not ignored,
-    as `git ls-files` lists them) to `fileobj` as a tar stream."""
+    as `git ls-files` lists them) to `fileobj` as a tar stream.
+
+    The reader cannot tell an empty or partial mirror from a complete one.
+    Fail the producer if any listed file is unavailable.
+    """
     names = subprocess.run(
         ["git", "ls-files", "-z", "-co", "--exclude-standard"],
         cwd=root,
         check=True,
         capture_output=True,
     ).stdout.decode("utf-8", "surrogateescape")
+    if not names:
+        raise OSError(f"git ls-files returned no files in {root}")
     with tarfile.open(fileobj=fileobj, mode="w|") as tar:
         for name in filter(None, names.split("\0")):
-            if (root / name).is_file():
-                tar.add(root / name, arcname=name, recursive=False)
+            path = root / name
+            if not path.is_file():
+                raise OSError(f"missing or not a regular file: {path}")
+            tar.add(path, arcname=name, recursive=False)
 
 
 def wsl_ready(distro: str) -> bool:
