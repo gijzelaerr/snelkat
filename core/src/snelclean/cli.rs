@@ -607,6 +607,15 @@ fn doppler_options(a: &mut Args) -> Result<(), String> {
     Ok(())
 }
 
+/// Whether `-name` is among the options of `raw`, and not the value of another
+/// one; `None` when the options cannot be read.
+pub fn gives_name(raw: &[String]) -> Option<bool> {
+    const NOT_GIVEN: &str = "\0";
+    let probe = ["-name".to_owned(), NOT_GIVEN.to_owned()];
+    let args: Vec<String> = probe.iter().chain(raw).cloned().collect();
+    parse_args(&args).ok().map(|a| a.name != NOT_GIVEN)
+}
+
 fn parse_args(raw: &[String]) -> Result<Args, String> {
     // -single or -double; otherwise single precision for an accuracy of 1e-5
     // or coarser (task G7, research/g7-defaults.md).
@@ -6171,7 +6180,7 @@ fn retry_imaged_data(args: &Args, raw: &[String]) -> Result<bool, String> {
     Ok(false)
 }
 
-fn model_command(raw: &[String]) -> String {
+pub(crate) fn model_command(raw: &[String]) -> String {
     std::iter::once("snelclean".to_owned())
         .chain(raw.iter().map(|arg| {
             if !arg.is_empty()

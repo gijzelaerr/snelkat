@@ -3297,6 +3297,7 @@ fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     // Task G8: snelclean's command line for the console script (research/g8-wheel.md).
     m.add_function(wrap_pyfunction!(snelclean_cli::snelclean_main, m)?)?;
     // research/msv4-image.md: SnelClean fed from an MSv4 store through snel.msv4.
+    m.add_function(wrap_pyfunction!(snelclean_cli::snelclean_gives_name, m)?)?;
     m.add_function(wrap_pyfunction!(snelclean_cli::snelclean_main_source, m)?)?;
     m.add_function(wrap_pyfunction!(snelclean_cli::snelclean_inputs, m)?)?;
     // DD12: SnelClean's multi-scale minor cycle on an image (research/dd12-msclean.md).

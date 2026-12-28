@@ -73,7 +73,14 @@ def test_the_old_command_keeps_its_default_file_names(tmp_path, monkeypatch, cap
     monkeypatch.setattr(snelclean, "main", given.append)
     alias.main(["-name", "a", "x.ms"])
     alias.main([])
-    assert given == [["-name", "a", "x.ms"], []]
+    alias.main(["-predict", "-temp-dir", "-name", "x.ms"])  # a folder of that name
+    alias.main(["-predict", "my -name copy.ms"])
+    assert given == [
+        ["-name", "a", "x.ms"],
+        [],
+        ["-name", "gemclean", "-predict", "-temp-dir", "-name", "x.ms"],
+        ["-name", "gemclean", "-predict", "my -name copy.ms"],
+    ]
 
 
 def test_an_old_name_of_the_variable_does_not_perturb_the_baseline(

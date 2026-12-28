@@ -12,6 +12,8 @@ use std::env::VarError;
 use std::ffi::OsString;
 use std::sync::Mutex;
 
+use crate::snelclean::cli::gives_name;
+
 static WARNED: Mutex<BTreeSet<String>> = Mutex::new(BTreeSet::new());
 
 /// The names `name` had before, the latest first, each with the release that
@@ -56,23 +58,64 @@ pub const OLD_NAME: &str = "gemclean";
 /// no command line, so without a `-name` to default.
 pub const FROM_IMAGES: &str = "(with original model images and options)";
 
+/// The arguments in a recorded command line, as `snelclean::cli` quoted them on
+/// this platform; `None` when it is not such a line.
+fn words(line: &str) -> Option<Vec<String>> {
+    let quote = if cfg!(windows) { "''" } else { "'\\''" };
+    let mut out = Vec::new();
+    let mut rest = line;
+    loop {
+        let word;
+        if let Some(mut quoted) = rest.strip_prefix('\'') {
+            let mut text = String::new();
+            loop {
+                let end = quoted.find('\'')?;
+                text.push_str(&quoted[..end]);
+                let Some(more) = quoted[end..].strip_prefix(quote) else {
+                    rest = &quoted[end + 1..];
+                    break;
+                };
+                text.push('\'');
+                quoted = more;
+            }
+            word = text;
+        } else {
+            let end = rest.find(' ').unwrap_or(rest.len());
+            word = rest[..end].to_owned();
+            rest = &rest[end..];
+            if word.is_empty() || word.contains('\'') {
+                return None;
+            }
+        }
+        out.push(word);
+        if rest.is_empty() {
+            return Some(out);
+        }
+        rest = rest.strip_prefix(' ')?;
+    }
+}
+
 /// A recorded command as `snelclean` would be given it. `gemclean` without
-/// `-name` read and wrote `gemclean-*`, and `snelclean` without it other files.
-/// A value with a word `-name` in it hides the default: such a command
-/// compares as different and is refused, never taken for another one.
-fn present(command: &str) -> Cow<'_, str> {
+/// `-name` read and wrote `gemclean-*`, and `snelclean` without it other files,
+/// so that default is written out. A command that cannot be read back into its
+/// arguments keeps the old name: it is then the same as no new command.
+pub fn present(command: &str) -> Cow<'_, str> {
     let Some(options) = command.strip_prefix("gemclean ") else {
         return command.into();
     };
-    if options.ends_with(FROM_IMAGES) || options.split(' ').any(|word| word == "-name") {
-        format!("snelclean {options}").into()
-    } else {
-        format!("snelclean -name {OLD_NAME} {options}").into()
+    if options.ends_with(FROM_IMAGES) {
+        return format!("snelclean {options}").into();
+    }
+    match words(options).and_then(|args| gives_name(&args)) {
+        Some(true) => format!("snelclean {options}").into(),
+        Some(false) => format!("snelclean -name {OLD_NAME} {options}").into(),
+        None => command.into(),
     }
 }
 
 /// Whether two recorded commands are the same, `gemclean` being the old name
 /// of `snelclean`: an unfinished model write may be from before the rename.
+/// Equal arguments are recorded as equal text.
 pub fn same_command(a: &str, b: &str) -> bool {
     present(a) == present(b)
 }
@@ -149,18 +192,18 @@ mod tests {
 
     #[test]
     fn an_operation_is_the_same_on_the_same_rows_only() {
-        let new = "model update ab | snelclean -name a b.ms";
+        let new = "model update ab | snelclean -name a -predict b.ms";
         assert!(same_operation(new, new));
         assert!(same_operation(
-            "model update ab | gemclean -name a b.ms",
+            "model update ab | gemclean -name a -predict b.ms",
             new
         ));
         assert!(!same_operation(
-            "model update cd | gemclean -name a b.ms",
+            "model update cd | gemclean -name a -predict b.ms",
             new
         ));
         assert!(!same_operation(
-            "model init ab | gemclean -name a b.ms",
+            "model init ab | gemclean -name a -predict b.ms",
             new
         ));
         assert!(same_operation("apply", "apply") && !same_operation("apply", new));
@@ -168,24 +211,47 @@ mod tests {
 
     #[test]
     fn a_command_is_the_same_under_the_old_name_only() {
-        let new = "snelclean -name a b.ms";
+        let new = "snelclean -name a -predict b.ms";
         assert!(same_command(new, new));
-        assert!(same_command("gemclean -name a b.ms", new));
-        assert!(!same_command("gemclean -name c b.ms", new));
-        assert!(!same_command("wsclean -name a b.ms", new));
-        // Each name had its own default for `-name`.
-        assert!(same_command(
-            "gemclean -predict b.ms",
-            "snelclean -name gemclean -predict b.ms"
-        ));
-        assert!(!same_command(
-            "gemclean -predict b.ms",
-            "snelclean -predict b.ms"
-        ));
+        assert!(same_command("gemclean -name a -predict b.ms", new));
+        assert!(!same_command("gemclean -name c -predict b.ms", new));
+        assert!(!same_command("wsclean -name a -predict b.ms", new));
         let ours = format!("-predict -field 0 b.ms {FROM_IMAGES}");
         assert!(same_command(
             &format!("gemclean {ours}"),
             &format!("snelclean {ours}")
         ));
+    }
+
+    /// Each name had its own default for `-name`, which is written out when the
+    /// options, not the text, lack it.
+    #[test]
+    fn the_old_default_of_name_is_written_out() {
+        let command = |args: &[&str]| {
+            let args: Vec<String> = args.iter().map(|a| a.to_string()).collect();
+            let new = crate::snelclean::cli::model_command(&args);
+            let options = new.strip_prefix("snelclean ").unwrap();
+            assert_eq!(words(options), Some(args));
+            (new.replacen("snelclean", OLD_NAME, 1), new)
+        };
+        for plain in [
+            ["-predict", "-field", "0", "b.ms"],
+            ["-predict", "-field", "0", "my -name copy.ms"],
+            ["-predict", "-field", "0", "it's -name 'x' .ms"],
+            ["-predict", "-temp-dir", "-name", "b.ms"],
+        ] {
+            let (old, new) = command(&plain);
+            let (_, named) = command(&[&["-name", OLD_NAME], &plain[..]].concat());
+            assert!(!same_command(&old, &new), "{old}");
+            assert_eq!(present(&old), named);
+        }
+        let (old, new) = command(&["-name", "a -name b", "-predict", "c d.ms"]);
+        assert!(same_command(&old, &new));
+        // Not a line as recorded, or options this release cannot read.
+        for line in ["-predict 'b.ms", "-predict  b.ms", "-no-such-option b.ms"] {
+            let old = format!("gemclean {line}");
+            assert_eq!(present(&old), old);
+            assert!(!same_command(&old, &format!("snelclean {line}")));
+        }
     }
 }

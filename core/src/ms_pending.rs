@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use crate::aipsio::{Record, Value, tp};
-use crate::legacy::same_operation;
+use crate::legacy::{present, same_operation};
 use crate::ms::{ColumnData, Cursor, DataType, MsError, Result, Table};
 use crate::ms_desc::TableDat;
 
@@ -167,7 +167,7 @@ impl Pending {
         Ok(())
     }
 
-    pub(crate) fn encode(&self) -> Result<String> {
+    fn encode(&self) -> Result<String> {
         self.validate(self.nrows)?;
         let value = serde_json::to_string(self).map_err(invalid)?;
         if value.len() >= LIMIT {
@@ -187,7 +187,7 @@ impl Attempt {
         let (what, hint) = if let Some(command) = self.model_command() {
             (
                 "model write",
-                format!("rerun `{command}` with the original inputs"),
+                format!("rerun `{}` with the original inputs", present(command)),
             )
         } else if self.operation == "apply" {
             ("apply", "run `snel apply … --run-dir run` to restore the flags and weights and apply again from DATA".into())

@@ -6,7 +6,7 @@ output and exit codes are those of `snelclean`. Without `-name` the files are
 
 import sys
 
-from snel import legacy, snelclean
+from snel import _core, legacy, snelclean
 
 
 def main(argv=None):
@@ -18,7 +18,8 @@ def main(argv=None):
         flush=True,
     )
     args = sys.argv[1:] if argv is None else [str(a) for a in argv]
-    if args and "-name" not in args:
+    # None: SnelClean prints its usage or refuses the options, whatever the name.
+    if _core.snelclean_gives_name(args) is False:
         args = ["-name", legacy.OLD_IMAGER, *args]
     return snelclean.main(args)
 

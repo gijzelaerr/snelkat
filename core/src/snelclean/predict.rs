@@ -1699,20 +1699,24 @@ pub(crate) mod tests {
         std::fs::remove_dir_all(root).unwrap();
     }
 
-    /// The mark of `ms` as the old name wrote it, with `drop` left out of it.
-    fn marked_before_the_rename(ms: &Path, drop: &str) {
+    /// Mark `ms` as the old name did when it was given `args`.
+    fn marked_before_the_rename(ms: &Path, args: &[String]) {
+        let mut mark = Table::open(ms).unwrap().pending().unwrap().clone();
+        let operation = &mut mark.attempts[0].operation;
+        let (kind, _) = operation.split_once(" | ").unwrap();
+        let command = crate::snelclean::cli::model_command(args);
+        let options = command.strip_prefix("snelclean ").unwrap();
+        *operation = format!("{kind} | {} {options}", crate::legacy::OLD_NAME);
+        let json = serde_json::to_string(&mark).unwrap();
         let mut w = open_target(ms).unwrap();
-        let mark = Table::open(ms)
-            .unwrap()
-            .pending()
-            .unwrap()
-            .encode()
-            .unwrap();
-        let name = format!("| {} ", crate::legacy::OLD_NAME);
-        let old = mark.replace("| snelclean ", &name).replace(drop, "");
-        assert!(old != mark && old.contains(&name));
-        w.publish("test", 1000, Some(old)).unwrap();
+        w.publish("test", 1000, Some(json)).unwrap();
         w.close().unwrap();
+    }
+
+    fn interrupt(args: &[String]) {
+        let mut child = paused(args, "chunk after flush", 1);
+        child.kill().unwrap();
+        child.wait().unwrap();
     }
 
     /// A model write left unfinished under the old name is completed by the
@@ -1729,38 +1733,66 @@ pub(crate) mod tests {
             let want = model(&ms, "MODEL_DATA");
             std::fs::remove_dir_all(&ms).unwrap();
             copy_dir(&seed, &ms);
-            let mut child = paused(&cmd, "chunk after flush", 1);
-            child.kill().unwrap();
-            child.wait().unwrap();
-            marked_before_the_rename(&ms, "\0");
+            interrupt(&cmd);
+            marked_before_the_rename(&ms, &cmd);
             let mut other = cmd.clone();
             other[1] = root.join("sky2").display().to_string();
-            for kind in ["-image", "-model"] {
-                let from = root.join(format!("sky{kind}.fits"));
-                std::fs::copy(from, root.join(format!("sky2{kind}.fits"))).unwrap();
-            }
+            let from = root.join("sky-model.fits");
+            std::fs::copy(from, root.join("sky2-model.fits")).unwrap();
             let before = files(&ms);
             assert_eq!(crate::snelclean::cli::main(&other), 2);
             assert!(files(&ms) == before);
             run(&cmd);
             assert_eq!(model(&ms, "MODEL_DATA"), want);
             assert!(Table::open(&ms).unwrap().pending().is_none());
-            // The old command's own default of -name is not the new one's.
-            let mut child = paused(&cmd, "chunk after flush", 1);
-            child.kill().unwrap();
-            child.wait().unwrap();
-            marked_before_the_rename(&ms, &format!("-name {} ", cmd[1]));
-            assert_eq!(crate::snelclean::cli::main(&cmd), 2);
-            let rerun = format!("rerun `{} -predict", crate::legacy::OLD_NAME);
-            blocked_by(&ms, &rerun);
             std::fs::remove_dir_all(root).unwrap();
         }
     }
 
-    fn blocked_by(ms: &Path, text: &str) {
-        let e = Table::open(ms).unwrap().read_column("MODEL_DATA", 0, 0);
-        let e = e.err().unwrap().to_string();
-        assert!(e.contains(text), "{e}");
+    /// Without `-name` the old command read a model of its own name. The new
+    /// command without it reads another one: it is refused, and the message
+    /// names the command that completes the write. In a path with a space and
+    /// a word `-name`, which is no option.
+    #[test]
+    fn a_plain_retry_of_an_old_write_without_a_name_is_refused() {
+        let root = fresh_dir("model-old-default");
+        let dir = root.join("my -name copy");
+        let named = setup(&dir, true);
+        let old = crate::legacy::OLD_NAME;
+        for name in [old, "snelclean"] {
+            let to = dir.join(format!("{name}-model.fits"));
+            std::fs::copy(dir.join("sky-model.fits"), to).unwrap();
+        }
+        let ms = dir.join("a.ms");
+        let seed = dir.join("seed.ms");
+        copy_dir(&ms, &seed);
+        run(&named);
+        let want = model(&ms, "MODEL_DATA");
+        std::fs::remove_dir_all(&ms).unwrap();
+        copy_dir(&seed, &ms);
+        interrupt(&named);
+        let plain = named[2..].to_vec();
+        assert_eq!(plain[0], "-predict");
+        marked_before_the_rename(&ms, &plain);
+        let before = files(&ms);
+        let retry = |args: &[String]| child_command(args).current_dir(&dir).output().unwrap();
+
+        let out = retry(&plain);
+        let error = String::from_utf8_lossy(&out.stderr);
+        assert_eq!(out.status.code(), Some(2), "{error}");
+        let mut works = vec!["-name".to_owned(), old.to_owned()];
+        works.extend_from_slice(&plain);
+        let hint = crate::snelclean::cli::model_command(&works);
+        assert!(hint.starts_with(&format!("snelclean -name {old} -predict ")));
+        assert!(error.contains(&format!("rerun `{hint}`")), "{error}");
+        assert!(files(&ms) == before);
+
+        let out = retry(&works);
+        let error = String::from_utf8_lossy(&out.stderr);
+        assert_eq!(out.status.code(), Some(0), "{error}");
+        assert_eq!(model(&ms, "MODEL_DATA"), want);
+        assert!(Table::open(&ms).unwrap().pending().is_none());
+        std::fs::remove_dir_all(root).unwrap();
     }
 
     #[test]
