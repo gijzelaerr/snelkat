@@ -694,3 +694,32 @@ H dependency ModuleNotFoundError No module named 'h5py'
 write ImportError H5parm needs h5py: pip install 'snelkat[formats]'
 read ImportError H5parm needs h5py: pip install 'snelkat[formats]'
 ```
+
+## Amendments from review 5 (2026-12-29), binding
+
+Copied from the fifth clean-room review as written. Where it says "paste", the text below is the rule; it wins over the rows above.
+
+The three killMS probes give the recorded output on Linux, apart from paths. I ran the pending `hdf.py cross` with snelkat 0.7.0, h5py 3.16.0 and LoSoTo 2.7.1. It ended normally, and LoSoTo reads everything back equal. Full output: `evidence-5/m24-hdf-cross-linux.txt`.
+
+Paste for X01 to X11:
+
+**Writing**
+
+- `write` returns the destination path unchanged. An existing destination raises FileExistsError and is left as it was.
+- Root attributes: `CLASS=GROUP`, `PYTABLES_FORMAT_VERSION=2.1`, `TITLE=''`, `VERSION=1.0`. Solution sets also have `h5parm_version=1.0`. A solution table's `TITLE` is its type, and `parmdb_type` is empty.
+- Axes, `val` and `weight`: `CLASS=ARRAY`, `FLAVOR=numpy`, `TITLE=''`, `VERSION=2.4`, contiguous, no compression. Numbers are float64. Text axes have the fixed width of their longest entry, null-terminated. `val` and `weight` carry `AXES`, for example `time,freq,ant,dir,pol`.
+- `antenna` is a packed table of name (16 bytes) and position (3 float32), title "Antenna names and positions". `source` is a packed table of name (128 bytes) and dir (2 float32), title "Source names and directions". Both: `CLASS=TABLE`, `VERSION=2.7`, `NROWS`, `FIELD_n_NAME` and `FIELD_n_FILL`, contiguous, fixed size.
+- Names are limited to 16 and 128 **UTF-8 bytes**, not characters. Exactly 16 is accepted and 17 raises ValueError `<path>: antenna names longer than the H5parm's 16 bytes: [...]`. No file is left.
+- A name with an embedded null is accepted and cut there on reading. NaN and negative weights are kept. A scalar weight is stored as a scalar.
+- A failure while writing arrays, tested with a weight of the wrong type, leaves a partial file behind. Keep it or clean it up, but state the choice. I suggest: "remove the file this call created".
+
+**Reading**
+
+- `TITLE` gives the type, also when it is empty. Without `TITLE` the type is the table's name without its trailing digits (`foo12` gives `foo`). `parmdb_type` is ignored.
+- A missing `AXES`, an empty `AXES`, a space after a comma, or a missing axis dataset raises KeyError. `AXES` stored as Unicode text is accepted. A different axis order on `weight` is ignored.
+- A table without `val` is skipped without a message. A table without `weight` gets weights of 1. Missing `antenna` or `source` gives empty lists. A missing `h5parm_version` is accepted.
+- Every group at the root is a solution set, in sorted order. Datasets at the root are ignored.
+- Stored number types and ranks are kept. Unequal axis lengths are not checked. Bad UTF-8 raises UnicodeDecodeError. Variable-length text comes back as an object array of bytes.
+- For a later fix: skipping a table without `val`, unequal lengths, and the ignored weight order can all hide a damaged file.
+
+Gate: compare all of the above against `hdf.py cross` on the same platform, plus reading back with LoSoTo 2.7.1.
