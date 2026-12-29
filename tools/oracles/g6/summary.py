@@ -54,7 +54,9 @@ def main():
         out["criterion_3"] = d["criterion_3"]
         out["dft"] = {k: v for k, v in d.items() if k.startswith("MODEL")}
         out["dft_conjugate"] = d["conjugate_used"]
-    out["peak_gb_snelclean"] = peak_gb(o / f"time-snelclean-{label}.txt")
+    # a run of before 2026-12-28 has the imager's old name
+    times = [o / f"time-{name}-{label}.txt" for name in ("snelclean", "gemclean")]
+    out["peak_gb_snelclean"] = peak_gb(times[0] if times[0].exists() else times[1])
     out["peak_gb_wsclean"] = peak_gb(o / f"time-wsclean-{label}.txt")
     text = json.dumps(out, indent=1, sort_keys=True, default=str)
     (o / f"{label}-summary.json").write_text(text + "\n")

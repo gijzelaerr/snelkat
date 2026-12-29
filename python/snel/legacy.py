@@ -32,7 +32,7 @@ Of the imager (`IMAGER`, `OLD_IMAGER`):
 - `SNEL_GEMCLEAN_*`, now `SNEL_CLEAN_*` (`environment`);
 - the command `gemclean` and `python -m snel.gemclean` (snel/gemclean.py), whose
   files are `gemclean-*` when `-name` is not given;
-- the keyword argument `gemclean_args` (`old_keyword`), the functions, classes
+- the keyword arguments `gemclean_args` and `gemclean` (`old_keyword`), the functions, classes
   and constants with the old name in a module (`attribute`) and the methods
   of `mcp_tools.Tools` (`old_method`), with a warning; the MCP tools `gemclean`
   and `gemclean_options` (snel/mcp_server.py) and
@@ -48,6 +48,7 @@ alone. The Rust side is core/src/legacy.rs.
 from __future__ import annotations
 
 import functools
+import inspect
 import os
 import sys
 import warnings
@@ -120,6 +121,11 @@ def old_variables(name):
         name = OLD_IMAGER_VARIABLES + name[len(IMAGER_VARIABLES) :]
         old = (name,)
     return (*old, "RANG_" + name[len("SNEL_") :])
+
+
+def old_variable(name):
+    """The first name `name` (`SNEL_*`) had (`RANG_*`), or `name` itself."""
+    return (name, *old_variables(name))[-1]
 
 
 def environment(environ=None):
@@ -235,9 +241,10 @@ def _warn_name(old, new):
 
 
 def old_keyword(function):
-    """`function`, whose argument `snelclean_args` may also be given by its old
-    name `gemclean_args`, with a warning."""
-    new, old = IMAGER + "_args", OLD_IMAGER + "_args"
+    """`function`, whose argument with the imager's name (`snelclean_args`,
+    `snelclean`) may also be given by its old name, with a warning."""
+    (new,) = (p for p in inspect.signature(function).parameters if IMAGER in p)
+    old = new.replace(IMAGER, OLD_IMAGER)
 
     @functools.wraps(function)
     def call(*args, **kwargs):

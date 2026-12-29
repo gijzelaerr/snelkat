@@ -527,6 +527,11 @@ def case_list():
 # -- running -------------------------------------------------------------------
 
 
+def __getattr__(name):
+    return legacy.attribute(__name__, name)
+
+
+@legacy.old_keyword
 def base_config(strategy, snelclean):
     return {
         "schema": "snel-config",

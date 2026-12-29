@@ -567,7 +567,11 @@ fn compare(outdir: &Path) -> Result<(), String> {
     let t_driver = t.elapsed().as_secs_f64();
 
     let read_json = |name: &str| {
+        // A benchmark of before 2026-12-28 has the imager's old name.
         std::fs::read_to_string(outdir.join(name))
+            .or_else(|_| {
+                std::fs::read_to_string(outdir.join(name.replace("snelclean", "gemclean")))
+            })
             .map(|s| s.trim().to_string())
             .unwrap_or_else(|_| "null".into())
     };

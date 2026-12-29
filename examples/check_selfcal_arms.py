@@ -53,6 +53,10 @@ MEM = os.environ.get("SNEL_ARMS_MEM", "4")
 THREADS = os.environ.get("SNEL_ARMS_THREADS", "4")
 
 
+def __getattr__(name):
+    return legacy.attribute(__name__, name)
+
+
 def lock(slots=SLOTS, mem=MEM):
     script = MAIN_LOCK if MAIN_LOCK.is_file() else ROOT / "tools" / "heavy_lock.py"
     return [sys.executable, str(script), "run", "--slots", str(slots), "--mem",
@@ -101,6 +105,7 @@ def schedule(arm, loop):
     return table[(arm, loop)]
 
 
+@legacy.old_keyword
 def image_text(snelclean):
     image = c5.IMAGE[:-1]
     if THREADS != "default":
@@ -110,6 +115,7 @@ def image_text(snelclean):
     return image + f", snelclean: '{snelclean}'}}"
 
 
+@legacy.old_keyword
 def config_text(arm, loop, snelclean=SNELCLEAN):
     rounds, terms = schedule(arm, loop)
     return (

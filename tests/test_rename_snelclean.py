@@ -140,6 +140,7 @@ def _example(name, monkeypatch):
         f"rename_{name}", ROOT / "examples" / f"{name}.py"
     )
     module = importlib.util.module_from_spec(spec)
+    monkeypatch.setitem(sys.modules, spec.name, module)
     spec.loader.exec_module(module)
     return module
 
@@ -166,14 +167,64 @@ def test_the_checkers_take_the_old_option(given, tmp_path, monkeypatch):
     assert at.value.args[0][1] == Path("/x/bin")
 
 
-def test_check_w2b_takes_the_old_option(tmp_path, monkeypatch):
+@pytest.mark.parametrize(
+    "given",
+    [["--gemclean", "/x/bin"], ["--gemclean=/x/bin"], ["--snelclean=/x/bin"]],
+)
+@pytest.mark.filterwarnings("ignore:--gemclean is now:FutureWarning")
+def test_check_w2b_takes_the_option_in_every_form(given, tmp_path, monkeypatch):
     w2b = _example("check_w2b", monkeypatch)
     seen = []
     monkeypatch.setattr(w2b, "Path", lambda p: seen.append(str(p)) or Path(p))
     monkeypatch.setattr(w2b.shutil, "copy", _stop)
-    with pytest.warns(FutureWarning), pytest.raises(_Stop):
-        w2b.main(["check_w2b.py", str(tmp_path / "w2b"), "--gemclean", "/x/bin"])
+    with pytest.raises(_Stop):
+        w2b.main(["check_w2b.py", str(tmp_path / "w2b"), *given])
     assert "/x/bin" in seen
+
+
+@pytest.mark.parametrize(
+    "name, function, args",
+    [
+        ("check_selfcal_arms", "image_text", ()),
+        ("check_selfcal_arms", "config_text", None),
+        ("check_w2b", "config_text", {"stages": ["image"]}),
+        ("check_w4_unsupported", "base_config", ("strategy.yaml",)),
+    ],
+)
+def test_the_checkers_take_the_old_keyword(name, function, args, monkeypatch):
+    module = _example(name, monkeypatch)
+    call = getattr(module, function)
+    if args is None:
+        args = next(iter(module.SCHEDULES))
+    args, more = ((), args) if isinstance(args, dict) else (args, {})
+    with pytest.warns(FutureWarning, match="gemclean is now snelclean"):
+        old = call(*args, gemclean="/x/bin", **more)
+    assert old == call(*args, snelclean="/x/bin", **more)
+    assert "/x/bin" in str(old)
+    with pytest.warns(FutureWarning, match="GEMCLEAN is now SNELCLEAN"):
+        assert module.GEMCLEAN == module.SNELCLEAN
+
+
+def test_the_g6_summary_reads_the_times_of_before(tmp_path, monkeypatch):
+    """It gave null for a run of before the rename."""
+    spec = importlib.util.spec_from_file_location(
+        "rename_g6_summary", ROOT / "tools" / "oracles" / "g6" / "summary.py"
+    )
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    monkeypatch.setattr(sys, "argv", ["summary.py", str(tmp_path), "a"])
+    line = "Maximum resident set size (kbytes): {}\n"
+    for name, kbytes in (("gemclean", 1_000_000), ("snelclean", 2_000_000)):
+        (tmp_path / f"time-{name}-a.txt").write_text(line.format(kbytes))
+        module.main()
+        got = json.loads((tmp_path / "a-summary.json").read_text())
+        assert got["peak_gb_snelclean"] == kbytes * 1024 / 1e9
+
+
+def test_the_old_variable_function():
+    assert legacy.old_variable("SNEL_DATA") == "RANG_DATA"
+    assert legacy.old_variable("SNEL_CLEAN_SIMD") == "RANG_GEMCLEAN_SIMD"
+    assert legacy.old_variable("PATH") == "PATH"
 
 
 def test_the_old_variable_of_the_selfcal_arms(monkeypatch):

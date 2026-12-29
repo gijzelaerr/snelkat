@@ -32,6 +32,11 @@ FCAL = "J1939-6342"
 FREQINT = [16]  # --freqint N changes it (reported runs)
 
 
+def __getattr__(name):
+    return legacy.attribute(__name__, name)
+
+
+@legacy.old_keyword
 def config_text(snelclean, stages, column="auto", fields=(FCAL,)):
     return (
         "schema: snel-config\nversion: 1\n"
@@ -150,7 +155,12 @@ def partitions_check(ms, store, flag_in):
 
 
 def main(argv):
-    args = legacy.imager_options(argv[1:])
+    # `--option=VALUE` as well as `--option VALUE`
+    args = [
+        part
+        for arg in legacy.imager_options(argv[1:])
+        for part in (arg.split("=", 1) if arg.startswith("--") else [arg])
+    ]
     if "--freqint" in args:
         FREQINT[0] = int(args[args.index("--freqint") + 1])
     run = Path(args[0]).resolve()
