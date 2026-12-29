@@ -66,18 +66,31 @@ jobs:
             "$PY" -c "import numpy; numpy.show_runtime()"
             "$PY" -m pip freeze
           } 2>&1 | tee out/runner.txt
-      - name: The gate, then the simulation under each setting, for two NumPy versions
+      - name: The gate with the fix under each OpenBLAS kernel, for two NumPy versions
         run: |
           for v in 2.6.0 2.5.5; do
             "$PY" -m pip install -q "numpy==$v"
-            "$PY" tools/output_hash_gate.py 2>&1 | tee "out/gate-$v.txt" || true
-            "$PY" tools/_probe_756.py "out/probe-$v" 2>&1 | tee "out/probe-$v.txt"
+            for k in default Haswell Zen SkylakeX; do
+              if [ $k = default ]; then unset OPENBLAS_CORETYPE; else export OPENBLAS_CORETYPE=$k; fi
+              "$PY" tools/_probe_756.py > out/way.txt 2>&1 || { echo "RESULT $v $k cannot run here"; continue; }
+              echo "RESULT $v $k $(tail -n1 out/way.txt)"
+              "$PY" tools/output_hash_gate.py > "out/gate-$v-$k.txt" 2>&1 || true
+              echo "RESULT $v $k fixed: $(grep -E '^output-hash gate' "out/gate-$v-$k.txt")"
+            done
           done
-          find out -name '*.ms' -prune -exec rm -rf {} +
+          unset OPENBLAS_CORETYPE
+      - name: Only the fixed line put back
+        run: |
+          "$PY" -m pip install -q "numpy==2.6.0"
+          sed -i 's/_along(b\[sel\], s)/(b[sel] @ s)/' python/snel/simtruth.py
+          git diff --stat
+          for k in Haswell default; do
+            if [ $k = default ]; then unset OPENBLAS_CORETYPE; else export OPENBLAS_CORETYPE=$k; fi
+            "$PY" tools/output_hash_gate.py > "out/old-$k.txt" 2>&1 || true
+            echo "RESULT 2.6.0 $k old line: $(grep -E '^output-hash gate' "out/old-$k.txt") $(grep -c differs "out/old-$k.txt")"
+          done
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
           name: probe-756-${{ matrix.rep }}
-          path: |
-            out/*.txt
-            out/probe-*/data-*.npy
+          path: out/*.txt
