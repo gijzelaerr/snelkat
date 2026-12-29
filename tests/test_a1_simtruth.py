@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 
 pytest.importorskip("astropy")
-from snel import core
+from snel import core, exact
 from snel import simtruth as st
 
 pytestmark = pytest.mark.skipif(
@@ -247,7 +247,7 @@ def test_along_rounds_the_same_on_every_machine():
         want = [
             fused(z, s[2], fused(x, s[0], float(y * s[1]))) for x, y, z in b.tolist()
         ]
-        assert np.array_equal(st._along(b, s), want)
+        assert np.array_equal(exact.along(b, s), want)
         # the plain sum rounds differently, so the case can tell them apart
         assert np.any(b[:, 0] * s[0] + b[:, 1] * s[1] + b[:, 2] * s[2] != want)
 

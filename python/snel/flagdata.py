@@ -28,7 +28,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import core_ms, core_writeback
+from . import core_ms, core_writeback, exact
 
 MODES = (
     "manual", "clip", "quack", "shadow", "elevation", "tfcrop", "extend",
@@ -723,7 +723,7 @@ def shadow_rows(meta, rows, tolerance=0.0):
     for lo, hi in zip(bounds, ends, strict=True):
         mine = order[lo:hi]
         at = mine[a1[mine] != a2[mine]]
-        wv = bvec @ src[(int(field[mine[0]]), float(time[mine[0]]))]
+        wv = exact.along(bvec, src[(int(field[mine[0]]), float(time[mine[0]]))])
         dist = np.sqrt(np.maximum(bvec_sq - wv * wv, 0.0))
         # Rows present in this group at this time: their UVW column instead.
         key = {(int(a), int(b)): k for k, a, b in zip(at, a1[at], a2[at], strict=True)}
