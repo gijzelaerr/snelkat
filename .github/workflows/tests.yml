@@ -109,19 +109,44 @@ jobs:
           cargo test --locked --release -q --manifest-path core/Cargo.toml
 
   # Temporary, on this example branch only: the core's Rust tests on Windows.
+  # `a_directory_that_refuses_folders_will_do` failed here under bash: is it so
+  # on main too, and does it depend on the shell the tests start from?
   rust-windows:
     runs-on: windows-2025
     timeout-minutes: 60
+    env:
+      ONE: scratch::tests::a_directory_that_refuses_folders_will_do
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          path: main
       - name: Rust toolchain
         run: |
           rustup toolchain install "$RUST_VERSION" --profile minimal
           echo "RUSTUP_TOOLCHAIN=$RUST_VERSION" >> "$GITHUB_ENV"
-      - name: cargo test
+      - name: cargo test, from PowerShell
+        if: always()
+        shell: pwsh
         run: |
-          cargo test --locked --release --lib --manifest-path core/Cargo.toml -- legacy predict ms_pending
+          whoami /priv
           cargo test --locked --release --lib -q --manifest-path core/Cargo.toml
+      - name: the one test, from bash
+        if: always()
+        continue-on-error: true
+        run: |
+          whoami //priv
+          cargo test --locked --release --lib --manifest-path core/Cargo.toml -- "$ONE"
+      - name: main, the one test, from bash
+        if: always()
+        continue-on-error: true
+        run: cargo test --locked --release --lib --manifest-path main/core/Cargo.toml -- "$ONE"
+      - name: main, the one test, from PowerShell
+        if: always()
+        continue-on-error: true
+        shell: pwsh
+        run: cargo test --locked --release --lib --manifest-path main/core/Cargo.toml -- $env:ONE
 
   pytest:
     name: pytest ${{ matrix.os }}
