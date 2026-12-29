@@ -1441,8 +1441,22 @@ struct Ism {
     bucket_size: usize,
     /// Start rows of the buckets, with the total row count last.
     rows: Vec<u64>,
-    buckets: Vec<u32>,
+    /// Checked file offsets, in the same order as the bucket start rows.
+    bucket_offsets: Vec<u64>,
     columns: Vec<IsmValue>,
+}
+
+struct IsmBucket {
+    bytes: Vec<u8>,
+    /// Local start row and byte position of each value in this column.
+    intervals: Vec<(u64, usize)>,
+}
+
+fn ism_damage(path: &Path, e: MsError) -> MsError {
+    MsError(format!(
+        "{}: truncated or damaged IncrementalStMan: {e}",
+        path.display()
+    ))
 }
 
 impl Ism {
@@ -1454,20 +1468,46 @@ impl Ism {
         c.end(&object);
         let data_file = table.file(seq, "");
         let mut file = open_path(&data_file)?;
-        let header = read_at(&mut file, 0, BUCKET_START as usize)?;
-        let mut h = Cursor::new(&header, !table.little);
+        let big = !table.little;
+        let (bucket_size, rows, bucket_offsets) =
+            Self::read_index(&mut file, big, table.nrows).map_err(|e| ism_damage(&data_file, e))?;
+        Ok(Ism {
+            data_file,
+            big,
+            bucket_size,
+            rows,
+            bucket_offsets,
+            columns: columns.iter().map(|&desc| Self::form(desc)).collect(),
+        })
+    }
+
+    fn read_index(file: &mut File, big: bool, nrows: u64) -> Result<(usize, Vec<u64>, Vec<u64>)> {
+        let header = read_at(file, 0, BUCKET_START as usize)?;
+        let mut h = Cursor::new(&header, big);
         h.magic()?;
         let object = h.start_expect("IncrementalStMan")?;
-        let big = if object.version >= 5 { h.bool()? } else { true };
-        if big == table.little {
+        let file_big = if object.version >= 5 { h.bool()? } else { true };
+        if file_big != big {
             return err("IncrementalStMan endian flag mismatches the table");
         }
-        let bucket_size = h.u32()? as usize;
+        let bucket_size = h.u32()?;
         let nbucket_init = h.u32()?;
-        // The index object follows the initial buckets, as a top-level object.
-        let index_at = BUCKET_START + u64::from(nbucket_init) * bucket_size as u64;
+        let bucket_at = |n: u32| {
+            u64::from(n)
+                .checked_mul(u64::from(bucket_size))
+                .and_then(|bytes| BUCKET_START.checked_add(bytes))
+                .ok_or_else(|| MsError("bucket offset overflow".into()))
+        };
+        // The index follows all initial buckets. A cut inside a bucket
+        // leaves the declared index start beyond EOF (#751).
+        let index_at = bucket_at(nbucket_init)?;
         let size = file.metadata()?.len();
-        let index_bytes = read_at(&mut file, index_at, (size - index_at) as usize)?;
+        let length = size
+            .checked_sub(index_at)
+            .ok_or_else(|| MsError(format!("index at byte {index_at} exceeds file size {size}")))?;
+        let length = usize::try_from(length)
+            .map_err(|_| MsError("index length exceeds address space".into()))?;
+        let index_bytes = read_at(file, index_at, length)?;
         let mut ic = Cursor::new(&index_bytes, big);
         ic.magic()?;
         let object = ic.start_expect("ISMIndex")?;
@@ -1477,18 +1517,24 @@ impl Ism {
         } else {
             ic.block_u32()?.into_iter().map(u64::from).collect()
         };
-        let mut buckets = ic.block_u32()?;
+        let buckets = ic.block_u32()?;
+        if rows.len() <= n_used || buckets.len() < n_used || n_used > nbucket_init as usize {
+            return err("ISMIndex counts exceed the row or bucket blocks");
+        }
         rows.truncate(n_used + 1);
-        buckets.truncate(n_used);
-        let cols = columns.iter().map(|&desc| Self::form(desc)).collect();
-        Ok(Ism {
-            data_file,
-            big,
-            bucket_size,
-            rows,
-            buckets,
-            columns: cols,
-        })
+        if rows[0] != 0 || rows[n_used] != nrows || !rows.is_sorted() {
+            return err("ISMIndex rows do not cover the table in order");
+        }
+        let mut offsets = Vec::with_capacity(n_used);
+        for &n in &buckets[..n_used] {
+            if n >= nbucket_init {
+                return err(format!(
+                    "ISMIndex bucket {n} outside {nbucket_init} buckets"
+                ));
+            }
+            offsets.push(bucket_at(n)?);
+        }
+        Ok((bucket_size as usize, rows, offsets))
     }
 
     /// The bucket form of a column, as `ism.rs`'s `ism_col`: arrays without
@@ -1529,7 +1575,7 @@ impl Ism {
         if let IsmValue::Unsupported(reason) = form {
             return err(reason.clone());
         }
-        let mut file = open_data(&self.data_file)?;
+        let mut file = open_path(&self.data_file)?;
         let total: u64 = runs.iter().map(|&(_, c)| c).sum();
         let mut data = ColumnData {
             dtype: Some(desc.dtype),
@@ -1546,9 +1592,7 @@ impl Ism {
         // The array file of the indirect columns, opened at their first read.
         let mut ind: Option<IndirectFile> = None;
         let mut have_shape = false;
-        #[allow(clippy::type_complexity)]
-        let mut cache: std::collections::HashMap<usize, (Vec<u8>, Vec<(u64, u32)>)> =
-            std::collections::HashMap::new();
+        let mut cache = HashMap::new();
         for &(start, count) in runs {
             let mut row = start;
             while row < start + count {
@@ -1561,53 +1605,42 @@ impl Ism {
                     if cache.len() >= 64 {
                         cache.clear();
                     }
-                    let mut bytes = Vec::new();
-                    read_at_into(
-                        &mut file,
-                        BUCKET_START + u64::from(self.buckets[i]) * self.bucket_size as u64,
-                        self.bucket_size,
-                        &mut bytes,
-                    )?;
-                    let intervals = self.intervals(&bytes, col)?;
-                    cache.insert(i, (bytes, intervals));
+                    cache.insert(i, self.read_bucket(&mut file, i, col)?);
                 }
-                let (bytes, intervals) = cache.get(&i).unwrap();
+                let IsmBucket { bytes, intervals } = &cache[&i];
                 let last = (bucket_end - 1).min(start + count - 1);
                 while row <= last {
                     let local = row - bucket_start;
                     let k = intervals
                         .partition_point(|&(r, _)| r <= local)
                         .saturating_sub(1);
-                    let (_, offset) = intervals[k];
+                    let (_, value_at) = intervals[k];
                     let until = intervals
                         .get(k + 1)
                         .map_or(bucket_end - bucket_start, |&(r, _)| r);
                     let n = (until.min(last - bucket_start + 1) - local) as usize;
-                    let value_at = 4 + offset as usize;
                     match form {
                         IsmValue::Values(DataType::Bool, 1) => {
-                            let bit = (bytes.get(value_at).copied().unwrap_or(0)) & 1;
+                            let bit = bytes[value_at] & 1;
                             data.bytes.extend(std::iter::repeat_n(bit, n));
                         }
                         IsmValue::Values(DataType::Bool, nelem) => {
                             let mut one = Vec::with_capacity(*nelem);
-                            let src = bytes.get(value_at..).unwrap_or(&[]);
-                            bits_into(&mut one, src, 0, *nelem)?;
+                            bits_into(&mut one, &bytes[value_at..], 0, *nelem)?;
                             for _ in 0..n {
                                 data.bytes.extend_from_slice(&one);
                             }
                         }
                         IsmValue::Values(dt, nelem) => {
                             let mut one = Vec::with_capacity(dt.size() * nelem);
-                            let src = bytes.get(value_at..).unwrap_or(&[]);
-                            convert_into(&mut one, src, *dt, *nelem, self.big)?;
+                            convert_into(&mut one, &bytes[value_at..], *dt, *nelem, self.big)?;
                             for _ in 0..n {
                                 data.bytes.extend_from_slice(&one);
                             }
                         }
                         IsmValue::Strings(nelem) => {
-                            let src = bytes.get(value_at..).unwrap_or(&[]);
-                            let one = ism_strings(src, *nelem, self.big)?;
+                            let one = ism_strings(&bytes[value_at..], *nelem, self.big)
+                                .map_err(|e| ism_damage(&self.data_file, e))?;
                             for _ in 0..n {
                                 data.strings.extend(one.iter().cloned());
                             }
@@ -1650,7 +1683,7 @@ impl Ism {
     /// (first row, record offset in the array file) of each interval of an
     /// indirect column within rows `start..start+count`.
     fn array_offsets(&self, col: usize, start: u64, count: u64) -> Result<Vec<(u64, u64)>> {
-        let mut file = open_data(&self.data_file)?;
+        let mut file = open_path(&self.data_file)?;
         let (mut row, end) = (start, start + count);
         let mut offsets = Vec::new();
         while row < end {
@@ -1658,16 +1691,14 @@ impl Ism {
             if i + 1 >= self.rows.len() {
                 return err(format!("row {row} beyond the IncrementalStMan index"));
             }
-            let at = BUCKET_START + u64::from(self.buckets[i]) * self.bucket_size as u64;
-            let bytes = read_at(&mut file, at, self.bucket_size)?;
-            let intervals = self.intervals(&bytes, col)?;
+            let IsmBucket { bytes, intervals } = self.read_bucket(&mut file, i, col)?;
             for (k, &(first, value)) in intervals.iter().enumerate() {
                 let from = (self.rows[i] + first).max(row);
                 let to = intervals
                     .get(k + 1)
                     .map_or(self.rows[i + 1], |&(r, _)| self.rows[i] + r);
                 if from < to.min(end) {
-                    offsets.push((from, read_u64(&bytes, 4 + value as usize, self.big)?));
+                    offsets.push((from, read_u64(&bytes, value, self.big)?));
                 }
             }
             row = self.rows[i + 1];
@@ -1675,42 +1706,68 @@ impl Ism {
         Ok(offsets)
     }
 
-    /// (first local row, data offset) of the value intervals of `col` in a bucket.
-    fn intervals(&self, bytes: &[u8], col: usize) -> Result<Vec<(u64, u32)>> {
-        let big = self.big;
-        let word = read_u32(bytes, 0, big)?;
+    fn read_bucket(&self, file: &mut File, i: usize, col: usize) -> Result<IsmBucket> {
+        read_at(file, self.bucket_offsets[i], self.bucket_size)
+            .and_then(|bytes| self.decode_bucket(bytes, col, self.rows[i + 1] - self.rows[i]))
+            .map_err(|e| ism_damage(&self.data_file, e))
+    }
+
+    fn decode_bucket(&self, mut bytes: Vec<u8>, col: usize, nrows: u64) -> Result<IsmBucket> {
+        let word = read_u32(&bytes, 0, self.big)?;
         let wide = word & 0xf000_0000 != 0;
-        let mut at = (word & 0x0fff_ffff) as usize;
-        let mut out = Vec::new();
-        for c in 0..self.columns.len() {
-            let n = read_u32(bytes, at, big)? as usize;
-            at += 4;
-            let mut rows = Vec::with_capacity(n);
-            for _ in 0..n {
-                rows.push(if wide {
-                    let r = read_u64(bytes, at, big)?;
-                    at += 8;
-                    r
-                } else {
-                    let r = u64::from(read_u32(bytes, at, big)?);
-                    at += 4;
-                    r
-                });
-            }
-            let mut offsets = Vec::with_capacity(n);
-            for _ in 0..n {
-                offsets.push(read_u32(bytes, at, big)?);
-                at += 4;
-            }
-            if c == col {
-                out = rows.into_iter().zip(offsets).collect();
-                break;
-            }
+        let index_at = (word & 0x0fff_ffff) as usize;
+        if !(4..=bytes.len()).contains(&index_at) {
+            return err("bucket index outside bucket");
         }
-        if out.is_empty() {
-            return err("IncrementalStMan bucket without values for the column");
+        // Each column has a count, that many local rows and as many
+        // offsets. Bound the count before allocating or skipping a block.
+        let mut index = Cursor::new(&bytes[index_at..], self.big);
+        let width = if wide { 12 } else { 8 };
+        let count = |index: &mut Cursor<'_>| {
+            let n = index.u32()? as usize;
+            if n > (index.bytes.len() - index.pos) / width {
+                return err("interval count exceeds bucket index");
+            }
+            Ok(n)
+        };
+        for _ in 0..col {
+            let n = count(&mut index)?;
+            index.take(n * width)?;
         }
-        Ok(out)
+        let n = count(&mut index)?;
+        let mut intervals = Vec::with_capacity(n);
+        for _ in 0..n {
+            let row = if wide {
+                index.u64()?
+            } else {
+                u64::from(index.u32()?)
+            };
+            intervals.push((row, 0));
+        }
+        // A put can leave a final interval at the exclusive end (#676).
+        if intervals.first().map(|v| v.0) != Some(0)
+            || !intervals.is_sorted_by(|a, b| a.0 < b.0)
+            || intervals.last().is_some_and(|v| v.0 > nrows)
+        {
+            return err("invalid bucket interval rows");
+        }
+        let size = match self.columns[col] {
+            IsmValue::Values(DataType::Bool, n) => n.div_ceil(8),
+            IsmValue::Values(dt, n) => n
+                .checked_mul(dt.size())
+                .ok_or_else(|| MsError("bucket value length overflow".into()))?,
+            IsmValue::Strings(_) => 4, // length prefix, body checked by ism_strings
+            IsmValue::Indirect(_) => 8,
+            IsmValue::Unsupported(ref reason) => return err(reason.clone()),
+        };
+        for (_, at) in &mut intervals {
+            *at = (index.u32()? as usize)
+                .checked_add(4)
+                .filter(|&at| at.checked_add(size).is_some_and(|end| end <= index_at))
+                .ok_or_else(|| MsError("value outside bucket data".into()))?;
+        }
+        bytes.truncate(index_at);
+        Ok(IsmBucket { bytes, intervals })
     }
 }
 
@@ -1719,21 +1776,20 @@ impl Ism {
 /// for several strings each one's length and characters.
 fn ism_strings(src: &[u8], n: usize, big: bool) -> Result<Vec<String>> {
     let total = read_u32(src, 0, big)? as usize;
-    let body = src
-        .get(4..total.max(4))
+    let mut body = src
+        .get(4..total)
         .ok_or_else(|| MsError("truncated IncrementalStMan string".into()))?;
     if n == 1 {
         return Ok(vec![String::from_utf8_lossy(body).into_owned()]);
     }
     let mut out = Vec::with_capacity(n);
-    let mut at = 0;
     for _ in 0..n {
-        let len = read_u32(body, at, big)? as usize;
-        let text = body
-            .get(at + 4..at + 4 + len)
+        let len = read_u32(body, 0, big)? as usize;
+        let (text, rest) = body[4..]
+            .split_at_checked(len)
             .ok_or_else(|| MsError("truncated IncrementalStMan string".into()))?;
         out.push(String::from_utf8_lossy(text).into_owned());
-        at += 4 + len;
+        body = rest;
     }
     Ok(out)
 }
@@ -3311,14 +3367,13 @@ impl Table {
                 if i + 1 >= s.rows.len() || row < s.rows[i] {
                     return err(format!("row {row} beyond the IncrementalStMan index"));
                 }
-                let at = BUCKET_START + u64::from(s.buckets[i]) * s.bucket_size as u64;
-                let bytes = read_at(&mut open_path(&s.data_file)?, at, s.bucket_size)?;
-                let intervals = s.intervals(&bytes, col)?;
+                let IsmBucket { bytes, intervals } =
+                    s.read_bucket(&mut open_path(&s.data_file)?, i, col)?;
                 let k = intervals.partition_point(|&(r, _)| r <= row - s.rows[i]);
                 if k == 0 {
                     return err(format!("no IncrementalStMan interval for row {row}"));
                 }
-                Ok(read_u64(&bytes, 4 + intervals[k - 1].1 as usize, s.big)? != 0)
+                Ok(read_u64(&bytes, intervals[k - 1].1, s.big)? != 0)
             }
             Manager::Ism(s) => match &s.columns[col] {
                 IsmValue::Unsupported(reason) => err(reason.clone()),

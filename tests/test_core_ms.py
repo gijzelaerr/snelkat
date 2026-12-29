@@ -156,15 +156,72 @@ def test_cut_tile_does_not_return_a_partial_column(tmp_path):
             table.getcol("DATA")
 
 
-def test_truncated_incremental_index(tmp_path):
+@pytest.fixture
+def ism_file(tmp_path):
     path = shutil.copytree(EDGE / "t06-ism", tmp_path / "ism")
-    # In 0.7.0 an unreadable IncrementalStMan fails at the first column read.
-    _cut_last_byte(path / "table.f0")
+    return path / "table.f0"
+
+
+@pytest.mark.parametrize("cut", [128, 1024, -1], ids=["header", "bucket", "index"])
+def test_truncated_incremental_file(ism_file, cut):
+    # The index follows one 32768-byte bucket at byte 512. A cut inside
+    # the bucket used to underflow the index length at open (#751).
+    ism_file.write_bytes(ism_file.read_bytes()[:cut])
+    # An unreadable manager reports its error at the first column read.
     with (
-        core_ms.open_table(path) as table,
-        pytest.raises(OSError, match="ARR: truncated AipsIO object"),
+        core_ms.open_table(ism_file.parent) as table,
+        pytest.raises(OSError, match=r"ARR: .*table\.f0: .*truncated"),
     ):
         table.getcol("ARR", 0, 1)
+
+
+@pytest.mark.parametrize(
+    "damage", ["bucket-count", "used-count", "first-row", "bucket-number"]
+)
+def test_damaged_incremental_index(ism_file, damage):
+    raw = bytearray(ism_file.read_bytes())
+    # This little-endian fixture has one bucket, numbered 0.
+    if damage == "bucket-count":
+        # After the version, endian flag and bucket size.
+        at = raw.index(b"IncrementalStMan") + len(b"IncrementalStMan") + 4 + 1 + 4
+    elif damage == "used-count":
+        at = raw.index(b"ISMIndex") + len(b"ISMIndex") + 4
+    elif damage == "first-row":
+        # The first block holds the bucket start rows, beginning at zero.
+        at = raw.index(b"Block", raw.index(b"ISMIndex")) + len(b"Block") + 4 + 4
+    else:
+        at = len(raw) - 4
+    raw[at : at + 4] = (2).to_bytes(4, "little")
+    ism_file.write_bytes(raw)
+    with (
+        core_ms.open_table(ism_file.parent) as table,
+        pytest.raises(OSError, match=r"I32: .*table\.f0: .*(truncated|damaged)"),
+    ):
+        table.getcol("I32", 0, 1)
+
+
+@pytest.mark.parametrize("damage", ["interval-count", "value-offset", "string-length"])
+def test_damaged_incremental_bucket(ism_file, damage):
+    raw = bytearray(ism_file.read_bytes())
+    # I32 is first in the bucket index. Its interval count is followed
+    # by the local rows and then the offsets relative to the data at 516.
+    index = 512 + int.from_bytes(raw[512:516], "little")
+    if damage == "interval-count":
+        raw[index : index + 4] = (4096).to_bytes(4, "little")  # exceeds the bucket
+    elif damage == "value-offset":
+        n = int.from_bytes(raw[index : index + 4], "little")
+        at = index + 4 + 4 * n
+        raw[at : at + 4] = (index - 516).to_bytes(4, "little")  # points into index
+    else:
+        at = raw.index(b"value 1") - 4
+        raw[at : at + 4] = (index - at + 1).to_bytes(4, "little")  # crosses into index
+    ism_file.write_bytes(raw)
+    column = "S" if damage == "string-length" else "I32"
+    with (
+        core_ms.open_table(ism_file.parent) as table,
+        pytest.raises(OSError, match=rf"{column}: .*table\.f0: .*(truncated|damaged)"),
+    ):
+        table.getcol(column, 0, 1)
 
 
 @pytest.mark.parametrize(

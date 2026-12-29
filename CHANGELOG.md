@@ -86,6 +86,8 @@ the release notes are the section of this file for that version.
 
 ### Fixed
 
+- The Measurement Set reader no longer underflows on a cut IncrementalStMan data file: damaged buckets and indexes now raise an `OSError` that names the file (#751). 0.7.0 panicked inside `open_table` (a Rust capacity overflow raised as `OSError`); it returned no wrong values.
+
 - Two GeMClean jobs with the same file name in `-name` and the same `-temp-dir` no longer share temporary files (#735; in 0.7.0
   too). In joined imaging of several polarisations, the dirty images and each cycle's residuals went to files named after
   `-name` only. In pairs of simulated IQUV jobs one always failed, and the other could finish with exit status 0 and wrong
