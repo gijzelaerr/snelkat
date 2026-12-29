@@ -81,6 +81,7 @@ def compare(
     tolerances=None,
     report=None,
     not_dict="not a dict",
+    required_list=None,
 ):
     """Return {"classes": {...}, "excluded": n, "failures": [...]}.
 
@@ -88,16 +89,20 @@ def compare(
     "difference" default to (float_tol, None) and (float_tol,
     difference_abs). `report` accumulates several walks into one report;
     `not_dict` is the failure reason when the core side is not a dict.
+    With `required_list`, at least one judged value must come from that list.
     """
     tolerances = {
         "float": (float_tol, None),
         "difference": (float_tol, difference_abs),
         **(tolerances or {}),
     }
-    if report is None:
+    standalone = report is None
+    if standalone:
         report = {"classes": {}, "excluded": 0, "failures": []}
+    judged = False
 
     def walk(a, c, path):
+        nonlocal judged
         cls = classify(path) if path else "exact"
         if cls == "excluded":
             report["excluded"] += 1
@@ -138,6 +143,11 @@ def compare(
             ok, rel = good, (max(rels) if rels else None)
         else:
             ok, rel = _check(cls, a, c, tolerances, float_tol)
+        in_scope = required_list is None or (
+            len(path) >= 2 and path[0] == required_list and isinstance(path[1], int)
+        )
+        if in_scope and cls != "reported" and (not isinstance(a, list) or a):
+            judged = True
         stats = report["classes"].setdefault(cls, {"compared": 0, "max_rel": 0.0})
         stats["compared"] += 1
         if rel is not None:
@@ -148,6 +158,10 @@ def compare(
             )
 
     walk(archived, core, list(root))
+    # An accumulated report may include empty subtrees alongside real cases.
+    if standalone and not judged and not report["failures"]:
+        path = list(root) if required_list is None else [required_list]
+        report["failures"].append({"path": path, "reason": "no values to judge"})
     return report
 
 
@@ -180,6 +194,14 @@ def _write(path, text):
 
 def _read_json(path):
     return json.loads(Path(path).read_text(encoding="utf-8"))
+
+
+def _check_configuration(report, oracle, core, keys):
+    """A required key must be present on both sides, even when its value is null."""
+    config = {k: k in oracle and k in core and oracle[k] == core[k] for k in keys}
+    report["configuration_equal"] = config
+    if not all(config.values()):
+        report["failures"].append({"path": ["configuration"], "reason": str(config)})
 
 
 def _print_walker_summary(report, **extra):
@@ -281,9 +303,11 @@ def injections_compare(core, archive):
             report=report,
             not_dict="missing or not a dict",
         )
-    config = {
-        k: archive["configuration"][k] == core["configuration"].get(k)
-        for k in (
+    _check_configuration(
+        report,
+        archive.get("configuration", {}),
+        core.get("configuration", {}),
+        (
             "seed",
             "strengths_inverse_weight_units",
             "patterns",
@@ -291,11 +315,8 @@ def injections_compare(core, archive):
             "freq_interval",
             "iterations",
             "clean_split_seed",
-        )
-    }
-    report["configuration_equal"] = config
-    if not all(config.values()):
-        report["failures"].append({"path": ["configuration"], "reason": str(config)})
+        ),
+    )
     report["selected"] = [
         {
             "case": c["case"],
@@ -318,9 +339,13 @@ def injections_compare(core, archive):
                     "reason": f"missing {', '.join(missing)}",
                 }
             )
-    report["passed"] = not report["failures"] and all(
-        all(v.values()) for v in checks.values()
-    )
+    for case, values in checks.items():
+        for key, value in values.items():
+            if value is not True:
+                report["failures"].append(
+                    {"path": ["injection_checks", case, key], "reason": "expected true"}
+                )
+    report["passed"] = not report["failures"]
     return report
 
 
@@ -407,18 +432,14 @@ def _actions(argv):
     core_path, oracle_path, receipt = (Path(x) for x in argv[:3])
     core = _read_json(core_path)
     oracle = unwrap(_read_json(oracle_path))
-    report = compare(oracle, core, actions_classify)
+    report = compare(oracle, core, actions_classify, required_list="actions")
     oracle_config = oracle.get("configuration")
     if oracle_config is None:
         config_path = oracle_path.parent / "action-config.json"
         oracle_config = _read_json(config_path)
-    config = {
-        k: oracle_config.get(k) == core["configuration"].get(k)
-        for k in ACT_CONFIG_EQUAL
-    }
-    report["configuration_equal"] = config
-    if not all(config.values()):
-        report["failures"].append({"path": ["configuration"], "reason": str(config)})
+    _check_configuration(
+        report, oracle_config, core.get("configuration", {}), ACT_CONFIG_EQUAL
+    )
     report["selected"] = [oracle["selected"]["trial"], core["selected"]["trial"]]
     report["passed"] = not report["failures"]
     report["inputs"] = {"core": str(core_path), "oracle": str(oracle_path)}
@@ -492,20 +513,20 @@ def _prospective(argv):
     core_path, oracle_path, receipt = (Path(x) for x in argv[:3])
     core = _read_json(core_path)
     oracle = unwrap(_read_json(oracle_path), "raw_result_projection")
-    report = compare(oracle, core, prospective_classify)
-    config = {
-        k: oracle["configuration"].get(k) == core["configuration"].get(k)
-        for k in PRO_CONFIG_EQUAL
-    }
-    report["configuration_equal"] = config
-    if not all(config.values()):
-        report["failures"].append({"path": ["configuration"], "reason": str(config)})
+    report = compare(oracle, core, prospective_classify, required_list="cases")
+    _check_configuration(
+        report,
+        oracle.get("configuration", {}),
+        core.get("configuration", {}),
+        PRO_CONFIG_EQUAL,
+    )
     report["selected"] = {
         c["case_id"]: {
             mode: [o["selected"][mode]["mask_id"], c["selected"][mode]["mask_id"]]
             for mode in o["selected"]
         }
-        for o, c in zip(oracle["cases"], core["cases"], strict=True)
+        # The walker already reports missing cases and mismatched lengths.
+        for o, c in zip(oracle.get("cases") or [], core.get("cases") or [])
     }
     report["objective_margins"] = core.get("objective_margins")
     report["passed"] = not report["failures"]
@@ -583,14 +604,12 @@ def _signal(argv):
     core = _read_json(core_path)
     oracle = unwrap(_read_json(oracle_path), "raw_result")
     report = compare(oracle, core, signal_classify)
-    config = {
-        k: json.loads(json.dumps(oracle["configuration"].get(k)))
-        == json.loads(json.dumps(core["configuration"].get(k)))
-        for k in SIG_CONFIG_EQUAL
-    }
-    report["configuration_equal"] = config
-    if not all(config.values()):
-        report["failures"].append({"path": ["configuration"], "reason": str(config)})
+    _check_configuration(
+        report,
+        oracle.get("configuration", {}),
+        core.get("configuration", {}),
+        SIG_CONFIG_EQUAL,
+    )
     report["passed"] = not report["failures"]
     report["inputs"] = {"core": str(core_path), "oracle": str(oracle_path)}
     _write(receipt, json.dumps(report, indent=1, default=str) + "\n")
@@ -650,8 +669,8 @@ def _trend(argv):
     result = _read_json(result_path)
     payload = _read_json(archive_path)
     archive = payload["result"] if is_archive(payload) else payload["raw_result"]
-    report = compare(archive, result, trend_classify)
-    if posthoc:
+    report = compare(archive, result, trend_classify, required_list="records")
+    if posthoc and archive.get("records") and result.get("records"):
         frozen = [
             f
             for f in report["failures"]
@@ -770,6 +789,8 @@ def tree_sha256(path):
     files = sorted(
         p for p in Path(path).rglob("*") if p.is_file() and p.name != "table.lock"
     )
+    if not files:
+        raise ValueError(f"missing or empty tree: {path}")
     digest = sha256()
     for p in files:
         digest.update(p.relative_to(path).as_posix().encode())
@@ -777,12 +798,16 @@ def tree_sha256(path):
     return digest.hexdigest()
 
 
+def _flag_fraction(flags):
+    return float(flags.mean()) if flags.size else None
+
+
 def flags_archive_host(archive_path, host_run, out):
     import numpy as np
 
     archive = _read_json(archive_path)["result"]
     host = _read_json(Path(host_run) / "result.json")
-    failures, compared = [], 0
+    failures, compared, baseline_compared = [], 0, 0
     pairs = list(zip(archive["controls"], host["controls"])) + [
         (archive["baseline"], host["baseline"])
     ]
@@ -790,27 +815,45 @@ def flags_archive_host(archive_path, host_run, out):
         failures.append("expected four controls on both sides")
     for index, (a, h) in enumerate(pairs):
         label = a.get("native", {}).get("label", "baseline")
+        # The 68 required fields are the 17 per control. The archived
+        # baseline has a different layout (research/core-d-tricolour.md).
+        control = index < len(pairs) - 1
         for path in FLAG_EXACT + FLAG_FLOAT:
             try:
                 va, vh = _get(a, path), _get(h, path)
             except KeyError:
+                if control:
+                    failures.append(
+                        f"{label}: missing {'.'.join(path)} in archive or host"
+                    )
                 continue
             compared += 1
+            if not control:
+                baseline_compared += 1
             same = _close(va, vh) if path in FLAG_FLOAT else va == vh
             if not same:
                 failures.append(f"{label}: {'.'.join(path)} archive={va!r} host={vh!r}")
-        if index < 4 and label != FLAG_CONTROLS[index]:
-            failures.append(
-                f"control {index} is {label}, expected {FLAG_CONTROLS[index]}"
-            )
+        if control and index < len(FLAG_CONTROLS):
+            expected = FLAG_CONTROLS[index]
+            host_label = h.get("native", {}).get("label")
+            if label != expected or host_label != expected:
+                failures.append(
+                    f"control {index}: archive={label}, host={host_label}, expected {expected}"
+                )
     snapshots = {}
     for label in FLAG_CONTROLS:
         directory = Path(host_run) / "native" / label
         before = np.load(directory / "before-native.npz")
         after = np.load(directory / "after-native.npz")
-        if not np.array_equal(before["FLAG_ROW"], after["FLAG_ROW"]):
+        before_flags, after_flags = before["FLAG"], after["FLAG"]
+        before_rows, after_rows = before["FLAG_ROW"], after["FLAG_ROW"]
+        if any(
+            not a.size for a in (before_flags, after_flags, before_rows, after_rows)
+        ):
+            failures.append(f"{label}: empty native flag snapshot")
+        if not np.array_equal(before_rows, after_rows):
             failures.append(f"{label}: FLAG_ROW changed by the native run")
-        if not np.all(after["FLAG"] == after["FLAG"][..., :1]):
+        if not np.all(after_flags == after_flags[..., :1]):
             failures.append(f"{label}: after-native flags differ between correlations")
         snapshots[label] = {
             "before_sha256": sha256(
@@ -819,14 +862,15 @@ def flags_archive_host(archive_path, host_run, out):
             "after_sha256": sha256(
                 (directory / "after-native.npz").read_bytes()
             ).hexdigest(),
-            "before_fraction": float(before["FLAG"].mean()),
-            "after_fraction": float(after["FLAG"].mean()),
+            "before_fraction": _flag_fraction(before_flags),
+            "after_fraction": _flag_fraction(after_flags),
         }
     return {
         "mode": "archive-host",
         "archive": str(archive_path),
         "host_run": str(host_run),
         "fields_compared": compared,
+        "baseline_fields_compared": baseline_compared,
         "failures": failures,
         "snapshots": snapshots,
         "pass": not failures,
@@ -834,12 +878,13 @@ def flags_archive_host(archive_path, host_run, out):
 
 
 def _flags_differing(a, b):
-    """The number of unequal elements, or a message when the shapes differ
-    (`!=` would broadcast)."""
+    """Count unequal elements only for nonempty arrays with matching shapes."""
     import numpy as np
 
     if a.shape != b.shape:
         return f"shapes differ: {a.shape} != {b.shape}"
+    if not a.size:
+        return "empty arrays"
     return int(np.count_nonzero(a != b))
 
 
@@ -857,18 +902,20 @@ def flags_run(core_run, host_run, oracle_dir, out):
         stages = np.load(core_run / label / "stages.npz")
         oracle_stages = np.load(oracle_dir / label / "stages.npz")
         # 1. Final flags, exact.
-        differ = _flags_differing(core["FLAG"], after["FLAG"])
+        core_flags, host_flags = core["FLAG"], after["FLAG"]
+        differ = _flags_differing(core_flags, host_flags)
         criteria["1"]["detail"][label] = {
             "differences": differ,
-            "elements": int(after["FLAG"].size),
-            "core_fraction": float(core["FLAG"].mean()),
-            "host_fraction": float(after["FLAG"].mean()),
+            "elements": int(host_flags.size),
+            "core_fraction": _flag_fraction(core_flags),
+            "host_fraction": _flag_fraction(host_flags),
         }
         if differ:
             criteria["1"]["pass"] = False
         # 2. Training proposal.
-        added_equal = bool(np.array_equal(core["added"], proposal["added"]))
-        added_count = int(np.count_nonzero(core["added"]))
+        added = core["added"]
+        added_equal = added.size > 0 and bool(np.array_equal(added, proposal["added"]))
+        added_count = int(np.count_nonzero(added))
         archive_count = receipt["archive_added_count"][label]
         criteria["2"]["detail"][label] = {
             "added_equal": added_equal,
@@ -879,8 +926,24 @@ def flags_run(core_run, host_run, oracle_dir, out):
             criteria["2"]["pass"] = False
         # 3. Stage windows, exact. Both sides name every step of the strategy.
         stage_detail = {}
-        if not oracle_stages.files:
-            stage_detail["oracle"] = "no stages"
+        names = oracle.get("controls", {}).get(label, {}).get("stages")
+        steps = receipt.get("controls", {}).get(label, {}).get("steps")
+        if (
+            not isinstance(names, list)
+            or not names
+            or not all(isinstance(name, str) for name in names)
+            or len(set(names)) != len(names)
+            or sorted(names) != sorted(oracle_stages.files)
+            or sorted(names) != sorted(stages.files)
+            or type(steps) is not int
+            or steps != len(names)
+        ):
+            stage_detail["receipt"] = {
+                "oracle_stages": names,
+                "core_steps": steps,
+                "oracle_files": oracle_stages.files,
+                "core_files": stages.files,
+            }
             criteria["3"]["pass"] = False
         for name in sorted(set(oracle_stages.files) | set(stages.files)):
             if name not in stages.files or name not in oracle_stages.files:
@@ -897,16 +960,26 @@ def flags_run(core_run, host_run, oracle_dir, out):
         # 4. Polarised intensity, bit-equal with NaNs equal.
         pol_core = np.load(core_run / label / "intensity.npz")["intensity"]
         pol_oracle = np.load(oracle_dir / label / "intensity.npz")["intensity"]
-        pol_equal = pol_core.dtype == pol_oracle.dtype and bool(
-            np.array_equal(pol_core.view(np.uint32), pol_oracle.view(np.uint32))
+        pol_equal = (
+            pol_core.size > 0
+            and pol_core.dtype == pol_oracle.dtype
+            and bool(
+                np.array_equal(pol_core.view(np.uint32), pol_oracle.view(np.uint32))
+            )
         )
         criteria["4"]["detail"][label] = {"bit_equal": pol_equal}
         if not pol_equal:
             criteria["4"]["pass"] = False
     # 5. No side effects on the host inputs.
     hashes = {}
+    missing = []
     for label in FLAG_CONTROLS:
         directory = host_run / "native" / label
+        try:
+            diagnostic = tree_sha256(directory / "diagnostic.ms")
+        except ValueError as exc:
+            missing.append(str(exc))
+            diagnostic = None
         hashes[label] = {
             "before-native.npz": sha256(
                 (directory / "before-native.npz").read_bytes()
@@ -914,14 +987,16 @@ def flags_run(core_run, host_run, oracle_dir, out):
             "after-native.npz": sha256(
                 (directory / "after-native.npz").read_bytes()
             ).hexdigest(),
-            "diagnostic.ms": tree_sha256(directory / "diagnostic.ms"),
+            "diagnostic.ms": diagnostic,
         }
     expected = oracle["host_hashes"]
     criteria["5"]["detail"] = {
         "hashes_equal_to_oracle_record": hashes == expected,
         "hashes_equal_to_core_record": hashes == receipt["host_hashes"],
     }
-    criteria["5"]["pass"] = hashes == expected and hashes == receipt["host_hashes"]
+    if missing:
+        criteria["5"]["detail"]["missing_inputs"] = missing
+    criteria["5"]["pass"] = not missing and hashes == expected == receipt["host_hashes"]
     return {
         "mode": "run",
         "core_run": str(core_run),
@@ -1040,9 +1115,15 @@ def _column_structure(arrays):
         "outside_range_zero": bool(not np.any(w[:, :lo]) and not np.any(w[:, hi:])),
         "unselected_rows_zero": bool(not np.any(w[~rows])),
         "selected_rows": int(rows.sum()),
+        "nonzero_selected_weights": int(np.count_nonzero(w[rows, lo:hi, 0])),
     }
-    checks["pass"] = all(checks.values())  # without a selected row, no evidence
+    checks["pass"] = all(checks.values())
     return checks
+
+
+def _expected_mode(name):
+    _, separator, suffix = name.rpartition("--")
+    return suffix if separator and suffix in W_EXTRA_MODES else "briggs"
 
 
 def weights_oracle_only(runs):
@@ -1052,9 +1133,29 @@ def weights_oracle_only(runs):
     worst_image = 0.0
     worst_header = 0.0
     for name, run in runs.items():
-        report["structure"][name] = _column_structure(run["arrays"])
-        if run["archive_label"] is not None:
-            checks = run["archive_checks"]
+        structure = _column_structure(run["arrays"])
+        report["structure"][name] = structure
+        mode = _expected_mode(name)
+        # The first receipts predate mode. When present it must agree with
+        # the name, including for repeats and the two extra weighting classes.
+        if run.get("mode", mode) != mode:
+            structure.update(
+                {"pass": False, "mode": run["mode"], "expected_mode": mode}
+            )
+        label = name.removesuffix("--repeat") if mode == "briggs" else None
+        if "archive_label" not in run or run["archive_label"] != label:
+            report["archive"][name] = {
+                "archive_label": run.get("archive_label", "<missing>"),
+                "expected_label": label,
+                "pass": False,
+            }
+            continue
+        if label is not None:
+            checks = run.get("archive_checks") or {}
+            missing = [kind for kind in ("dirty", "psf") if kind not in checks]
+            if missing:
+                report["archive"][name] = {"missing_checks": missing, "pass": False}
+                continue
             image = max(c["max_abs_pixel_difference"] for c in checks.values())
             header = max(c["header_max_relative_difference"] for c in checks.values())
             worst_image = max(worst_image, image)
@@ -1073,16 +1174,17 @@ def weights_oracle_only(runs):
         if first is None:  # nothing to compare it with
             unmatched.append(name)
             continue
-        pattern, spread = relative_spread(
-            run["arrays"]["IMAGING_WEIGHT_SPECTRUM"],
-            first["arrays"]["IMAGING_WEIGHT_SPECTRUM"],
-        )
-        identical = bool(
-            np.array_equal(
-                run["arrays"]["IMAGING_WEIGHT_SPECTRUM"],
-                first["arrays"]["IMAGING_WEIGHT_SPECTRUM"],
-            )
-        )
+        a = run["arrays"]["IMAGING_WEIGHT_SPECTRUM"]
+        b = first["arrays"]["IMAGING_WEIGHT_SPECTRUM"]
+        if a.shape != b.shape:
+            report["repeat"][name] = {
+                "pattern_identical": False,
+                "weights_identical": False,
+                "reason": f"shapes differ: {a.shape} != {b.shape}",
+            }
+            continue
+        pattern, spread = relative_spread(a, b)
+        identical = bool(np.array_equal(a, b))
         pixels = max(
             float(
                 np.max(
@@ -1140,8 +1242,7 @@ def numpy_stokes_i(data, weights, flags):
 def _run_mode(run):
     """The weighting class of a run, from its name (the oracle records of the
     first run predate the mode field)."""
-    suffix = run["name"].split("--")[-1] if "--" in run["name"] else ""
-    return run.get("mode", suffix if suffix in ("uniform", "natural") else "briggs")
+    return run.get("mode", _expected_mode(run["name"]))
 
 
 def weights_core_job(run, tolerance):
@@ -1234,13 +1335,12 @@ def _weights(argv):
     parser.add_argument("--tolerance", type=float, default=None)
     args = parser.parse_args(argv)
     runs = weights_load_runs(args.output)
-    report = {"precondition": weights_oracle_only(runs)}
+    precondition = weights_oracle_only(runs)
+    summary = precondition["summary"]
+    report = {"precondition": precondition}
     if args.oracle_only:
-        print(json.dumps(report["precondition"]["summary"], indent=2))
-        _write(
-            args.output / "precondition.json",
-            json.dumps(report["precondition"], indent=2),
-        )
+        print(json.dumps(summary, indent=2))
+        _write(args.output / "precondition.json", json.dumps(precondition, indent=2))
         code = 0 if _verdict_weights(report)[0] else 1
         return code, report, args.output / "precondition.json"
     tolerance = args.tolerance
@@ -1250,6 +1350,13 @@ def _weights(argv):
     report["jobs"] = {}
     for name, run in runs.items():
         if name.endswith("--repeat"):
+            continue
+        # Do not feed incomplete inputs to the core. The precondition
+        # records the failure and the missing job fails completeness below.
+        archive = precondition["archive"].get(name)
+        if not precondition["structure"][name]["pass"] or (
+            archive and not archive["pass"]
+        ):
             continue
         report["jobs"][name] = weights_core_job(run, tolerance)
         job = report["jobs"][name]
@@ -1263,12 +1370,22 @@ def _weights(argv):
     briggs = [j for j in report["jobs"].values() if j["mode"] == "briggs"]
     extra = [j for j in report["jobs"].values() if j["mode"] != "briggs"]
     # Every criterion is over the protocol's full set of runs.
-    summary = report["precondition"]["summary"]
-    complete = not summary["missing_runs"] and not summary["unmatched_repeats"]
+    expected, _, other = weights_expected_runs()
+    complete = (
+        not summary["missing_runs"]
+        and not summary["unmatched_repeats"]
+        and all(
+            name in report["jobs"]
+            and report["jobs"][name]["mode"] == _expected_mode(name)
+            for name in expected + other
+        )
+    )
     report["criteria"] = {
-        "1_reproduction": report["precondition"]["summary"]["archive_pass"],
-        "2_briggs_weights": all(j["weights_pass"] for j in briggs)
-        and report["precondition"]["summary"]["structure_pass"],
+        "1_reproduction": summary["archive_pass"],
+        "repeat_pattern_pass": summary["repeat_pattern_pass"],
+        "2_briggs_weights": complete
+        and all(j["weights_pass"] for j in briggs)
+        and summary["structure_pass"],
         "3_uniform_natural": complete and all(j["weights_pass"] for j in extra),
         "4_stokes_i": complete
         and all(j["stokes_i_exact"] and j["stokes_weight_exact"] for j in briggs),
@@ -1472,10 +1589,14 @@ BACKENDS_SKIP_SUFFIXES = {".log", ".time", ".tsv"}
 
 
 def _leaves(value, path=()):
+    # Empty containers still define the structure, even though they supply
+    # no values for the comparison count.
     if isinstance(value, dict):
+        if not value.keys() - BACKENDS_VOLATILE:
+            yield path, {}
         for key, item in value.items():
             yield from _leaves(item, path + (key,))
-    elif isinstance(value, list):
+    elif isinstance(value, list) and value:
         for index, item in enumerate(value):
             yield from _leaves(item, path + (index,))
     else:
@@ -1518,7 +1639,7 @@ def backends_compare_json(ref, cand, record, roots=("", "")):
             failures.append(
                 f"{'/'.join(map(str, path))}: {ours[path]!r} != {theirs[path]!r}"
             )
-        else:
+        elif not isinstance(ours[path], (dict, list)):
             record["json_leaves"] += 1
     return failures
 
@@ -1542,7 +1663,7 @@ def backends_compare_arrays(ref, cand, record):
     for key, x, y in pairs:
         if x.dtype != y.dtype or x.shape != y.shape or x.tobytes() != y.tobytes():
             failures.append(f"{ref}:{key}: arrays differ")
-        else:
+        elif x.size:
             record["arrays"] += 1
     return failures
 
@@ -1563,7 +1684,7 @@ def backends_compare_fits(ref, cand, record):
                 and np.asarray(x.data).tobytes() != np.asarray(y.data).tobytes()
             ):
                 failures.append(f"{ref}[{i}]: pixel data differ")
-            if not failures:
+            if not failures and x.data is not None and x.data.nbytes:
                 record["fits_hdus"] += 1
     return failures
 
@@ -1623,10 +1744,12 @@ def _backends_main(reference, candidate, receipt, ignore=""):
             record["failures"] += backends_compare_arrays(ref, cand, record)
         elif rel.suffix == ".fits":
             record["failures"] += backends_compare_fits(ref, cand, record)
-        elif ref.read_bytes() == cand.read_bytes():
-            record["bytes_equal_files"] += 1
         else:
-            record["failures"].append(f"{rel}: bytes differ")
+            data = ref.read_bytes()
+            if data != cand.read_bytes():
+                record["failures"].append(f"{rel}: bytes differ")
+            elif data:
+                record["bytes_equal_files"] += 1
     compared = ("json_leaves", "arrays", "fits_hdus", "bytes_equal_files")
     if not record["failures"] and not any(record[k] for k in compared):
         record["failures"].append("nothing to compare in either directory")
@@ -1664,7 +1787,7 @@ def _verdict_flags(result):
         counts = {"criteria": {k: c["pass"] for k, c in result["criteria"].items()}}
         failures = sum(not c["pass"] for c in result["criteria"].values())
     else:
-        counts = {"fields_compared": result["fields_compared"]}
+        counts = {k: result[k] for k in ("fields_compared", "baseline_fields_compared")}
         failures = len(result["failures"])
     return result["pass"], failures, counts
 

@@ -119,6 +119,16 @@ def test_weights_needs_every_run_of_the_protocol(tmp_path, lost, failed):
     assert summary["summary"]["missing_runs"] == ([lost] if lost else [])
 
 
+def _passing_job(run, tolerance):
+    names = ("stokes_i_exact", "stokes_weight_exact", "weights_pass", "sums_pass")
+    return {
+        **dict.fromkeys((*names, "weights_identical", "pass"), True),
+        "mode": core_compare._run_mode(run),
+        "weights_max_relative_difference": 0.0,
+        "sums": {"WSCVWSUM": {"relative_difference": 0.0}},
+    }
+
+
 def test_weights_refuses_a_repeat_without_its_first_run(tmp_path, monkeypatch):
     """All 21 runs and a repeat of a run that is not there."""
     oracle = _weight_runs(tmp_path)
@@ -133,20 +143,74 @@ def test_weights_refuses_a_repeat_without_its_first_run(tmp_path, monkeypatch):
     assert summary["summary"]["unmatched_repeats"] == ["stale--repeat"]
 
     # The full comparison refuses it too, with every job itself passing.
-    def job(run, tolerance):
-        names = ("stokes_i_exact", "stokes_weight_exact", "weights_pass", "sums_pass")
-        return {
-            **dict.fromkeys((*names, "weights_identical", "pass"), True),
-            "mode": core_compare._run_mode(run),
-            "weights_max_relative_difference": 0.0,
-            "sums": {"WSCVWSUM": {"relative_difference": 0.0}},
-        }
-
-    monkeypatch.setattr(core_compare, "weights_core_job", job)
+    monkeypatch.setattr(core_compare, "weights_core_job", _passing_job)
     argv = [str(tmp_path), "--tolerance", "1e-6"]
     assert core_compare.run("weights", argv)["exit"] == 1
     (oracle / "stale--repeat.json").unlink()
     assert core_compare.run("weights", argv)["exit"] == 0
+
+
+@pytest.mark.parametrize("fault", ["pattern", "briggs", "natural", "swapped"])
+def test_weights_full_checks_repeats_and_modes(tmp_path, monkeypatch, fault):
+    oracle = _weight_runs(tmp_path)
+    monkeypatch.setattr(core_compare, "weights_core_job", _passing_job)
+    if fault == "pattern":
+        # Both spectra have a nonzero selected weight, in different channels.
+        for suffix in ("", "--repeat"):
+            path = oracle / f"clean-full{suffix}.npz"
+            with np.load(path) as data:
+                arrays = dict(data)
+            weights = np.zeros((1, 1026, 4), np.float32)
+            weights[0, 1025 if suffix else 1024, [0, 3]] = 2
+            arrays["IMAGING_WEIGHT_SPECTRUM"] = weights
+            np.savez(path, **arrays)
+    else:
+        for path in oracle.glob("*.json"):
+            record = json.loads(path.read_text())
+            if fault == "swapped":
+                if record["name"] != "clean-full--natural":
+                    continue
+                record["mode"] = "uniform"
+            else:
+                record["mode"] = fault
+            path.write_text(json.dumps(record))
+    verdict = core_compare.run("weights", [str(tmp_path), "--tolerance", "1e-6"])
+    assert verdict["exit"] == 1 and not verdict["passed"]
+    assert not core_compare.run("weights", [str(tmp_path), "--oracle-only"])["passed"]
+
+
+@pytest.mark.parametrize(
+    "name", ["clean-full", "clean-full--repeat", "clean-full--uniform"]
+)
+def test_weights_archive_label_must_match_run(tmp_path, name):
+    path = _weight_runs(tmp_path) / f"{name}.json"
+    record = json.loads(path.read_text())
+    record["archive_label"] = "unit-compact"
+    record["archive_checks"] = json.loads(
+        (path.parent / "unit-compact.json").read_text()
+    )["archive_checks"]
+    path.write_text(json.dumps(record))
+    verdict = core_compare.run("weights", [str(tmp_path), "--oracle-only"])
+    assert verdict["exit"] == 1 and not verdict["counts"]["archive_pass"]
+
+
+@pytest.mark.parametrize(
+    "name, channels",
+    [
+        ("unit-compact", 0),
+        ("unit-compact", 1024),
+        ("unit-compact", 1025),
+        ("clean-full--repeat", 1024),
+    ],
+)
+def test_weights_requires_nonzero_in_band(tmp_path, name, channels):
+    path = _weight_runs(tmp_path) / f"{name}.npz"
+    with np.load(path) as data:
+        arrays = dict(data)
+    arrays["IMAGING_WEIGHT_SPECTRUM"] = np.zeros((1, channels, 4), np.float32)
+    np.savez(path, **arrays)
+    verdict = core_compare.run("weights", [str(tmp_path), "--oracle-only"])
+    assert verdict["exit"] == 1 and not verdict["counts"]["structure_pass"]
 
 
 def test_weights_compare_without_runs_fails(tmp_path):
@@ -178,9 +242,10 @@ def test_weights_failed_structure_exits_nonzero(tmp_path):
     assert verdict["exit"] != 0 and not verdict["passed"], verdict
 
 
-def test_injections_requires_checks_for_each_case():
+@pytest.fixture
+def injection_archive():
     trial = {"case": "burst-s1", "controls": {"selected_policy": {"trial": "clean"}}}
-    archive = {
+    return {
         "clean_reference": {},
         "cases": [trial],
         "post_selection_candidate_recovery": [],
@@ -194,6 +259,10 @@ def test_injections_requires_checks_for_each_case():
             "clean_split_seed": 2,
         },
     }
+
+
+def test_injections_requires_checks_for_each_case(injection_archive):
+    archive = injection_archive
     result = core_compare.injections_compare(dict(archive), archive)
     assert not result["passed"], result
     checks = dict.fromkeys(core_compare.INJ_CHECKS, True)
@@ -207,8 +276,43 @@ def test_injections_requires_checks_for_each_case():
     assert not core_compare.injections_compare(nothing, nothing)["passed"]
 
 
+def test_injections_distinguishes_null_from_missing_configuration(injection_archive):
+    checks = dict.fromkeys(core_compare.INJ_CHECKS, True)
+    injection_archive["configuration"]["seed"] = None
+    core = {**injection_archive, "injection_checks": {"burst-s1": checks}}
+    assert core_compare.injections_compare(core, injection_archive)["passed"]
+    core["configuration"] = dict(injection_archive["configuration"])
+    del core["configuration"]["seed"]
+    result = core_compare.injections_compare(core, injection_archive)
+    assert not result["passed"] and not result["configuration_equal"]["seed"]
+
+
+@pytest.mark.parametrize("value", ["false", 1])
+def test_injections_requires_true_booleans(injection_archive, value):
+    checks = dict.fromkeys(core_compare.INJ_CHECKS, True)
+    checks["data_equal"] = value
+    core = {**injection_archive, "injection_checks": {"burst-s1": checks}}
+    result = core_compare.injections_compare(core, injection_archive)
+    assert not result["passed"] and result["failures"]
+
+
 @pytest.mark.parametrize(
-    "fault", [None, "short_flags", "no_stages", "short_stage", "extra_stage"]
+    "fault",
+    [
+        None,
+        "short_flags",
+        "no_stages",
+        "short_stage",
+        "extra_stage",
+        "truncated",
+        "renamed",
+        "wrong_count",
+        "missing_stages",
+        "missing_steps",
+        "missing_ms",
+        "empty_ms",
+        "lock_only",
+    ],
 )
 def test_flags_requires_matching_shapes_and_stages(tmp_path, fault):
     core, host, oracle = (tmp_path / p for p in ("core", "host", "oracle"))
@@ -237,13 +341,33 @@ def test_flags_requires_matching_shapes_and_stages(tmp_path, fault):
         for name in ("before-native.npz", "after-native.npz"):
             np.savez(h / name, FLAG=flags)
             hashes[label][name] = sha256((h / name).read_bytes()).hexdigest()
-        (h / "diagnostic.ms").mkdir()
-        hashes[label]["diagnostic.ms"] = core_compare.tree_sha256(h / "diagnostic.ms")
+        ms = h / "diagnostic.ms"
+        if fault != "missing_ms":
+            ms.mkdir()
+        if fault == "lock_only":
+            (ms / "table.lock").touch()
+        if fault in ("missing_ms", "empty_ms", "lock_only"):
+            hashes[label]["diagnostic.ms"] = sha256(b"").hexdigest()
+        else:
+            (ms / "table.dat").write_bytes(b"input")
+            hashes[label]["diagnostic.ms"] = core_compare.tree_sha256(ms)
     receipt = {"host_hashes": hashes, "archive_added_count": dict.fromkeys(hashes, 0)}
-    for directory in (core, oracle):
+    names = ["window", "second"] if fault == "truncated" else ["window"]
+    if fault == "renamed":
+        names = ["other"]
+    steps = 2 if fault == "wrong_count" else len(names)
+    for directory, control in (
+        (core, {} if fault == "missing_steps" else {"steps": steps}),
+        (oracle, {} if fault == "missing_stages" else {"stages": names}),
+    ):
+        receipt["controls"] = dict.fromkeys(hashes, control)
         (directory / "receipt.json").write_text(json.dumps(receipt), encoding="utf-8")
     result = core_compare.flags_run(core, host, oracle, tmp_path)
     assert result["pass"] is (fault is None), result["criteria"]
+    if fault in ("missing_ms", "empty_ms", "lock_only"):
+        assert not result["criteria"]["5"]["pass"]
+    elif fault:
+        assert not result["criteria"]["1" if fault == "short_flags" else "3"]["pass"]
     json.dumps(result)
 
 

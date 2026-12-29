@@ -911,7 +911,8 @@ struct Working {
 /// Deterministic work counts of a run (they do not depend on the host).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Work {
-    /// Working-map pixels updated by patch subtractions.
+    /// Working-map pixels updated by patch subtractions; 0 in the joined
+    /// sub-minor loop, which keeps no working map (issue #32).
     pub pixels_subtracted: u64,
     /// Working-map pixels read by tile rescans.
     pub pixels_rescanned: u64,
@@ -1645,6 +1646,28 @@ impl SubMinor {
         SubMinor { n, px, r }
     }
 
+    /// [`Self::new`] from images that may be in a file, one held at a time.
+    fn of_images(set: &[bool], images: &[narrow::Image], n: usize) -> Result<SubMinor, String> {
+        let px: Vec<usize> = (0..set.len()).filter(|&i| set[i]).collect();
+        let r = pixels_of(images, &px)?;
+        Ok(SubMinor { n, px, r })
+    }
+
+    /// [`Self::new`] from the maps' values `r` at the ascending pixels `px`,
+    /// which hold every pixel of the set. Thinned in place: a dense mask's
+    /// pixels are not held twice.
+    fn of_pixels(set: &[bool], mut px: Vec<usize>, mut r: Vec<Vec<f64>>, n: usize) -> SubMinor {
+        for m in &mut r {
+            let mut kept = px.iter().map(|&i| set[i]);
+            m.retain(|_| kept.next().expect("one value per pixel"));
+            m.shrink_to_fit();
+        }
+        px.retain(|&i| set[i]);
+        px.shrink_to_fit();
+        debug_assert_eq!(px.len(), set.iter().filter(|&&v| v).count());
+        SubMinor { n, px, r }
+    }
+
     /// The first pixel of largest `|Σ a_k r_k|` over S, that value, and the
     /// slot; `usize::MAX` when S is empty.
     pub(crate) fn argmax(&self, a: &[f64]) -> (usize, f64, usize) {
@@ -1681,6 +1704,17 @@ impl SubMinor {
                 });
         }
     }
+}
+
+/// Each image at the pixels `px`, one image held at a time.
+fn pixels_of(images: &[narrow::Image], px: &[usize]) -> Result<Vec<Vec<f64>>, String> {
+    images
+        .iter()
+        .map(|m| {
+            let m = m.dense()?;
+            Ok(px.iter().map(|&i| m[i]).collect())
+        })
+        .collect()
 }
 
 /// radler's first threshold of a minor loop (`GenericClean::
@@ -3406,7 +3440,7 @@ mod tests {
         let own = Convolver::new(GRID.n, &double(&psf)).unwrap();
         let mut parked = Convolver::new(GRID.n, &double(&psf)).unwrap();
         let path = std::env::temp_dir().join(format!("snel-parked-{}.tmp", std::process::id()));
-        let file = Arc::new(scratch::TempFile::create(path.clone()).unwrap());
+        let file = Arc::new(scratch::TempFile::create(&path).unwrap());
         parked.park_spectrum(&file).unwrap();
         assert!(parked.held_bytes().0 == 0 && parked.parked_bytes() > 0);
         let mut rng = Rng(11);
@@ -3427,7 +3461,6 @@ mod tests {
         }
         drop(parked);
         drop(file);
-        let _ = std::fs::remove_file(path);
     }
 
     /// Timing only (research/iquv-mem2.md): convolutions of a sparse image
@@ -3442,7 +3475,7 @@ mod tests {
         let mut parked = Convolver::new(n, &kernel).unwrap();
         drop(kernel);
         let path = std::env::temp_dir().join(format!("snel-timing-{}.tmp", std::process::id()));
-        let file = Arc::new(scratch::TempFile::create(path.clone()).unwrap());
+        let file = Arc::new(scratch::TempFile::create(&path).unwrap());
         parked.park_spectrum(&file).unwrap();
         let mut model = vec![0.0; n * n];
         for _ in 0..200 {
@@ -3469,7 +3502,6 @@ mod tests {
         time(&parked, "parked");
         drop(parked);
         drop(file);
-        let _ = std::fs::remove_file(path);
     }
 
     #[test]
@@ -4793,7 +4825,10 @@ mod tests {
                     assert_eq!(a.outside_picks, 0, "{what}");
                 }
                 if which != Loop::Multiscale {
-                    assert!(r.work.pixels_subtracted > 0 && o.work.pixels_subtracted > 0);
+                    // The joined sub-minor loop subtracts on no map (issue #32).
+                    let maps = which != Loop::Joined || !subminor_set;
+                    assert_eq!(r.work.pixels_subtracted > 0, maps, "{what}");
+                    assert_eq!(o.work.pixels_subtracted > 0, maps, "{what}");
                 }
             }
         }
@@ -5099,8 +5134,8 @@ mod tests {
         let s = sampling(160, 17);
         let wide = double(&clean::psf(&s, &GRID));
         let narrow: Vec<f64> = wide.iter().map(|&x| x as f32 as f64).collect();
-        let path = scratch::temp_path(Some(&std::env::temp_dir()), "exterior-test", "beam");
-        let file = Arc::new(scratch::TempFile::create(path).unwrap());
+        let path = scratch::temp_prefix(Some(&std::env::temp_dir()), "exterior-test");
+        let file = Arc::new(scratch::TempFile::create(&path).unwrap());
         let n = GRID.n as isize;
         for psf in [&wide, &narrow] {
             let mut beam = Beam::from_double(GRID.n, psf, 5).unwrap();

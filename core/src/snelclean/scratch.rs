@@ -11,12 +11,13 @@
 
 use crate::clean_certified::Complex;
 use std::fs::File;
+use std::hash::{BuildHasher, RandomState};
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 
-/// Bytes moved per read or write call.
-const BLOCK: usize = 1 << 22;
+/// Most bytes moved per read or write call; less where there are fewer.
+pub(super) const BLOCK: usize = 1 << 22;
 
 /// Values written and read back as their in-memory bytes
 /// ([`TempFile::append_plain`]).
@@ -200,15 +201,9 @@ fn read_exact_at(file: &File, mut buf: &mut [u8], mut offset: u64) -> std::io::R
 }
 
 impl TempFile {
-    /// Create (truncate) `path`.
-    pub fn create(path: PathBuf) -> Result<TempFile, String> {
-        let file = std::fs::OpenOptions::new()
-            .read(true)
-            .write(true)
-            .create(true)
-            .truncate(true)
-            .open(&path)
-            .map_err(|e| format!("{}: {e}", path.display()))?;
+    /// A new file `<prefix>-xxxx.tmp` with a name of its own ([`claim`]).
+    pub fn create(prefix: &Path) -> Result<TempFile, String> {
+        let (path, file) = claim(prefix, "tmp")?;
         Ok(TempFile {
             path,
             file: Mutex::new(Some(file)),
@@ -248,7 +243,7 @@ impl TempFile {
         let offset = *written;
         file.seek(SeekFrom::Start(offset))
             .map_err(|e| self.err(e))?;
-        let per = (BLOCK / size).max(1);
+        let per = (BLOCK / size).clamp(1, n.max(1));
         let mut buf = Vec::with_capacity(per * size);
         let mut start = 0;
         while start < n {
@@ -274,7 +269,7 @@ impl TempFile {
         let file = guard.as_mut().ok_or("the temporary file is closed")?;
         file.seek(SeekFrom::Start(offset))
             .map_err(|e| self.err(e))?;
-        let per = (BLOCK / size).max(1);
+        let per = (BLOCK / size).clamp(1, n.max(1));
         let mut buf = vec![0u8; per * size];
         let mut left = n;
         while left > 0 {
@@ -341,6 +336,10 @@ impl TempFile {
             let file = match slot.get() {
                 Some(f) => f,
                 None => {
+                    // By name, for reading only. `self.file` is open for
+                    // reading and writing until this is dropped, so every
+                    // other handle on Windows shares both, and none can
+                    // keep this one out.
                     let f = File::open(&self.path).map_err(|e| self.err(e))?;
                     slot.get_or_init(|| f)
                 }
@@ -415,9 +414,147 @@ impl Drop for TempFile {
     }
 }
 
-/// The path of a temporary file `<dir>/<stem of name>-<what>-<pid>.tmp`:
-/// `dir` is `-temp-dir`, else the directory of `-name`.
-pub fn temp_path(temp_dir: Option<&Path>, name: &str, what: &str) -> PathBuf {
+/// A file this job made, removed when this is dropped, also after an error.
+/// It is written and read through the handle it was made with, never opened
+/// again by its name (issue #735): a directory may let a file be made but
+/// not opened for writing later, and another program could open the file
+/// in between and keep this job out.
+pub struct OwnedFile {
+    /// `None` once the file has been removed: the name is then no longer
+    /// this job's.
+    path: Option<PathBuf>,
+    /// `None` once closed.
+    file: Option<File>,
+}
+
+impl OwnedFile {
+    /// A new, empty file `<prefix>-xxxx.spill` with a name of its own
+    /// ([`claim`]).
+    pub fn create(prefix: &Path) -> Result<OwnedFile, String> {
+        let (path, file) = claim(prefix, "spill")?;
+        Ok(OwnedFile {
+            path: Some(path),
+            file: Some(file),
+        })
+    }
+
+    pub fn path(&self) -> &Path {
+        self.path.as_deref().unwrap_or(Path::new(""))
+    }
+
+    /// The handle the file was made with, open for reading and writing.
+    pub fn file(&self) -> Result<&File, String> {
+        self.file
+            .as_ref()
+            .ok_or_else(|| "the temporary file is closed".into())
+    }
+
+    /// Close the file and remove it now, with an error where it stays.
+    pub fn remove(&mut self) -> Result<(), String> {
+        // Closed first: Windows does not remove an open file.
+        self.file = None;
+        if let Some(path) = &self.path {
+            std::fs::remove_file(path).map_err(|e| format!("{}: {e}", path.display()))?;
+            self.path = None;
+        }
+        Ok(())
+    }
+}
+
+impl Drop for OwnedFile {
+    fn drop(&mut self) {
+        let _ = self.remove();
+    }
+}
+
+/// Make a file that did not exist, `<prefix>-xxxx.<extension>` with four
+/// random letters or digits (issue #735). Every temporary file of a run is
+/// made here, so none is ever opened that another job, or anyone else, made:
+/// the file system refuses to make a file that exists. The random part only
+/// makes a second try rare.
+fn claim(prefix: &Path, extension: &str) -> Result<(PathBuf, File), String> {
+    claim_among(prefix, extension, random_names())
+}
+
+/// How many names in a row may be refused before that is the directory's
+/// doing.
+const DENIED: usize = 16;
+
+/// The longest file name in bytes on ext4, XFS and Lustre. NTFS and APFS
+/// take 255 characters, so a name of 255 bytes fits there too.
+const NAME_MAX: usize = 255;
+
+/// `prefix` with the end of its file name cut off where less than `added`
+/// bytes are left for what a temporary file's name adds. The name is only
+/// for people: [`claim`] keeps the files apart.
+fn with_room(prefix: &Path, added: usize) -> PathBuf {
+    let room = NAME_MAX - added;
+    match prefix.file_name() {
+        // Not for a prefix that ends in a separator: the last folder's name
+        // is no part of the file's.
+        Some(name)
+            if name.len() > room
+                && (prefix.as_os_str().as_encoded_bytes()).ends_with(name.as_encoded_bytes()) =>
+        {
+            let name = name.to_string_lossy();
+            let end = (0..=room).rfind(|&i| name.is_char_boundary(i));
+            prefix.with_file_name(&name[..end.unwrap_or(0)])
+        }
+        _ => prefix.to_path_buf(),
+    }
+}
+
+fn claim_among(
+    prefix: &Path,
+    extension: &str,
+    names: impl Iterator<Item = String>,
+) -> Result<(PathBuf, File), String> {
+    let mut denied = 0;
+    for name in names {
+        let end = format!("-{name}.{extension}");
+        let mut path = with_room(prefix, end.len()).into_os_string();
+        path.push(end);
+        let path = PathBuf::from(path);
+        let made = std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create_new(true)
+            .open(&path);
+        match made {
+            Ok(file) => return Ok((path, file)),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+            // Windows says "access denied", not "exists", of a name whose
+            // file is being deleted or is a folder. Another name tells that
+            // from a directory in which nothing can be made.
+            Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied && denied < DENIED => {
+                denied += 1;
+            }
+            Err(e) => return Err(format!("{}: {e}", path.display())),
+        }
+    }
+    Err(format!("{}: no free name", prefix.display()))
+}
+
+/// Names without end, from the random keys the standard library gives each
+/// of its hash maps.
+fn random_names() -> impl Iterator<Item = String> {
+    const DIGITS: &[u8; 36] = b"0123456789abcdefghijklmnopqrstuvwxyz";
+    std::iter::repeat_with(|| {
+        let mut bits = RandomState::new().hash_one(std::process::id());
+        let mut name = String::new();
+        for _ in 0..4 {
+            name.push(char::from(DIGITS[(bits % 36) as usize]));
+            bits /= 36;
+        }
+        name
+    })
+}
+
+/// `<dir>/<stem of name>`, the start of a temporary file's path: `dir` is
+/// `-temp-dir`, else the directory of `-name`. What [`claim`] adds is no
+/// longer than what 0.7.0 added (`-read-<pid>`, `-dirty-0`), so a `-name` and
+/// directory that fitted still do.
+pub fn temp_prefix(temp_dir: Option<&Path>, name: &str) -> PathBuf {
     let name = Path::new(name);
     let stem = name
         .file_name()
@@ -431,18 +568,234 @@ pub fn temp_path(temp_dir: Option<&Path>, name: &str, what: &str) -> PathBuf {
             .map(Path::to_path_buf)
             .unwrap_or_else(|| PathBuf::from(".")),
     };
-    dir.join(format!("{stem}-{what}-{}.tmp", std::process::id()))
+    dir.join(stem)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    fn fresh_dir(what: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("snel-scratch-{what}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn count(dir: &Path) -> usize {
+        std::fs::read_dir(dir).unwrap().count()
+    }
+
+    /// Two jobs with the same names in one directory (this process stands for
+    /// both) share no file, and each removes only its own (issue #735).
+    #[test]
+    fn two_jobs_have_their_own_files() {
+        let dir = fresh_dir("own");
+        let wanted = dir.join("img");
+        let first = TempFile::create(&wanted).unwrap();
+        let second = TempFile::create(&wanted).unwrap();
+        let spill = OwnedFile::create(&wanted).unwrap();
+        assert_eq!(count(&dir), 3);
+        for path in [first.path(), second.path(), spill.path()] {
+            assert_eq!(path.parent(), Some(&*dir));
+            let name = path.file_name().unwrap().to_str().unwrap();
+            assert!(name.starts_with("img-"), "{name}");
+        }
+        second.append_f32(&[1.0, 2.0]).unwrap();
+        drop(first);
+        drop(spill);
+        assert_eq!(second.read_f32(0, 2).unwrap(), [1.0, 2.0]);
+        drop(second);
+        assert_eq!(count(&dir), 0);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// A name that is taken, by a file or a folder, is passed over and what
+    /// has it stays as it was.
+    #[test]
+    fn a_taken_name_is_left_alone() {
+        let dir = fresh_dir("taken");
+        std::fs::write(dir.join("img-a.tmp"), b"not ours").unwrap();
+        std::fs::create_dir(dir.join("img-b.tmp")).unwrap();
+        let names = ["a", "b", "a", "c"].map(String::from);
+        let (path, file) = claim_among(&dir.join("img"), "tmp", names.into_iter()).unwrap();
+        assert_eq!(path, dir.join("img-c.tmp"));
+        assert_eq!(std::fs::read(dir.join("img-a.tmp")).unwrap(), b"not ours");
+        drop(file);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// What a temporary file adds to its name fits, however long the start
+    /// is, and two files with one long start stay apart.
+    #[test]
+    fn a_long_name_is_shortened_to_fit() {
+        let dir = fresh_dir("long");
+        for start in [
+            "n".repeat(244),
+            "n".repeat(245),
+            "n".repeat(255),
+            // Two bytes each, cut between two of them.
+            "é".repeat(127),
+        ] {
+            let wanted = dir.join(&start);
+            let spills = [(); 2].map(|()| OwnedFile::create(&wanted).unwrap());
+            let files = [(); 2].map(|()| TempFile::create(&wanted).unwrap());
+            assert_eq!(count(&dir), 4);
+            for path in [
+                spills[0].path(),
+                spills[1].path(),
+                files[0].path(),
+                files[1].path(),
+            ] {
+                assert_eq!(path.parent(), Some(&*dir));
+                let name = path.file_name().unwrap().to_str().unwrap();
+                assert!(name.len() <= 255, "{name}");
+                let kept = name.rsplit_once('-').unwrap().0;
+                assert!(start.starts_with(kept) && kept.len() >= 243, "{name}");
+            }
+        }
+        assert_eq!(count(&dir), 0);
+        // A long folder's name is not touched.
+        let mut folder = dir.join("d".repeat(250)).into_os_string();
+        std::fs::create_dir(&folder).unwrap();
+        folder.push(std::path::MAIN_SEPARATOR_STR);
+        let inside = TempFile::create(Path::new(&folder)).unwrap();
+        assert_eq!(inside.path().parent(), Some(Path::new(&folder)));
+        drop(inside);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// A file that was removed is not removed again: another job may have
+    /// made one with its name since.
+    #[test]
+    fn a_removed_file_is_no_longer_owned() {
+        let dir = fresh_dir("removed");
+        let mut own = OwnedFile::create(&dir.join("img")).unwrap();
+        let path = own.path().to_path_buf();
+        own.remove().unwrap();
+        assert!(own.file().is_err());
+        std::fs::write(&path, b"another job's").unwrap();
+        own.remove().unwrap();
+        drop(own);
+        assert_eq!(std::fs::read(&path).unwrap(), b"another job's");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Jobs that start while others in the directory end: no start fails
+    /// because of a file that is being removed. On Windows 43 of 3,000 did
+    /// when a lock file of one fixed name was made and removed by each.
+    #[test]
+    fn a_job_that_ends_does_not_stop_one_that_starts() {
+        let dir = fresh_dir("ends");
+        std::thread::scope(|s| {
+            for _ in 0..4 {
+                s.spawn(|| {
+                    for _ in 0..750 {
+                        let file = TempFile::create(&dir.join("img")).unwrap();
+                        file.append_f32(&[1.0]).unwrap();
+                        let spill = OwnedFile::create(&dir.join("img")).unwrap();
+                        spill.file().unwrap().write_all(b"x").unwrap();
+                    }
+                });
+            }
+        });
+        assert_eq!(count(&dir), 0);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_missing_directory_is_an_error() {
+        let dir = fresh_dir("none");
+        std::fs::remove_dir(&dir).unwrap();
+        let e = TempFile::create(&dir.join("img")).err().unwrap();
+        assert!(e.contains("snel-scratch-none-"), "{e}");
+    }
+
+    /// The name of `file` in removal until `file` is closed, as while Windows
+    /// deletes it: `FileDispositionInfo` with `DeleteFile` set.
+    #[cfg(windows)]
+    fn in_removal(path: &Path) -> File {
+        use std::os::windows::{fs::OpenOptionsExt, io::AsRawHandle};
+        unsafe extern "system" {
+            fn SetFileInformationByHandle(
+                file: *mut std::ffi::c_void,
+                class: i32,
+                info: *const std::ffi::c_void,
+                size: u32,
+            ) -> i32;
+        }
+        std::fs::write(path, b"x").unwrap();
+        const DELETE: u32 = 0x0001_0000;
+        let mut open = std::fs::OpenOptions::new();
+        let file = open.access_mode(DELETE).open(path).unwrap();
+        let on = 1u8;
+        // SAFETY: an open handle, and one byte of the size given.
+        let done = unsafe {
+            SetFileInformationByHandle(file.as_raw_handle(), 4, (&raw const on).cast(), 1)
+        };
+        assert_ne!(done, 0, "{}", std::io::Error::last_os_error());
+        file
+    }
+
+    /// Windows refuses the name of a file that is being removed with "access
+    /// denied", and does not remove a file that a reader holds without sharing
+    /// that. Neither stops a job.
+    #[cfg(windows)]
+    #[test]
+    fn a_name_in_removal_and_a_held_file_are_passed_over() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let dir = fresh_dir("pending");
+        let going = in_removal(&dir.join("img-a.tmp"));
+        // The error of the review: not `AlreadyExists`.
+        let refused = File::create_new(dir.join("img-a.tmp"))
+            .err()
+            .map(|e| e.kind());
+        std::fs::write(dir.join("img-b.tmp"), b"x").unwrap();
+        let mut open = std::fs::OpenOptions::new();
+        let reader = open
+            .read(true)
+            .share_mode(1)
+            .open(dir.join("img-b.tmp"))
+            .unwrap();
+        let names = ["a", "b", "c"].map(String::from);
+        let made = claim_among(&dir.join("img"), "tmp", names.into_iter()).unwrap();
+        assert_eq!(refused, Some(std::io::ErrorKind::PermissionDenied));
+        assert_eq!(made.0, dir.join("img-c.tmp"));
+        assert_eq!(std::fs::read(dir.join("img-b.tmp")).unwrap(), b"x");
+        drop((going, reader, made));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// A Windows directory in which files can be made but no folders.
+    #[cfg(windows)]
+    #[test]
+    fn a_directory_that_refuses_folders_will_do() {
+        let dir = fresh_dir("ad");
+        let icacls = |change: &[&str]| {
+            let done = std::process::Command::new("icacls")
+                .arg(&dir)
+                .args(change)
+                .output()
+                .unwrap();
+            assert!(done.status.success(), "{done:?}");
+        };
+        // Everyone; AD on a directory is "create folders".
+        icacls(&["/deny", "*S-1-1-0:(AD)"]);
+        let refused = std::fs::create_dir(dir.join("sub")).is_err();
+        let made = TempFile::create(&dir.join("img")).and_then(|f| f.append_f32(&[1.0]));
+        icacls(&["/remove:d", "*S-1-1-0"]);
+        assert!(refused, "the directory still takes folders");
+        assert!(made.is_ok(), "{made:?}");
+        assert_eq!(count(&dir), 0);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
     #[test]
     fn values_come_back_bit_for_bit_and_the_file_goes() {
         let dir = std::env::temp_dir();
-        let path = temp_path(Some(&dir), "scratch-test", "t");
-        let f = TempFile::create(path.clone()).unwrap();
+        let path = temp_prefix(Some(&dir), "scratch-test");
+        let f = TempFile::create(&path).unwrap();
+        let path = f.path().to_path_buf();
         let a: Vec<Complex<f32>> = (0..300_000)
             .map(|i| Complex::new(i as f32 * 1.5e-3, -(i as f32).sqrt()))
             .chain([
@@ -470,8 +823,9 @@ mod tests {
     #[test]
     fn plain_values_and_parked_vectors_come_back_bit_for_bit() {
         let dir = std::env::temp_dir();
-        let path = temp_path(Some(&dir), "scratch-plain-test", "t");
-        let f = Arc::new(TempFile::create(path.clone()).unwrap());
+        let path = temp_prefix(Some(&dir), "scratch-plain-test");
+        let f = Arc::new(TempFile::create(&path).unwrap());
+        let path = f.path().to_path_buf();
         let x: Vec<f64> = (0..700_000)
             .map(|i| (i as f64).sqrt() * 1e-3)
             .chain([f64::NAN, -0.0, f64::MIN_POSITIVE / 4.0])

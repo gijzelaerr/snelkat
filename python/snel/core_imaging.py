@@ -216,6 +216,8 @@ def compare_replay(archived, core):
             report["failures"].append(
                 {"path": list(path), "class": cls, "archived": value, "core": other}
             )
+    if not report["failures"] and not (report["classes"].keys() - {"reported"}):
+        report["failures"].append({"path": [], "reason": "no values to judge"})
     report["tolerances"] = dict(TOLERANCES)
     report["passed"] = not report["failures"]
     return report

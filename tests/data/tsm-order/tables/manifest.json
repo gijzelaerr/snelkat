@@ -1,0 +1,214 @@
+{
+ "nrow": 6,
+ "shape": [
+  3,
+  2
+ ],
+ "tile": [
+  3,
+  2,
+  2
+ ],
+ "tables": {
+  "b_mixed_ABCD-TiledColumnStMan.tab": {
+   "columns": [
+    [
+     "A",
+     "int"
+    ],
+    [
+     "B",
+     "double"
+    ],
+    [
+     "C",
+     "float"
+    ],
+    [
+     "D",
+     "complex"
+    ]
+   ],
+   "readback_ok": true,
+   "dminfo": [
+    "TiledColumnStMan"
+   ]
+  },
+  "b_mixed_ABCD-TiledShapeStMan.tab": {
+   "columns": [
+    [
+     "A",
+     "int"
+    ],
+    [
+     "B",
+     "double"
+    ],
+    [
+     "C",
+     "float"
+    ],
+    [
+     "D",
+     "complex"
+    ]
+   ],
+   "readback_ok": true,
+   "dminfo": [
+    "TiledShapeStMan"
+   ]
+  },
+  "c_same_complex-TiledColumnStMan.tab": {
+   "columns": [
+    [
+     "DATA",
+     "complex"
+    ],
+    [
+     "MODEL_DATA",
+     "complex"
+    ],
+    [
+     "CORRECTED_DATA",
+     "complex"
+    ]
+   ],
+   "readback_ok": true,
+   "dminfo": [
+    "TiledColumnStMan"
+   ]
+  },
+  "c_same_complex-TiledShapeStMan.tab": {
+   "columns": [
+    [
+     "DATA",
+     "complex"
+    ],
+    [
+     "MODEL_DATA",
+     "complex"
+    ],
+    [
+     "CORRECTED_DATA",
+     "complex"
+    ]
+   ],
+   "readback_ok": true,
+   "dminfo": [
+    "TiledShapeStMan"
+   ]
+  },
+  "c_same_complex_rev-TiledColumnStMan.tab": {
+   "columns": [
+    [
+     "CORRECTED_DATA",
+     "complex"
+    ],
+    [
+     "MODEL_DATA",
+     "complex"
+    ],
+    [
+     "DATA",
+     "complex"
+    ]
+   ],
+   "readback_ok": true,
+   "dminfo": [
+    "TiledColumnStMan"
+   ]
+  },
+  "c_same_complex_rev-TiledShapeStMan.tab": {
+   "columns": [
+    [
+     "CORRECTED_DATA",
+     "complex"
+    ],
+    [
+     "MODEL_DATA",
+     "complex"
+    ],
+    [
+     "DATA",
+     "complex"
+    ]
+   ],
+   "readback_ok": true,
+   "dminfo": [
+    "TiledShapeStMan"
+   ]
+  },
+  "d_same_float_named-TiledColumnStMan.tab": {
+   "columns": [
+    [
+     "Z",
+     "float"
+    ],
+    [
+     "A",
+     "float"
+    ],
+    [
+     "M",
+     "float"
+    ]
+   ],
+   "readback_ok": true,
+   "dminfo": [
+    "TiledColumnStMan"
+   ]
+  },
+  "d_same_float_named-TiledShapeStMan.tab": {
+   "columns": [
+    [
+     "Z",
+     "float"
+    ],
+    [
+     "A",
+     "float"
+    ],
+    [
+     "M",
+     "float"
+    ]
+   ],
+   "readback_ok": true,
+   "dminfo": [
+    "TiledShapeStMan"
+   ]
+  },
+  "e_flag_weight-TiledColumnStMan.tab": {
+   "columns": [
+    [
+     "WEIGHT_SPECTRUM",
+     "float"
+    ],
+    [
+     "FLAG",
+     "bool"
+    ]
+   ],
+   "readback_ok": true,
+   "dminfo": [
+    "TiledColumnStMan"
+   ]
+  },
+  "e_flag_weight-TiledShapeStMan.tab": {
+   "columns": [
+    [
+     "WEIGHT_SPECTRUM",
+     "float"
+    ],
+    [
+     "FLAG",
+     "bool"
+    ]
+   ],
+   "readback_ok": true,
+   "dminfo": [
+    "TiledShapeStMan"
+   ]
+  }
+ }
+}

@@ -42,7 +42,7 @@ use crate::snelclean::multiscale::{self, MultiscaleSettings};
 use crate::snelclean::narrow::{self, Image};
 use crate::snelclean::predict;
 use crate::snelclean::replay;
-use crate::snelclean::scratch::{self, TempFile};
+use crate::snelclean::scratch::{self, OwnedFile, TempFile};
 use crate::snelclean::spectral::{self, PolynomialFit};
 use crate::snelclean::stale_bound::{BoundKind, StaleBound, StopBound};
 use crate::snelclean::stokes::{self, Pol};
@@ -140,15 +140,21 @@ const USAGE: &str = "usage: snelclean [options] <ms> [<ms> ...]
   -reorder                  with several polarisations: keep each polarisation's read and each
                             entry's visibilities in temporary files, read back where used (same
                             images, less memory; research/gemclean-memory2.md, -memory3.md); the
-                            default with -join-polarizations; ignored, with a warning, for one
-                            polarisation; with -channel-range or -average-channels > 1 each
-                            polarisation is read whole first. The files take 12 B per row, channel
-                            and polarisation read plus 8 B per weighted visibility and polarisation
-                            (about 28 GB for 115,000 rows of 4096 channels in IQUV); a killed run
-                            leaves them (<name>-*.tmp, *.spill)
+                            default with -join-polarizations. With one polarisation it acts on a
+                            Högbom clean with -join-channels only (visibilities, beams and PSFs;
+                            the read stays in memory; research/joined-memory-157.md) and is
+                            ignored, with a warning, elsewhere. With -channel-range or
+                            -average-channels > 1 each polarisation is read whole first. They need
+                            about: 12 B per row, channel and polarisation read (with one
+                            polarisation none); 24 B per weighted visibility, 8 B of it again for
+                            each further polarisation; 24 B per row and output channel; and per
+                            output channel, in images of size^2 pixels, 52 B a pixel plus 16 B per
+                            polarisation (2.3 GB for 8 channels of 2048^2 in Stokes I). Polarisations
+                            with weights of their own, and -double, need more. A killed run leaves
+                            the files (<name>-*.tmp, *.spill)
   -no-reorder               keep all of that in memory, also with -join-polarizations
   -temp-dir <dir>           where -reorder's files and the joined runs' dirty-image spill files
-                            (<name>-dirty-<n>.spill) go (default: the directory of -name)
+                            go (default: the directory of -name)
   -beam-no-w                the 2n beam without the w-term (the major cycle keeps it)
   -beam-band                resyncs use the beam's spectrum only as far as the longest baseline and
                             the w-term reach; what is left out is logged
@@ -1320,7 +1326,7 @@ fn parse_args(raw: &[String]) -> Result<Args, String> {
     a.single = precision.unwrap_or(a.epsilon >= 1e-5);
     // -reorder is the default with joined polarisations
     // (research/gemclean-memory3.md, section 6); -no-reorder switches it off.
-    a.reorder = reorder.unwrap_or(a.pols.len() > 1 && a.join_pols);
+    a.reorder = reorder.unwrap_or(a.pols.len() > 1 && a.join_pols && reads_and_cleans(&a));
     Ok(a)
 }
 
@@ -2227,15 +2233,40 @@ fn worker_pool(threads: Option<usize>) -> rayon::ThreadPoolBuilder {
         .stack_size(WORKER_STACK)
 }
 
+/// Whether the run images visibilities: `-predict` only writes them, and
+/// `-replay` cleans a dump's images. Neither makes a temporary file.
+fn reads_and_cleans(args: &Args) -> bool {
+    !args.predict && !args.replay
+}
+
+/// Whether `-reorder` acts on this run of one polarisation: the joined
+/// channels' Högbom clean (issue #157).
+fn reorders_channels(args: &Args) -> bool {
+    args.reorder
+        && reads_and_cleans(args)
+        && args.pols.len() == 1
+        && args.join_channels
+        && args.channels_out > 1
+        && args.multiscale.is_none()
+}
+
 /// What `-reorder` and `-temp-dir` will not do for these options (v0.3.0
 /// review B-12, research/v030-review.md), printed as warnings before the run.
 fn temp_warnings(args: &Args) -> Vec<String> {
     let mut out = Vec::new();
     let spectral_sel = args.channel_range.is_some() || args.average_channels > 1;
-    if args.reorder && args.pols.len() < 2 {
-        out.push(
-            "-reorder is ignored with one polarisation (it acts on several -pol entries)".into(),
-        );
+    let channels = reorders_channels(args);
+    let runs = reads_and_cleans(args);
+    if args.reorder && !runs {
+        out.push("-reorder is ignored with -predict and -replay".into());
+    } else if args.reorder && args.pols.len() < 2 {
+        if !channels {
+            out.push(
+                "-reorder is ignored with one polarisation, except for a Högbom clean with \
+                 -join-channels"
+                    .into(),
+            );
+        }
     } else if args.reorder && spectral_sel {
         out.push(
             "-reorder with -channel-range or -average-channels > 1: each polarisation is read \
@@ -2247,25 +2278,28 @@ fn temp_warnings(args: &Args) -> Vec<String> {
     // Only the several-polarisation path spills a joined run's dirty images.
     let joined =
         args.pols.len() > 1 && (args.join_pols || args.join_channels && args.channels_out > 1);
-    if args.temp_dir.is_some() && !args.reorder && !joined && !args.predict {
+    if args.temp_dir.is_some() && !runs {
+        out.push("-temp-dir has no effect with -predict and -replay".into());
+    } else if args.temp_dir.is_some() && !args.reorder && !joined {
         out.push("-temp-dir has no effect without -reorder or a joined deconvolution".into());
     }
     out
 }
 
-/// The file a joined run's dirty images wait in (research/gemclean-memory.md):
-/// beside `-name`, or in `-temp-dir` when given (B-11).
-fn spill_path(args: &Args, run: usize) -> PathBuf {
-    let file = format!("{}-dirty-{run}.spill", args.name);
+/// The start of the path of the files a joined run's dirty images wait in
+/// (research/gemclean-memory.md): `-name`, or its file name in `-temp-dir`
+/// when given (B-11). Each run makes a file of its own there
+/// ([`OwnedFile::create`]).
+fn spill_prefix(args: &Args) -> PathBuf {
     match &args.temp_dir {
         Some(dir) => {
             let stem = Path::new(&args.name)
                 .file_name()
                 .map(|s| s.to_string_lossy().into_owned())
                 .unwrap_or_else(|| "snelclean".into());
-            dir.join(format!("{stem}-dirty-{run}.spill"))
+            dir.join(stem)
         }
-        None => PathBuf::from(file),
+        None => PathBuf::from(&args.name),
     }
 }
 
@@ -3659,17 +3693,19 @@ fn gather_channel(
 }
 
 /// The deconvolved output channels.
+///
+/// The images are held in the smallest form with their bits (issue #157).
 struct ChannelImages {
-    psf: Vec<Vec<f64>>,
+    psf: Vec<Image>,
     restoring: Vec<snelclean::RestoringBeam>,
     /// The start of each channel's restoring-beam fit, pixels (WSClean's MFS
     /// fit starts from the smallest).
     fit_estimates: Vec<f64>,
     beam_peak: Vec<f64>,
     beam_f: Vec<f64>,
-    dirty: Vec<Vec<f64>>,
-    model: Vec<Vec<f64>>,
-    residual: Vec<Vec<f64>>,
+    dirty: Vec<Image>,
+    model: Vec<Image>,
+    residual: Vec<Image>,
     /// The joined run (integrated), or one run per channel.
     joined: Option<snelclean::Outcome>,
     separate: Vec<snelclean::Outcome>,
@@ -3728,6 +3764,14 @@ fn deconvolve_channels<T: Real + Send + Sync>(
     memory::trace("theoretic beams done");
     let mut planned = None;
     let mut memory_estimate = "null".to_string();
+    // -reorder: the visibilities, plans, beams and PSFs wait in this file
+    // while they are not used, as on the polarisation path (issue #157).
+    let parked = if reorders_channels(args) {
+        let path = scratch::temp_prefix(args.temp_dir.as_deref(), &args.name);
+        Some(Arc::new(TempFile::create(&path)?))
+    } else {
+        None
+    };
     if let (Some(limit), Some(ms), None) = (args.memory_limit, &args.multiscale, unestimated(args))
     {
         let runs = if args.join_channels { 1 } else { chans.len() };
@@ -3748,7 +3792,12 @@ fn deconvolve_channels<T: Real + Send + Sync>(
             args.epsilon,
             opts,
         )?;
-        let psf2n = double_psf(args, &m, PSF_GRIDS_HELD)?;
+        let held = if parked.is_some() {
+            REORDER_PSF_GRIDS_HELD
+        } else {
+            PSF_GRIDS_HELD
+        };
+        let psf2n = double_psf(args, &m, held)?;
         let m = if args.plan_reuse {
             m.prepare()?
         } else {
@@ -3760,7 +3809,12 @@ fn deconvolve_channels<T: Real + Send + Sync>(
         } else {
             n + 1
         };
-        beams.push(make_beam(args, n, &psf2n, args.patch, columns)?);
+        let mut beam = make_beam(args, n, &psf2n, args.patch, columns)?;
+        if let Some(f) = &parked {
+            beam.park_spectrum(f)?;
+            beam.park_exterior(f)?;
+        }
+        beams.push(beam);
         restoring.push(snelclean::fit_restoring_beam(n, &psf2n, fit_estimates[k]));
         let mut psf = vec![0.0; n * n];
         for i in 0..n {
@@ -3768,7 +3822,10 @@ fn deconvolve_channels<T: Real + Send + Sync>(
                 psf[i * n + j] = psf2n[(i + n / 2) * 2 * n + j + n / 2];
             }
         }
-        psfs.push(psf);
+        psfs.push(match &parked {
+            Some(f) => Image::from_vec(psf).filed(f)?,
+            None => Image::from_vec(psf),
+        });
         // Only the active visibilities, sorted, from here on, as on the
         // polarisation path (research/gemclean-mem-32b.md, arm V1).
         let mut m = if args.plan_reuse { m.compacted()? } else { m };
@@ -3787,8 +3844,15 @@ fn deconvolve_channels<T: Real + Send + Sync>(
             };
             replay::dump(dir, k, weights.len(), n, &channel)?;
         }
+        if let Some(f) = &parked {
+            m = m.on_disk(f)?;
+            m.park(f)?;
+        }
         measurements.push(m);
         memory::mark(&format!("channel {}: psf and beam", measurements.len() - 1));
+    }
+    for b in &mut beams {
+        b.unpark_exterior()?;
     }
     let t_psf = t.elapsed().as_secs_f64();
     let settings = Settings {
@@ -3833,6 +3897,11 @@ fn deconvolve_channels<T: Real + Send + Sync>(
         })
         .collect();
     if let Some(ms) = &args.multiscale {
+        // The multiscale loop reads its PSFs as f64 throughout.
+        let wide: Vec<Vec<f64>> = psfs
+            .into_iter()
+            .map(Image::into_vec)
+            .collect::<Result<_, _>>()?;
         let ms = &planned.unwrap_or_else(|| {
             let kc = if args.join_channels {
                 measurements.len()
@@ -3853,7 +3922,7 @@ fn deconvolve_channels<T: Real + Send + Sync>(
             let triples: Vec<(&StartedGrid<T>, &Beam, &[f64])> = measurements
                 .iter()
                 .zip(&beams)
-                .zip(&psfs)
+                .zip(&wide)
                 .map(|((m, b), p)| (m, b, &p[..]))
                 .collect();
             runs.push(multiscale::run_multiscale_masked(
@@ -3866,7 +3935,7 @@ fn deconvolve_channels<T: Real + Send + Sync>(
                 masking,
             )?);
         } else {
-            for (k, ((m, b), p)) in measurements.iter().zip(&beams).zip(&psfs).enumerate() {
+            for (k, ((m, b), p)) in measurements.iter().zip(&beams).zip(&wide).enumerate() {
                 let masking = channel_masking(args, k);
                 let settings = Settings {
                     max_components: channel_niter(args, k),
@@ -3911,9 +3980,9 @@ fn deconvolve_channels<T: Real + Send + Sync>(
         let (mut joined, mut separate) = (None, Vec::new());
         for r in runs {
             let j = r.joined;
-            dirty.extend(j.dirty);
-            model.extend(j.model);
-            residual.extend(j.residual);
+            dirty.extend(j.dirty.into_iter().map(Image::compact));
+            model.extend(j.model.into_iter().map(Image::compact));
+            residual.extend(j.residual.into_iter().map(Image::compact));
             if args.join_channels {
                 joined = Some(j.integrated);
             } else {
@@ -3921,7 +3990,7 @@ fn deconvolve_channels<T: Real + Send + Sync>(
             }
         }
         return Ok(ChannelImages {
-            psf: psfs,
+            psf: wide.into_iter().map(Image::from_vec).collect(),
             restoring,
             fit_estimates,
             beam_peak,
@@ -3943,26 +4012,64 @@ fn deconvolve_channels<T: Real + Send + Sync>(
         let fit = args
             .fit_spectral_pol
             .map(|terms| PolynomialFit::new(terms, central.to_vec(), weights.to_vec()));
-        let mut j = if masking.is_some() {
-            run_joined_masked(&pairs, 1, weights, 1.0, fit.as_ref(), &settings, masking)?
+        let mut spilled = match &parked {
+            Some(_) => Some(OwnedFile::create(&spill_prefix(args))?),
+            None => None,
+        };
+        let mut j = if let Some(spill) = &mut spilled {
+            run_joined_spill_kept(
+                &pairs,
+                1,
+                weights,
+                1.0,
+                fit.as_ref(),
+                &settings,
+                masking,
+                spill,
+            )?
         } else {
-            run_joined(&pairs, weights, fit.as_ref(), &settings)?
+            run_joined_spilling_compact(
+                &pairs,
+                1,
+                weights,
+                1.0,
+                fit.as_ref(),
+                &settings,
+                masking,
+                None,
+            )?
+        };
+        memory::mark("clean: end");
+        // Nothing below reads them, and they are most of the memory.
+        drop(pairs);
+        drop(measurements);
+        drop(grids);
+        drop(beams);
+        let dirty = match spilled {
+            Some(mut spill) => spill_read(&mut spill, weights.len(), n * n)?,
+            None => j.dirty,
         };
         unmeasured_f(args, &mut j.integrated);
         report_masking(args, &[j.auto.as_ref()], &[&j.integrated])?;
+        let model = j
+            .model
+            .into_iter()
+            .map(|m| Ok(Image::compact(m.into_vec()?)));
+        let model = model.collect::<Result<Vec<_>, String>>()?;
         if args.save_masks {
-            let models: Vec<&[f64]> = j.model.iter().map(|m| &m[..]).collect();
+            let models: Vec<Vec<f64>> =
+                model.iter().map(Image::to_vec).collect::<Result<_, _>>()?;
+            let models: Vec<&[f64]> = models.iter().map(Vec::as_slice).collect();
             save_masks(args, plain_masks(args, &models)?)?;
         }
-        memory::mark("clean: end");
         Ok(ChannelImages {
             psf: psfs,
             restoring,
             fit_estimates,
             beam_peak,
             beam_f,
-            dirty: j.dirty,
-            model: j.model,
+            dirty,
+            model,
             residual: j.residual,
             joined: Some(j.integrated),
             separate: Vec::new(),
@@ -4001,9 +4108,18 @@ fn deconvolve_channels<T: Real + Send + Sync>(
             fit_estimates,
             beam_peak,
             beam_f,
-            dirty: separate.iter().map(|o| o.dirty.clone()).collect(),
-            model: separate.iter().map(|o| o.model.clone()).collect(),
-            residual: separate.iter().map(|o| o.residual.clone()).collect(),
+            dirty: separate
+                .iter()
+                .map(|o| Image::compact(o.dirty.clone()))
+                .collect(),
+            model: separate
+                .iter()
+                .map(|o| Image::compact(o.model.clone()))
+                .collect(),
+            residual: separate
+                .iter()
+                .map(|o| Image::compact(o.residual.clone()))
+                .collect(),
             joined: None,
             separate,
             reference_frequency: None,
@@ -4323,14 +4439,18 @@ fn run_channels(
     // -start-model: the models written, restored and predicted (per channel
     // and MFS) are the start model plus what this run added.
     for (k, start) in args.start_images.iter().enumerate() {
-        let models = [
-            out.model.get_mut(k),
-            out.separate.get_mut(k).map(|o| &mut o.model),
-        ];
-        for model in models.into_iter().flatten() {
+        let add = |model: &mut Vec<f64>| {
             for (m, s) in model.iter_mut().zip(start) {
                 *m += s;
             }
+        };
+        if let Some(image) = out.model.get_mut(k) {
+            let mut model = std::mem::take(image).into_vec()?;
+            add(&mut model);
+            *image = Image::compact(model);
+        }
+        if let Some(o) = out.separate.get_mut(k) {
+            add(&mut o.model);
         }
     }
     // The joined run's integrated model (the report's flux) likewise.
@@ -4381,13 +4501,18 @@ fn run_channels(
             n,
             args.bitpix,
             &base,
-            [&out.dirty[k], &out.psf[k], &out.model[k], &out.residual[k]],
+            [
+                &out.dirty[k].dense()?,
+                &out.psf[k].dense()?,
+                &out.model[k].dense()?,
+                &out.residual[k].dense()?,
+            ],
             &out.restoring[k],
             args.restore,
         )?;
     }
     // MFS: weighted means; the restoring beam fitted on the MFS PSF.
-    let psf_mfs = weighted_mean(&out.psf, &weights);
+    let psf_mfs = narrow::weighted_mean(&out.psf.iter().collect::<Vec<_>>(), &weights)?;
     let mfs_estimate = out
         .fit_estimates
         .iter()
@@ -4426,9 +4551,9 @@ fn run_channels(
         card("ORIGIN", Value::Str("snelclean (snelkat)".into()), ""),
     ]);
     base.extend_from_slice(&args.obs_cards);
-    let dirty_mfs = weighted_mean(&out.dirty, &weights);
-    let model_mfs = weighted_mean(&out.model, &weights);
-    let residual_mfs = weighted_mean(&out.residual, &weights);
+    let dirty_mfs = narrow::weighted_mean(&out.dirty.iter().collect::<Vec<_>>(), &weights)?;
+    let model_mfs = narrow::weighted_mean(&out.model.iter().collect::<Vec<_>>(), &weights)?;
+    let residual_mfs = narrow::weighted_mean(&out.residual.iter().collect::<Vec<_>>(), &weights)?;
     write_set(
         &format!("{prefix}-MFS"),
         n,
@@ -4925,16 +5050,6 @@ impl<T: Real + Send + Sync> PolBuild<T> {
     }
 }
 
-/// A file removed when this is dropped, if it is still there (`-reorder`'s
-/// kept dirty images, also after an error).
-struct RemoveOnDrop(PathBuf);
-
-impl Drop for RemoveOnDrop {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_file(&self.0);
-    }
-}
-
 fn deconvolve_pols<T: Real + Send + Sync>(
     args: &Args,
     built: PolBuild<T>,
@@ -5044,7 +5159,7 @@ fn deconvolve_pols<T: Real + Send + Sync>(
     let mut outcomes: Vec<snelclean::Outcome> = Vec::new();
     // With -reorder the dirty images stay in their files until the
     // measurements and beams are dropped (research/gemclean-memory2.md).
-    let mut kept_dirty: Vec<(RemoveOnDrop, Vec<usize>)> = Vec::new();
+    let mut kept_dirty: Vec<(OwnedFile, Vec<usize>)> = Vec::new();
     let mut lost = LostCycles::default();
     for (members, gpol) in groups {
         let label = format!("polarization group {members:?}");
@@ -5093,7 +5208,7 @@ fn deconvolve_pols<T: Real + Send + Sync>(
             // pixels, as radler's (research/e2b-misses.md, arm A5).
             // The dirty images wait in a file beside the outputs
             // (research/gemclean-memory.md).
-            let spill = spill_path(args, runs_json.len());
+            let mut spill = OwnedFile::create(&spill_prefix(args))?;
             let (mut integrated, auto, images) = if args.reorder {
                 let j = run_joined_spill_kept(
                     &pairs,
@@ -5103,9 +5218,9 @@ fn deconvolve_pols<T: Real + Send + Sync>(
                     fit.as_ref(),
                     &settings,
                     masking,
-                    &spill,
+                    &mut spill,
                 );
-                kept_dirty.push((RemoveOnDrop(spill), members.clone()));
+                kept_dirty.push((spill, members.clone()));
                 let j = j?;
                 (j.integrated, j.auto, (j.dirty, j.model, j.residual))
             } else {
@@ -5117,7 +5232,7 @@ fn deconvolve_pols<T: Real + Send + Sync>(
                     fit.as_ref(),
                     &settings,
                     masking,
-                    Some(&spill),
+                    Some(&mut spill),
                 )?;
                 // One image widened at a time, then compacted as before
                 // (the same forms and values): widening them all at once
@@ -5158,11 +5273,9 @@ fn deconvolve_pols<T: Real + Send + Sync>(
         drop(measurements);
         drop(beams);
         memory::mark("measurements and beams dropped");
-        for (path, members) in kept_dirty {
-            for (e, d) in members
-                .iter()
-                .zip(spill_read(&path.0, members.len(), n * n)?)
-            {
+        for (mut spill, members) in kept_dirty {
+            let images = spill_read(&mut spill, members.len(), n * n)?;
+            for (e, d) in members.iter().zip(images) {
                 dirty[*e] = d;
             }
         }
@@ -5236,11 +5349,8 @@ impl Reordered {
                 }
             }
         }
-        let file = TempFile::create(scratch::temp_path(
-            args.temp_dir.as_deref(),
-            &args.name,
-            "read",
-        ))?;
+        let path = scratch::temp_prefix(args.temp_dir.as_deref(), &args.name);
+        let file = TempFile::create(&path)?;
         let mut at = vec![vec![Vec::new(); groups.len()]; npol];
         let (mut uvw, mut flag_row) = (Vec::new(), Vec::new());
         let mut vis = Vec::new();
@@ -5537,11 +5647,8 @@ fn run_polarizations(
     macro_rules! build {
         ($t:ty) => {{
             let vis_file = if args.reorder {
-                Some(Arc::new(TempFile::create(scratch::temp_path(
-                    args.temp_dir.as_deref(),
-                    &args.name,
-                    "vis",
-                ))?))
+                let path = scratch::temp_prefix(args.temp_dir.as_deref(), &args.name);
+                Some(Arc::new(TempFile::create(&path)?))
             } else {
                 None
             };
@@ -6887,12 +6994,39 @@ mod tests {
         let w = temp_warnings(&args_of("-size 64 64 -scale 2asec -temp-dir t x.ms"));
         assert_eq!(w.len(), 1);
         assert!(w[0].contains("-temp-dir has no effect"), "{w:?}");
+        // One polarisation: the joined channels' Högbom clean only (#157).
+        for line in [
+            "-size 64 64 -scale 2asec -channels-out 4 -no-update-model-required -reorder x.ms",
+            "-size 64 64 -scale 2asec -channels-out 4 -join-channels -no-update-model-required -multiscale -reorder x.ms",
+        ] {
+            let w = temp_warnings(&args_of(line));
+            assert_eq!(w.len(), 1, "{line}");
+            assert!(w[0].contains("ignored with one polarisation"), "{w:?}");
+        }
         for line in [
             "-size 64 64 -scale 2asec x.ms",
+            "-size 64 64 -scale 2asec -channels-out 4 -join-channels -no-update-model-required -reorder -temp-dir t x.ms",
             "-size 64 64 -scale 2asec -pol iquv -no-update-model-required -join-polarizations -reorder -temp-dir t x.ms",
             "-size 64 64 -scale 2asec -pol iquv -no-update-model-required -join-polarizations -temp-dir t x.ms",
         ] {
             assert!(temp_warnings(&args_of(line)).is_empty(), "{line}");
+        }
+        // Neither cleans visibilities, whatever the other options (#157).
+        let joined = "-channels-out 4 -join-channels";
+        for mode in [
+            format!("{joined} -replay"),
+            format!("{joined} -predict"),
+            "-pol iquv -join-polarizations -replay".into(),
+        ] {
+            let line = format!("-size 64 64 -scale 2asec {mode} -no-update-model-required");
+            assert!(temp_warnings(&args_of(&format!("{line} x.ms"))).is_empty());
+            let w = temp_warnings(&args_of(&format!("{line} -reorder -temp-dir t x.ms")));
+            assert_eq!(w.len(), 2, "{line}: {w:?}");
+            assert!(w[0].contains("-reorder is ignored with -predict"), "{w:?}");
+            assert!(
+                w[1].contains("-temp-dir has no effect with -predict"),
+                "{w:?}"
+            );
         }
     }
 
@@ -6914,12 +7048,47 @@ mod tests {
     fn spill_files_go_to_temp_dir_when_given() {
         // v0.3.0 review B-11: beside -name by default, else in -temp-dir.
         let a = args_of("-size 64 64 -scale 2asec -name out/img x.ms");
-        assert_eq!(spill_path(&a, 2), PathBuf::from("out/img-dirty-2.spill"));
+        assert_eq!(spill_prefix(&a), PathBuf::from("out/img"));
         let a = args_of("-size 64 64 -scale 2asec -name out/img -temp-dir scratch x.ms");
-        assert_eq!(
-            spill_path(&a, 0),
-            Path::new("scratch").join("img-dirty-0.spill")
-        );
+        assert_eq!(spill_prefix(&a), Path::new("scratch").join("img"));
+    }
+
+    /// A run's files are in the directory they were in before (issue #735),
+    /// also for a `-name` that ends in a separator, begin with `-name`, and
+    /// their names are no longer than they were, so what fitted still does.
+    #[test]
+    fn the_runs_files_are_where_they_were() {
+        let dir = std::env::temp_dir().join(format!("snel-spill-place-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("out")).unwrap();
+        std::fs::create_dir_all(dir.join("tmp")).unwrap();
+        let long = "n".repeat(232);
+        for (name, temp, parent, stem) in [
+            ("out/i", false, "out", "i"),
+            ("out/i.v1", false, "out", "i.v1"),
+            ("out/", false, "out", ""),
+            ("out/", true, "tmp", "out"),
+            ("out/i", true, "tmp", "i"),
+            (&format!("out/{long}"), false, "out", &long[..]),
+        ] {
+            let mut a = args_of("-size 64 64 -scale 2asec x.ms");
+            a.name = format!("{}{}{name}", dir.display(), std::path::MAIN_SEPARATOR);
+            a.temp_dir = temp.then(|| dir.join("tmp"));
+            let spill = OwnedFile::create(&spill_prefix(&a)).unwrap();
+            // A cycle's residuals are named after the spill.
+            let residual = TempFile::create(&spill.path().with_extension("")).unwrap();
+            for (path, before) in [
+                (spill.path(), "-dirty-0.spill"),
+                (residual.path(), "-dirty-0.residual-0.tmp"),
+            ] {
+                assert_eq!(path.parent(), Some(dir.join(parent).as_path()), "{name}");
+                let file = path.file_name().unwrap().to_str().unwrap();
+                assert!(file.starts_with(&format!("{stem}-")), "{file}");
+                assert!(file.len() <= stem.len() + before.len(), "{file}");
+            }
+            drop((spill, residual));
+            assert_eq!(std::fs::read_dir(dir.join(parent)).unwrap().count(), 0);
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

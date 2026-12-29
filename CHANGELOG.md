@@ -34,6 +34,18 @@ The old names stop working in 0.10.0. Entries for 0.7.0 and earlier, and the res
 
 ### Behaviour changes (changes results)
 
+- **Columns of equal element size that share one tiled storage manager are read and written in casacore's order** (#747).
+  0.7.0 and earlier could silently read or overwrite the wrong column when equal-size columns (for example DATA, MODEL_DATA and
+  CORRECTED_DATA) shared a TiledColumnStMan, TiledShapeStMan or TiledCellStMan: a read returned another column's values, and a write to one
+  column changed another. casacore stores equal sizes in reverse of the table description's order. Measurement Sets with one
+  column per tiled manager, which is what CASA, the SARAO archive and snelkat write, were never affected; none of the 150 MSs
+  checked on nash had a multi-column tiled manager. To check an MS, run `python tools/check_747.py MS` (needs python-casacore);
+  it lists only the columns at risk, TiledCellStMan included. If the check lists columns: results that 0.7.0 or earlier made from that MS may come from
+  the wrong column, and any step that wrote to it (apply, predict, flags, weights) may have overwritten another
+  column, including DATA. Updating does not repair the file. Start again from an untouched copy. The same holds for
+  tables made with snelkat's Python table writer (`snel.core_ms_write.create_table` with a `dminfo` that puts several
+  equal-size columns in one tiled manager): 0.7.0 read them back in its own order, while 0.8.0 and casacore read their
+  columns swapped. snelkat's own commands never make such tables.
 - **Bandpass solves with `calibrate.average_time` now divide the data by the model before averaging** (#94), as CASA does:
   `calibrate.bandpass_model_divided` is on by default where `average_time` is. The bandpass no longer picks up the drift of
   K and G inside its interval. In simulation its error fell to as little as 0.37 of the old default's and was never higher
@@ -96,6 +108,14 @@ The old names stop working in 0.10.0. Entries for 0.7.0 and earlier, and the res
 
 ### Fixed
 
+- Two SnelClean jobs with the same file name in `-name` and the same `-temp-dir` no longer share temporary files (#735; in 0.7.0
+  too). In joined imaging of several polarisations, the dirty images and each cycle's residuals went to files named after
+  `-name` only. In pairs of simulated IQUV jobs one always failed, and the other could finish with exit status 0 and wrong
+  dirty images, models and restored images. Each job now makes new files with random names
+  (`<name>-xxxx.tmp`, `<name>-xxxx.spill`), opens none that exists, writes them through the handles they were made with, and
+  removes only its own. For Rust code that builds on the `snelkat-core` source (the crate is not published):
+  `snelclean::scratch::temp_path` is now `temp_prefix(temp_dir, name)`, `TempFile::create` takes the start of the name
+  (`&Path`) instead of the whole path, and so does the `spill` argument of `snelclean::joined::run_joined_spilling`.
 - SnelClean now marks the model column in MAIN before the first write and clears the mark after the last, both for
   `-predict` and for the model update after imaging (#682). After an interruption, snelkat refuses to read the marked
   column until the same command finishes. With the original inputs, the rerun writes a model column byte-identical
@@ -289,6 +309,22 @@ The old names stop working in 0.10.0. Entries for 0.7.0 and earlier, and the res
 
 ### Memory
 
+- The joined CLEAN needs less memory with the fast sub-minor loop, the default for Högbom with `-mgain` or
+  `-minor-to-threshold` (issue #32). It held a working map per output channel and polarisation, and updated them all for
+  every component without reading them again; they are gone. Every image is byte-identical. On simulated data at
+  2,048² with 8 channels, peak memory went from 2.22 to 1.66 GB for joined IQUV; for Stokes I it stayed at 3.13 GB, since
+  its peak lies outside the minor cycles. Not yet measured at full size.
+  In `-report.json` the `resyncs` counts and `work.pixels_subtracted` of these runs are now 0, with `-eager-tiles` also
+  `work.pixels_rescanned` and `work.tile_rescans`, and `work.full_scans` can be lower, because that work is no longer
+  done, so compare them only between runs of one version. `-radler-residual` reads the maps and keeps them
+  (`research/iquv-streamed-32.md`).
+- Joined Stokes I needs less memory, and `-reorder` now works there (issue #157). The images are held as f32 where that keeps
+  their bits, and the beams and visibilities are dropped once the clean ends: 3.13 to 2.83 GB on the same data. With `-reorder`
+  the visibilities, PSF spectra and PSFs also wait in a temporary file: 1.24 GB. It acts on a Högbom clean with
+  `-join-channels`, and stays off by default with one polarisation, because its cost in time is not measured yet; until now
+  it was ignored there, with a warning. Every image is byte-identical (`research/joined-memory-157.md`).
+  The help text of `-reorder` now gives the disk space of the image-sized parts too, with several polarisations as well
+  (2.3 GB for 8 channels of 2048² in Stokes I), and `-replay` and `-predict` warn that they ignore it.
 - Multiscale with the Fourier resync and f32 transforms (the default) keeps each scale's `2n` shape spectrum in f32, the
   precision its products were already rounded to: half the bytes per cached scale, every image byte-identical (issue #157;
   peak heap 5.07 to 4.87 GB on a 2,048² cut with 8 joined channels, `research/imaging-profile-157.md`).

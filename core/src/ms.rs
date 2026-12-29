@@ -1741,6 +1741,20 @@ fn ism_strings(src: &[u8], n: usize, big: bool) -> Result<Vec<String>> {
 // ---------------------------------------------------------------------------
 // TiledShapeStMan, TiledColumnStMan and TiledCellStMan.
 
+/// Data columns occupy contiguous blocks in descending pixel size, ties
+/// in reverse table-description order. The casacore 3.8.1 fixtures in
+/// tests/data/tsm-order (#747) put (int, double, float, complex) A..D at
+/// D, B, C, A and three floats P, Q, R at R, Q, P for all three dminfo
+/// COLUMNS permutations. Bit-packed Bool has size zero for this ordering.
+pub(crate) fn tile_order(
+    columns: impl Iterator<Item = usize>,
+    size: impl Fn(usize) -> usize,
+) -> Vec<usize> {
+    let mut order: Vec<_> = columns.collect();
+    order.sort_unstable_by_key(|&c| std::cmp::Reverse((size(c), c)));
+    order
+}
+
 struct Cube {
     shape: Vec<i64>,
     tile: Vec<i64>,
@@ -1755,8 +1769,8 @@ struct Tsm {
     big: bool,
     files: Vec<Option<PathBuf>>,
     cubes: Vec<Cube>,
-    /// Per data column (in table order): its byte offset in a tile.
-    column_offset: Vec<usize>,
+    /// Table column indices in tile order. Byte offsets depend on the cube.
+    tile_order: Vec<usize>,
     columns: Vec<DataType>,
     nrdim: usize,
     row_map: Vec<u32>,
@@ -1836,11 +1850,6 @@ impl Tsm {
                 files.push(None);
             }
         }
-        // Data columns share a tile in descending order of pixel size
-        // (stable), each column's values contiguous.
-        let pixel = |dt: DataType| dt.size();
-        let mut order: Vec<usize> = (0..ncol).collect();
-        order.sort_by(|&a, &b| pixel(dtypes[b]).cmp(&pixel(dtypes[a])));
         let ncube = if inner.version >= 3 {
             h.u64()?
         } else {
@@ -1895,17 +1904,11 @@ impl Tsm {
             pos_map.truncate(n);
         }
         h.end(&outer);
-        // Byte offsets of the columns within a tile depend on the tile size,
-        // which may differ per cube; store the order and compute per read.
-        let mut column_offset = vec![0usize; ncol];
-        for (rank, &c) in order.iter().enumerate() {
-            column_offset[c] = rank;
-        }
         Ok(Tsm {
             big,
             files,
             cubes,
-            column_offset,
+            tile_order: tile_order(0..ncol, |c| dtypes[c].size()),
             columns: dtypes,
             nrdim,
             row_map,
@@ -1918,17 +1921,11 @@ impl Tsm {
 
     /// Byte offset of column `col` in a tile of `cube`.
     fn offset_in_tile(&self, col: usize, cube: &Cube) -> usize {
-        let rank = self.column_offset[col];
-        let mut sizes: Vec<(usize, usize)> = (0..self.columns.len())
-            .map(|c| {
-                (
-                    self.column_offset[c],
-                    tile_bytes(self.columns[c], cube.tile_pixels),
-                )
-            })
-            .collect();
-        sizes.sort();
-        sizes.iter().take(rank).map(|&(_, bytes)| bytes).sum()
+        self.tile_order
+            .iter()
+            .take_while(|&&c| c != col)
+            .map(|&c| tile_bytes(self.columns[c], cube.tile_pixels))
+            .sum()
     }
 
     /// Hypercube index and position along the last axis, if assigned.

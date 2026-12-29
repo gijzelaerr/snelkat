@@ -1945,15 +1945,21 @@ snelclean: usage: snelclean [options] <ms> [<ms> ...]
   -reorder                  with several polarisations: keep each polarisation's read and each
                             entry's visibilities in temporary files, read back where used (same
                             images, less memory; research/gemclean-memory2.md, -memory3.md); the
-                            default with -join-polarizations; ignored, with a warning, for one
-                            polarisation; with -channel-range or -average-channels > 1 each
-                            polarisation is read whole first. The files take 12 B per row, channel
-                            and polarisation read plus 8 B per weighted visibility and polarisation
-                            (about 28 GB for 115,000 rows of 4096 channels in IQUV); a killed run
-                            leaves them (<name>-*.tmp, *.spill)
+                            default with -join-polarizations. With one polarisation it acts on a
+                            Högbom clean with -join-channels only (visibilities, beams and PSFs;
+                            the read stays in memory; research/joined-memory-157.md) and is
+                            ignored, with a warning, elsewhere. With -channel-range or
+                            -average-channels > 1 each polarisation is read whole first. They need
+                            about: 12 B per row, channel and polarisation read (with one
+                            polarisation none); 24 B per weighted visibility, 8 B of it again for
+                            each further polarisation; 24 B per row and output channel; and per
+                            output channel, in images of size^2 pixels, 52 B a pixel plus 16 B per
+                            polarisation (2.3 GB for 8 channels of 2048^2 in Stokes I). Polarisations
+                            with weights of their own, and -double, need more. A killed run leaves
+                            the files (<name>-*.tmp, *.spill)
   -no-reorder               keep all of that in memory, also with -join-polarizations
   -temp-dir <dir>           where -reorder's files and the joined runs' dirty-image spill files
-                            (<name>-dirty-<n>.spill) go (default: the directory of -name)
+                            go (default: the directory of -name)
   -beam-no-w                the 2n beam without the w-term (the major cycle keeps it)
   -beam-band                resyncs use the beam's spectrum only as far as the longest baseline and
                             the w-term reach; what is left out is logged

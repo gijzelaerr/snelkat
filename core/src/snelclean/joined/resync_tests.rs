@@ -8,7 +8,6 @@ struct Case<'a> {
     state: State<'a>,
     maps: Vec<Vec<f64>>,
     work: Working,
-    since: Vec<Since>,
     conv: Vec<f64>,
 }
 
@@ -23,7 +22,6 @@ impl<'a> Case<'a> {
             },
             maps: vec![vec![0.0; n * n]; beams.len()],
             work: Working::new(vec![0.0; n * n], n, kernels::level(), tile, true),
-            since: (0..beams.len()).map(|_| Since::default()).collect(),
             conv: Vec::new(),
         }
     }
@@ -46,7 +44,6 @@ impl<'a> Case<'a> {
             let start = Instant::now();
             r.minus_into(&self.conv, &mut self.maps[k]).unwrap();
             subtract += start.elapsed().as_secs_f64();
-            self.since[k].clear();
         }
         let start = Instant::now();
         self.work.r = integrate(&self.maps, &self.state.a);
@@ -63,13 +60,37 @@ impl<'a> Case<'a> {
         self.state
             .resync(
                 &mut self.work,
-                &mut self.maps,
-                &mut self.since,
+                Exact::Whole(&mut self.maps),
                 models,
                 touched,
                 residuals,
             )
             .unwrap();
+    }
+
+    /// The resync that keeps every third pixel of the maps, and the last, puts
+    /// there what [`Self::resync`] does, and makes the same joined map.
+    fn assert_kept_pixels(&mut self, models: &Models, touched: &Touched, residuals: &[Image]) {
+        let len = self.work.r.len();
+        let px: Vec<usize> = (0..len).filter(|&i| i % 3 == 1 || i == len - 1).collect();
+        let (whole, count) = (std::mem::take(&mut self.work.r), self.work.work);
+        self.work.r = vec![f64::NAN; len];
+        let mut kept = vec![vec![f64::NAN; px.len()]; residuals.len()];
+        let at = Exact::At {
+            px: &px,
+            out: &mut kept,
+        };
+        self.state
+            .resync(&mut self.work, at, models, touched, residuals)
+            .unwrap();
+        let bits = |v: &[f64]| v.iter().map(|x| x.to_bits()).collect::<Vec<_>>();
+        assert_eq!(bits(&self.work.r), bits(&whole));
+        for (k, map) in kept.iter().zip(&self.maps) {
+            let map: Vec<f64> = px.iter().map(|&i| map[i]).collect();
+            assert_eq!(bits(k), bits(&map));
+        }
+        self.work.r = whole;
+        self.work.work = count;
     }
 
     fn assert_same(&self, other: &Self) {
@@ -96,7 +117,7 @@ impl<'a> Case<'a> {
 fn resync_matches_separate_passes() {
     let mut next = xorshift(632);
     let path = std::env::temp_dir().join(format!("snel-632-{}.tmp", std::process::id()));
-    let file = Arc::new(TempFile::create(path).unwrap());
+    let file = Arc::new(TempFile::create(&path).unwrap());
     for n in [33, 64] {
         let len = n * n;
         let beams: Vec<_> = [(n + 1, false), (7, true), (n / 2, false)]
@@ -165,15 +186,12 @@ fn resync_matches_separate_passes() {
                             case.work.mask.clone_from(mask);
                             case.work.stale.fill(true);
                             case.work.r.fill(f64::NAN);
-                            for s in &mut case.since {
-                                s.add(0, 1, 0.1);
-                            }
                         }
                         old.reference(&models, &touched, r);
                         new.resync(&models, &touched, r);
                         old.assert_same(&new);
                         assert_eq!(new.work.r.as_ptr(), allocation);
-                        assert!(new.since.iter().all(|s| s.steps == 0 && s.keys.is_empty()));
+                        new.assert_kept_pixels(&models, &touched, r);
                         let (p, v) = old.work.argmax();
                         let (q, w) = new.work.argmax();
                         assert_eq!((p, v.to_bits()), (q, w.to_bits()));

@@ -28,3 +28,5 @@ tests/data/msv2-edge/t0*/** binary
 *.onnx binary
 # StandardStMan tables after removecols, written by python-casacore (tools/oracles/msv2-removed-cols/fixture.py):
 tests/data/msv2-removed-cols/r*/** binary
+# Shared tiles written by python-casacore (tools/oracles/tsm-order/fixture.py).
+tests/data/tsm-order/*/*.tab/** binary

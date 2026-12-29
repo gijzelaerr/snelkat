@@ -489,12 +489,9 @@ mod tests {
         }
         let narrow: Vec<Image> = wide.iter().map(|v| Image::from_vec(v.clone())).collect();
         assert_eq!(narrow.iter().filter(|i| i.is_narrow()).count(), 4);
-        let path = super::super::scratch::temp_path(
-            Some(&std::env::temp_dir()),
-            "narrow-test",
-            "residual",
-        );
-        let file = Arc::new(TempFile::create(path.clone()).unwrap());
+        let path = super::super::scratch::temp_prefix(Some(&std::env::temp_dir()), "narrow-test");
+        let file = Arc::new(TempFile::create(&path).unwrap());
+        let path = file.path().to_path_buf();
         let filed: Vec<Image> = narrow
             .iter()
             .map(|i| i.clone().filed(&file).unwrap())

@@ -491,7 +491,12 @@ const IMAGE_SIDE: usize = 512;
 /// residuals in a file of their own the case peaks at 38.27 images
 /// (80,248,959 bytes); the residuals coming back to the heap (8 images as
 /// `f32`) exceed 44.
-const IMAGE_BOUND_IMAGES: f64 = 44.0;
+///
+/// Lowered again on 2026-12-27 to 34 (research/iquv-streamed-32.md): the
+/// fast sub-minor loop, the default here, holds no working maps, and the case
+/// peaks at 29.48 images (Linux, `HugePageAlloc`, 61,820,112 bytes; main
+/// `1887024e` 36.76). The maps coming back (16 images) exceed 34.
+const IMAGE_BOUND_IMAGES: f64 = 34.0;
 
 /// The snelclean binary under test: this build's, or `SNELCLEAN_MEMORY_BIN`
 /// (to measure another build on the same case).
@@ -552,7 +557,7 @@ fn joined_clean_images_stay_under_the_frozen_bound() {
     assert!(
         images <= IMAGE_BOUND_IMAGES,
         "the clean's peak heap is {images:.2} images, over the frozen bound \
-         {IMAGE_BOUND_IMAGES} (research/gemclean-memory3.md)\n{stdout}"
+         {IMAGE_BOUND_IMAGES} (research/iquv-streamed-32.md)\n{stdout}"
     );
     std::fs::remove_dir_all(&dir).unwrap();
 }
@@ -684,4 +689,298 @@ fn reorder_with_a_grid_of_every_polarisation_keeps_the_bytes() {
         assert!(a == b, "-reorder changed {name}");
     }
     std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// The frozen bounds on joined Stokes I's peak heap, in n² `f64` images of
+/// [`IMAGE_SIDE`]: without and with `-reorder` (research/joined-memory-157.md).
+/// Measured on Linux (`HugePageAlloc`) on 2026-12-27: 50.37 and 26.08; main
+/// `72c1b796`, which ignored `-reorder` here, 52.37 for both.
+const STOKES_I_BOUND_IMAGES: [f64; 2] = [51.4, 30.0];
+
+/// Issue #157: with one polarisation and joined channels, `-reorder` parks the
+/// visibilities, plans, beam spectra and PSFs in a temporary file. The FITS files
+/// are those without it, no file is left, and either peak stays under its bound.
+#[test]
+fn joined_stokes_i_reorder_keeps_the_bytes_and_lowers_the_peak_heap() {
+    let dir = fresh_dir("snelclean-stokes-i");
+    let ms = dir.join("case.ms");
+    write_case(&ms, NANT, DUMPS, NCHAN);
+    let tmp = dir.join("tmp");
+    std::fs::create_dir_all(&tmp).unwrap();
+    let side = IMAGE_SIDE.to_string();
+    let run = |tag: &str, extra: &[&str]| -> (Vec<(String, Vec<u8>)>, f64) {
+        let out_dir = dir.join(tag);
+        std::fs::create_dir_all(&out_dir).unwrap();
+        let out = Command::new(snelclean_binary())
+            .args(["-name", out_dir.join("g").to_str().unwrap()])
+            .args(["-size", &side, &side, "-scale", "2asec"])
+            .args(["-weight", "briggs", "0", "-niter", "20000", "-mgain", "0.9"])
+            .args(["-auto-threshold", "3", "-auto-mask", "5", "-save-masks"])
+            .args(["-channels-out", "4", "-join-channels"])
+            .args(["-data-column", "DATA", "-no-update-model-required"])
+            .args(["-memory-report", "-j", "2"])
+            .args(extra)
+            .arg(&ms)
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "{}{}",
+            String::from_utf8_lossy(&out.stdout),
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let report = std::fs::read_to_string(out_dir.join("g-report.json")).unwrap();
+        let mut files: Vec<(String, Vec<u8>)> = std::fs::read_dir(&out_dir)
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            .filter(|p| p.extension().is_some_and(|x| x == "fits"))
+            .map(|p| {
+                (
+                    p.file_name().unwrap().to_string_lossy().into_owned(),
+                    std::fs::read(&p).unwrap(),
+                )
+            })
+            .collect();
+        files.sort();
+        let images = peak_of_clean(&report) as f64 / (IMAGE_SIDE * IMAGE_SIDE * 8) as f64;
+        (files, images)
+    };
+    let (plain, held) = run("plain", &[]);
+    let (reorder, parked) = run("reorder", &["-reorder", "-temp-dir", tmp.to_str().unwrap()]);
+    println!("clean peak heap {held:.2} images of {IMAGE_SIDE}², {parked:.2} with -reorder");
+    assert!(plain.len() >= 25, "{} FITS files", plain.len());
+    let names = |f: &[(String, Vec<u8>)]| f.iter().map(|x| x.0.clone()).collect::<Vec<_>>();
+    assert_eq!(names(&plain), names(&reorder));
+    for ((name, a), (_, b)) in plain.iter().zip(&reorder) {
+        assert!(a == b, "-reorder changed {name}");
+    }
+    let left: Vec<_> = std::fs::read_dir(&tmp).unwrap().collect();
+    assert!(left.is_empty(), "-reorder left temporary files: {left:?}");
+    for (images, bound) in [held, parked].into_iter().zip(STOKES_I_BOUND_IMAGES) {
+        assert!(images > 0.0, "the binary's allocator does not count");
+        assert!(
+            images <= bound,
+            "the clean's peak heap is {images:.2} images, over the frozen bound {bound}"
+        );
+    }
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// The most `-reorder` may add to a small run's peak heap: the peak moves by
+/// about 1 % from run to run with the order the threads work in.
+const SMALL_SLACK: f64 = 1.02;
+
+/// On small images and few visibilities `-reorder` holds no more than the run
+/// without it: its buffers are no larger than what they read or write. With
+/// buffers of 4 MiB the first case needed more than twice the heap.
+#[test]
+fn joined_stokes_i_reorder_holds_no_more_on_small_images() {
+    let dir = fresh_dir("snelclean-small");
+    let ms = dir.join("case.ms");
+    write_case(&ms, 10, 10, 16);
+    for side in ["64", "128"] {
+        let peak = |tag: &str| {
+            let name = dir.join(format!("{tag}-{side}"));
+            let out = Command::new(snelclean_binary())
+                .args(["-name", name.to_str().unwrap()])
+                .args(["-size", side, side, "-scale", "8asec"])
+                .args(["-weight", "briggs", "0", "-niter", "2000", "-mgain", "0.9"])
+                .args(["-auto-threshold", "3", "-auto-mask", "5"])
+                .args(["-channels-out", "4", "-join-channels"])
+                .args(["-data-column", "DATA", "-no-update-model-required"])
+                .args(["-memory-report", "-j", "2", tag])
+                .arg(&ms)
+                .output()
+                .unwrap();
+            let said = String::from_utf8_lossy(&out.stderr);
+            assert!(out.status.success(), "{said}");
+            let report = format!("{}-report.json", name.display());
+            peaks(&std::fs::read_to_string(report).unwrap()).0
+        };
+        let (plain, reorder) = (peak("-no-reorder"), peak("-reorder"));
+        println!("{side}²: peak heap {plain} bytes, {reorder} with -reorder");
+        assert!(plain > 0, "the binary's allocator does not count");
+        assert!(
+            reorder as f64 <= SMALL_SLACK * plain as f64,
+            "{side}²: {reorder} bytes with -reorder, {plain} without"
+        );
+    }
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// Two jobs that clean at the same moment with one file name in `-name` and
+/// one `-temp-dir` write what each writes alone. Before, the dirty images and
+/// each cycle's residuals went to files named after `-name` only: one job
+/// stopped with an error, and the other could finish with the wrong models.
+#[test]
+fn two_jobs_share_a_temp_dir_without_sharing_files() {
+    let dir = fresh_dir("snelclean-two-jobs");
+    let ms = dir.join("case.ms");
+    write_case(&ms, NANT, DUMPS, NCHAN);
+    let side = SIDE.to_string();
+    let start = |out: &str, robust: &str, tmp: &str, extra: &[&str]| {
+        let (out, tmp) = (dir.join(out), dir.join(tmp));
+        std::fs::create_dir_all(&out).unwrap();
+        std::fs::create_dir_all(&tmp).unwrap();
+        Command::new(env!("CARGO_BIN_EXE_snelclean"))
+            .args(["-name", out.join("g").to_str().unwrap()])
+            .args(["-size", &side, &side, "-scale", "4asec"])
+            .args(["-weight", "briggs", robust, "-niter", "2000"])
+            .args(["-mgain", "0.8", "-auto-threshold", "3"])
+            .args(["-pol", "IQUV", "-join-polarizations"])
+            .args(["-channels-out", "2", "-join-channels"])
+            .args(["-data-column", "DATA", "-no-update-model-required"])
+            .args(["-j", "2", "-temp-dir", tmp.to_str().unwrap()])
+            .args(extra)
+            .arg(&ms)
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped())
+            .spawn()
+            .unwrap()
+    };
+    let finish = |job: std::process::Child, out: &str| -> Vec<(String, Vec<u8>)> {
+        let done = job.wait_with_output().unwrap();
+        assert!(
+            done.status.success(),
+            "{out}: {}{}",
+            String::from_utf8_lossy(&done.stdout),
+            String::from_utf8_lossy(&done.stderr)
+        );
+        let mut files: Vec<(String, Vec<u8>)> = std::fs::read_dir(dir.join(out))
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            .filter(|p| p.extension().is_some_and(|x| x == "fits"))
+            .map(|p| {
+                (
+                    p.file_name().unwrap().to_string_lossy().into_owned(),
+                    std::fs::read(&p).unwrap(),
+                )
+            })
+            .collect();
+        files.sort();
+        files
+    };
+    for (mode, extra) in [
+        ("reorder", &["-reorder"][..]),
+        ("memory", &["-no-reorder"][..]),
+    ] {
+        let name = |job: &str| format!("{mode}-{job}");
+        let alone = [("a0", "0"), ("b0", "1")]
+            .map(|(job, robust)| finish(start(&name(job), robust, &name(job), extra), &name(job)));
+        assert!(alone[0].len() >= 40, "{} FITS files", alone[0].len());
+        let shared = name("tmp");
+        let a = start(&name("a"), "0", &shared, extra);
+        let b = start(&name("b"), "1", &shared, extra);
+        for (job, out, want) in [(a, name("a"), &alone[0]), (b, name("b"), &alone[1])] {
+            let got = finish(job, &out);
+            assert_eq!(got.len(), want.len(), "{out}");
+            for ((n, x), (m, y)) in got.iter().zip(want) {
+                assert_eq!(n, m);
+                assert!(x == y, "{out}: {n} is not what the job writes alone");
+            }
+        }
+        let left: Vec<_> = std::fs::read_dir(dir.join(&shared)).unwrap().collect();
+        assert!(left.is_empty(), "{mode} left temporary files: {left:?}");
+    }
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// Files as a version of the fix for issue #735 named them; it reused such
+/// names, and truncated what had them.
+const NOT_OURS: [&str; 3] = ["snel-0-0.tmp", "snel-0-1.tmp", "snel-0-2.spill"];
+
+/// A small joined IQUV job in `<dir>`, with `-temp-dir <dir>/tmp`, runs to
+/// its end while `others` keeps what it returns, and leaves the files that
+/// were in `tmp` as they were.
+fn runs_beside<T>(dir: &std::path::Path, others: impl Fn(&std::path::Path) -> T) {
+    let ms = dir.join("case.ms");
+    write_case(&ms, NANT, DUMPS, NCHAN);
+    let tmp = dir.join("tmp");
+    std::fs::create_dir_all(&tmp).unwrap();
+    let held = others(&tmp);
+    let there = |tmp: &std::path::Path| {
+        let mut files: Vec<_> = std::fs::read_dir(tmp)
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            // A file in removal can't be read.
+            .map(|p| (std::fs::read(&p).unwrap_or_default(), p))
+            .collect();
+        files.sort();
+        files
+    };
+    let before = there(&tmp);
+    let done = Command::new(env!("CARGO_BIN_EXE_snelclean"))
+        .args(["-name", dir.join("g").to_str().unwrap()])
+        .args(["-size", "64", "64", "-scale", "4asec", "-niter", "100"])
+        .args(["-mgain", "0.8", "-pol", "IQUV", "-join-polarizations"])
+        .args(["-data-column", "DATA", "-no-update-model-required"])
+        .args(["-j", "2", "-temp-dir", tmp.to_str().unwrap()])
+        .arg(&ms)
+        .output()
+        .unwrap();
+    let said = String::from_utf8_lossy(&done.stderr);
+    assert!(done.status.success(), "{said}");
+    assert_eq!(there(&tmp), before);
+    drop(held);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+/// Files in `-temp-dir` that are not the job's stay as they were.
+#[test]
+fn a_job_leaves_files_it_did_not_make_alone() {
+    runs_beside(&fresh_dir("snelclean-not-ours"), |tmp| {
+        for name in NOT_OURS {
+            std::fs::write(tmp.join(name), name).unwrap();
+        }
+    });
+}
+
+/// Also while a reader keeps them open without sharing their removal, as
+/// after a job whose files could not be removed.
+#[cfg(windows)]
+#[test]
+fn a_job_runs_beside_files_a_reader_holds() {
+    use std::os::windows::fs::OpenOptionsExt;
+    runs_beside(&fresh_dir("snelclean-held"), |tmp| {
+        NOT_OURS.map(|name| {
+            std::fs::write(tmp.join(name), name).unwrap();
+            let mut open = std::fs::OpenOptions::new();
+            open.read(true).share_mode(1).open(tmp.join(name)).unwrap()
+        })
+    });
+}
+
+/// And while the lock file of another job, in that version, is being removed:
+/// Windows then refuses its name with "access denied".
+#[cfg(windows)]
+#[test]
+fn a_job_starts_while_another_ones_file_is_removed() {
+    runs_beside(&fresh_dir("snelclean-going"), |tmp| {
+        in_removal(&tmp.join("snel-0.lock"))
+    });
+}
+
+/// The name of `file` in removal until `file` is closed, as while Windows
+/// deletes it: `FileDispositionInfo` with `DeleteFile` set.
+#[cfg(windows)]
+fn in_removal(path: &std::path::Path) -> std::fs::File {
+    use std::os::windows::{fs::OpenOptionsExt, io::AsRawHandle};
+    unsafe extern "system" {
+        fn SetFileInformationByHandle(
+            file: *mut std::ffi::c_void,
+            class: i32,
+            info: *const std::ffi::c_void,
+            size: u32,
+        ) -> i32;
+    }
+    std::fs::write(path, b"x").unwrap();
+    const DELETE: u32 = 0x0001_0000;
+    let mut open = std::fs::OpenOptions::new();
+    let file = open.access_mode(DELETE).open(path).unwrap();
+    let on = 1u8;
+    // SAFETY: an open handle, and one byte of the size given.
+    let done =
+        unsafe { SetFileInformationByHandle(file.as_raw_handle(), 4, (&raw const on).cast(), 1) };
+    assert_ne!(done, 0, "{}", std::io::Error::last_os_error());
+    file
 }
