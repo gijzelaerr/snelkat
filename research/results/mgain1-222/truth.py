@@ -1,4 +1,7 @@
-"""Error of each restored image against the true sky convolved with that image's own beam."""
+"""Error of each restored image against the true sky convolved with that image's own beam.
+
+rms is the root mean square, so an offset counts; the mean is printed beside it.
+"""
 
 import sys
 
@@ -44,6 +47,7 @@ def sky(h, src):
     return out
 
 
+rms = lambda x: np.sqrt(np.mean(x**2))
 mad = lambda x: 1.4826 * np.median(abs(x - np.median(x)))
 W = sys.argv[1]
 for a in sys.argv[2:]:
@@ -66,7 +70,6 @@ for a in sys.argv[2:]:
     ix = np.round(h["CRPIX1"] - 1 - o[:, 1] / px).astype(int)
     iy = np.round(h["CRPIX2"] - 1 + o[:, 2] / px).astype(int)
     q = im[iy, ix] / t[iy, ix]
-    ext = t > 0
     print(
-        f"{run:16s} resid rms {r.std() * 1e3:.3f} mad {mad(r) * 1e3:.3f} | image-truth rms {e.std() * 1e3:.3f} mad {mad(e) * 1e3:.3f} mJy max {abs(e).max() * 1e3:.1f} | 30 brightest points peak ratio median {np.median(q):.4f} scatter {mad(q):.4f}"
+        f"{run:16s} resid rms {rms(r) * 1e3:.3f} mad {mad(r) * 1e3:.3f} | image-truth rms {rms(e) * 1e3:.3f} mean {e.mean() * 1e3:+.4f} mad {mad(e) * 1e3:.3f} mJy max {abs(e).max() * 1e3:.1f} | 30 brightest points peak ratio median {np.median(q):.4f} scatter {mad(q):.4f}"
     )

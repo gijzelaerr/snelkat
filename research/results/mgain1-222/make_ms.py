@@ -2,10 +2,11 @@
 the sky is 1,500 off-pixel points, with optional Gaussians, sources outside the image, gain errors and noise.
 
     python make_ms.py SOURCE.ms OUT.ms [options]
+
+--ext is nominal: the tapered chains add up to 13/12 of it (3 gives 3.25 Jy). It prints the rows and the fluxes in Jy.
 """
 
 import argparse
-import shutil
 
 import numpy as np
 from casacore.tables import table
@@ -26,7 +27,6 @@ t = table(a.src, ack=False)
 sel = t.query(
     f"ROWNUMBER() % 1 == 0 and int((TIME-{t.getcell('TIME', 0)})/8+0.5) % {a.stride} == 0"
 )
-shutil.rmtree(a.out, ignore_errors=True)
 sel.copy(a.out, deep=True).close()
 sel.close()
 t.close()
@@ -72,7 +72,6 @@ if a.outside:
         th = r.uniform(0, 2 * np.pi)
         src.append((a.outside / 4, rr * np.cos(th), rr * np.sin(th), 0))
 src = np.array(src)
-c = 299792458.0
 import numba
 
 
@@ -113,4 +112,8 @@ for cor in (0, 3):
 t.putcol("DATA", D)
 t.close()
 np.save(a.out + ".src.npy", src)
-print(n, S.sum(), src[:, 0].sum())
+ext = src[src[:, 3] > 0, 0].sum()
+print(
+    f"{a.out}: {n} rows; points {S.sum():.3f} Jy, extended {ext:.3f}, "
+    f"outside {a.outside:.3f}, all {src[:, 0].sum():.3f}"
+)

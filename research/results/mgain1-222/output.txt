@@ -1,110 +1,176 @@
-== logs
-E-mg1 | W sigma ['2.450', '1.730'] stop ['0.844'] comp ['731'] {'invert': '1'} cpu 2.87 | S sigma ['2.446', '0.704'] [('946', '2')] ['Threshold'] cpu 6.29 
-E-mg.99999 | W sigma ['2.450', '0.699'] stop ['0.348'] comp ['919'] {'invert': '3', 'predict': '2'} cpu 3.98 | S sigma ['2.446', '0.704'] [('946', '2')] ['Threshold'] cpu 6.71 
-E-3600 | W sigma ['1.850', '1.200'] stop ['0.598'] comp ['2000'] {'invert': '1'} cpu 8.16 | S sigma ['1.852', '0.478'] [('2890', '2')] ['Threshold'] cpu 40.73 
-E-mg.95 | W sigma ['2.450', '0.731', '0.697'] stop ['0.342'] comp ['581'] {'invert': '4', 'predict': '3'} cpu 4.62 | S sigma ['2.446', '0.732', '0.703'] [('594', '3')] ['Threshold'] cpu 7.04 
-E-mg.8 | W sigma ['2.450', '0.839', '0.575', '0.446', '0.446'] stop ['0.217'] comp ['1911'] {'invert': '6', 'predict': '5'} cpu 6.59 | S sigma ['2.446', '0.836', '0.576', '0.446', '0.446'] [('1908', '5')] ['Threshold'] cpu 8.86 
-E-masknmiter1 | W sigma ['2.450', '1.730'] stop ['0.844'] comp ['731'] {'invert': '1'} cpu 2.67 | S sigma ['2.446', '0.704'] [('946', '2')] ['Threshold'] cpu 5.79 
-E-masknmiter4 | W sigma ['2.450', '1.730'] stop ['0.844'] comp ['731'] {'invert': '1'} cpu 2.87 | S sigma ['2.446', '0.704'] [('946', '2')] ['Threshold'] cpu 5.97 
-E-single | W sigma ['2.450', '1.710'] stop ['0.848'] comp ['473'] {'invert': '1'} cpu 2.61 | S sigma ['2.446', '0.777'] [('516', '2')] ['Threshold'] cpu 5.84 
-E-threshold1.5 | W sigma ['2.450', '1.730'] stop ['2.480'] comp ['550'] {'invert': '1'} cpu 2.70 | S sigma ['2.446', '0.705'] [('611', '2')] ['Threshold'] cpu 5.97 
-E-threshold3 | W sigma ['2.450', '1.720'] stop ['4.840'] comp ['440'] {'invert': '1'} cpu 2.76 | S sigma ['2.446', '0.710'] [('487', '2')] ['Threshold'] cpu 5.99 
-E-mask5 | W sigma ['2.450', '1.660'] stop ['0.823'] comp ['2641'] {'invert': '1'} cpu 2.78 | S sigma ['2.446', '0.501'] [('4098', '2')] ['Threshold'] cpu 6.70 
-E-nmiter1 | W sigma ['2.450'] stop ['24.300'] comp ['212'] {'invert': '1'} cpu 2.44 | S sigma ['2.446'] [('211', '1')] ['MajorCycles'] cpu 5.06 
-E-selfcal | W sigma ['2.450', '0.737', '0.362'] stop ['1.080'] comp ['3253'] {'invert': '4', 'predict': '3'} cpu 4.85 | S sigma ['2.446', '0.735', '0.362'] [('3261', '3')] ['Threshold'] cpu 7.73 
-E-multiscale-mg1 | W sigma ['2.450', '1.320'] stop [] comp [] {'invert': '1'} cpu 27.54 | S sigma ['2.446', '0.484'] [('3681', '2')] ['CycleBudget'] cpu 49.25 
-E-multiscale-mg.9 | W sigma ['2.450', '0.670', '0.307', '0.284'] stop [] comp [] {'invert': '5', 'predict': '4'} cpu 94.00 | S sigma ['2.446', '0.677', '0.309', '0.286'] [('7622', '4')] ['CycleBudget'] cpu 84.15 
-E-joined-mg1 | W sigma ['2.260', '1.550'] stop ['0.769'] comp ['849'] {'invert': '2'} cpu 3.46 | S sigma ['2.260', '0.620'] [('1042', '2')] ['Threshold'] cpu 11.88 
-E-joined-mg.9 | W sigma ['2.260', '0.706', '0.448', '0.447'] stop ['0.215'] comp ['1533'] {'invert': '10', 'predict': '8'} cpu 10.99 | S sigma ['2.260', '0.703', '0.448', '0.447'] [('1532', '4')] ['Threshold'] cpu 15.98 
-E-nomask-mg1 | W sigma ['2.450'] stop ['7.340'] comp ['1391'] {'invert': '1'} cpu 2.60 | S sigma [] [('30455', '20')] ['MajorCycles'] cpu 40.28 
-E-nomask-mg0.9 | W sigma ['2.450', '0.811', '0.334'] stop ['1.000'] comp ['12791'] {'invert': '4', 'predict': '3'} cpu 5.95 | S sigma [] [('30550', '16')] ['Threshold'] cpu 36.27 
-E2-mg1 | W sigma ['1.900', '1.360'] stop ['0.672'] comp ['1568'] {'invert': '1'} cpu 3.04 | S sigma ['1.902', '0.611'] [('1969', '2')] ['Threshold'] cpu 6.52 
-E2-mg.99999 | W sigma ['1.900', '0.611'] stop ['0.300'] comp ['1885'] {'invert': '3', 'predict': '2'} cpu 4.28 | S sigma ['1.902', '0.611'] [('1969', '2')] ['Threshold'] cpu 6.69 
-P-mg1 | W sigma ['2.370', '1.610'] stop ['0.793'] comp ['742'] {'invert': '1'} cpu 2.89 | S sigma ['2.372', '0.430'] [('1276', '2')] ['Threshold'] cpu 6.45 
-P-mg.99999 | W sigma ['2.370', '0.429'] stop ['0.214'] comp ['1166'] {'invert': '3', 'predict': '2'} cpu 3.78 | S sigma ['2.372', '0.430'] [('1276', '2')] ['Threshold'] cpu 6.08 
-F-mg1 | W sigma ['2.450', '1.490'] stop ['0.743'] comp ['675'] {'invert': '1'} cpu 2.97 | S sigma ['2.449', '0.703'] [('772', '2')] ['Threshold'] cpu 5.95 
-F-mg.99999 | W sigma ['2.450', '0.710'] stop ['0.353'] comp ['864'] {'invert': '3', 'predict': '2'} cpu 3.63 | S sigma ['2.449', '0.703'] [('772', '2')] ['Threshold'] cpu 5.72 
-F-3600 | W sigma ['1.850', '0.727'] stop ['0.360'] comp ['1890'] {'invert': '1'} cpu 6.81 | S sigma ['1.850', '0.483'] [('2180', '2')] ['Threshold'] cpu 20.67 
-C-mg1 | W sigma ['2.450', '1.740'] stop ['0.811'] comp ['697'] {'invert': '1'} cpu 2.89 | S sigma ['2.448', '0.720'] [('840', '2')] ['Threshold'] cpu 6.23 
-C-mg.99999 | W sigma ['2.450', '0.720'] stop ['0.359'] comp ['890'] {'invert': '3', 'predict': '2'} cpu 3.61 | S sigma ['2.448', '0.720'] [('840', '2')] ['Threshold'] cpu 6.45 
-O-mg1 | W sigma ['2.470', '1.750'] stop ['0.861'] comp ['733'] {'invert': '1'} cpu 2.78 | S sigma ['2.468', '0.792'] [('815', '2')] ['Threshold'] cpu 6.13 
-O-mg.99999 | W sigma ['2.470', '0.783'] stop ['0.388'] comp ['889'] {'invert': '3', 'predict': '2'} cpu 3.75 | S sigma ['2.468', '0.792'] [('815', '2')] ['Threshold'] cpu 6.89 
-M-mg1 | W sigma ['0.852', '0.776'] stop ['0.342'] comp ['444'] {'invert': '1'} cpu 2.98 | S sigma ['0.852', '0.702'] [('458', '2')] ['Threshold'] cpu 6.31 
-M-mg.99999 | W sigma ['0.852', '0.702'] stop ['0.348'] comp ['461'] {'invert': '3', 'predict': '2'} cpu 4.21 | S sigma ['0.852', '0.702'] [('458', '2')] ['Threshold'] cpu 6.65 
-L-mg1 | W sigma ['0.280', '0.278'] stop ['0.118'] comp ['225'] {'invert': '1'} cpu 3.37 | S sigma ['0.280', '0.276'] [('228', '2')] ['Threshold'] cpu 6.53 
-L-mg.99999 | W sigma ['0.280', '0.276'] stop ['0.133'] comp ['229'] {'invert': '3', 'predict': '2'} cpu 4.46 | S sigma ['0.280', '0.276'] [('228', '2')] ['Threshold'] cpu 6.62 
+== fields
+W/E.ms: 227808 rows; points 4.205 Jy, extended 3.250, outside 0.000, all 7.455
+W/E2.ms: 227808 rows; points 3.731 Jy, extended 3.250, outside 0.000, all 6.981
+W/P.ms: 227808 rows; points 4.205 Jy, extended 0.000, outside 0.000, all 4.205
+W/F.ms: 227808 rows; points 4.205 Jy, extended 3.250, outside 0.000, all 7.455
+W/C.ms: 227808 rows; points 4.205 Jy, extended 3.250, outside 0.000, all 7.455
+W/O.ms: 227808 rows; points 4.205 Jy, extended 0.000, outside 0.500, all 4.705
+W/M.ms: 227808 rows; points 0.841 Jy, extended 0.542, outside 0.000, all 1.383
+W/L.ms: 227808 rows; points 0.084 Jy, extended 0.108, outside 0.000, all 0.192
+W/R.ms: 907200 rows; points 4.205 Jy, extended 3.250, outside 0.000, all 7.455
+W/R8.ms: 453600 rows; points 4.205 Jy, extended 3.250, outside 0.000, all 7.455
+== logs (sigma and stop in mJy, beam in arcsec)
+E-mg1 | WSClean: sigma 2.450 1.730 stop 0.844 comp 731 invert 1 cpu 2.56 beam 11.96x6.43 | snelkat: sigma 2.446 0.704 comp 946 major 2 Threshold cpu 5.29 beam 11.957x6.434
+E-mg.99999 | WSClean: sigma 2.450 0.699 stop 0.348 comp 919 invert 3 predict 2 cpu 2.80 beam 11.96x6.43 | snelkat: sigma 2.446 0.704 comp 946 major 2 Threshold cpu 5.43 beam 11.957x6.434
+E-3600 | WSClean: sigma 1.850 1.200 stop 0.598 comp 2000 invert 1 cpu 8.18 beam 13x6.74 | snelkat: sigma 1.852 0.478 comp 2890 major 2 Threshold cpu 40.29 beam 12.995x6.736
+E-mg.95 | WSClean: sigma 2.450 0.731 0.697 stop 0.342 comp 581 invert 4 predict 3 cpu 4.83 beam 11.96x6.43 | snelkat: sigma 2.446 0.732 0.703 comp 594 major 3 Threshold cpu 8.25 beam 11.957x6.434
+E-mg.8 | WSClean: sigma 2.450 0.839 0.575 0.446 0.446 stop 0.217 comp 1911 invert 6 predict 5 cpu 7.15 beam 11.96x6.43 | snelkat: sigma 2.446 0.836 0.576 0.446 0.446 comp 1908 major 5 Threshold cpu 9.80 beam 11.957x6.434
+E-masknmiter1 | WSClean: sigma 2.450 1.730 stop 0.844 comp 731 invert 1 cpu 2.76 beam 11.96x6.43 | snelkat: sigma 2.446 0.704 comp 946 major 2 Threshold cpu 5.85 beam 11.957x6.434
+E-masknmiter4 | WSClean: sigma 2.450 1.730 stop 0.844 comp 731 invert 1 cpu 2.74 beam 11.96x6.43 | snelkat: sigma 2.446 0.704 comp 946 major 2 Threshold cpu 6.77 beam 11.957x6.434
+E-single | WSClean: sigma 2.450 1.710 stop 0.848 comp 473 invert 1 cpu 2.51 beam 11.96x6.43 | snelkat: sigma 2.446 0.777 comp 516 major 2 Threshold cpu 5.96 beam 11.957x6.434
+E-threshold1.5 | WSClean: sigma 2.450 1.730 stop 2.480 comp 550 invert 1 cpu 2.83 beam 11.96x6.43 | snelkat: sigma 2.446 0.705 comp 611 major 2 Threshold cpu 6.58 beam 11.957x6.434
+E-threshold3 | WSClean: sigma 2.450 1.720 stop 4.840 comp 440 invert 1 cpu 2.85 beam 11.96x6.43 | snelkat: sigma 2.446 0.710 comp 487 major 2 Threshold cpu 6.40 beam 11.957x6.434
+E-mask5 | WSClean: sigma 2.450 1.660 stop 0.823 comp 2641 invert 1 cpu 2.68 beam 11.96x6.43 | snelkat: sigma 2.446 0.501 comp 4098 major 2 Threshold cpu 7.07 beam 11.957x6.434
+E-nmiter1 | WSClean: sigma 2.450 stop 24.300 comp 212 invert 1 cpu 2.53 beam 11.96x6.43 | snelkat: sigma 2.446 comp 211 major 1 MajorCycles cpu 6.02 beam 11.957x6.434
+E-selfcal | WSClean: sigma 2.450 0.737 0.362 stop 1.080 comp 3253 invert 4 predict 3 cpu 5.20 beam 11.96x6.43 | snelkat: sigma 2.446 0.735 0.362 comp 3261 major 3 Threshold cpu 9.75 beam 11.957x6.434
+E-multiscale-mg1 | WSClean: sigma 2.450 1.320 stop  comp  invert 1 cpu 30.81 beam 11.96x6.43 | snelkat: sigma 2.446 0.484 comp 3681 major 2 CycleBudget cpu 48.62 beam 11.957x6.434
+E-multiscale-mg.9 | WSClean: sigma 2.450 0.670 0.307 0.284 stop  comp  invert 5 predict 4 cpu 112.24 beam 11.96x6.43 | snelkat: sigma 2.446 0.677 0.309 0.286 comp 7622 major 4 CycleBudget cpu 90.03 beam 11.957x6.434
+E-joined-mg1 | WSClean: sigma 2.260 1.550 stop 0.770 comp 849 invert 2 cpu 4.12 beam 10.89x6.23 | snelkat: sigma 2.260 0.620 comp 1042 major 2 Threshold cpu 14.48 beam -
+E-joined-mg.9 | WSClean: sigma 2.260 0.706 0.448 0.447 stop 0.215 comp 1533 invert 10 predict 8 cpu 11.76 beam 10.89x6.23 | snelkat: sigma 2.260 0.703 0.448 0.447 comp 1532 major 4 Threshold cpu 18.22 beam -
+E-nomask-mg1 | WSClean: sigma 2.450 stop 7.340 comp 1391 invert 1 cpu 2.54 beam 11.96x6.43 | snelkat: sigma  comp 30455 major 20 MajorCycles cpu 43.13 beam 11.957x6.434
+E-nomask-mg0.9 | WSClean: sigma 2.450 0.811 0.334 stop 1.000 comp 12785 invert 4 predict 3 cpu 5.85 beam 11.96x6.43 | snelkat: sigma  comp 30550 major 16 Threshold cpu 36.20 beam 11.957x6.434
+E2-mg1 | WSClean: sigma 1.900 1.360 stop 0.672 comp 1568 invert 1 cpu 2.48 beam 11.96x6.43 | snelkat: sigma 1.902 0.611 comp 1969 major 2 Threshold cpu 5.49 beam 11.957x6.434
+E2-mg.99999 | WSClean: sigma 1.900 0.611 stop 0.300 comp 1885 invert 3 predict 2 cpu 3.07 beam 11.96x6.43 | snelkat: sigma 1.902 0.611 comp 1969 major 2 Threshold cpu 5.62 beam 11.957x6.434
+P-mg1 | WSClean: sigma 2.370 1.610 stop 0.793 comp 742 invert 1 cpu 2.33 beam 11.96x6.43 | snelkat: sigma 2.372 0.430 comp 1276 major 2 Threshold cpu 5.94 beam 11.957x6.434
+P-mg.99999 | WSClean: sigma 2.370 0.429 stop 0.214 comp 1166 invert 3 predict 2 cpu 3.50 beam 11.96x6.43 | snelkat: sigma 2.372 0.430 comp 1276 major 2 Threshold cpu 6.38 beam 11.957x6.434
+F-mg1 | WSClean: sigma 2.450 1.490 stop 0.743 comp 675 invert 1 cpu 2.87 beam 11.96x6.43 | snelkat: sigma 2.449 0.703 comp 772 major 2 Threshold cpu 5.98 beam 11.957x6.434
+F-mg.99999 | WSClean: sigma 2.450 0.710 stop 0.353 comp 864 invert 3 predict 2 cpu 3.50 beam 11.96x6.43 | snelkat: sigma 2.449 0.703 comp 772 major 2 Threshold cpu 5.75 beam 11.957x6.434
+F-3600 | WSClean: sigma 1.850 0.727 stop 0.360 comp 1890 invert 1 cpu 7.57 beam 13x6.74 | snelkat: sigma 1.850 0.483 comp 2180 major 2 Threshold cpu 22.22 beam 12.995x6.736
+C-mg1 | WSClean: sigma 2.450 1.740 stop 0.811 comp 697 invert 1 cpu 2.60 beam 11.96x6.43 | snelkat: sigma 2.448 0.720 comp 840 major 2 Threshold cpu 5.72 beam 11.957x6.434
+C-mg.99999 | WSClean: sigma 2.450 0.720 stop 0.359 comp 890 invert 3 predict 2 cpu 3.08 beam 11.96x6.43 | snelkat: sigma 2.448 0.720 comp 840 major 2 Threshold cpu 5.42 beam 11.957x6.434
+O-mg1 | WSClean: sigma 2.470 1.750 stop 0.861 comp 733 invert 1 cpu 2.50 beam 11.96x6.43 | snelkat: sigma 2.468 0.792 comp 815 major 2 Threshold cpu 6.02 beam 11.957x6.434
+O-mg.99999 | WSClean: sigma 2.470 0.783 stop 0.388 comp 889 invert 3 predict 2 cpu 3.43 beam 11.96x6.43 | snelkat: sigma 2.468 0.792 comp 815 major 2 Threshold cpu 6.23 beam 11.957x6.434
+M-mg1 | WSClean: sigma 0.852 0.776 stop 0.342 comp 444 invert 1 cpu 2.71 beam 11.96x6.43 | snelkat: sigma 0.852 0.702 comp 458 major 2 Threshold cpu 6.15 beam 11.957x6.434
+M-mg.99999 | WSClean: sigma 0.852 0.702 stop 0.348 comp 461 invert 3 predict 2 cpu 3.73 beam 11.96x6.43 | snelkat: sigma 0.852 0.702 comp 458 major 2 Threshold cpu 6.46 beam 11.957x6.434
+L-mg1 | WSClean: sigma 0.280 0.278 stop 0.118 comp 225 invert 1 cpu 2.85 beam 11.96x6.43 | snelkat: sigma 0.280 0.276 comp 228 major 2 Threshold cpu 6.15 beam 11.957x6.434
+L-mg.99999 | WSClean: sigma 0.280 0.276 stop 0.133 comp 229 invert 3 predict 2 cpu 3.63 beam 11.96x6.43 | snelkat: sigma 0.280 0.276 comp 228 major 2 Threshold cpu 6.35 beam 11.957x6.434
 == truth
-w/E-mg1          resid rms 1.933 mad 1.733 | image-truth rms 1.860 mad 1.726 mJy max 12.4 | 30 brightest points peak ratio median 0.9896 scatter 0.0480
-w/E-mg.99999     resid rms 0.928 mad 0.698 | image-truth rms 0.764 mad 0.693 mJy max 11.6 | 30 brightest points peak ratio median 1.0015 scatter 0.0270
-s/E-mg1          resid rms 0.932 mad 0.703 | image-truth rms 0.768 mad 0.698 mJy max 11.5 | 30 brightest points peak ratio median 1.0018 scatter 0.0276
-w/E2-mg1         resid rms 1.512 mad 1.358 | image-truth rms 1.444 mad 1.350 mJy max 10.7 | 30 brightest points peak ratio median 1.0012 scatter 0.0330
-w/E2-mg.99999    resid rms 0.810 mad 0.610 | image-truth rms 0.672 mad 0.605 mJy max 11.5 | 30 brightest points peak ratio median 0.9961 scatter 0.0164
-s/E2-mg1         resid rms 0.810 mad 0.610 | image-truth rms 0.672 mad 0.605 mJy max 10.5 | 30 brightest points peak ratio median 0.9970 scatter 0.0168
-w/P-mg1          resid rms 1.763 mad 1.610 | image-truth rms 1.753 mad 1.607 mJy max 11.7 | 30 brightest points peak ratio median 0.9947 scatter 0.0448
-w/P-mg.99999     resid rms 0.489 mad 0.427 | image-truth rms 0.449 mad 0.424 mJy max 5.9 | 30 brightest points peak ratio median 1.0024 scatter 0.0118
-s/P-mg1          resid rms 0.490 mad 0.428 | image-truth rms 0.450 mad 0.425 mJy max 6.1 | 30 brightest points peak ratio median 1.0034 scatter 0.0137
-w/F-mg1          resid rms 1.799 mad 1.488 | image-truth rms 1.718 mad 1.478 mJy max 12.5 | 30 brightest points peak ratio median 0.9994 scatter 0.0351
-w/F-mg.99999     resid rms 0.941 mad 0.709 | image-truth rms 0.774 mad 0.704 mJy max 9.6 | 30 brightest points peak ratio median 1.0014 scatter 0.0276
-s/F-mg1          resid rms 0.936 mad 0.702 | image-truth rms 0.769 mad 0.698 mJy max 9.6 | 30 brightest points peak ratio median 1.0018 scatter 0.0254
-w/C-mg1          resid rms 1.940 mad 1.744 | image-truth rms 1.868 mad 1.737 mJy max 12.6 | 30 brightest points peak ratio median 0.9888 scatter 0.0427
-w/C-mg.99999     resid rms 0.943 mad 0.718 | image-truth rms 0.783 mad 0.713 mJy max 11.4 | 30 brightest points peak ratio median 0.9987 scatter 0.0254
-s/C-mg1          resid rms 0.944 mad 0.719 | image-truth rms 0.783 mad 0.714 mJy max 11.3 | 30 brightest points peak ratio median 0.9983 scatter 0.0254
-w/O-mg1          resid rms 1.878 mad 1.752 | image-truth rms 1.869 mad 1.749 mJy max 11.5 | 30 brightest points peak ratio median 0.9925 scatter 0.0572
-w/O-mg.99999     resid rms 0.814 mad 0.782 | image-truth rms 0.790 mad 0.779 mJy max 6.6 | 30 brightest points peak ratio median 1.0063 scatter 0.0245
-s/O-mg1          resid rms 0.827 mad 0.791 | image-truth rms 0.801 mad 0.788 mJy max 6.6 | 30 brightest points peak ratio median 1.0061 scatter 0.0208
-w/M-mg1          resid rms 0.783 mad 0.776 | image-truth rms 0.777 mad 0.774 mJy max 4.0 | 30 brightest points peak ratio median 0.9936 scatter 0.1056
-w/M-mg.99999     resid rms 0.707 mad 0.702 | image-truth rms 0.700 mad 0.700 mJy max 3.9 | 30 brightest points peak ratio median 0.9950 scatter 0.0897
-s/M-mg1          resid rms 0.707 mad 0.702 | image-truth rms 0.700 mad 0.700 mJy max 3.9 | 30 brightest points peak ratio median 0.9955 scatter 0.0894
-w/L-mg1          resid rms 0.278 mad 0.278 | image-truth rms 0.277 mad 0.277 mJy max 1.4 | 30 brightest points peak ratio median 1.0180 scatter 0.3806
-w/L-mg.99999     resid rms 0.276 mad 0.276 | image-truth rms 0.275 mad 0.275 mJy max 1.4 | 30 brightest points peak ratio median 0.9957 scatter 0.3681
-s/L-mg1          resid rms 0.276 mad 0.276 | image-truth rms 0.275 mad 0.275 mJy max 1.4 | 30 brightest points peak ratio median 0.9955 scatter 0.3688
-w/E-nomask-mg1   resid rms 1.791 mad 1.635 | image-truth rms 1.763 mad 1.626 mJy max 11.9 | 30 brightest points peak ratio median 0.9933 scatter 0.0531
-s/E-nomask-mg1   resid rms 0.154 mad 0.153 | image-truth rms 0.152 mad 0.150 mJy max 2.5 | 30 brightest points peak ratio median 0.9988 scatter 0.0042
-w/E-nomask-mg0.9 resid rms 0.225 mad 0.208 | image-truth rms 0.208 mad 0.204 mJy max 2.8 | 30 brightest points peak ratio median 1.0004 scatter 0.0084
-s/E-nomask-mg0.9 resid rms 0.153 mad 0.152 | image-truth rms 0.151 mad 0.150 mJy max 2.6 | 30 brightest points peak ratio median 0.9984 scatter 0.0045
-== inner 1800 of 3600 pixels
-E w MAD sigma 1.241 mJy, rms 1.424
-E s MAD sigma 0.610 mJy, rms 0.808
-F w MAD sigma 0.622 mJy, rms 0.819
-F s MAD sigma 0.622 mJy, rms 0.819
+w/E-mg1          resid rms 1.933 mad 1.733 | image-truth rms 1.861 mean -0.0467 mad 1.726 mJy max 12.4 | 30 brightest points peak ratio median 0.9896 scatter 0.0480
+w/E-mg.99999     resid rms 0.928 mad 0.698 | image-truth rms 0.765 mean -0.0337 mad 0.693 mJy max 11.6 | 30 brightest points peak ratio median 1.0015 scatter 0.0270
+s/E-mg1          resid rms 0.932 mad 0.703 | image-truth rms 0.769 mean -0.0340 mad 0.698 mJy max 11.5 | 30 brightest points peak ratio median 1.0018 scatter 0.0276
+w/E2-mg1         resid rms 1.512 mad 1.358 | image-truth rms 1.445 mean -0.0488 mad 1.350 mJy max 10.7 | 30 brightest points peak ratio median 1.0012 scatter 0.0330
+w/E2-mg.99999    resid rms 0.810 mad 0.610 | image-truth rms 0.673 mean -0.0370 mad 0.605 mJy max 11.5 | 30 brightest points peak ratio median 0.9961 scatter 0.0164
+s/E2-mg1         resid rms 0.810 mad 0.610 | image-truth rms 0.673 mean -0.0371 mad 0.605 mJy max 10.5 | 30 brightest points peak ratio median 0.9970 scatter 0.0168
+w/P-mg1          resid rms 1.763 mad 1.610 | image-truth rms 1.753 mean -0.0264 mad 1.607 mJy max 11.7 | 30 brightest points peak ratio median 0.9947 scatter 0.0448
+w/P-mg.99999     resid rms 0.489 mad 0.427 | image-truth rms 0.449 mean -0.0131 mad 0.424 mJy max 5.9 | 30 brightest points peak ratio median 1.0024 scatter 0.0118
+s/P-mg1          resid rms 0.490 mad 0.428 | image-truth rms 0.450 mean -0.0131 mad 0.425 mJy max 6.1 | 30 brightest points peak ratio median 1.0034 scatter 0.0137
+w/F-mg1          resid rms 1.799 mad 1.488 | image-truth rms 1.719 mean -0.0467 mad 1.478 mJy max 12.5 | 30 brightest points peak ratio median 0.9994 scatter 0.0351
+w/F-mg.99999     resid rms 0.941 mad 0.709 | image-truth rms 0.775 mean -0.0341 mad 0.704 mJy max 9.6 | 30 brightest points peak ratio median 1.0014 scatter 0.0276
+s/F-mg1          resid rms 0.936 mad 0.702 | image-truth rms 0.769 mean -0.0338 mad 0.698 mJy max 9.6 | 30 brightest points peak ratio median 1.0018 scatter 0.0254
+w/C-mg1          resid rms 1.940 mad 1.744 | image-truth rms 1.868 mean -0.0462 mad 1.737 mJy max 12.6 | 30 brightest points peak ratio median 0.9888 scatter 0.0427
+w/C-mg.99999     resid rms 0.943 mad 0.718 | image-truth rms 0.783 mean -0.0336 mad 0.713 mJy max 11.4 | 30 brightest points peak ratio median 0.9987 scatter 0.0254
+s/C-mg1          resid rms 0.944 mad 0.719 | image-truth rms 0.784 mean -0.0336 mad 0.714 mJy max 11.3 | 30 brightest points peak ratio median 0.9983 scatter 0.0254
+w/O-mg1          resid rms 1.878 mad 1.752 | image-truth rms 1.869 mean -0.0254 mad 1.749 mJy max 11.5 | 30 brightest points peak ratio median 0.9925 scatter 0.0572
+w/O-mg.99999     resid rms 0.814 mad 0.782 | image-truth rms 0.791 mean -0.0121 mad 0.779 mJy max 6.6 | 30 brightest points peak ratio median 1.0063 scatter 0.0245
+s/O-mg1          resid rms 0.827 mad 0.791 | image-truth rms 0.801 mean -0.0128 mad 0.788 mJy max 6.6 | 30 brightest points peak ratio median 1.0061 scatter 0.0208
+w/M-mg1          resid rms 0.783 mad 0.776 | image-truth rms 0.777 mean -0.0088 mad 0.774 mJy max 4.0 | 30 brightest points peak ratio median 0.9936 scatter 0.1056
+w/M-mg.99999     resid rms 0.707 mad 0.702 | image-truth rms 0.700 mean -0.0064 mad 0.700 mJy max 3.9 | 30 brightest points peak ratio median 0.9950 scatter 0.0897
+s/M-mg1          resid rms 0.707 mad 0.702 | image-truth rms 0.700 mean -0.0064 mad 0.700 mJy max 3.9 | 30 brightest points peak ratio median 0.9955 scatter 0.0894
+w/L-mg1          resid rms 0.278 mad 0.278 | image-truth rms 0.277 mean -0.0012 mad 0.277 mJy max 1.4 | 30 brightest points peak ratio median 1.0180 scatter 0.3806
+w/L-mg.99999     resid rms 0.276 mad 0.276 | image-truth rms 0.275 mean -0.0010 mad 0.275 mJy max 1.4 | 30 brightest points peak ratio median 0.9957 scatter 0.3681
+s/L-mg1          resid rms 0.276 mad 0.276 | image-truth rms 0.275 mean -0.0010 mad 0.275 mJy max 1.4 | 30 brightest points peak ratio median 0.9955 scatter 0.3688
+w/E-nomask-mg1   resid rms 1.791 mad 1.635 | image-truth rms 1.764 mean -0.0471 mad 1.626 mJy max 11.9 | 30 brightest points peak ratio median 0.9933 scatter 0.0531
+s/E-nomask-mg1   resid rms 0.154 mad 0.153 | image-truth rms 0.153 mean -0.0079 mad 0.150 mJy max 2.5 | 30 brightest points peak ratio median 0.9988 scatter 0.0042
+w/E-nomask-mg0.9 resid rms 0.225 mad 0.208 | image-truth rms 0.208 mean -0.0127 mad 0.204 mJy max 2.8 | 30 brightest points peak ratio median 1.0003 scatter 0.0081
+s/E-nomask-mg0.9 resid rms 0.153 mad 0.152 | image-truth rms 0.151 mean -0.0080 mad 0.150 mJy max 2.6 | 30 brightest points peak ratio median 0.9984 scatter 0.0045
+== same model
+E-mg1    written: rms 1.9331 MAD sigma 1.7331 | gridded again: rms 0.9280 MAD sigma 0.6986 | difference: rms 1.6834 mJy
+E-3600   written: rms 1.4235 MAD sigma 1.2413 | gridded again: rms 0.8087 MAD sigma 0.6121 | difference: rms 1.1548 mJy
+F-mg1    written: rms 1.7992 MAD sigma 1.4876 | gridded again: rms 0.9412 MAD sigma 0.7098 | difference: rms 1.5288 mJy
+F-3600   written: rms 0.8190 MAD sigma 0.6217 | gridded again: rms 0.8190 MAD sigma 0.6217 | difference: rms 0.0008 mJy
 == one thread
-s/cube-1.log:TIME wall 54.18 user 49.47 sys 4.54 rss 2947964
-s/cube-2.log:TIME wall 54.57 user 49.33 sys 5.06 rss 2947988
-s/cube-3.log:TIME wall 54.28 user 49.54 sys 4.53 rss 2947944
-w/cube-mg.99999-1.log:TIME wall 28.71 user 26.16 sys 2.75 rss 299284
-w/cube-mg.99999-2.log:TIME wall 30.72 user 27.82 sys 3.10 rss 299152
-w/cube-mg.99999-3.log:TIME wall 30.29 user 27.74 sys 2.69 rss 299048
-w/cube-mg1-1.log:TIME wall 15.83 user 13.42 sys 2.50 rss 275332
-w/cube-mg1-2.log:TIME wall 16.64 user 14.15 sys 2.61 rss 275480
-w/cube-mg1-3.log:TIME wall 17.04 user 14.53 sys 2.63 rss 275480
-s/one-1.log:TIME wall 8.55 user 7.01 sys 1.50 rss 694564
-s/beam-no-w.log:TIME wall 6.17 user 4.79 sys 1.35 rss 694432
+s/cube-1.log:TIME wall 50.49 user 46.55 sys 3.83 rss 2946352
+s/cube-2.log:TIME wall 52.88 user 48.74 sys 3.99 rss 2946140
+s/cube-3.log:TIME wall 51.02 user 46.83 sys 4.03 rss 2946168
+w/cube-mg.99999-1.log:TIME wall 32.97 user 30.62 sys 2.56 rss 291944
+w/cube-mg.99999-2.log:TIME wall 33.69 user 31.32 sys 2.54 rss 292076
+w/cube-mg.99999-3.log:TIME wall 33.47 user 31.19 sys 2.45 rss 291752
+w/cube-mg1-1.log:TIME wall 17.09 user 15.27 sys 1.93 rss 268360
+w/cube-mg1-2.log:TIME wall 17.59 user 15.74 sys 1.96 rss 268392
+w/cube-mg1-3.log:TIME wall 17.88 user 15.86 sys 2.11 rss 268188
+s/one-1.log:TIME wall 7.69 user 6.43 sys 1.24 rss 693192
+s/beam-no-w.log:TIME wall 5.54 user 4.39 sys 1.13 rss 692952
 cube-mg1-1
-Job timings of the whole run (wall time 15.787 s):
+Job timings of the whole run (wall time 17.055 s):
   job type        jobs   wall (s)  total run (s)  longest (s)
-  deconvolution     16      5.078          5.078        0.421
-  psf                8      3.732          3.732        0.524
-  invert             8      3.660          3.660        0.563
-  reorder            1      0.934          0.934        0.934
-  restore images     8      0.922          0.922        0.125
-  mfs images         1      0.577          0.577        0.577
-  write model        8      0.173          0.173        0.035
+  deconvolution     16      5.097          5.097        0.405
+  psf                8      4.530          4.530        0.621
+  invert             8      4.381          4.381        0.559
+  restore images     8      0.932          0.932        0.123
+  reorder            1      0.741          0.741        0.741
+  mfs images         1      0.624          0.624        0.624
+  write model        8      0.171          0.171        0.023
+  wall: wall-clock time in which at least one job of the type ran; total run: the run
+cube-mg1-2
+Job timings of the whole run (wall time 17.557 s):
+  job type        jobs   wall (s)  total run (s)  longest (s)
+  deconvolution     16      5.245          5.245        0.405
+  psf                8      4.629          4.629        0.658
+  invert             8      4.388          4.388        0.559
+  restore images     8      1.025          1.025        0.142
+  reorder            1      0.741          0.741        0.741
+  mfs images         1      0.730          0.730        0.730
+  write model        8      0.195          0.195        0.032
+  wall: wall-clock time in which at least one job of the type ran; total run: the run
+cube-mg1-3
+Job timings of the whole run (wall time 17.842 s):
+  job type        jobs   wall (s)  total run (s)  longest (s)
+  deconvolution     16      5.487          5.487        0.519
+  psf                8      4.678          4.678        0.614
+  invert             8      4.518          4.518        0.625
+  restore images     8      0.978          0.978        0.131
+  reorder            1      0.746          0.746        0.746
+  mfs images         1      0.651          0.651        0.651
+  write model        8      0.183          0.183        0.025
   wall: wall-clock time in which at least one job of the type ran; total run: the run
 cube-mg.99999-1
-Job timings of the whole run (wall time 28.663 s):
+Job timings of the whole run (wall time 32.937 s):
   job type        jobs   wall (s)  total run (s)  longest (s)
-  invert            24     10.810         10.810        0.496
-  predict           16      6.443          6.443        0.444
-  deconvolution     16      4.695          4.695        0.410
-  psf                8      3.695          3.695        0.501
-  restore images     8      0.831          0.831        0.119
-  reorder            1      0.811          0.811        0.811
-  mfs images         1      0.480          0.480        0.480
-  write model        8      0.154          0.154        0.021
-{'read': 0.701270229, 'weights': 0.805370368, 'psf_and_beams': 24.952298866, 'write': 4.10339458, 'wall': 54.169535417}
-beam: peak 0.999999821186, patch ±64, f 5.4751e-2 outside the patch; 1801 of 1801 spectrum columns, -0.00e0 left out; restoring beam 11.892" × 6.325" PA -34.52° (900 pixels fitted); PSF 2.95 s, FFT 0.29 s
-955 components, 2 major cycles, 3 resyncs, stop Threshold; Q/Q0 1.0197e-1; tau min 1.000 median 1.000; minor 0.07 s (corrections 0.000 s), resync 0.39 s, major 1.86 s
-beam: peak 0.999999940395, patch ±64, f 5.4538e-2 outside the patch; 1801 of 1801 spectrum columns, -0.00e0 left out; restoring beam 11.892" × 6.325" PA -34.52° (900 pixels fitted); PSF 0.47 s, FFT 0.28 s
-786 components, 2 major cycles, 3 resyncs, stop Threshold; Q/Q0 1.0171e-1; tau min 1.000 median 1.000; minor 0.06 s (corrections 0.000 s), resync 0.38 s, major 1.85 s
-s/one-1          resid rms 0.920 mad 0.695 | image-truth rms 0.760 mad 0.691 mJy max 10.7 | 30 brightest points peak ratio median 1.0012 scatter 0.0202
-s/beam-no-w      resid rms 0.922 mad 0.694 | image-truth rms 0.759 mad 0.689 mJy max 9.5 | 30 brightest points peak ratio median 1.0016 scatter 0.0246
+  invert            24     12.663         12.663        0.564
+  predict           16      7.929          7.929        0.624
+  deconvolution     16      4.793          4.793        0.397
+  psf                8      4.505          4.505        0.653
+  restore images     8      0.905          0.905        0.119
+  reorder            1      0.722          0.722        0.722
+  mfs images         1      0.599          0.599        0.599
+  write model        8      0.161          0.161        0.024
+cube-mg.99999-2
+Job timings of the whole run (wall time 33.655 s):
+  job type        jobs   wall (s)  total run (s)  longest (s)
+  invert            24     13.021         13.021        0.588
+  predict           16      8.063          8.063        0.519
+  deconvolution     16      4.871          4.871        0.426
+  psf                8      4.504          4.504        0.578
+  restore images     8      0.927          0.927        0.132
+  reorder            1      0.755          0.755        0.755
+  mfs images         1      0.635          0.635        0.635
+  write model        8      0.185          0.185        0.026
+cube-mg.99999-3
+Job timings of the whole run (wall time 33.431 s):
+  job type        jobs   wall (s)  total run (s)  longest (s)
+  invert            24     12.981         12.981        0.721
+  predict           16      7.971          7.971        0.607
+  deconvolution     16      4.792          4.792        0.397
+  psf                8      4.484          4.484        0.605
+  restore images     8      0.987          0.987        0.155
+  reorder            1      0.724          0.724        0.724
+  mfs images         1      0.619          0.619        0.619
+  write model        8      0.168          0.168        0.024
+cube-1-report {'read': 0.65, 'weights': 0.77, 'psf_and_beams': 22.76, 'write': 3.94, 'wall': 50.49}
+  CLEAN, all channels: {'initial_dirty': 4.08, 'minor': 0.49, 'correction': 0.0, 'resync': 2.76, 'major': 13.5, 'total': 21.8}
+cube-2-report {'read': 0.68, 'weights': 0.82, 'psf_and_beams': 23.62, 'write': 3.94, 'wall': 52.87}
+  CLEAN, all channels: {'initial_dirty': 4.3, 'minor': 0.52, 'correction': 0.0, 'resync': 3.0, 'major': 14.39, 'total': 23.23}
+cube-3-report {'read': 0.66, 'weights': 0.79, 'psf_and_beams': 23.12, 'write': 3.88, 'wall': 51.02}
+  CLEAN, all channels: {'initial_dirty': 4.19, 'minor': 0.5, 'correction': 0.0, 'resync': 2.79, 'major': 13.63, 'total': 22.01}
+one-R8-report {'read': 0.69, 'weights': 0.08, 'psf_2n': 2.51, 'beam_fft': 0.24, 'clean': 2.74, 'restore': 0.38, 'write': 0.05, 'wall': 6.97}
+  CLEAN, all channels: {'initial_dirty': 0.52, 'minor': 0.06, 'correction': 0.0, 'resync': 0.36, 'major': 1.67, 'total': 2.74}
+one-1-report {'read': 1.27, 'weights': 0.1, 'psf_2n': 2.6, 'beam_fft': 0.25, 'clean': 2.74, 'restore': 0.34, 'write': 0.05, 'wall': 7.7}
+  CLEAN, all channels: {'initial_dirty': 0.57, 'minor': 0.06, 'correction': 0.0, 'resync': 0.34, 'major': 1.64, 'total': 2.74}
+beam-no-w-report {'read': 1.22, 'weights': 0.11, 'psf_2n': 0.41, 'beam_fft': 0.24, 'clean': 2.87, 'restore': 0.34, 'write': 0.05, 'wall': 5.54}
+  CLEAN, all channels: {'initial_dirty': 0.61, 'minor': 0.06, 'correction': 0.0, 'resync': 0.35, 'major': 1.72, 'total': 2.87}
+beam: peak 0.999999821186, patch ±64, f 5.4751e-2 outside the patch; 1801 of 1801 spectrum columns, -0.00e0 left out; restoring beam 11.892" × 6.325" PA -34.52° (900 pixels fitted); PSF 2.60 s, FFT 0.25 s
+955 components, 2 major cycles, 3 resyncs, stop Threshold; Q/Q0 1.0197e-1; tau min 1.000 median 1.000; minor 0.06 s (corrections 0.000 s), resync 0.34 s, major 1.64 s
+beam: peak 0.999999940395, patch ±64, f 5.4538e-2 outside the patch; 1801 of 1801 spectrum columns, -0.00e0 left out; restoring beam 11.892" × 6.325" PA -34.52° (900 pixels fitted); PSF 0.41 s, FFT 0.24 s
+786 components, 2 major cycles, 3 resyncs, stop Threshold; Q/Q0 1.0171e-1; tau min 1.000 median 1.000; minor 0.06 s (corrections 0.000 s), resync 0.35 s, major 1.72 s
+s/one-1          resid rms 0.920 mad 0.695 | image-truth rms 0.761 mean -0.0332 mad 0.691 mJy max 10.7 | 30 brightest points peak ratio median 1.0012 scatter 0.0202
+s/beam-no-w      resid rms 0.922 mad 0.694 | image-truth rms 0.760 mean -0.0329 mad 0.689 mJy max 9.5 | 30 brightest points peak ratio median 1.0016 scatter 0.0246
