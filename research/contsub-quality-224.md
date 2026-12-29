@@ -203,3 +203,11 @@ between `DONE` and `done`, and used stand-ins for Linux permissions, flock, ioni
 Removing just the trial container call failed `test_the_whole_chain` at `smoke-contsub`. Removing both
 trial contsub steps failed it at `smoke-score`. The Linux run, live build, quota, bookings and oracles
 remain for the host coordinator. This review used no observational data.
+
+## Result (2026-12-28/29, nash, measured)
+
+Run root `~/rang-data/outputs/20261229-contsub224` (`chain.sh` at `8cb083ea6`, base main `18935d78`), every step rc 0; the
+blind, selfcal and CASA arms took about 40 min each and the simulation 2 h 30 min. Reading by the frozen rule: **null:
+nothing gained over subtracting the model.** Gap 0.032, interval [-0.170, 0.205], optimism 0.074. Ratios r: M 1.708,
+MU 1.374, MUI 1.676, MF 2.252; the line is kept by M, MUI and MF, not by MU, which is advised against; no arm is at the
+noise. CASA over snelkat 1.0001; no figure missing. Receipt: `results/contsub-quality-224/receipts/result.json`.

@@ -1,0 +1,33 @@
+{
+ "missing": [],
+ "r": {
+  "M": 1.7079530954360962,
+  "MU": 1.3742494583129883,
+  "MUI": 1.6764011345527736,
+  "MF": 2.2518620579048063
+ },
+ "keeps_the_line": {
+  "M": true,
+  "MU": false,
+  "MUI": true,
+  "MF": true
+ },
+ "at_the_noise": {
+  "M": false,
+  "MU": false,
+  "MUI": false,
+  "MF": false
+ },
+ "advised_against": [
+  "MU"
+ ],
+ "gap": 0.03155196088332257,
+ "gap_interval": [
+  -0.16981696613601305,
+  0.20528976969500146
+ ],
+ "gap_optimism": 0.07405773891261856,
+ "verdict": "null: nothing gained over subtracting the model",
+ "casa_over_snel": 1.0000962251902192,
+ "seconds": 0.1459728116169572
+}
