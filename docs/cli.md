@@ -375,40 +375,41 @@ The configuration, every key at its default:
 $ snel config defaults
 # snelkat configuration, every key at its default.
 # Required: flag.strategy (for flag), image.size and image.scale (for image).
+# Numbers must be finite unless the key allows .inf.
 schema: snel-config  # always snel-config
 version: 1  # required: the schema version; this snelkat reads 1
 fields:
-  fcal: []  # flux calibrators: FIELD names or ids
-  bpcal: []  # bandpass calibrators (empty: the fcal fields): FIELD names or ids
-  gcal: []  # gain (secondary) calibrators: FIELD names or ids
-  xcal: []  # polarisation-angle calibrators: FIELD names or ids
-  target: []  # targets: FIELD names or ids
+  fcal: []  # flux calibrators: FIELD names or non-negative ids
+  bpcal: []  # bandpass calibrators (empty: the fcal fields): FIELD names or non-negative ids
+  gcal: []  # gain (secondary) calibrators: FIELD names or non-negative ids
+  xcal: []  # polarisation-angle calibrators: FIELD names or non-negative ids
+  target: []  # targets: FIELD names or non-negative ids
 data:
   weights: as_is  # as_is: WEIGHT_SPECTRUM, else WEIGHT per channel; uniform: 1 (CARACal's prep.specweights), used in memory by calibrate
   write_weights: false  # true (needs weights: uniform): the apply stage first writes WEIGHT, SIGMA and WEIGHT_SPECTRUM = 1 (and SIGMA_SPECTRUM if present) on every row, as CASA initweights(wtmode='ones', dowtsp=True) and CARACal's prep.specweights: uniform, so tools reading the MS later see the weights snelkat used; the original weights are kept as weight version snel_original (snel weightversions; issue #536) (issue #48, research/calwt-48.md)
-  scans: []  # SCAN_NUMBERs to use (empty: every scan)
-  memory_limit_gb: 8.0  # peak resident memory a stage may use, GiB; flag, calibrate and apply chunk by time and row to stay within it (research/w3-chunking.md); snelclean (image, selfcal) refuses when its estimate is above it (research/gemclean-memlimit.md); auto: the smallest of the heavy-lock booking, the cgroup limit, the Slurm job's memory and 80 % of the memory available (issue #251)
-  chunk_rows: null  # a cap on the rows of every chunk (null: what memory_limit_gb allows); a solve chunk still holds one solution interval
+  scans: []  # SCAN_NUMBERs to use (empty: every scan). Each value must be at least 0
+  memory_limit_gb: 8.0  # peak resident memory a stage may use, GiB (above 0 or auto). Flag, calibrate and apply chunk by time and row to stay within it (research/w3-chunking.md); snelclean (image, selfcal) refuses when its estimate is above it (research/gemclean-memlimit.md); auto: the smallest of the heavy-lock booking, the cgroup limit, the Slurm job's memory and 80 % of the memory available (issue #251)
+  chunk_rows: null  # a cap of at least 1 row per chunk (null: what memory_limit_gb allows); a solve chunk still holds one solution interval
   executor: local  # where chunk tasks run: local, this machine (research/chunk-task-api.md); spool, workers on any nodes serving data.spool (research/multinode-executor.md); dask, Dask workers through distributed, an optional dependency (research/multinode-4.md)
   spool: null  # executor spool: an absolute directory on a filesystem every worker mounts; start workers with python -m snel.core_spool worker DIR
-  spool_wait_s: 600.0  # executor spool: seconds to wait with no live worker before failing
+  spool_wait_s: 600.0  # executor spool: seconds to wait with no live worker before failing. Must be above 0 (.inf for no limit)
   dask_address: null  # executor dask: the scheduler of workers you started (tcp://host:8786; null: start the cluster data.dask_cluster names)
   dask_cluster: local  # executor dask without dask_address: local, data.processes worker processes on this machine; slurm or pbs, one dask-jobqueue job per worker (docs/howto/cluster.md)
-  dask_threads: null  # executor dask: the rayon threads (cores) of each worker, which runs one Dask thread; needed for slurm and pbs (null with local: data.threads shared out among the workers)
-  dask_memory_gb: null  # dask_cluster slurm or pbs: memory of each worker job, GB (null: memory_limit_gb / processes + 2)
+  dask_threads: null  # executor dask: the rayon threads (at least 1) of each worker, which runs one Dask thread; needed for slurm and pbs (null with local: data.threads shared out among the workers)
+  dask_memory_gb: null  # dask_cluster slurm or pbs: memory of each worker job, GB (above 0, null: memory_limit_gb / processes + 2)
   dask_walltime: "04:00:00"  # dask_cluster slurm or pbs: each worker job's walltime
   dask_queue: null  # dask_cluster slurm or pbs: the partition or queue
   dask_account: null  # dask_cluster slurm or pbs: the account or project
   dask_directives: []  # dask_cluster slurm or pbs: more #SBATCH or #PBS header lines, as given
   dask_prologue: []  # dask_cluster slurm or pbs: shell lines run before the worker starts (module load, source of a venv)
   dask_interface: null  # dask_cluster slurm or pbs: the network interface workers and the scheduler use (such as ib0)
-  dask_wait_s: 600.0  # executor dask: seconds to wait for a first worker before failing
-  processes: 1  # processes for the chunk tasks of flag, the complex solve and complex apply (1: in this process; executor spool: the workers planned for; executor dask: the workers planned for, and started by a local, slurm or pbs cluster); each plans its chunks under memory_limit_gb / processes; results do not depend on it; auto (executor local): the booked or job cores / 4, at most one per 2 GiB of memory_limit_gb (issue #289)
-  threads: null  # the rayon threads the processes share when processes > 1 (null: RAYON_NUM_THREADS, which tools/heavy_lock.py run sets to the hold's slots, else the CPU count)
+  dask_wait_s: 600.0  # executor dask: seconds to wait for a first worker before failing (above 0)
+  processes: 1  # processes (at least 1 or auto) for the chunk tasks of flag, the complex solve and complex apply (1: in this process; executor spool: the workers planned for; executor dask: the workers planned for, and started by a local, slurm or pbs cluster); each plans its chunks under memory_limit_gb / processes; results do not depend on it; auto (executor local): the booked or job cores / 4, at most one per 2 GiB of memory_limit_gb (issue #289)
+  threads: null  # the rayon threads (at least 1) the processes share when processes > 1 (null: RAYON_NUM_THREADS, which tools/heavy_lock.py run sets to the hold's slots, else the CPU count)
 flag:
   flagger: tricolour  # the Tricolour 0.2.1 port (research/core-d-tricolour.md)
   strategy: null  # required: a Tricolour strategy YAML, such as CARACal's mk_rfi_flagging_calibrator_fields_firstpass.yaml (relative to this file), or a name: tricolour:default (shipped), caracal:calibrator_firstpass, caracal:calibrator_secondpass, caracal:target_firstpass (fetched once, SHA-256 checked; issue #197), or a map from roles, calibrators or FIELD names to one of those each, such as {calibrators: cal.yaml, target: tricolour:default} (issue #199)
-  fields: ["all"]  # fields to flag: all, roles or FIELD names or ids
+  fields: ["all"]  # fields to flag: all, roles or FIELD names or non-negative ids
   pre: []  # flagdata calls run in order before the strategy, in the stage's write-back session and flag version (issue #201), such as [{mode: shadow}, {mode: quack, quackinterval: 8}]: CASA's keywords, as snel flagdata takes them, on their own selection (not flag.fields)
   column: DATA  # the visibilities flagged
   static_masks: tricolour  # tricolour: the two masks shipped with Tricolour 0.2.1; none
@@ -416,19 +417,19 @@ flag:
   known_rfi: none  # a known-RFI preset OR-ed into FLAG before the strategy (issue #59, research/solver-flags.md 3.3): none; meerkat_l: MeerKAT L band, three ranges on all baselines and 15 satellite and transmitter bands below 600 m (oxkat's lists, snel.meerkat.KNOWN_RFI_L); meerkat_uhf: MeerKAT UHF band, the static masks' site lines (GSM-900, aviation, DME) on every baseline (issue #182); meerkat_s: MeerKAT S band, the Globalstar band 2483.5-2495.0 MHz (SARAO's S-band page) on every baseline (issue #183)
   calibrator_model:
     mode: none  # none; smooth: on the calibrator fields (fcal, bpcal, gcal, xcal), the strategy flags the visibilities minus a per-baseline smooth model a(t) S(f) (research/cal-avg-flag.md), so that the uncalibrated band shape does not exceed noise-relative thresholds; experimental: measured no pass (loses antenna-local RFI; with a strategy whose windows are not scaled for averaging it flags more than native)
-    width_mhz: 16.0  # smooth: the running-median width of S(f) in MHz; features narrower than half of it stay out of the model
+    width_mhz: 16.0  # smooth: the running-median width of S(f) in MHz; features narrower than half of it stay out of the model. Must be above 0
   line_safe:
     protect: []  # spectral line (#196, research/l1-line-gate.md): channel ranges, CASA-style (`1419.8~1421.3MHz`, `100~200`), where the strategy may not change a flag; after it, a row and correlation with more than growfreq % of the other channels flagged is flagged across them
-    growfreq: 50.0  # protect: the per cent of unprotected channels flagged above which the protected channels of that row and correlation are flagged (CASA flagdata extend's growfreq)
+    growfreq: 50.0  # protect: the per cent of unprotected channels flagged above which the protected channels of that row and correlation are flagged (CASA flagdata extend's growfreq). Must be in [0, 100]
     galactic_hi: none  # none; calibrators: flag the channels overlapping 1419.8-1421.3 MHz on the calibrator fields (fcal, bpcal, gcal, xcal) before the strategy, so that the bandpass does not see Galactic HI (unmeasured at full size)
   residual:
     mode: "off"  # residual flagging inside calibrate, then a re-solve (issue #51, research/flag-residual.md): off; calibrators: the calibrator fields against their per-scan median
     method: rang  # snelkat: antenna-factorised noise, persistence and guard; quartical: QuartiCal 0.2.7's mad_flags on the same residual
-    sigma: 5.0  # cell threshold (quartical: threshold_bl)
-    global_sigma: 10.0  # quartical only: threshold_global
-    persist: 3.0  # snelkat only: a baseline's channel or dump whose mean z^2 exceeds this times the block's median
-    guard: 0.8  # snelkat only: no calibrator baseline is pushed past this flagged fraction
-    tripwire: 0.05  # fail the stage when the flagged fraction of the K, G, B, Gsec or F solutions rises by more than this in the re-solve
+    sigma: 5.0  # cell threshold (quartical: threshold_bl). Must be above 0
+    global_sigma: 10.0  # quartical only: threshold_global. Must be above 0
+    persist: 3.0  # snelkat only: a baseline's channel or dump whose mean z^2 exceeds this times the block's median. Must be above 0
+    guard: 0.8  # snelkat only: no calibrator baseline is pushed past this flagged fraction. Must be in (0, 1]
+    tripwire: 0.05  # fail the stage when the flagged fraction of the K, G, B, Gsec or F solutions rises by more than this in the re-solve. Must be in [0, 1]
   learned:
     mode: "off"  # off, or a learned mode (propose is the documented default when learning is on; replace only for products labelled approximate)
     weights: null  # the ONNX weights file of the learned mode
@@ -437,32 +438,32 @@ calibrate:
   solver_flags:
     mode: "off"  # residual flags at the gain solve (issue #58, research/solver-flags.md): after each G or B solve, flags on the residual d - g_p m g_q^* per solution interval, then a re-solve; off; quartical: QuartiCal 0.2.7's mad_flags rule; snelkat: antenna-factorised noise and persistence
     terms: ["G", "B"]  # the terms flagged: a type, G (every G term, such as G and Gsec) or B, or the name of a G or B term, such as Gsec
-    rounds: 2  # flag passes, each followed by a re-solve of the term
-    sigma: 5.0  # cell threshold (QuartiCal: threshold_bl)
-    global_sigma: 10.0  # quartical only: threshold_global
-    persist: 3.0  # snelkat only: a baseline's channel or dump whose mean z^2 exceeds this times the interval's median
-    guard: 0.8  # no baseline is pushed past this flagged fraction within a solution interval (1: off)
-    min_cells: 8  # a baseline with fewer unflagged cells in an interval gets none
-    tripwire: 0.05  # fail the stage when a term's flagged-solution fraction rises by more than this between its first solve and its last re-solve
+    rounds: 2  # flag passes (at least 1 when enabled). Each pass re-solves the term
+    sigma: 5.0  # cell threshold (QuartiCal: threshold_bl), above 0 when enabled
+    global_sigma: 10.0  # quartical only: threshold_global, above 0 when enabled
+    persist: 3.0  # snelkat only: a baseline's channel or dump whose mean z^2 exceeds this times the interval's median. Must be above 0
+    guard: 0.8  # maximum flagged fraction per baseline and solution interval. Use a value in (0, 1] when enabled. Set 1 to disable the guard
+    min_cells: 8  # minimum unflagged cells per baseline and solution interval for flagging (at least 0 when enabled)
+    tripwire: 0.05  # fail the stage when a term's flagged-solution fraction rises by more than this between its first solve and its last re-solve. Must be in [0, 1]
   model:
     source: unity  # unity: a 1 Jy point at the phase centre; column: an existing column; setjy, manual, lsm: written to MODEL_DATA on the primary fields (snel.calmodels), then solved against
     column: MODEL_DATA  # the model column for source: column
     standard: null  # setjy flux standard: Stevens-Reynolds 2016 (SR2016, the default), Perley-Butler 2010 (PB2010), Perley-Butler 2017 (PB2017), Baars, CARACal 2016 (caracal); for a manual model use source: manual
     extrapolate: false  # setjy: evaluate the standard's polynomial outside its valid frequency range (warned, and recorded in the calibrate receipt); false refuses channels outside it
-    flux_jy: null  # manual: Stokes I, Q, U, V in Jy at reffreq_hz
+    flux_jy: null  # manual: Stokes I, Q, U, V in Jy at reffreq_hz (I above 0)
     spix: null  # manual: spectral index coefficients (log10)
-    reffreq_hz: null  # manual: the reference frequency
+    reffreq_hz: null  # manual: the reference frequency in Hz, above 0
     polindex: null  # manual: fractional polarisation
     polangle: null  # manual: polarisation angle, radians
     rotmeas: null  # manual: rotation measure, rad m^-2
     lsm: null  # a Tigger .lsm sky model, such as pks1934-638.lsm
-  refant: null  # reference antenna: a name, an id, a list, auto (CARACal's choice) or auto-quality (by the calibrators' flags and amplitudes, issue #96); null: auto, or antenna 0 when no antenna qualifies (task E2)
+  refant: null  # reference antenna: a name, a non-negative id, a list, auto (CARACal's choice) or auto-quality (by the calibrators' flags and amplitudes, issue #96); null: auto, or antenna 0 when no antenna qualifies (task E2)
   refantmode: flex  # flex or strict, as CASA; for K, flex also falls back along the refant list (issue #53)
-  refant_maxdist: 1000.0  # refant auto: metres from the array centre at most (CARACal's maxdist)
-  refant_minbase: 150.0  # refant auto: metres to every other antenna at least (CARACal's minbase)
+  refant_maxdist: 1000.0  # refant auto: metres from the array centre at most (CARACal's maxdist). Must be at least 0 (.inf for no limit)
+  refant_minbase: 150.0  # refant auto: metres to every other antenna at least (CARACal's minbase). Must be at least 0
   uvrange: ""  # baselines used by G, B, F and polcal solves, such as >150
-  minsnr: null  # solutions below this SNR are flagged (CASA: 3)
-  minblperant: null  # baselines per antenna needed (CASA: 4)
+  minsnr: null  # solutions below this SNR are flagged (CASA: 3). Must be at least 0
+  minblperant: null  # baselines per antenna needed (CASA: 4). Must be at least 0
   average_time: false  # K, G, B, F, Gpol, KCROSS, Xf and Df solve on data and model averaged in time within each solution interval (CASA's pre-averaging: weighted means after the pre-applies and P, weight the sum, per baseline, channel and correlation; Gpol, KCROSS, Xf and Df with P never across scans or more than 5 deg of parallactic angle); false: every row solved (task E2)
   average_freq: false  # G, F and Gpol solve on data and model averaged over the window's channels (CASA's G-type estimator: weighted means after the pre-applies and P, per row and correlation); false: every channel a sample of one frequency bin (task E2)
   casa_phase_weights: false  # calmode p solves (Gpol, and G with calmode p) use CASA's phase-only datum: data divided by the model per channel with weight w|M|^2, averaged, then normalised to unit amplitude with the weight times the amplitude squared; needs average_freq; false: QuartiCal's phase kernel weighting (task A3, research/e2b-misses.md 9.26)
@@ -505,15 +506,15 @@ apply:
   targets: []  # what is applied to which fields (empty: every complex term to the fields it was solved on)
   target_flag:
     strategy: null  # issue #184: a Tricolour strategy (a name such as tricolour:default or caracal:<name>, or a path relative to this file) run on the corrected data of target_flag.fields after the tables, its flags OR'd into FLAG in apply's write-back session (CARACal's flag worker on the corrected target); null: no pass
-    fields: ["target"]  # target_flag: fields to flag: roles or FIELD names or ids
+    fields: ["target"]  # target_flag: fields to flag: roles or FIELD names or non-negative ids
     subtract_model: false  # target_flag: flag apply.column - MODEL_DATA (the residual) rather than apply.column
   reweight:
     mode: "off"  # empirical weights after apply (issue #55, research/apply-reweight.md): off; stokes_v, from V = (XY - YX)/2i of the corrected data (linear feeds, empty V sky); stokes_v_diff, from adjacent dumps' V differences, which cancel slowly varying V (issue #417, unmeasured on real data); residual, from CORRECTED_DATA - MODEL_DATA, as CASA statwt(datacolumn='residual')
-    chanbin: 16  # reweight: channels per block
-    timebin: scan  # reweight: scan (one block per scan) or seconds, such as 120s
+    chanbin: 16  # reweight: channels per block. Must be at least 1
+    timebin: scan  # reweight: scan (one block per scan) or positive seconds, such as 120s
     statistic: clipped  # reweight: mad, (1.4826 MAD)^2, robust; classic, CASA statwt's variance; clipped, a 3-sigma clipped variance, robust and as efficient as classic (issue #48, research/weights-48.md)
-    minsamp: 200  # reweight: valid samples a block needs, else it is filled or 0
-    smooth: 5  # reweight: running median over channel blocks that fills short blocks, then the baseline's median (0: none, short blocks get weight 0)
+    minsamp: 200  # reweight: valid samples a block needs, else it is filled or 0. Must be at least 1
+    smooth: 5  # reweight: running median over channel blocks that fills short blocks, then the baseline's median (0: none, short blocks get weight 0). Must be at least 0
     fill: true  # reweight: fill blocks still short after smooth from the same baseline pooled over the field's scans, then the scan's median over baselines (issue #48); false: they get weight 0, as statwt
   learned:
     mode: "off"  # off, or a learned mode (propose is the documented default when learning is on; replace only for products labelled approximate)
@@ -525,57 +526,57 @@ image:
   fields: ["target"]  # one image per field
   column: auto  # auto: CORRECTED_DATA once this run's apply has finished, else DATA
   name: image  # the file prefix in <run>/image/<field>/
-  size: null  # required: width and height in pixels, even
-  scale: null  # required: pixel size with a unit (mas, asec, amin, deg), such as 2asec
+  size: null  # required: width and height in pixels, positive and even
+  scale: null  # required: positive pixel size with a unit (mas, asec, amin, deg), such as 2asec
   weight: briggs  # natural, uniform or briggs
-  robust: 0.0  # Briggs robustness
-  niter: 1000000  # maximum number of components
-  auto_threshold: 3.0  # stop at this many robust sigma of the residual
-  threshold: null  # stop at this many Jy
-  gain: null  # loop gain (null: snelclean's 0.1)
-  mgain: null  # major-cycle gain (null: snelclean's measured rule)
-  nmiter: null  # maximum major cycles (null: snelclean's 20)
-  threads: null  # worker threads (null: snelclean's default, RAYON_NUM_THREADS, which tools/heavy_lock.py run sets to the hold's slots, else all cores)
-  wgridder_accuracy: 0.0001  # gridder accuracy (single precision at 1e-5 or coarser; task G7)
+  robust: 0.0  # Briggs robustness (values outside -2 to 2 give a warning)
+  niter: 1000000  # maximum number of components. Must be at least 0
+  auto_threshold: 3.0  # stop at this many robust sigma of the residual (below auto_mask when set). Must be at least 0
+  threshold: null  # stop at this many Jy. Must be at least 0
+  gain: null  # loop gain (null: snelclean's 0.1). Must be in (0, 2)
+  mgain: null  # major-cycle gain (null: snelclean's measured rule). Must be in (0, 1]
+  nmiter: null  # maximum major cycles (null: snelclean's 20). Must be at least 0
+  threads: null  # worker threads (null: snelclean's default, RAYON_NUM_THREADS, which tools/heavy_lock.py run sets to the hold's slots, else all cores). Must be at least 0
+  wgridder_accuracy: 0.0001  # gridder accuracy (single precision at 1e-5 or coarser; task G7). Must be above 0
   extra_args: []  # more snelclean options, passed as given
-  channels_out: 1  # output channels
+  channels_out: 1  # output channels. Must be at least 1
   join_channels: false  # join the output channels
-  fit_spectral_pol: null  # terms of the polynomial fit across joined channels
-  average_channels: 1  # adjacent channels averaged before imaging (snelkat's own)
-  average_channels_max_loss: null  # average fewer channels when the predicted peak loss at the image half-width is above this fraction (research/gate3c-averaging.md; null: average_channels as given, with a warning above 1 %)
-  auto_mask: null  # radler's automatic mask at this many sigma (WSClean's -auto-mask; needs mgain)
-  abs_auto_mask: null  # the automatic mask at this many Jy (-abs-auto-mask)
+  fit_spectral_pol: null  # terms of the polynomial fit across joined channels (at least 1)
+  average_channels: 1  # adjacent channels averaged before imaging (snelkat's own). Must be at least 1
+  average_channels_max_loss: null  # average fewer channels when the predicted peak loss at the image half-width is above this fraction in (0, 1) (research/gate3c-averaging.md; null: average_channels as given, with a warning above 1 %)
+  auto_mask: null  # radler's automatic mask at this many sigma (WSClean's -auto-mask; needs mgain). Must be at least 0
+  abs_auto_mask: null  # the automatic mask at this many Jy (-abs-auto-mask). Must be at least 0
   fast_subminor: null  # null enables fast Högbom sub-minor loops with the -mgain or -minor-to-threshold rule, true requires them, false restores the 0.7 defaults
-  auto_mask_nmiter: null  # major cycles after the mask is made (null allows 12 with fast Högbom sub-minor loops, 2 otherwise)
+  auto_mask_nmiter: null  # major cycles after the mask is made (null allows 12 with fast Högbom sub-minor loops, 2 otherwise). Must be at least 0
   fits_mask: null  # a FITS mask of the image's size, one plane (relative to this file); with multiscale it confines the component centres, not the scale shapes
-  taper_gaussian: null  # a Gaussian taper, such as 10asec (a plain number is asec)
-  taper_tukey: null  # Tukey transition below maxuv_l, wavelengths
-  taper_inner_tukey: null  # Tukey transition above minuv_l, wavelengths
-  minuv_l: null  # shortest uv distance imaged, wavelengths
-  maxuv_l: null  # longest uv distance imaged, wavelengths
-  minuvw_m: null  # shortest baseline |uvw| imaged, metres
-  maxuvw_m: null  # longest baseline |uvw| imaged, metres
+  taper_gaussian: null  # a non-negative Gaussian taper, such as 10asec (a plain number is asec)
+  taper_tukey: null  # Tukey transition below maxuv_l, wavelengths. Must be at least 0
+  taper_inner_tukey: null  # Tukey transition above minuv_l, wavelengths. Must be at least 0
+  minuv_l: null  # shortest uv distance imaged, wavelengths. Must be at least 0
+  maxuv_l: null  # longest uv distance imaged, wavelengths (0 for no limit, otherwise at least minuv_l). Must be at least 0
+  minuvw_m: null  # shortest baseline |uvw| imaged, metres. Must be at least 0
+  maxuvw_m: null  # longest baseline |uvw| imaged, metres (0 for no limit, otherwise at least minuvw_m). Must be at least 0
   uvrange: ""  # refused when set: use minuv_l, maxuv_l, minuvw_m and maxuvw_m
   multiscale: false  # multiscale CLEAN (WSClean's -multiscale)
-  multiscale_scales: null  # scales in pixels (null: WSClean's automatic scales)
-  multiscale_max_scales: null  # at most this many automatic scales (null: all that fit)
-  multiscale_scale_bias: null  # bias towards larger scales, lower is stronger (null: 0.6)
+  multiscale_scales: null  # scales in pixels (null: WSClean's automatic scales). Each value must be at least 0
+  multiscale_max_scales: null  # at most this many automatic scales (null: all that fit). Must be at least 0
+  multiscale_scale_bias: null  # bias towards larger scales, lower is stronger (null: 0.6). Must be above 0
   multiscale_shape: tapered-quadratic  # the scale shape
-  multiscale_gain: null  # a sub-minor loop takes its peak down by this (null: 0.2)
+  multiscale_gain: null  # a sub-minor loop takes its peak down by this (null: 0.2). Must be in (0, 1]
   multiscale_fourier_resync: null  # the minor loop's resync as one Fourier product per channel: the same image up to rounding, faster, one more cache (null: on where it applies, else the per-loop resync; true: refused where it cannot; false: the per-loop resync)
   pol: I  # polarisations, such as I or IQUV
   join_polarizations: false  # join the polarisations
   write_model: false  # predict the model images into MODEL_DATA after imaging, as WSClean does (through write-back; task G6)
   primary_beam: none  # none, katbeam or mauch: also write <name>-pb.fits (the Stokes I power beam, azimuthally averaged) and <name>-image-pb.fits (the restored image divided by it) per channel and MFS, as WSClean's -apply-primary-beam (issue #166; Stokes I only; S band has no katbeam model)
-  primary_beam_limit: 0.005  # image-pb pixels where the beam is below this are blank (WSClean's -primary-beam-limit)
+  primary_beam_limit: 0.005  # image-pb pixels where the beam is below this are blank (WSClean's -primary-beam-limit). Use a fraction in (0, 1) when enabled
   alpha_pb: false  # also write <name>-alpha-pb.fits and <name>-alpha-pb-error.fits: the spectral index fitted per pixel over the beam-corrected channel images (issue #167; needs primary_beam and two or more output channels)
-  alpha_snr: 10.0  # alpha_pb pixels need the MFS image at least this many times its residual rms
+  alpha_snr: 10.0  # alpha_pb pixels need the MFS image at least this many times its residual rms (above 0 when enabled)
   learned:
     mode: "off"  # off, or a learned mode (propose is the documented default when learning is on; replace only for products labelled approximate)
     weights: null  # the ONNX weights file of the learned mode
     force: false  # run a mode whose gates the weights file has not passed, or outside its envelope (experiments only; recorded in the receipt)
 selfcal:
-  rounds: 2  # calibration rounds (CARACal's cal_niter): each images, predicts the model, solves and applies; a final image follows
+  rounds: 2  # calibration rounds (at least 1, CARACal's cal_niter). Each round images, predicts the model, solves and applies. A final image follows
   terms: [{type: Sp}, {type: Sa}]  # one term per round, the last repeating (CARACal's gain_matrix_type): phase then amplitude (owner decision 1 of C1); Sd is CARACal's Fslope; a term's own minuvw_m and gain_clip replace the stage's for its rounds
   input_column: CORRECTED_1GC  # the 1GC-corrected data solved; CORRECTED_1GC is copied from apply.column after this run's apply
   model_column: MODEL_DATA  # the model of each round's image, solved against when write_model is true
@@ -584,35 +585,35 @@ selfcal:
   output_column: CORRECTED_DATA  # the column written
   refant: null  # reference antenna (null: calibrate.refant); auto: the first of CARACal's choice
   average_time: false  # Sp and Sa solve on data and model averaged in time within each solution interval (calibrate.average_time's estimator; CubiCal solves every sample); false: every row solved (task E2)
-  gain_clip: [0.5, 2.0]  # gain amplitudes kept, [low, high] (CARACal's cal_gain_cliplow and cliphigh); [] for none
-  minuvw_m: 0.0  # baselines shorter than this (metres) are not solved
-  clean_cutoff: []  # per image, the auto_threshold (sigma) of image 1, 2, ..., the final image, the last repeating (CARACal's clean_cutoff); []: image.auto_threshold
+  gain_clip: [0.5, 2.0]  # gain amplitudes kept, [low, high] with 0 <= low < high (CARACal's cal_gain_cliplow and cliphigh). Use [] for no clipping
+  minuvw_m: 0.0  # baselines shorter than this (metres) are not solved. Must be at least 0
+  clean_cutoff: []  # non-negative auto_threshold in sigma per image, including the final image. The last value repeats (CARACal's clean_cutoff). Use [] for image.auto_threshold
   cleanmask_method: []  # per image, the mask: wsclean (snelclean's -auto-mask at cleanmask_thr), breizorro (snel.mask on the image before, above cleanmask_thr times its noise map; for image 1 the image stage's image of the same run), none, or a FITS mask path (relative to this file; {field} is the field name); the last repeating (CARACal's cleanmask_method); []: image's mask settings
-  cleanmask_thr: []  # per image, the automatic mask's sigma where cleanmask_method is wsclean and the mask threshold where it is breizorro (there 6.5 when not given), the last repeating (CARACal's cleanmask_thr)
-  cleanmask_shallow: []  # per image, where cleanmask_method is breizorro: clean to this many sigma without the mask first (snelclean -auto-mask with -fits-mask-after-auto), then inside the automatic mask or the breizorro mask; the last repeating; []: the breizorro mask from the first component
-  cleanmask_boxsize: 50  # breizorro masks: the side of the noise map's box in pixels
-  cleanmask_dilate: 0  # breizorro masks: grow the mask by a disc of this radius in pixels
+  cleanmask_thr: []  # non-negative mask threshold per image, in sigma for wsclean and defaulting to 6.5 for breizorro. The last value repeats (CARACal's cleanmask_thr)
+  cleanmask_shallow: []  # per image, where cleanmask_method is breizorro: clean to this many sigma (at least 0) without the mask first (snelclean -auto-mask with -fits-mask-after-auto), then inside the automatic mask or the breizorro mask; the last repeating; []: the breizorro mask from the first component
+  cleanmask_boxsize: 50  # breizorro masks: the side of the noise map's box in pixels. Must be at least 2
+  cleanmask_dilate: 0  # breizorro masks: grow the mask by a disc of this radius in pixels. Must be at least 0
   cleanmask_fill_holes: false  # breizorro masks: fill the closed holes of the mask
   solver_flags:
     mode: auto  # residual flags after each selfcal solve (research/selfcal-madflags.md, CARACal's madmax): quartical: QuartiCal 0.2.7's mad_flags rule on d - g_p m g_q^* per solution interval, OR-ed into FLAG before the apply, one pass and no re-solve, Sd terms only; auto (default): quartical when every term is Sd (CARACal's Fslope), off otherwise; off: no pass
-    sigma: 10.0  # cell threshold (QuartiCal: threshold_bl)
-    global_sigma: 10.0  # global threshold (QuartiCal: threshold_global)
+    sigma: 10.0  # cell threshold (QuartiCal: threshold_bl), above 0 when enabled
+    global_sigma: 10.0  # global threshold (QuartiCal: threshold_global), above 0 when enabled
   learned:
     mode: "off"  # off, or a learned mode (propose is the documented default when learning is on; replace only for products labelled approximate)
     weights: null  # the ONNX weights file of the learned mode
     force: false  # run a mode whose gates the weights file has not passed, or outside its envelope (experiments only; recorded in the receipt)
 line:
-  field: ["target"]  # the line field: target or FIELD names or ids
+  field: ["target"]  # the line field: target or FIELD names or non-negative ids
   line_name: HI  # a name for the cubes (CARACal line_name)
-  restfreq: "1.420405752GHz"  # the rest frequency (velocity axis, BEAMS)
+  restfreq: "1.420405752GHz"  # the positive rest frequency (velocity axis, BEAMS)
   transfer_model:
     name: null  # model images NAME-model.fits or NAME-000k-model.fits of the continuum (selfcal on an averaged copy), predicted into MODEL_DATA at the native channels first (L4); null: MODEL_DATA as it is
-    channels_out: 1  # the model images' channel count
-    spectral_pol: null  # a per-pixel polynomial of this degree in frequency (null: each channel takes its group's image, as WSClean -predict)
+    channels_out: 1  # the model images' channel count. Must be at least 1
+    spectral_pol: null  # degree of the per-pixel frequency polynomial, below channels_out (null: each channel takes its group's image, as WSClean -predict). Must be at least 0
   subtract_model: true  # CORRECTED_DATA -= MODEL_DATA first (L5, CARACal subtractmodelcol); a second subtraction is skipped
   uvlin:
     enable: true  # subtract a uv polynomial continuum (L7)
-    fitorder: 1  # its order
+    fitorder: 1  # its order. Must be at least 0
     fitspw: ""  # the line-free channels it is fitted on, CASA-style; empty: all
   doppler:
     enable: true  # regrid to a new MS in `frame` (L6)
@@ -622,50 +623,50 @@ line:
     one_pass: false  # subtract the model and the uv continuum as the regrid reads each chunk, writing only the regridded MS and leaving the input MS as it is (issue #221; the same output MS as the steps one by one)
   cube:
     enable: true  # image a cube channel by channel (L8, L10)
-    firstchan: 0  # the first channel imaged
-    nchans: 0  # channels imaged; 0: all from firstchan
-    npix: [900, 900]  # image size in pixels
-    cell: 2.0  # pixel size in arcsec
-    padding: 1.2  # snelclean -padding
+    firstchan: 0  # the first channel imaged. Must be at least 0
+    nchans: 0  # channels imaged; 0: all from firstchan. Must be at least 0
+    npix: [900, 900]  # image size in pixels, positive and even
+    cell: 2.0  # pixel size in arcsec. Must be above 0
+    padding: 1.2  # snelclean -padding. Must be at least 1
     weight: briggs  # visibility weighting
-    robust: 0.0  # briggs robustness
-    taper: 0.0  # Gaussian taper FWHM in arcsec; 0: none
-    niter: 1000000  # clean iterations per channel
-    gain: 0.1  # minor-cycle gain
-    mgain: 1.0  # major-cycle gain
-    auto_mask: 10.0  # snelclean -auto-mask (sigma)
-    auto_threshold: 0.5  # snelclean -auto-threshold (sigma)
+    robust: 0.0  # Briggs robustness (values outside -2 to 2 give a warning)
+    taper: 0.0  # Gaussian taper FWHM in arcsec; 0: none. Must be at least 0
+    niter: 1000000  # clean iterations per channel. Must be at least 0
+    gain: 0.1  # minor-cycle gain. Must be in (0, 2)
+    mgain: 1.0  # major-cycle gain. Must be in (0, 1]
+    auto_mask: 10.0  # snelclean -auto-mask (sigma). Must be at least 0
+    auto_threshold: 0.5  # snelclean -auto-threshold (sigma), below auto_mask. Must be at least 0
     multiscale: false  # multiscale clean
-    multiscale_scales: []  # scales in pixels; empty: automatic
-    multiscale_bias: 0.6  # snelclean -multiscale-scale-bias
-    batch: 16  # channels per snelclean process (memory)
-    mask_iterations: 2  # imaging runs: the first with the auto-mask, each later one with a smooth+clip mask of the previous cube (L9; CARACal wscl_sofia_niter)
-    mask_converge: 1.1  # stop when the cube's rms fell by this factor or less since the previous run (CARACal wscl_sofia_converge)
+    multiscale_scales: []  # scales in pixels; empty: automatic. Each value must be at least 0
+    multiscale_bias: 0.6  # snelclean -multiscale-scale-bias. Must be above 0
+    batch: 16  # channels per snelclean process (memory). Must be at least 1
+    mask_iterations: 2  # imaging runs: the first with the auto-mask, each later one with a smooth+clip mask of the previous cube (L9; CARACal wscl_sofia_niter). Must be at least 1
+    mask_converge: 1.1  # stop when the cube's rms fell by this factor or less since the previous run (CARACal wscl_sofia_converge). Must be at least 0
     velocity: false  # a radio-velocity axis (freq_to_vel)
     drop_stokes: false  # no Stokes axis (remove_stokes_axis)
     extra_args: []  # more snelclean options, e.g. [-no-fast-subminor] for the 0.7 Högbom defaults
   mask:
-    kernels_xy: [0.0, 3.0, 6.0]  # Gaussian FWHM in pixels
-    kernels_z: [0, 3, 7, 15]  # boxcar widths in channels
-    threshold: 4.0  # in sigma
+    kernels_xy: [0.0, 3.0, 6.0]  # Gaussian FWHM in pixels. Each value must be at least 0
+    kernels_z: [0, 3, 7, 15]  # boxcar widths in channels. Each value must be 0 or a positive odd width
+    threshold: 4.0  # in sigma. Must be above 0
     statistic: mad  # the noise estimator
     flux_range: negative  # the voxels the noise is measured on
     scale_noise: spectral  # each channel by its own noise
-    radius_xy: 3  # linker merge radius, pixels
-    radius_z: 3  # linker merge radius, channels
-    min_xy: 2  # linker minimum size, pixels
-    min_z: 2  # linker minimum size, channels
+    radius_xy: 3  # linker merge radius, pixels. Must be at least 0
+    radius_z: 3  # linker merge radius, channels. Must be at least 0
+    min_xy: 2  # linker minimum size, pixels. Must be at least 0
+    min_z: 2  # linker minimum size, channels. Must be at least 0
     boxcar_f64: false  # boxcar running sums in float64 (line-precision-547)
   imcontsub:
     enable: false  # image-plane continuum subtraction (L12)
-    order: 3  # B-spline order
-    segments: 1000.0  # knot spacing in km/s
-    fit_tol: 0.0  # per cent of masked channels allowed
-    blank_noise: 0.0  # make a spectrum NaN when its continuum under the mask is noisier than this many times the channel noise (0: keep all; #670)
+    order: 3  # B-spline order. Must be at least 0
+    segments: 1000.0  # knot spacing in km/s. Must be above 0
+    fit_tol: 0.0  # per cent of masked channels allowed. Must be in [0, 100]
+    blank_noise: 0.0  # make a spectrum NaN when its continuum under the mask is noisier than this many times the channel noise (0: keep all; #670). Must be at least 0
   qa: true  # per-channel noise and flags as JSON (L13)
 average:
-  chanbin: 1  # channels averaged after flag (1: no averaging)
-  timebin: 0.0  # seconds averaged after flag, within scans (0: none)
+  chanbin: 1  # channels averaged after flag (1: no averaging). Must be at least 1
+  timebin: 0.0  # seconds averaged after flag, within scans (0: none). Must be at least 0
   out: null  # the averaged MS (default <ms stem>-avg<chanbin>[t<timebin>].ms beside the MS)
 run:
   stages: ["flag", "calibrate", "apply", "image"]  # stages of snel run, executed in the order flag, calibrate, apply, image, selfcal, line (default without selfcal: add it to self-calibrate; line only when listed)
@@ -673,8 +674,8 @@ run:
 #   type: null  # the term
 #   name: null  # the table name (default: the type)
 #   field: null  # fields solved (default: the section's)
-#   solint: "inf"  # inf, int, N integrations, or Ns (CASA seconds)
-#   freqint: "inf"  # complex, Sp, Sa: inf or N channels per solution
+#   solint: "inf"  # inf, int, a positive number of integrations or positive seconds (e.g. 60s)
+#   freqint: "inf"  # complex, Sp, Sa: inf or a positive number of channels per solution
 #   combine: ""  # CASA combine, such as scan (Xf at solint inf: scan unless given, as CASA polcal and CARACal; combine: '' solves per scan)
 #   scan: null  # the scans the term solves on, CASA's gaincal scan: 21, 17,21~23 or a list (default every scan)
 #   timerange: null  # the times the term solves on, CASA's gaincal timerange, such as 2026/03/01/20:10:00~20:40:00 or 20:10:00+00:30:00 (default all)
@@ -682,16 +683,16 @@ run:
 #   refant: null  # overrides calibrate.refant
 #   refantmode: null  # flex or strict
 #   uvrange: null  # overrides calibrate.uvrange
-#   minsnr: null  # overrides calibrate.minsnr
-#   minblperant: null  # overrides calibrate.minblperant
+#   minsnr: null  # overrides calibrate.minsnr. Must be at least 0
+#   minblperant: null  # overrides calibrate.minblperant. Must be at least 0
 #   preapply: []  # terms applied while solving, by name
 #   interp: []  # per pre-applied term: linear, nearest, linearvalid or nearestvalid (optionally <time>,<freq>); A: one, for every table it applies (default: the one mode of every table pre-applied in the section before it, else linear)
 #   gainfield: []  # Gpol, KCROSS, Xf, Df: per pre-applied term the field whose solutions are used: a field, nearest or empty (the solved field's, or every field's when the table has none of it). Gains of several fields, none of them the solved one, need an entry; all takes every field's, interpolated in time between the fields (issue #714)
-#   fillgaps: null  # B: channels bridged (CARACal: 70)
+#   fillgaps: null  # B: channels bridged (CARACal: 70). Must be at least 0
 #   solnorm: null  # Gpol with calmode a: divide the amplitudes by their rms over every antenna, hand and interval (issue #97); B: true is not ported
 #   smodel: null  # F, Gpol, KCROSS, Xf with poltype Xfparang+QU: solve against a point model [I, Q, U, V], such as [1, 0, 0, 0], instead of the model column (issue #97)
 #   parang: null  # apply the parallactic angle while solving (default true)
-#   preavg: null  # Xf, Df: pre-averaging in seconds (not ported)
+#   preavg: null  # Xf, Df: pre-averaging in seconds (not ported). Must be at least 0
 #   clip: null  # Df: amplitude range kept, [-a, a] (default CARACal's [-0.6, 0.6]; [] for none)
 #   estimator: null  # KCROSS: casa (CASA's FFT and parabola, the default) or refined (then Newton steps, which remove the parabola's bias); K: casa, CASA's FFT and parabola on the refant's baselines for CASA's K table (issue #100; unset: snelkat's delay and offset fit)
 #   branch: null  # Xf: casa (each channel's closed-form 180-degree branch, the default; channels on the other branch from their neighbours are warned) or continuous (those channels moved to the branch that continues their neighbours, for a smooth instrumental cross-hand phase; issue #527)
@@ -700,16 +701,16 @@ run:
 #   exact: null  # Df with poltype Dflls: true solves against the full Jones product D_p M D_q^H instead of CASA's linear model (3 fixed-point steps; matters only on a polarised calibrator; experimental, unmeasured on real data; issue #418)
 #   scan_from: null  # KCROSS: solve on the one scan where the named earlier Gpol term has the most equal X and Y gain amplitudes, as CARACal does for a calibrator of unknown polarisation (issue #97); not with scan
 #   qu_from: null  # Gpol, Df: the name of an earlier Xf term with poltype Xfparang+QU; the solve's model is then the point model [1, Q, U, 0] with that term's fitted Q, U (CARACal's smodel S2; issue #97)
-#   min_data_fraction: null  # Df: flag channels whose unflagged cross-hand fraction is below this (snelkat's rule, CASA has none; default off)
+#   min_data_fraction: null  # Df: flag channels whose unflagged cross-hand fraction is below this (in [0, 1], default off, CASA has no such rule)
 #   skip_filled_b: null  # Xf, Df: flag the solutions in channels where a pre-applied B is interpolated, not solved (gap-filled); KCROSS: leave those channels out of the delay fit (issue #92; default off)
 #   strategy: null  # A: a Tricolour strategy for the corrected data
-#   minuvw_m: null  # Sd, Sp, Sa: overrides selfcal.minuvw_m for this term (issue #126)
-#   gain_clip: null  # Sd, Sp, Sa: overrides selfcal.gain_clip for this term, [low, high] or [] (issue #126)
+#   minuvw_m: null  # Sd, Sp, Sa: overrides selfcal.minuvw_m for this term (at least 0, issue #126)
+#   gain_clip: null  # Sd, Sp, Sa: overrides selfcal.gain_clip for this term, [low, high] with 0 <= low < high or [] (issue #126)
 #   solver_step: null  # Sp, Sd: least_squares takes the least-squares Gauss-Newton step; QuartiCal's (quartical, the default) shrinks with the visibilities' signal-to-noise and stops unconverged on noisy data (issues #533, #534)
 #   start: null  # Sd: offset starts each offset from its refant baselines at zero delay; phase from a phase-only least-squares solve over all baselines; zero (the default) starts offsets and delays at zero, from which an offset beyond +-90 degrees can send the delay to the first sidelobe, 1.43/bandwidth (issue #535, experimental)
-#   max_iterations: 50  # complex, Sp, Sa, Sd: solver iterations
-#   stop_criterion: 1.0e-07  # complex, Sp, Sa, Sd: convergence criterion
-#   stop_fraction: 0.99  # complex, Sp, Sa, Sd: fraction converged to stop
+#   max_iterations: 50  # complex, Sp, Sa, Sd: solver iterations. Must be at least 1
+#   stop_criterion: 1.0e-07  # complex, Sp, Sa, Sd: convergence criterion. Must be at least 0
+#   stop_fraction: 0.99  # complex, Sp, Sa, Sd: fraction converged to stop. Must be in (0, 1]
 # Term types: complex, K, G, B, A, F, Gpol, KCROSS, Xf, Df, Sd, Sp, Sa.
 # Implemented: complex, K, G, B, A, F (C2e), Gpol, KCROSS, Xf, Df (C6w); in selfcal, Sd, Sp, Sa (C5).
 ```

@@ -5558,10 +5558,11 @@ impl TsmHeader {
 /// the cell dimensionality (the first data column's); all data columns
 /// when the table defines no hypercolumn of that name.
 fn tiled_columns(
+    path: &Path,
     dat: &TableDat,
     seq: u32,
-    hypercolumn: &str,
-) -> (Vec<TsmRole>, Vec<String>, Option<usize>) {
+    header: &TsmHeader,
+) -> Result<(Vec<TsmRole>, Vec<String>, Option<usize>)> {
     let cols: Vec<&ColDesc> = dat
         .columns
         .iter()
@@ -5571,7 +5572,16 @@ fn tiled_columns(
         .collect();
     let names: Vec<String> = cols.iter().map(|c| c.name.clone()).collect();
     let mut roles = vec![TsmRole::Data; cols.len()];
-    let key = format!("Hypercolumn_{hypercolumn}");
+    let Some(h) = crate::ms::checked_hypercolumn(
+        path,
+        &header.kind,
+        &header.hypercolumn,
+        &dat.private_keywords,
+        |name| names.iter().any(|n| n == name),
+    )?
+    else {
+        return Ok((roles, names, None));
+    };
     let strings = |r: &crate::aipsio::Record, f: &str| -> Vec<String> {
         r.field(f)
             .and_then(|i| match &r.values[i] {
@@ -5580,16 +5590,12 @@ fn tiled_columns(
             })
             .unwrap_or_default()
     };
-    let Some(i) = dat.private_keywords.field(&key) else {
-        return (roles, names, None);
-    };
-    let crate::aipsio::Value::Record(h) = &dat.private_keywords.values[i] else {
-        return (roles, names, None);
-    };
     let data = strings(h, "data");
-    for (axis, name) in strings(h, "coord").iter().enumerate() {
-        if let Some(c) = names.iter().position(|n| n == name) {
-            roles[c] = TsmRole::Coord(axis);
+    if header.is_data() {
+        for (axis, name) in strings(h, "coord").iter().enumerate() {
+            if let Some(c) = names.iter().position(|n| n == name) {
+                roles[c] = TsmRole::Coord(axis);
+            }
         }
     }
     for name in strings(h, "id") {
@@ -5601,13 +5607,13 @@ fn tiled_columns(
         .first()
         .and_then(|d| cols.iter().find(|c| &c.name == d))
         .map(|c| c.ndim.max(0) as usize);
-    (roles, names, ncell)
+    Ok((roles, names, ncell))
 }
 
-/// Open a tiled manager of a table with its columns' roles.
-fn open_tiled(dir: &Path, dat: &TableDat, seq: u32) -> Result<TsmW> {
-    let mut t = TsmW::open(dir, seq)?;
-    let (roles, names, ncell) = tiled_columns(dat, seq, &t.h.hypercolumn.clone());
+/// Bind an opened manager. A refused layout must fail the whole open, even
+/// where an unreadable manager header can be left as `Mgr::Other`.
+fn bind_tiled(mut t: TsmW, path: &Path, dat: &TableDat, seq: u32) -> Result<TsmW> {
+    let (roles, names, ncell) = tiled_columns(path, dat, seq, &t.h)?;
     t.set_columns(roles, names, if t.h.is_data() { ncell } else { None });
     // The FixedShape cell shape of the manager's data columns.
     t.fixed_cell = dat
@@ -5815,7 +5821,10 @@ impl TableWriter {
                 Some(s) if s.nrows > 0 => s.nrows,
                 _ => dat.nrows,
             };
-            Ok((nrows, Self::open_managers(&dir, &dat, nrows, create)?))
+            Ok((
+                nrows,
+                Self::open_managers(&dir, &table_dir, &dat, nrows, create)?,
+            ))
         });
         let (nrows, mgrs) = match opened {
             Ok(opened) => opened,
@@ -5846,7 +5855,13 @@ impl TableWriter {
 
     /// The managers of a table opened for writing; without `create`, a missing
     /// array file of an IncrementalStMan is not made.
-    fn open_managers(dir: &Path, dat: &TableDat, nrows: u64, create: bool) -> Result<Vec<Mgr>> {
+    fn open_managers(
+        dir: &Path,
+        path: &Path,
+        dat: &TableDat,
+        nrows: u64,
+        create: bool,
+    ) -> Result<Vec<Mgr>> {
         let dir = dir.to_path_buf();
         let mut mgrs = Vec::with_capacity(dat.managers.len());
         for (slot, (kind, seq)) in dat.managers.iter().enumerate() {
@@ -5867,8 +5882,9 @@ impl TableWriter {
                     )?))
                 }
                 "TiledColumnStMan" | "TiledShapeStMan" | "TiledCellStMan" | "TiledDataStMan" => {
-                    match open_tiled(&dir, dat, *seq) {
+                    match TsmW::open(&dir, *seq) {
                         Ok(t) => {
+                            let t = bind_tiled(t, path, dat, *seq)?;
                             t.check_file_sequences()?;
                             Mgr::Tsm(Box::new(t))
                         }
@@ -7445,7 +7461,7 @@ fn read_cells_in(
             .iter()
             .filter(|b| b.seq == seq)
             .count();
-        let mut t = open_tiled(dir, &dat, seq)?;
+        let mut t = bind_tiled(TsmW::open(dir, seq)?, path, &dat, seq)?;
         let nrows = nrows.unwrap_or(table_rows(dir, &dat));
         if start + count > nrows {
             return err(format!("rows {start}..{} beyond the table", start + count));
