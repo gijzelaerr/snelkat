@@ -414,3 +414,18 @@ implementation checkout. No additional glacier-only measurement is needed
 to define a rule. This export has no branch or commit. The coordinating
 session owns the commit, including the requested one-line research index
 entry. No implementation, review, similarity check, or issue change was made.
+
+## Amendments from review 5 (2026-12-29), binding
+
+Copied from the fifth clean-room review as written. Where it says "paste", the text below is the rule; it wins over the rows above.
+
+This is the strongest of the six.
+
+- A throwaway model written only from R14 to R63 gives **the same bytes and the same type as 0.7.0 in all 700 random cases**. They cover both routes, all options mixed, NaN and infinities, and window sizes 1 to 29. They do not cover the file rules.
+- The digest of all 0.7.0 files in the gate is the same on Linux as the spec's Windows value, `3703ae3f...`. So it works as a gate on both.
+- `compare.py` with breizorro 0.1.2 from PyPI: 30 cases are equal and the same 2 differ in the same 7 pixels. The other 3 (`select`, `sky`, `labeldrop`) can't run, because 0.1.2 has an older way to write island numbers.
+
+Two small additions, not blocking:
+
+1. Version 0.2.0 is not on PyPI's list from here. Say where it was installed from, or allow 0.1.2 for the 32 cases it can run.
+2. Add: "No slower than 0.7.0 on nash for one full-size image."
