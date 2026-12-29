@@ -118,7 +118,7 @@ def test_truncated_spectrum_blocks_imaging_and_writeback(ms):
     with core_ms.open_table(ms) as t:
         assert t.iscelldefined("WEIGHT_SPECTRUM", 0)
     with pytest.raises(ValueError) as image:
-        core.extension().gemclean_inputs(str(ms), "DATA", 0)
+        core.extension().snelclean_inputs(str(ms), "DATA", 0)
     with pytest.raises(OSError) as inspect:
         core_pipeline.inspect_ms(ms)
     with pytest.raises(OSError) as save, wb.WriteBack(ms) as w:

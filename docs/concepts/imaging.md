@@ -49,7 +49,7 @@ agree within 6.1e-7 of the peak and template fluxes within 1.4e-7
 
 ## Deconvolution
 
-GeMClean is snelkat's deconvolver: `gemclean` takes a Measurement Set to FITS
+SnelClean is snelkat's deconvolver: `snelclean` takes a Measurement Set to FITS
 with WSClean-style options (Högbom minor cycles with the exact image-domain
 value at each step, major cycles in the visibilities, multiscale, automatic
 masks, Stokes IQUV), and `snel image` runs it from a configuration
@@ -63,4 +63,4 @@ was faster on 16 threads, not always on one; with the current defaults it uses
 ({doc}`../research/index`, {gh}`research/clean-theory.md`) implements Högbom
 and Clark iterations in `core/src/clean.rs` to measure what can and cannot
 be proven about them. Notebook I7 ({doc}`../tutorials/notebooks/i7-imaging-and-deconvolution`)
-runs Högbom's loop by hand and then GeMClean on A1 small.
+runs Högbom's loop by hand and then SnelClean on A1 small.

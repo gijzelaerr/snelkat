@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""DD12's gate M2: GeMClean's multi-scale minor cycle through
+"""DD12's gate M2: SnelClean's multi-scale minor cycle through
 `snel._core.multiscale_image` on a synthetic image (research/dd12-msclean.md,
 section 5)."""
 

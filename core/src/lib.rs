@@ -51,7 +51,6 @@ pub mod flag_model;
 pub mod flag_residual;
 pub mod fluxstd;
 pub mod fused;
-pub mod gemclean;
 #[cfg(feature = "gpu")]
 pub mod gpu;
 pub mod grid;
@@ -76,6 +75,7 @@ pub mod reweight;
 pub mod robust;
 pub mod sara;
 pub mod smooth_clip;
+pub mod snelclean;
 pub mod solve;
 pub mod sumthreshold;
 pub mod tiled;

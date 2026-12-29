@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: MIT
 """Issue #574: descending-frequency Measurement Sets (such as velocity-grid
 `line regrid` output with positive velocity step) align empty-channel `CRVAL3`
-offsets and descending-frequency 3-D mask cubes with `gemclean`'s ascending
-frequency output order (`core/src/gemclean/spectral.rs:28-30`).
+offsets and descending-frequency 3-D mask cubes with `snelclean`'s ascending
+frequency output order (`core/src/snelclean/spectral.rs:28-30`).
 """
 
 import importlib.util
@@ -17,7 +17,9 @@ pytestmark = pytest.mark.skipif(
     not core_ms_write.has_creator(), reason="extension built without the table writer"
 )
 ROOT = Path(__file__).resolve().parents[1]
-_spec = importlib.util.spec_from_file_location("g8", ROOT / "tests/test_g8_gemclean.py")
+_spec = importlib.util.spec_from_file_location(
+    "g8", ROOT / "tests/test_g8_snelclean.py"
+)
 g8 = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(g8)
 

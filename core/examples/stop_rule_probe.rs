@@ -16,10 +16,10 @@
 //! pixels. Prints the table, the exact columns against it, and writes JSON.
 
 use snelkat_core::clean_certified::{Complex, Measurement};
-use snelkat_core::gemclean::json::{arr, num, obj};
-use snelkat_core::gemclean::measure::GridMeasurement;
-use snelkat_core::gemclean::stale_bound::{BoundKind, StaleBound, StopBound};
-use snelkat_core::gemclean::{self, Beam, Convolver, CycleStop, Settings};
+use snelkat_core::snelclean::json::{arr, num, obj};
+use snelkat_core::snelclean::measure::GridMeasurement;
+use snelkat_core::snelclean::stale_bound::{BoundKind, StaleBound, StopBound};
+use snelkat_core::snelclean::{self, Beam, Convolver, CycleStop, Settings};
 use snelkat_core::wgridder::Options;
 use std::path::Path;
 use std::time::Instant;
@@ -93,7 +93,7 @@ fn catalogue_offsets(path: &Path) -> Result<Vec<(f64, f64)>, String> {
 /// theorem takes `S` over the whole cycle; a major cycle measures its end only.
 fn pixel_flux_check(
     measurement: &GridMeasurement<f64>,
-    run: &gemclean::Outcome,
+    run: &snelclean::Outcome,
     sources: &[(f64, f64)],
     radius: f64,
     level: f64,
@@ -199,7 +199,7 @@ fn counter(args: &[String]) -> Result<(), String> {
         ..Settings::default()
     };
     let radius = 2.0 * 10.76 / 1.5;
-    let report = |name: &str, o: &gemclean::Outcome| {
+    let report = |name: &str, o: &snelclean::Outcome| {
         let (flux, pixels) = false_flux(&o.model, n, &sources, radius);
         println!(
             "{name}: {} components, {} cycles, {:?}, Q/Q0 {:.6e}, false flux {:.3} mJy in {pixels} pixels",
@@ -243,11 +243,11 @@ fn counter(args: &[String]) -> Result<(), String> {
             ("cycles", arr(&rows)),
         ])
     };
-    let default_run = gemclean::run(&measurement, &beam, &settings, None)?;
+    let default_run = snelclean::run(&measurement, &beam, &settings, None)?;
     let default_json = report("default", &default_run);
     drop(default_run);
     // WSClean's rule on the same data, which reads no measurement.
-    let peak_run = gemclean::run(
+    let peak_run = snelclean::run(
         &measurement,
         &beam,
         &Settings {
@@ -283,7 +283,7 @@ fn counter(args: &[String]) -> Result<(), String> {
         uniform,
     )?;
     let bound = StopBound::new(&table, BoundKind::Envelope)?;
-    let certified = gemclean::run_with_bound(
+    let certified = snelclean::run_with_bound(
         &measurement,
         &beam,
         &Settings {
@@ -362,7 +362,7 @@ fn main() -> Result<(), String> {
     );
 
     let t = Instant::now();
-    let outcome = gemclean::run(
+    let outcome = snelclean::run(
         &measurement,
         &beam,
         &Settings {

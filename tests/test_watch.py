@@ -62,7 +62,7 @@ def test_finished_run_in_start_order(tmp_path):
     (tmp_path / "receipts").mkdir()
     (tmp_path / "receipts" / "run-1.snel-receipt.json").write_text("{}")
     (tmp_path / "selfcal").mkdir()
-    (tmp_path / "selfcal" / "gemclean.log").write_text("x\nwall 11789.83 s\n")
+    (tmp_path / "selfcal" / "snelclean.log").write_text("x\nwall 11789.83 s\n")
     before = _listing(tmp_path)
     snap = watch.snapshot(tmp_path)
     assert snap["kind"] == "run" and snap["receipts"] == 1
@@ -178,7 +178,7 @@ def test_unreadable_state_keeps_the_watch_going(tmp_path):
 
 def test_log_line_the_console_cannot_encode(tmp_path):
     line = "auto-mask: σ 8.19e-5 Jy, −3 dB"
-    (tmp_path / "gemclean.log").write_text(line + "\n", encoding="utf-8")
+    (tmp_path / "snelclean.log").write_text(line + "\n", encoding="utf-8")
     env = dict(os.environ, PYTHONIOENCODING="ascii")
     done = subprocess.run(
         [sys.executable, "-m", "snel.core_cli", "watch", "--once", str(tmp_path)],

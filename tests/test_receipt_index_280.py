@@ -8,17 +8,17 @@ import os
 
 import pytest
 from snel import mcp_tools, watch
-from test_w2_commands import cli, fake_gemclean, make_ms, pytestmark, write_config  # noqa: F401
+from test_w2_commands import cli, fake_snelclean, make_ms, pytestmark, write_config  # noqa: F401
 
 STAGES = "run: {stages: [flag, calibrate, image]}\n"
 
 
 def _failing(tmp_path):
     if os.name == "nt":
-        path = tmp_path / "failing-gemclean.cmd"
+        path = tmp_path / "failing-snelclean.cmd"
         path.write_text("@exit /b 3\r\n", encoding="utf-8")
     else:
-        path = tmp_path / "failing-gemclean"
+        path = tmp_path / "failing-snelclean"
         path.write_text("#!/bin/sh\nexit 3\n", encoding="utf-8")
         path.chmod(0o755)
     return path
@@ -31,11 +31,11 @@ def _receipt(run, name):
 def test_a_resumed_run_has_one_current_receipt_per_stage(tmp_path):
     ms = make_ms(tmp_path / "x.ms")
     run = ms.with_name("x.ms.snel-run")
-    bad = write_config(tmp_path, STAGES, name="bad.yaml", gemclean=_failing(tmp_path))
+    bad = write_config(tmp_path, STAGES, name="bad.yaml", snelclean=_failing(tmp_path))
     with pytest.raises(SystemExit):
         cli("run", bad, ms)
     good = write_config(
-        tmp_path, STAGES, name="good.yaml", gemclean=fake_gemclean(tmp_path)
+        tmp_path, STAGES, name="good.yaml", snelclean=fake_snelclean(tmp_path)
     )
     cli("run", good, ms)
     index = json.loads((run / "receipts" / "index.json").read_text(encoding="utf-8"))

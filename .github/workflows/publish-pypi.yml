@@ -9,8 +9,8 @@
 # backend chosen, one fused pass, tests/test_core_backends.py against a C ABI
 # built from the same commit, and casacure as the second oracle of the core's
 # table reader and writer on the public fixture, research/t1-casacure-ci.md,
-# and GeMClean from the wheel: no gemclean executable in it, the installed
-# console script's `gemclean -version`, and tests/test_g8_gemclean.py's exit
+# and SnelClean from the wheel: no snelclean executable in it, the installed
+# console script's `snelclean -version`, and tests/test_g8_snelclean.py's exit
 # codes, small imaging run, -j and Ctrl-C, task G8, research/g8-wheel.md)
 # through tools/wheel/test.py; runs the MS-to-image tutorial's chain end to
 # end on every wheel (job e2e, task E4, research/e4-tutorial.md); uploads
@@ -163,7 +163,7 @@ jobs:
         run: |
           python -m venv /tmp/sd
           /tmp/sd/bin/pip install -q dist/*.tar.gz
-          cd /tmp && /tmp/sd/bin/python -c "import snel._core" && /tmp/sd/bin/gemclean --version
+          cd /tmp && /tmp/sd/bin/python -c "import snel._core" && /tmp/sd/bin/snelclean --version
       - uses: actions/upload-artifact@v7
         with:
           name: sdist
@@ -205,9 +205,9 @@ jobs:
       # fixture, then import, tools/wheel/smoke.py and
       # tests/test_core_backends.py (against its archive), test_pointing_sim.py,
       # test_p7_architecture.py, test_p12_rename.py, test_t1_casacure_oracle.py,
-      # test_w4_3_kernels.py and test_g8_gemclean.py (tools/wheel/pytest_wheel.py),
-      # after the step `gemclean` (the wheel holds no gemclean executable; the
-      # venv's console script `gemclean -version` runs; task G8), with every
+      # test_w4_3_kernels.py and test_g8_snelclean.py (tools/wheel/pytest_wheel.py),
+      # after the step `snelclean` (the wheel holds no snelclean executable; the
+      # venv's console script `snelclean -version` runs; task G8), with every
       # PATH directory that holds cargo removed (asserted) and no SNEL_*
       # variable but SNEL_FIXTURE; any skip fails the step except casacure's
       # no-wheel cells (macos-x86_64, macos-arm64 py3.10).

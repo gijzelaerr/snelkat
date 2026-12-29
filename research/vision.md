@@ -16,7 +16,7 @@ any other) in this repository and work from there, whether you are
 | Who | What they do here | Exists | Proposed |
 | --- | --- | --- | --- |
 | A beginner | ask questions and learn radio astronomy from notebooks | notebooks 01-07 (they teach snelkat's chain and experiments) | an introductory track: interferometry, visibilities, the MeerKAT array, calibration, imaging, time-domain basics; E4's MS-to-image tutorial at its centre |
-| An astronomer | make science-grade images and time series | `snel run`, GeMClean, full polarisation (gated by v0.2.0) | task procedures for agents (image my MS, calibrate a track); time-series products (section 3) |
+| An astronomer | make science-grade images and time series | `snel run`, SnelClean, full polarisation (gated by v0.2.0) | task procedures for agents (image my MS, calibrate a track); time-series products (section 3) |
 | An algorithm scientist | improve the code with an agent and contribute it back | oracles, frozen tolerances, the novelty rule, the heavy lock | the written contribution path (section 5); research skills (section 6) |
 
 The science goals stay: higher calibration and imaging quality at comparable
@@ -96,7 +96,7 @@ resumed on the owner's word on 2026-11-11; E2 to E6 form the heavy queue. The li
 | V2 | Contribution path and agent front door | `CONTRIBUTING.md` and `docs/contributing.md` give the PR route; `AGENTS.md` separates owner-only rules (git identity, registry) from contributor rules; first task procedures in the repo with thin `.claude/skills/` wrappers | no | `AGENTS.md`, `CONTRIBUTING.md`, `docs/contributing.md`, `.claude/` |
 | V3 | Introductory notebook track, outline | An outline of the beginner track and how it joins E4's tutorial and notebooks 01-07 | no | `research/` (outline only; notebooks after E4) |
 | V4 | Research skills (digest, improve) | A weekly literature digest (owner: weekly, 2026-11-11) runs on a schedule and writes a dated digest and proposal notes; the improve skill acts only on a proposal the owner approved | no | `.claude/skills/`, `research/digests/` (after V2) |
-| V5 | Obit as a second imaging oracle | Obit (MFImage) installed in WSL; a note compares GeMClean, WSClean and MFImage on S1 and the pilot at tolerances written first: flux, spectral index, rms, time, memory | yes | `research/`, `tools/` |
+| V5 | Obit as a second imaging oracle | Obit (MFImage) installed in WSL; a note compares SnelClean, WSClean and MFImage on S1 and the pilot at tolerances written first: flux, spectral index, rms, time, memory | yes | `research/`, `tools/` |
 | V6 | VLBI scoping note (EHT, EVN with MeerKAT) | A note picks the first piece (fringe fitting against CASA `fringefit`/AIPS FRING, or closure imaging against eht-imaging/SMILI), its public data and its tolerances; owner decides whether and when it starts, after LOFAR | no | `research/` only |
 | V7 | LOFAR scoping note (LOFAR and LOFAR 2.0) | A note picks the first piece (DI ionospheric solve against DP3 DDECal, or the station beam against EveryBeam), its public data and its tolerances, and lists what to ask ASTRON; owner decides whether and when it starts | no | `research/` only |
 | V8 | Open CASA replacement, scoping note | A note inventories the CASA tasks MeerKAT users run against snelkat, orders the missing ones by CARACal's use, defines "better" with metrics, settles CASA's role (oracle only) and proposes the first three pieces with oracles and gates; owner decides when they start | no | `research/` only |

@@ -17,7 +17,7 @@ learning goals and ends with exercises.
 | 5 | {doc}`I5. RFI and flagging <../tutorials/notebooks/i5-rfi-and-flagging>` | real RFI, static masks, SumThreshold scored against a truth mask |
 | 6 | {doc}`I6. Calibration <../tutorials/notebooks/i6-calibration>` | K, G, B, F and apply with `snel`, every table against the truth |
 | 7 | {doc}`The MS-to-image tutorial <../tutorials/notebooks/00-ms-to-image>` | the whole chain with one command, every output explained |
-| 8 | {doc}`I7. Imaging and deconvolution <../tutorials/notebooks/i7-imaging-and-deconvolution>` | dirty image and PSF, Högbom's CLEAN by hand, GeMClean |
+| 8 | {doc}`I7. Imaging and deconvolution <../tutorials/notebooks/i7-imaging-and-deconvolution>` | dirty image and PSF, Högbom's CLEAN by hand, SnelClean |
 | 9 | {doc}`I8. Polarisation <../tutorials/notebooks/i8-polarisation>` | Stokes I, Q, U, V for linear feeds, Df, KCROSS, Xf, the parallactic angle |
 | 10 | {doc}`I9. Time-domain basics <../tutorials/notebooks/i9-time-domain>` | dispersion, dedispersion, folding, why images average transients away |
 

@@ -3,7 +3,7 @@
 # end-to-end CI job (tools/e2e/run.py): A1 small, snelkat's simulated MeerKAT
 # L-band observation (research/a1-simtruth.md). CARACal's continuum chain
 # in Stokes I: K, G, B on the flux calibrator, G and the flux scale F on the
-# gain calibrator, applied to the target, then one GeMClean image.
+# gain calibrator, applied to the target, then one SnelClean image.
 # `snel config defaults` lists every key with its default.
 schema: snel-config
 version: 1

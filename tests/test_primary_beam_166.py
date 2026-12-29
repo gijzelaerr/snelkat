@@ -61,7 +61,7 @@ def test_the_stage_writes_the_beam_and_the_corrected_images(tmp_path, beam):
         for part in (f"{base}-pb.fits", f"{base}-image-pb.fits")
     }
     assert set(pb["files"]) == want
-    assert not want & set(record["files"])  # kept apart from gemclean's
+    assert not want & set(record["files"])  # kept apart from snelclean's
     beams = {}
     for base in ("0000", "0001", "MFS"):
         image = prefix.with_name(f"{prefix.name}-{base}-image.fits")

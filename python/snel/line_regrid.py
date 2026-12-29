@@ -342,11 +342,11 @@ DOPPLER_MAGIC = b"RANGDPF1"
 
 
 def write_doppler_factors(ms, out, frame="BARY", fields=None, align="extreme"):
-    """The sidecar `gemclean -doppler-factors` reads (issue #226,
+    """The sidecar `snelclean -doppler-factors` reads (issue #226,
     research/gridder-doppler-226.md): the magic, the row count (u64), the
     frame name in 8 bytes and `row_factors` (f64, one per MS row), little
     endian. Returns a summary with the common grid in the frame
-    (`common_grid`) as gemclean's `-doppler-grid START WIDTH N`, channels
+    (`common_grid`) as snelclean's `-doppler-grid START WIDTH N`, channels
     ascending."""
     frame = frame.upper()
     if frame not in ("BARY", "LSRK"):
@@ -372,7 +372,7 @@ def write_doppler_factors(ms, out, frame="BARY", fields=None, align="extreme"):
         "factor_min": float(factors.min()) if factors.size else None,
         "factor_max": float(factors.max()) if factors.size else None,
         "grid": {"start_hz": start, "width_hz": width, "nchan": n},
-        "gemclean": f"-doppler-factors {out} -doppler-grid {start:.3f} {width:.3f} {n}",
+        "snelclean": f"-doppler-factors {out} -doppler-grid {start:.3f} {width:.3f} {n}",
     }
 
 

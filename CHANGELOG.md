@@ -29,7 +29,7 @@ the release notes are the section of this file for that version.
   K and G inside its interval. In simulation its error fell to as little as 0.37 of the old default's and was never higher
   (`research/k-b-defaults-94.md`; not measured on real data). `bandpass_model_divided: false` restores the old average. Runs
   without `average_time`, which is off by default, do not change.
-- **GeMClean now uses fast Högbom sub-minor loops by default** when
+- **SnelClean now uses fast Högbom sub-minor loops by default** when
   `-mgain` or `-minor-to-threshold` sets the stopping rule (#541). Each
   minor loop fixes its candidate pixels at the start, so even unmasked images
   can change. After an automatic mask is made, the fast loop allows 12 major
@@ -86,16 +86,16 @@ the release notes are the section of this file for that version.
 
 ### Fixed
 
-- Two GeMClean jobs with the same file name in `-name` and the same `-temp-dir` no longer share temporary files (#735; in 0.7.0
+- Two SnelClean jobs with the same file name in `-name` and the same `-temp-dir` no longer share temporary files (#735; in 0.7.0
   too). In joined imaging of several polarisations, the dirty images and each cycle's residuals went to files named after
   `-name` only. In pairs of simulated IQUV jobs one always failed, and the other could finish with exit status 0 and wrong
   dirty images, models and restored images. Each job now makes new files with random names
   (`<name>-xxxx.tmp`, `<name>-xxxx.spill`), opens none that exists, writes them through the handles they were made with, and
   removes only its own. For Rust code that builds on the `snelkat-core` source (the crate is not published):
-  `gemclean::scratch::temp_path` is now `temp_prefix(temp_dir, name)`, `TempFile::create` takes the start of the name
-  (`&Path`) instead of the whole path, and so does the `spill` argument of `gemclean::joined::run_joined_spilling`.
+  `snelclean::scratch::temp_path` is now `temp_prefix(temp_dir, name)`, `TempFile::create` takes the start of the name
+  (`&Path`) instead of the whole path, and so does the `spill` argument of `snelclean::joined::run_joined_spilling`.
 - **Tiled managers that hold coordinate columns beside the data are refused** (#748). 0.7.0 counted coordinate columns (for example POL, CHAN or ROW in the same TiledColumnStMan or TiledShapeStMan as DATA) as part of the data tile: a whole-column read failed, and a partial read returned wrong values without an error. The reader, and the writer when it opens an existing table, now refuse such a manager with an error naming the table, the manager and the coordinate columns. CASA's default tables never have this layout.
-- GeMClean now marks the model column in MAIN before the first write and clears the mark after the last, both for
+- SnelClean now marks the model column in MAIN before the first write and clears the mark after the last, both for
   `-predict` and for the model update after imaging (#682). After an interruption, snelkat refuses to read the marked
   column until the same command finishes. With the original inputs, the rerun writes a model column byte-identical
   to that of an uninterrupted run. One read of the row identifiers serves both the row selection and the
@@ -159,7 +159,7 @@ the release notes are the section of this file for that version.
   missing; `injections` with a case that lacks one of its four checks; `flags` with different array shapes, no oracle
   stages or stages that only one side has. `weights` now also exits with 1 when a criterion fails; it printed the
   failure and exited 0 before. No calibration, flagging or imaging result changes.
-- GeMClean warns when a major cycle loses more than 10 % of the misfit decrease its minor loop predicted, or more than
+- SnelClean warns when a major cycle loses more than 10 % of the misfit decrease its minor loop predicted, or more than
   6 % in a run with fast Högbom sub-minor loops and an automatic mask, also in its cycles before the mask is in use
   (#678). With w-gridding the minor loop uses the phase-centre PSF for every source, so a deep cycle on strong
   sidelobes can fit that error and end with wrong fluxes, exit status 0 and stop `Threshold`. One 8 s MeerKAT snapshot
@@ -188,7 +188,7 @@ the release notes are the section of this file for that version.
   data being written. It needs one of the two sources in `apply.targets` and changes no data. 3C 138 itself varies.
   The cause of the remaining difference between the PKS 1934-638 scale and Perley and Butler at the bottom of UHF is
   still not known.
-- `gemclean -repeat-lost-cycles` reduces that error (#678). On simulated snapshots the brightest source came back to
+- `snelclean -repeat-lost-cycles` reduces that error (#678). On simulated snapshots the brightest source came back to
   within 2.2 % of the truth in all 24 masked images that the warning found. Without a mask 26 of 31 did, and five
   stayed up to 5.9 % low; a fainter source can stay further off. A major cycle that loses more than that limit is
   taken back and repeated half as deep, up to eight times. A cycle that raises the misfit even then ends the run as
@@ -204,30 +204,30 @@ the release notes are the section of this file for that version.
   images missed the frozen limit, so it did not become the default (`research/repeat-lost-678.md`). Off, and in runs without such a cycle, images are
   byte-identical. With the option the report lists the cycles taken back, and the work spent on them, under
   `rejected`; its other counts leave them out.
-- GeMClean now reports `Diverged` when the multiscale loop detects divergence (#681).
+- SnelClean now reports `Diverged` when the multiscale loop detects divergence (#681).
   The log, run and final cycle previously could disagree. A warning gives the cycle, channel
   group and Q before and after the cycle. Exit status, images and models are unchanged.
-- GeMClean now uses the final CLEAN threshold once the automatic mask is complete (#675). With `-auto-mask` or
+- SnelClean now uses the final CLEAN threshold once the automatic mask is complete (#675). With `-auto-mask` or
   `-abs-auto-mask` and no `-auto-threshold`, whether or not an absolute `-threshold` (alias `-abs-threshold`) was
   given (without one the final threshold is 0 Jy), CLEAN could report
   `Threshold` with the final residual peak inside the mask still near the mask level. This affected `single` mode
   always and `dual` when the loop that finished the mask left no gain for a continuation, on every CLEAN route.
   The default `image.auto_threshold` of 3 protected `snel image` and `snel run`.
-- `gemclean -fast-subminor` (off by default in 0.7.0) could diverge in a deep clean without a mask, and end with a wrong or negative
+- `snelclean -fast-subminor` (off by default in 0.7.0) could diverge in a deep clean without a mask, and end with a wrong or negative
   model flux (#674, also in 0.7.0). Its picks read a residual from which only the image-sized part of the PSF had been
   subtracted, as in WSClean. It now subtracts the whole PSF. Results with the option change wherever two candidate pixels
   are more than half the image apart (`research/major-single-541.md`, section 10). From 0.8.0, resume makes image, selfcal
   and line images of earlier versions again when their `extra_args` have the option. Very wide fields can still diverge,
   with and without the option (#678).
-- Selfcal copies the image stage's image for round 1 only when the same `gemclean` build made it (#674). A selfcal run by
-  itself after an upgrade could solve on an image of the old version and record it as the new one's. When the `gemclean`
+- Selfcal copies the image stage's image for round 1 only when the same `snelclean` build made it (#674). A selfcal run by
+  itself after an upgrade could solve on an image of the old version and record it as the new one's. When the `snelclean`
   build has changed, such a selfcal now makes that one image itself.
 - The table writer now refuses a damaged tiled header with a duplicate file sequence number. A partial write to one
   hypercube could silently undo writes to another (#653).
 - Four read errors that became a default without a word are now refused or reported (#646):
   - A FEED `POLARIZATION_TYPE` that cannot be read stops the polarisation steps. It used to pass as linear feeds. Unwritten
     cells are still accepted.
-  - With `image.average_channels_max_loss`, writing the model stops when gemclean's report does not give the averaging factor
+  - With `image.average_channels_max_loss`, writing the model stops when snelclean's report does not give the averaging factor
     it used. The configured factor used to be taken instead.
   - `snel line imcontsub` leaves NaN the channels where a spectrum's unmasked channels do not determine the continuum
     spline, for example under a wide mask, counts such spectra (`underdetermined`) and warns. **This changes results:** those
@@ -237,7 +237,7 @@ the release notes are the section of this file for that version.
     lose the continuum in the good channels and put up to all of it into the line cube; it no longer does.
   - The products of `snel line imcontsub` on an integer cube are floating point: float32, or float64 from 32 bits on, which
     does not hold every 64-bit integer.
-  - `gemclean -replay` refuses a dump with a channel missing, or with a dirty image or PSF of another dump or channel; it
+  - `snelclean -replay` refuses a dump with a channel missing, or with a dirty image or PSF of another dump or channel; it
     used to load the first channels only.
 - Skipped work and unreadable run state no longer end with exit code 0 (#647):
   - `snel run` refuses an empty `run.stages`, a `--force` stage when the list is empty, and `--force average` when nothing
@@ -271,7 +271,7 @@ the release notes are the section of this file for that version.
   simulations started from `start: phase` the new step converges in 25 to 42 iterations, with a phase error 0.56 to 0.87
   times the default's. Use it with `start: phase`: from the zero start, large starting phases still end on a wrong delay
   (#535). Not measured on real data.
-- GeMClean's `-fits-mask` takes a cube with one plane per output channel, with `-channels-out` and separate channels
+- SnelClean's `-fits-mask` takes a cube with one plane per output channel, with `-channels-out` and separate channels
   (#210). Channel k is cleaned inside plane k, byte-identical to the one-channel run with that plane. `snel line image
   --mask` now images masked channels in batches of `--batch`, as unmasked ones, instead of one process per channel; the
   images are the same. On two simulated line cubes model fluxes in the mask agree with WSClean 3.7's within 1.4 % (Högbom)
@@ -311,16 +311,16 @@ the release notes are the section of this file for that version.
 ### Fixes
 
 - `snel line image` and `line.cube` with `-mf-weighting` no longer give images that depend on the batch (#709). The option
-  makes one weight grid of all channels of a gemclean run, so each batch had its own. It is now taken only when one batch
+  makes one weight grid of all channels of a snelclean run, so each batch had its own. It is now taken only when one batch
   holds every channel, which gives WSClean's grid, and refused otherwise. With a mask the option had no effect before.
   Empty channels at either end of the cube are left out; an empty channel between others is refused too. The refusal comes
   before anything is written to the MS, except for a channel that only a regrid or the continuum fit's flags empty. The
-  line stage makes a dirty cube first to find out, so gemclean's own rule decides which channels are empty. A resumed run makes a
+  line stage makes a dirty cube first to find out, so snelclean's own rule decides which channels are empty. A resumed run makes a
   finished cube with the option again. It is off by default, and images without it do not change.
 - An explicit gridder grid smaller than the image is refused (issue #655): it panicked, or let image rows overwrite each other.
 - A model prediction the gridder refuses (accuracy, channel order, too many w-planes) no longer leaves a new, zero MODEL_DATA
-  column or half a prediction in that MS: gemclean, `snel image` and the line transfer plan all its blocks before they write
-  to it (issue #655). With several MSs, `gemclean` checks them all before it writes to the first, down
+  column or half a prediction in that MS: snelclean, `snel image` and the line transfer plan all its blocks before they write
+  to it (issue #655). With several MSs, `snelclean` checks them all before it writes to the first, down
   to the shape of every model cell, room for cells kept in an IncrementalStMan's buckets, and read-only files
   (issue #669). A full disk, a damaged file, or a full bucket of a column whose arrays are kept in another file can still
   stop a later MS.
@@ -329,24 +329,24 @@ the release notes are the section of this file for that version.
   the default 32,768-byte buckets is large enough. A value without room is now refused before its bucket changes, so the
   column stays readable; rows of the same put before it stay written. An
   IncrementalStMan whose bucket cannot hold one row is refused at creation; it panicked.
-- **`gemclean -predict -channel-range` could write the model to the wrong channels, in 0.7.0**: in a variable-shape model
+- **`snelclean -predict -channel-range` could write the model to the wrong channels, in 0.7.0**: in a variable-shape model
   column whose cells have channels and correlations swapped. Such a column is refused (issue #669).
-- `gemclean -predict` refuses `-scale inf`, `-scale 0` and `-size 0 0`; it took them for any model image (issue #669).
+- `snelclean -predict` refuses `-scale inf`, `-scale 0` and `-size 0 0`; it took them for any model image (issue #669).
 - A measurement takes over another's gridder plan only when their gridder options are equal (issue #663): with another grid or
-  image size the residuals were wrong. No GeMClean run is known to have been affected.
+  image size the residuals were wrong. No SnelClean run is known to have been affected.
 - `RANG_*` environment variables keep working in 0.8.0, with a warning that now names 0.9.0 as the release that drops them.
   It said that they stop after 0.7.0.
 
 ### Speed
 
-- **A plain dirty run makes its PSF at the image's size.** With `-niter 0`, gemclean, `snel image` and `snel line image` now write
+- **A plain dirty run makes its PSF at the image's size.** With `-niter 0`, snelclean, `snel image` and `snel line image` now write
   `-psf` pixels that differ from before in their last digits, and so do the fitted beam's keywords (BMAJ, BMIN, BPA) in **all** of
   the run's files. The dirty, residual, model and image pixels are byte-identical. Until now every run gridded the PSF on twice the
   image's size, which only CLEAN needs, and then built CLEAN's beam. WSClean also grids it at the image's size. At
   `-wgridder-accuracy 1e-4`, the default, the new PSF differs from the old by up to 2.3e-5 of the peak in the tests, and is further
   from a 1e-9 reference than the old one was (1.8e-5 against 5.1e-6); at 1e-6 both are within 1.2e-7 of it. The beam's axes move by
   less than 1e-5 of their length. The report has `null` for `f_outside_patch`, which is not measured. **`-niter 0` is
-  gemclean's own default**, so a gemclean command without `-niter` changes too; `snel image`, self-calibration and the line cube clean
+  snelclean's own default**, so a snelclean command without `-niter` changes too; `snel image`, self-calibration and the line cube clean
   by default. Runs that clean, and `-niter 0` with `-start-model`, `-replay`, `-replay-dump`, `-multiscale` or
   `-stop-rule certified`, keep every byte. Not timed on nash yet (`research/dirty-psf-222.md`).
 - Writing a tiled column (MODEL_DATA, CORRECTED_DATA, FLAG) no longer reads each tile before overwriting it: a put of 1 MiB

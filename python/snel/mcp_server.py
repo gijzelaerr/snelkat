@@ -4,7 +4,7 @@
 
     pip install 'snelkat[mcp]'
     snel mcp                      # read-only tools
-    snel mcp --allow-write        # also run and gemclean, each confirmed
+    snel mcp --allow-write        # also run and snelclean, each confirmed
     snel mcp --root /data/ms      # every path argument inside /data/ms
 
 The tools are `snel.mcp_tools.Tools`; this module only registers them on the
@@ -119,11 +119,11 @@ def build(roots=(), allow_write=False, tools=None):
         and sky position."""
         return tools.fits_stats(path, hdu, plane)
 
-    def gemclean_options() -> dict[str, Any]:
-        """The gemclean options the gemclean tool accepts (name -> number of
-        values) and gemclean's usage text, which explains each. Read this
+    def snelclean_options() -> dict[str, Any]:
+        """The snelclean options the snelclean tool accepts (name -> number of
+        values) and snelclean's usage text, which explains each. Read this
         before planning an image or a predict."""
-        return tools.gemclean_options()
+        return tools.snelclean_options()
 
     def qa(
         image: str,
@@ -156,7 +156,7 @@ def build(roots=(), allow_write=False, tools=None):
         job_log,
         fits_header,
         fits_stats,
-        gemclean_options,
+        snelclean_options,
         qa,
     ):
         register(fn, read)
@@ -179,24 +179,24 @@ def build(roots=(), allow_write=False, tools=None):
         image only). Returns a job (poll run_status, job_log)."""
         return tools.run(config, ms, run_dir, force, confirm, wait_seconds)
 
-    def gemclean(
+    def snelclean(
         ms: str,
         name: str,
         options: list[str] | None = None,
         confirm: str | None = None,
         wait_seconds: float = 0,
     ) -> dict[str, Any]:
-        """gemclean [options] -name NAME MS (snelkat's imager, WSClean's options;
+        """snelclean [options] -name NAME MS (snelkat's imager, WSClean's options;
         an allowlist). Writes NAME-*.fits and, unless
         -no-update-model-required, MODEL_DATA into the MS (after saving a flag
         version). An MSv4 store is read only: it needs
         -no-update-model-required, and -predict is refused. Without confirm,
         writes nothing and returns the plan and a token; call again with
         confirm=<token> once the user agrees."""
-        return tools.gemclean(ms, name, options, confirm, wait_seconds)
+        return tools.snelclean(ms, name, options, confirm, wait_seconds)
 
     register(run, write)
-    register(gemclean, write)
+    register(snelclean, write)
     return server
 
 
@@ -211,7 +211,7 @@ def main(argv=None):
     parser.add_argument(
         "--allow-write",
         action="store_true",
-        help="also offer run and gemclean, each confirmed by a token from a "
+        help="also offer run and snelclean, each confirmed by a token from a "
         "first call that writes nothing; every MS write saves a flag version first",
     )
     parser.add_argument(

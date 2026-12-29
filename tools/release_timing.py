@@ -22,7 +22,7 @@ stage's processes and peak RSS (`tools/dev_bench.py`'s measure, `/usr/bin/time
 -v` on Linux), and from the run directory: the stage's `seconds` in
 `state.json`, its `SNEL_PROFILE` file (`profile/<stage>.json`, from 0.7.0),
 calibrate's per-term timers (`calibrate/summary.json` steps, issue #312) and
-GeMClean's phase seconds (`*-report.json` under `image/` and `selfcal/`).
+SnelClean's phase seconds (`*-report.json` under `image/` and `selfcal/`).
 Outputs are not compared: a release changes results, which its notes list.
 
     python tools/release_timing.py install 0.6.0 --venv ~/Build/tmp/rt/venv-0.6.0
@@ -257,7 +257,7 @@ def _json(path):
 def stage_details(run_dir, stage):
     """What the run directory says about `stage`: `state.json`'s status and
     seconds, the SNEL_PROFILE CPU and memory, calibrate's per-term seconds and
-    GeMClean's phase seconds. Missing pieces are left out (an older release
+    SnelClean's phase seconds. Missing pieces are left out (an older release
     writes no profile)."""
     run_dir = Path(run_dir)
     out = {}
@@ -288,7 +288,7 @@ def stage_details(run_dir, stage):
             if isinstance(secs, dict):
                 reports[p.relative_to(run_dir).as_posix()] = secs
         if reports:
-            out["gemclean_seconds"] = reports
+            out["snelclean_seconds"] = reports
     return out
 
 

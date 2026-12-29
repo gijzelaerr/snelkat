@@ -5735,7 +5735,7 @@ impl NewColumn {
 #[inline]
 pub(crate) fn boundary(_phase: &str, _event: &str) {
     #[cfg(test)]
-    crate::gemclean::predict::tests::boundary(_phase, _event);
+    crate::snelclean::predict::tests::boundary(_phase, _event);
 }
 
 /// A casacore table opened for writing; holds the write lock until closed.

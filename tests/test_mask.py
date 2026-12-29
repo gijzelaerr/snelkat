@@ -2,7 +2,7 @@
 """`snel.mask` (research/breizorro-mask.md): breizorro's clean mask inside
 snelkat. The kernels against hand-made cases and, where scipy is installed,
 against the scipy calls breizorro 0.2.0 makes; `snel mask`; and selfcal's
-`cleanmask_method: breizorro` with a stand-in gemclean. The comparison with
+`cleanmask_method: breizorro` with a stand-in snelclean. The comparison with
 breizorro itself (the same pixels on a real image) is in the note: breizorro
 is not a test dependency.
 """
@@ -209,13 +209,13 @@ def test_selfcal_takes_breizorro_from_image_two():
     assert config["selfcal"]["cleanmask_boxsize"] == 50
 
 
-def _real_image_gemclean(tmp_path):
-    """The stand-in gemclean, its restored image a real FITS image."""
-    gem = c5b.fake_gemclean(tmp_path)
+def _real_image_snelclean(tmp_path):
+    """The stand-in snelclean, its restored image a real FITS image."""
+    gem = c5b.fake_snelclean(tmp_path)
     # The stand-in's restored image: a real FITS image this time.
     restored = tmp_path / "restored.fits"
     _write(restored, _image(32) * 1e-3)
-    script = tmp_path / "fake-gemclean.py"
+    script = tmp_path / "fake-snelclean.py"
     text = script.read_text(encoding="utf-8").replace(
         "open(name + '-image.fits', 'w').write('fake\\n')",
         f"shutil.copy({str(restored)!r}, name + '-image.fits')",
@@ -227,14 +227,14 @@ def _real_image_gemclean(tmp_path):
 
 def test_the_stage_masks_each_image_from_the_one_before(tmp_path):
     ms, _, _ = c5b.c5.make_ms(tmp_path / "x.ms", "pa")
-    gem = _real_image_gemclean(tmp_path)
+    gem = _real_image_snelclean(tmp_path)
     config = tmp_path / "config.yaml"
     config.write_text(
         textwrap.dedent(
             f"""\
             version: 1
             fields: {{target: [TGT]}}
-            image: {{gemclean: '{gem.as_posix()}', size: 32, scale: 2asec, mgain: 0.9}}
+            image: {{snelclean: '{gem.as_posix()}', size: 32, scale: 2asec, mgain: 0.9}}
             selfcal:
               rounds: 2
               terms: [{{type: Sp, solint: 3}}, {{type: Sa, solint: 3}}]
@@ -274,12 +274,12 @@ def test_image_one_masks_from_the_image_stage_image(tmp_path, capsys):
     stage runs first masks image 1 from that stage's image; without it the
     stage refuses before writing (exit 2)."""
     ms, _, _ = c5b.c5.make_ms(tmp_path / "x.ms", "pa")
-    gem = _real_image_gemclean(tmp_path)
+    gem = _real_image_snelclean(tmp_path)
     text = textwrap.dedent(
         f"""\
         version: 1
         fields: {{target: [TGT]}}
-        image: {{gemclean: '{gem.as_posix()}', size: 32, scale: 2asec, mgain: 0.9}}
+        image: {{snelclean: '{gem.as_posix()}', size: 32, scale: 2asec, mgain: 0.9}}
         selfcal:
           rounds: 1
           terms: [{{type: Sp, solint: 3}}]

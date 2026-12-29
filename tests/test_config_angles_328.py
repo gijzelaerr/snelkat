@@ -1,4 +1,4 @@
-"""Issue #328: `image.scale` and `image.taper_gaussian` are read as gemclean
+"""Issue #328: `image.scale` and `image.taper_gaussian` are read as snelclean
 reads them, and `config check --ms` warns about an undersampled beam or a
 field of view far wider than the primary beam."""
 
@@ -24,8 +24,8 @@ ASEC = math.radians(1 / 3600)
         ("1deg", "asec", 3600 * ASEC),
     ],
 )
-def test_angles_read_as_gemclean_reads_them(text, plain, want):
-    # the values of core/src/gemclean/cli.rs's parse_angle test
+def test_angles_read_as_snelclean_reads_them(text, plain, want):
+    # the values of core/src/snelclean/cli.rs's parse_angle test
     assert core_config.parse_angle(text, plain) == pytest.approx(want, rel=1e-12)
 
 
@@ -41,7 +41,7 @@ def test_bad_angles_are_refused_and_a_bare_scale_asks_for_a_unit():
         assert "degrees" in _errors(scale=bare)["image.scale"]
     for good in ("2asec", "0.5amin", "1.5 asec"):
         assert _errors(scale=good) == {}
-    # a taper's plain number is arcseconds, as gemclean reads it
+    # a taper's plain number is arcseconds, as snelclean reads it
     assert _errors(taper_gaussian=10) == {}
     assert _errors(taper_gaussian="10") == {}
     config, _ = core_config.resolve(

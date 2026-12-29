@@ -18,9 +18,9 @@
 //! `s` or `d`.
 
 use snelkat_core::clean_certified::{Complex, Measurement};
-use snelkat_core::gemclean::input::{self, Selection};
-use snelkat_core::gemclean::measure::GridMeasurement;
 use snelkat_core::gridder_gram::{GramOperator, WExpansion};
+use snelkat_core::snelclean::input::{self, Selection};
+use snelkat_core::snelclean::measure::GridMeasurement;
 use snelkat_core::weights::WeightClass;
 use snelkat_core::wgridder::{self, C_LIGHT, Options, Real};
 use std::time::Instant;

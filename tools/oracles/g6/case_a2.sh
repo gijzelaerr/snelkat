@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 # G6 criterion 5 (research/g6-predict.md): snel image with write_model
 # against the binary's after-clean column, case A without model columns.
-#   bash case_a2.sh OUTDIR GEMCLEAN
+#   bash case_a2.sh OUTDIR SNELCLEAN
 set -eu
 O=$1; GEM=$2
 source "$(dirname "$(readlink -f "$0")")/lib.sh"
@@ -19,7 +19,7 @@ version: 1
 fields:
   target: [SIM-TARGET]
 image:
-  gemclean: $GEM
+  snelclean: $GEM
   column: DATA
   size: [512, 512]
   scale: 2asec

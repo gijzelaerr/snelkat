@@ -42,7 +42,7 @@ tolerance written first:
 | w-stacking gridder | WSClean 3.6-1 | 6.1e-7 of the peak on 15 jobs ({gh}`research/core-c-gridder.md`) |
 | ducc0's wgridder | ducc0 0.42.0 | 1e-12 to 1e-14 of the peak, adjoint to 4e-13 ({gh}`research/df1-wgridder.md`) |
 | casacore table writer | casacore 3.8.1, CASA 6.7.6 | byte-identical bar uninitialised memory and alignment gaps ({gh}`research/e6-table-writer-final.md`) |
-| GeMClean multiscale | WSClean 3.7 | extended flux within 0.42 % on S2, H4, M1 ({gh}`research/g5-multiscale.md`) |
+| SnelClean multiscale | WSClean 3.7 | extended flux within 0.42 % on S2, H4, M1 ({gh}`research/g5-multiscale.md`) |
 
 A port earns parity, which is what the v0.2.0 finish line asks for
 ({gh}`research/finish-plan.md`); it claims no gain.
@@ -52,7 +52,7 @@ A port earns parity, which is what the v0.2.0 finish line asks for
 Every arm, seed and failure stays in the note. The record so far: gain-TV-guided
 flagging closed as null ({gh}`research/flagging-verdict.md`); beam and pointing
 closed as null ({gh}`research/b1-3-pointing-selfcal.md`); the learned flaggers
-F1–F3 stopped or failed as frozen; GeMClean's speed against WSClean carries no
+F1–F3 stopped or failed as frozen; SnelClean's speed against WSClean carries no
 novelty claim, and its "4–5 major cycles" prediction failed its held-out test
 (6, 6, 8, 5; {gh}`research/gemclean-heldout.md`). A null or failed measurement
 is still worth a pull request with its note and archive.

@@ -200,7 +200,7 @@ def test_pyproject_metadata():
         assert holder in notices and holder in _text(path), (path, holder)
     # v0.3.0 B-01 and B-02 (research/v030-review.md): casacore's measures in
     # the CASA-frame parallactic angle; radler, WSClean 3.7, aocommon and
-    # schaapcommon in GeMClean, read verbatim from their sources.
+    # schaapcommon in SnelClean, read verbatim from their sources.
     for holder in (
         "Copyright (C) 1995-1998,2000-2002,2004,2007",  # MCDirection.cc
         "Copyright (C) 1998-2000,2002-2004,2007",  # MeasMath.cc
@@ -213,8 +213,8 @@ def test_pyproject_metadata():
         assert holder in notices, holder
     assert "MeasTable.cc" in _text("python/snel/cal_pol.py")
     for path in ("mask.rs", "joined.rs", "multiscale.rs", "stokes.rs"):
-        assert "core/src/gemclean/" in notices and path in notices, path
-        assert "radler 76fe4474" in _text(f"core/src/gemclean/{path}"), path
+        assert "core/src/snelclean/" in notices and path in notices, path
+        assert "radler 76fe4474" in _text(f"core/src/snelclean/{path}"), path
     # The MIT audit's notice gaps (research/mit-relicense-audit.md 3.2): each
     # holder in the notices and in the file that follows it.
     for path, holder in (
@@ -223,7 +223,7 @@ def test_pyproject_metadata():
         ("core/src/gpu/shader.rs", "Copyright (C) 1993 by Sun Microsystems, Inc."),
         ("python/snel/formats/sky.py", "The MeqTree Foundation"),
         ("python/snel/cal_refant.py", "Copyright (c) 2016 SKA South Africa"),
-        ("core/src/gemclean/input.rs", "Copyright (C) 2024 ASTRON"),
+        ("core/src/snelclean/input.rs", "Copyright (C) 2024 ASTRON"),
     ):
         assert holder in notices and holder in _text(path), (path, holder)
     for path, upstream in (
@@ -264,7 +264,7 @@ def test_sdist_excludes_the_research_tree():
         ".cargo",
     ):
         assert f'{{ path = "{tree}/**/*", format = "sdist" }}' in maturin, tree
-    # gemclean's simulator includes data/meerkat.itrf.txt at compile time (G8).
+    # snelclean's simulator includes data/meerkat.itrf.txt at compile time (G8).
     assert '{ path = "data/**/*", format = "sdist" }' not in maturin
     assert '{ path = "data/meerkat.itrf.txt", format = "sdist" }' not in maturin
     # E5-37: checkout tools stay out; tools/wheel/ is what tests the wheel.

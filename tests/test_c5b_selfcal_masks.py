@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: MIT
 """Task C5b (research/c5b-selfcal-masks.md): CARACal's per-image clean
 masks and cut-offs in `snel selfcal` (`selfcal.clean_cutoff`,
-`cleanmask_method`, `cleanmask_thr`), their validation, the gemclean
-arguments of each image, and the stage with a portable stand-in gemclean.
+`cleanmask_method`, `cleanmask_thr`), their validation, the snelclean
+arguments of each image, and the stage with a portable stand-in snelclean.
 """
 
 import importlib.util
@@ -38,7 +38,7 @@ BASE = """\
 
 def argv_of(config, k, field="TGT"):
     img = core_config.selfcal_image_settings(config, k, field)
-    return pipe.gemclean_arguments(img, "DATA", 0, "x/image", "x.ms")
+    return pipe.snelclean_arguments(img, "DATA", 0, "x/image", "x.ms")
 
 
 def test_the_index_is_caracals_last_repeating():
@@ -55,7 +55,7 @@ def test_empty_lists_give_c5s_arguments_unchanged():
     assert errors == []
     for k in (1, 2, 3):
         assert core_config.selfcal_image_settings(config, k) == config["image"]
-        assert argv_of(config, k) == pipe.gemclean_arguments(
+        assert argv_of(config, k) == pipe.snelclean_arguments(
             config["image"], "DATA", 0, "x/image", "x.ms"
         )
     assert core_config.refusals(config, ["selfcal"]) == []
@@ -129,14 +129,14 @@ def test_errors_and_refusals():
     assert got["selfcal.clean_cutoff"].startswith("image 2:")  # 3 >= 3 from image 2
 
 
-def fake_gemclean(tmp_path):
+def fake_snelclean(tmp_path):
     """A portable stand-in: copies a model template to `<name>-model.fits`,
-    writes `<name>-image.fits` and prints gemclean's summary line."""
+    writes `<name>-image.fits` and prints snelclean's summary line."""
     template = tmp_path / "template-model.fits"
     image = np.zeros((32, 32))
     image[16, 16] = c5.FLUX
     c5.g6.write_fits(template, image, 2.0 / 3600, c5.CENTRE)
-    script = tmp_path / "fake-gemclean.py"
+    script = tmp_path / "fake-snelclean.py"
     script.write_text(
         "import shutil, sys\n"
         "a = sys.argv[1:]\n"
@@ -148,10 +148,10 @@ def fake_gemclean(tmp_path):
         encoding="utf-8",
     )
     if os.name == "nt":
-        path = tmp_path / "fake-gemclean.cmd"
+        path = tmp_path / "fake-snelclean.cmd"
         path.write_text(f'@"{sys.executable}" "{script}" %*\r\n', encoding="utf-8")
     else:
-        path = tmp_path / "fake-gemclean"
+        path = tmp_path / "fake-snelclean"
         path.write_text(
             f'#!/bin/sh\nexec "{sys.executable}" "{script}" "$@"\n', encoding="utf-8"
         )
@@ -161,12 +161,12 @@ def fake_gemclean(tmp_path):
 
 def test_the_stage_passes_each_images_settings(tmp_path):
     ms, _, _ = c5.make_ms(tmp_path / "x.ms", "pa")
-    gem = fake_gemclean(tmp_path).as_posix()
+    gem = fake_snelclean(tmp_path).as_posix()
     text = textwrap.dedent(
         f"""\
         version: 1
         fields: {{target: [TGT]}}
-        image: {{gemclean: '{gem}', size: 32, scale: 2asec, mgain: 0.9}}
+        image: {{snelclean: '{gem}', size: 32, scale: 2asec, mgain: 0.9}}
         selfcal:
           rounds: 2
           terms: [{{type: Sp, solint: 3}}, {{type: Sa, solint: 3}}]
@@ -238,6 +238,6 @@ def test_the_stage_passes_each_images_settings(tmp_path):
     ],
 )
 def test_the_stop_line_is_read(tmp_path, line, want):
-    log = tmp_path / "gemclean.log"
+    log = tmp_path / "snelclean.log"
     log.write_text("argv\n" + line + "\n", encoding="utf-8")
-    assert pipe.gemclean_stop(log) == want
+    assert pipe.snelclean_stop(log) == want

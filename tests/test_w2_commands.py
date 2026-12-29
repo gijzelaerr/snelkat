@@ -73,7 +73,7 @@ def make_ms(path, ncorr=4):
     return ms
 
 
-def write_config(tmp_path, extra="", name="config.yaml", gemclean=None):
+def write_config(tmp_path, extra="", name="config.yaml", snelclean=None):
     (tmp_path / "strategy.yaml").write_text(STRATEGY, encoding="utf-8")
     text = textwrap.dedent(
         f"""\
@@ -84,7 +84,7 @@ def write_config(tmp_path, extra="", name="config.yaml", gemclean=None):
           primary:
             terms: [{{type: complex, solint: 4, freqint: 8}}]
         image:
-          gemclean: {gemclean or "auto"}
+          snelclean: {snelclean or "auto"}
           size: [64, 64]
           scale: 20asec
           niter: 10
@@ -105,9 +105,9 @@ def column(ms, name):
         return t.getcol(name)
 
 
-def fake_gemclean(tmp_path):
-    """A stand-in that writes the files gemclean names after `-name`."""
-    script = tmp_path / "fake-gemclean.py"
+def fake_snelclean(tmp_path):
+    """A stand-in that writes the files snelclean names after `-name`."""
+    script = tmp_path / "fake-snelclean.py"
     script.write_text(
         "import sys\n"
         "a = sys.argv[1:]\n"
@@ -117,10 +117,10 @@ def fake_gemclean(tmp_path):
     )
     # A .cmd wrapper on Windows, which cannot run a #! script.
     if os.name == "nt":
-        path = tmp_path / "fake-gemclean.cmd"
+        path = tmp_path / "fake-snelclean.cmd"
         path.write_text(f'@"{sys.executable}" "{script}" %*\r\n', encoding="utf-8")
     else:
-        path = tmp_path / "fake-gemclean"
+        path = tmp_path / "fake-snelclean"
         path.write_text(
             f'#!/bin/sh\nexec "{sys.executable}" "{script}" "$@"\n', encoding="utf-8"
         )
@@ -247,7 +247,7 @@ def test_the_acceptance_configurations_parse_and_wait_for_their_tasks():
     # Since task C6w (research/c6w-polwire.md) Gpol, KCROSS, Xf, Df and P run,
     # and since task E0 (research/e0-refant-extend.md) refant auto and
     # extendflags; since task W6 (research/w6-imaging-inputs.md) data.scans and
-    # data.weights: uniform reach gemclean (-scans, -unit-weights), and since
+    # data.weights: uniform reach snelclean (-scans, -unit-weights), and since
     # task G9 (research/g9-stokes.md) IQUV with joined polarisations: nothing
     # is left.
     assert _tasks(DATA / "e2b.yaml") == set()
@@ -574,15 +574,15 @@ def test_run_resumes_at_the_failed_stage(tmp_path):
     # The three stages this test was written for (the default is the whole
     # chain since E5-28).
     stages = "run: {stages: [flag, calibrate, image]}\n"
-    # A gemclean that fails (a missing one is refused before flag, #388).
+    # A snelclean that fails (a missing one is refused before flag, #388).
     if os.name == "nt":
-        failing = tmp_path / "failing-gemclean.cmd"
+        failing = tmp_path / "failing-snelclean.cmd"
         failing.write_text("@exit /b 3\r\n", encoding="utf-8")
     else:
-        failing = tmp_path / "failing-gemclean"
+        failing = tmp_path / "failing-snelclean"
         failing.write_text("#!/bin/sh\nexit 3\n", encoding="utf-8")
         failing.chmod(0o755)
-    bad = write_config(tmp_path, stages, name="bad.yaml", gemclean=failing)
+    bad = write_config(tmp_path, stages, name="bad.yaml", snelclean=failing)
     with pytest.raises(SystemExit) as exc:
         cli("run", bad, ms)
     assert exc.value.code == 1
@@ -592,7 +592,7 @@ def test_run_resumes_at_the_failed_stage(tmp_path):
     assert status == {"flag": "done", "calibrate": "done", "image": "failed"}
     flags, versions = column(ms, "FLAG"), flagversions.versions(ms)
     good = write_config(
-        tmp_path, stages, name="good.yaml", gemclean=fake_gemclean(tmp_path)
+        tmp_path, stages, name="good.yaml", snelclean=fake_snelclean(tmp_path)
     )
     state = cli("run", good, ms)
     assert {s: e["status"] for s, e in state["stages"].items()} == {
@@ -651,7 +651,7 @@ def test_a_killed_flag_write_resumes_from_its_backup(tmp_path):
 
 def test_selfcal_and_unsolved_apply_targets_are_refused(tmp_path, capsys):
     ms = make_ms(tmp_path / "x.ms")
-    config = write_config(tmp_path, gemclean=fake_gemclean(tmp_path))
+    config = write_config(tmp_path, snelclean=fake_snelclean(tmp_path))
     # Task C5: selfcal runs, and needs its input column (exit 1, no write).
     with pytest.raises(SystemExit) as exc:
         cli("selfcal", config, ms)
@@ -743,7 +743,7 @@ def test_image_auto_reads_corrected_data_after_apply(tmp_path):
     config = write_config(
         tmp_path,
         "run: {stages: [flag, calibrate, apply, image]}\n",
-        gemclean=fake_gemclean(tmp_path),
+        snelclean=fake_snelclean(tmp_path),
     )
     cli("run", config, ms)
     run = ms.with_name("x.ms.snel-run")
@@ -967,9 +967,9 @@ def test_cli_imports_no_numpy_for_the_new_commands():
     assert out.stdout.strip() == "ok"
 
 
-def test_the_multiscale_image_options_reach_gemclean():
+def test_the_multiscale_image_options_reach_snelclean():
     """G5 (research/g5-multiscale.md): multiscale and its options are passed to
-    gemclean; an option without multiscale is a configuration error."""
+    snelclean; an option without multiscale is a configuration error."""
     image = {
         "size": [64, 64],
         "scale": "2asec",
@@ -986,7 +986,7 @@ def test_the_multiscale_image_options_reach_gemclean():
     assert [
         r for r in core_config.refusals(config, ["image"]) if r.path.startswith("image")
     ] == []
-    args = pipe.gemclean_arguments(config["image"], "DATA", 0, "out/img", "x.ms")
+    args = pipe.snelclean_arguments(config["image"], "DATA", 0, "out/img", "x.ms")
     pairs = list(itertools.pairwise(args))
     assert "-multiscale" in args
     assert ("-multiscale-scales", "0.0,5.0,12.5") in pairs
@@ -999,7 +999,7 @@ def test_the_multiscale_image_options_reach_gemclean():
     plain, _ = core_config.resolve(
         {"version": 1, "image": {"size": [64, 64], "scale": "2asec"}}
     )
-    flags = pipe.gemclean_arguments(plain["image"], "DATA", 0, "out/img", "x.ms")
+    flags = pipe.snelclean_arguments(plain["image"], "DATA", 0, "out/img", "x.ms")
     assert not [f for f in flags if f.startswith("-multiscale")]
     alone, _ = core_config.resolve(
         {"version": 1, "image": {**image, "multiscale": False}}
@@ -1035,7 +1035,7 @@ def test_the_multiscale_image_options_reach_gemclean():
             assert "image.multiscale_fourier_resync" in bad
             continue
         assert "image.multiscale_fourier_resync" not in bad
-        got = pipe.gemclean_arguments(one["image"], "DATA", 0, "out/img", "x.ms")
+        got = pipe.snelclean_arguments(one["image"], "DATA", 0, "out/img", "x.ms")
         assert [f for f in got if "fourier" in f] == want
     assert "G5" not in core_config.TASKS
 
@@ -1077,7 +1077,7 @@ def test_hogbom_defaults_and_overrides_reach_image_and_selfcal(fast, expected, n
         ("image", config["image"]),
         ("selfcal", core_config.selfcal_image_settings(config, 1)),
     ):
-        argv = pipe.gemclean_arguments(img, "DATA", 0, "out/img", "x.ms")
+        argv = pipe.snelclean_arguments(img, "DATA", 0, "out/img", "x.ms")
         assert [a for a in argv if "fast-subminor" in a] == expected
         if nmiter is None:
             assert "-auto-mask-nmiter" not in argv
@@ -1089,9 +1089,9 @@ def test_hogbom_defaults_and_overrides_reach_image_and_selfcal(fast, expected, n
         assert same == (fast is None and nmiter is None)
 
 
-def test_the_mask_taper_and_uv_options_reach_gemclean():
+def test_the_mask_taper_and_uv_options_reach_snelclean():
     """G4 (research/g4-masks.md): masks, tapers and uv limits are passed to
-    gemclean only when set; the automatic mask needs mgain and an
+    snelclean only when set; the automatic mask needs mgain and an
     auto_threshold below it."""
     image = {
         "size": [64, 64],
@@ -1115,7 +1115,7 @@ def test_the_mask_taper_and_uv_options_reach_gemclean():
     assert [
         r for r in core_config.refusals(config, ["image"]) if r.path.startswith("image")
     ] == []
-    args = pipe.gemclean_arguments(config["image"], "DATA", 0, "out/img", "x.ms")
+    args = pipe.snelclean_arguments(config["image"], "DATA", 0, "out/img", "x.ms")
     pairs = list(itertools.pairwise(args))
     for flag, value in (
         ("-auto-mask", "6.0"),
@@ -1134,7 +1134,7 @@ def test_the_mask_taper_and_uv_options_reach_gemclean():
     plain, _ = core_config.resolve(
         {"version": 1, "image": {"size": [64, 64], "scale": "2asec"}}
     )
-    flags = pipe.gemclean_arguments(plain["image"], "DATA", 0, "out/img", "x.ms")
+    flags = pipe.snelclean_arguments(plain["image"], "DATA", 0, "out/img", "x.ms")
     assert not [f for f in flags if "mask" in f or "taper" in f or "uv" in f]
     bad, _ = core_config.resolve(
         {
@@ -1154,9 +1154,9 @@ def test_the_mask_taper_and_uv_options_reach_gemclean():
     assert "G4" not in core_config.TASKS
 
 
-def test_the_spectral_image_options_reach_gemclean():
+def test_the_spectral_image_options_reach_snelclean():
     """G3 (research/g3-spectral.md): channels out, joined channels, the
-    polynomial fit and channel averaging are passed to gemclean; a fit
+    polynomial fit and channel averaging are passed to snelclean; a fit
     without joined channels is refused as a configuration error."""
     image = {
         "size": [64, 64],
@@ -1171,7 +1171,7 @@ def test_the_spectral_image_options_reach_gemclean():
     assert [
         r for r in core_config.refusals(config, ["image"]) if r.path.startswith("image")
     ] == []
-    args = pipe.gemclean_arguments(config["image"], "DATA", 0, "out/img", "x.ms")
+    args = pipe.snelclean_arguments(config["image"], "DATA", 0, "out/img", "x.ms")
     pairs = list(itertools.pairwise(args))
     assert ("-average-channels", "2") in pairs
     assert "-average-channels-max-loss" not in args  # null: not passed
@@ -1179,7 +1179,7 @@ def test_the_spectral_image_options_reach_gemclean():
         {"version": 1, "image": {**image, "average_channels_max_loss": 0.01}}
     )
     assert errs == []
-    cargs = pipe.gemclean_arguments(capped["image"], "DATA", 0, "out/img", "x.ms")
+    cargs = pipe.snelclean_arguments(capped["image"], "DATA", 0, "out/img", "x.ms")
     assert ("-average-channels-max-loss", "0.01") in list(itertools.pairwise(cargs))
     bad, _ = core_config.resolve(
         {"version": 1, "image": {**image, "average_channels_max_loss": 1.5}}
@@ -1195,11 +1195,11 @@ def test_the_spectral_image_options_reach_gemclean():
     plain, _ = core_config.resolve(
         {"version": 1, "image": {"size": [64, 64], "scale": "2asec"}}
     )
-    flags = pipe.gemclean_arguments(plain["image"], "DATA", 0, "out/img", "x.ms")
+    flags = pipe.snelclean_arguments(plain["image"], "DATA", 0, "out/img", "x.ms")
     assert not {"-channels-out", "-join-channels", "-fit-spectral-pol"} & set(flags)
     assert "-no-update-model-required" in flags  # G6: written through WriteBack
     assert not {"-scans", "-unit-weights"} & set(flags)
-    w6 = pipe.gemclean_arguments(plain["image"], "DATA", 0, "o", "x.ms", [4, 6], True)
+    w6 = pipe.snelclean_arguments(plain["image"], "DATA", 0, "o", "x.ms", [4, 6], True)
     assert ("-scans", "4,6") in list(itertools.pairwise(w6))
     assert "-unit-weights" in w6 and w6[-1] == "x.ms"
     assert "-average-channels" not in flags
@@ -1220,9 +1220,9 @@ def test_the_spectral_image_options_reach_gemclean():
             )
 
 
-def test_the_polarisation_options_reach_gemclean():
+def test_the_polarisation_options_reach_snelclean():
     """G9 (research/g9-stokes.md): image.pol and image.join_polarizations
-    are passed to gemclean, only when not the defaults; E2-B's image
+    are passed to snelclean, only when not the defaults; E2-B's image
     section validates; a join of one polarisation, XY and circular
     correlations are refused."""
     image = {
@@ -1234,13 +1234,13 @@ def test_the_polarisation_options_reach_gemclean():
     config, errors = core_config.resolve({"version": 1, "image": image})
     assert errors == []
     assert core_config.refusals(config, ["image"]) == []
-    args = pipe.gemclean_arguments(config["image"], "DATA", 0, "out/img", "x.ms")
+    args = pipe.snelclean_arguments(config["image"], "DATA", 0, "out/img", "x.ms")
     assert ("-pol", "IQUV") in list(itertools.pairwise(args))
     assert "-join-polarizations" in args
     plain, _ = core_config.resolve(
         {"version": 1, "image": {"size": [64, 64], "scale": "2asec"}}
     )
-    flags = pipe.gemclean_arguments(plain["image"], "DATA", 0, "out/img", "x.ms")
+    flags = pipe.snelclean_arguments(plain["image"], "DATA", 0, "out/img", "x.ms")
     assert "-pol" not in flags and "-join-polarizations" not in flags
     for change, path in (
         ({"pol": "I"}, "image.join_polarizations"),
@@ -1260,7 +1260,7 @@ def test_the_polarisation_options_reach_gemclean():
     config, errors = core_config.resolve({"version": 1, "image": masked})
     assert errors == []
     assert core_config.refusals(config, ["image"]) == []
-    args = pipe.gemclean_arguments(config["image"], "DATA", 0, "out/img", "x.ms")
+    args = pipe.snelclean_arguments(config["image"], "DATA", 0, "out/img", "x.ms")
     assert ("-auto-mask", "5.0") in list(itertools.pairwise(args))
     config, errors = core_config.resolve(
         {"version": 1, "image": {**masked, "join_polarizations": False}}
@@ -1285,9 +1285,9 @@ def test_the_polarisation_options_reach_gemclean():
     ]
 
 
-def test_the_model_predict_takes_the_averaging_gemclean_used(tmp_path):
+def test_the_model_predict_takes_the_averaging_snelclean_used(tmp_path):
     """research/gate3c-averaging.md: with average_channels_max_loss set,
-    gemclean may average fewer channels; the model predict reads the factor
+    snelclean may average fewer channels; the model predict reads the factor
     from its report, and without the option keeps image.average_channels.
     A report that does not give the factor is refused (#646)."""
     img = {"average_channels": 4, "average_channels_max_loss": 0.01}

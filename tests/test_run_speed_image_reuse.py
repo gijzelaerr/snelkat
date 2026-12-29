@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 """research/run-speed.md H1: selfcal round 1 takes the `image` stage's
 images when that stage imaged the same data with the same arguments, and
-runs GeMClean when anything differs. A stand-in gemclean counts its runs."""
+runs SnelClean when anything differs. A stand-in snelclean counts its runs."""
 
 import json
 import os
@@ -16,7 +16,7 @@ from snel import core_pipeline as pipe
 from snel import core_writeback as wb
 
 pytestmark = [
-    pytest.mark.skipif(os.name != "posix", reason="POSIX only (a shell gemclean)"),
+    pytest.mark.skipif(os.name != "posix", reason="POSIX only (a shell snelclean)"),
     pytest.mark.skipif(
         not c5.core_ms_write.has_creator(),
         reason="extension built without the table writer",
@@ -24,7 +24,7 @@ pytestmark = [
 ]
 
 
-def counting_gemclean(tmp_path):
+def counting_snelclean(tmp_path):
     """c5's stand-in, which also writes a report and a residual whose
     bytes depend on the data column, and logs each run's -name."""
     template = tmp_path / "template-model.fits"
@@ -32,7 +32,7 @@ def counting_gemclean(tmp_path):
     image[16, 16] = c5.FLUX
     c5.g6.write_fits(template, image, 2.0 / 3600, c5.CENTRE)
     runs = tmp_path / "runs.txt"
-    path = tmp_path / "fake-gemclean"
+    path = tmp_path / "fake-snelclean"
     path.write_text(
         "#!/bin/sh\n"
         'all="$*"\n'
@@ -55,14 +55,14 @@ def counting_gemclean(tmp_path):
 
 def setup(tmp_path, extra=""):
     ms, _, _ = c5.make_ms(tmp_path / "x.ms", "pa")
-    gem, runs = counting_gemclean(tmp_path)
+    gem, runs = counting_snelclean(tmp_path)
     config = tmp_path / "config.yaml"
     config.write_text(
         textwrap.dedent(
             f"""\
             version: 1
             fields: {{target: [TGT]}}
-            image: {{gemclean: {gem}, size: 32, scale: 2asec, fields: [target]}}
+            image: {{snelclean: {gem}, size: 32, scale: 2asec, fields: [target]}}
             selfcal:
               rounds: 2
               terms: [{{type: Sp, solint: 3}}, {{type: Sa, solint: 3}}]
@@ -136,7 +136,7 @@ def test_round_one_images_again_when_anything_differs(tmp_path):
 
 
 @pytest.mark.parametrize("recorded", [True, False])
-def test_round_one_images_again_with_another_gemclean(tmp_path, recorded):
+def test_round_one_images_again_with_another_snelclean(tmp_path, recorded):
     """#674: after an upgrade, selfcal by itself took the image that the old
     release had made (the path and the arguments are the same)."""
     ms, config, runs, run = setup(tmp_path)
@@ -144,10 +144,10 @@ def test_round_one_images_again_with_another_gemclean(tmp_path, recorded):
     path = run.path / "image" / "summary.json"
     summary = json.loads(path.read_text())
     if recorded:
-        with (tmp_path / "fake-gemclean").open("a", encoding="utf-8") as fh:
+        with (tmp_path / "fake-snelclean").open("a", encoding="utf-8") as fh:
             fh.write("# another release\n")
     else:
-        del summary["gemclean_sha256"]
+        del summary["snelclean_sha256"]
         path.write_text(json.dumps(summary), encoding="utf-8")
     core_cli.dispatch(["selfcal", str(config), str(ms)])
     names = runs.read_text().split()

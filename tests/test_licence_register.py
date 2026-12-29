@@ -32,10 +32,10 @@ COLUMNS = [
 ]
 CLASSES = {"a", "b-permissive", "b-copyleft", "c-src", "c", "d"}
 RADLER = {
-    "core/src/gemclean/joined.rs",
-    "core/src/gemclean/mask.rs",
-    "core/src/gemclean/multiscale.rs",
-    "core/src/gemclean/stokes.rs",
+    "core/src/snelclean/joined.rs",
+    "core/src/snelclean/mask.rs",
+    "core/src/snelclean/multiscale.rs",
+    "core/src/snelclean/stokes.rs",
 }
 
 
