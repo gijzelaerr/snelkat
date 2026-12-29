@@ -345,3 +345,22 @@ These need a reference build with diagnostics or a post-release caller unavailab
 Observations were collected on the supplied Windows black box on 2026-12-28. The combined run of `phases limits edges polar replay masks stats warm precision spectra contract transitions boundary sky check` completed in 171.55 s. The added `details` and `factors` groups completed separately in 10.22 s and 27.02 s including setup. These are script wall times, not performance measurements. The two direct file comparisons are B64 and B65. No raw outputs retained. Earlier exploratory attempts exposed the replay-specific report name and save refusal, an open FITS memory map during temporary cleanup and a console encoding error on help text. The final reader disables memory mapping and escapes unencodable output. All affected groups were rerun and scratch removed.
 
 This export has no git metadata. No commit, build, pytest, CI, external oracle, model-column update, release gate, independent review or implementation was performed. The coordinator adds the index entry and obtains gate definitions and X01–X05 receipts. Keep this author out of the later M8 roles.
+
+## Amendments from review 5 (2026-12-29), binding
+
+Copied from the fifth clean-room review as written. Where it says "paste", the text below is the rule; it wins over the rows above.
+
+What I ran:
+
+- `probe.py` on Linux: all byte comparisons are True (12 of 12 and 39 of 39). Of the 114 long numbers quoted in the B rules, 111 appear in my output. The other 3 are rejected alternatives or a constant.
+- A throwaway model of the mask state machine, written only from B74 to B105. In 73 of 77 single-point runs it gives the same picks, stop reasons, thresholds, finish and number of mask rows. The other 4 (`step9`, `bd8`, `bd9`, `bd18`) sit exactly on a threshold, where my model rounds differently. It did not try multiscale or local-noise runs.
+
+Add before code:
+
+1. **State the order of stop reasons once.** "When several stop conditions hold at the same point, report Threshold before the pick budget, and the pick budget before the peak rule. A constrained pass with an empty support makes no picks and ends as Threshold." Now it must be collected from B55, B80 and B102.
+2. **Say how to treat runs that end exactly on a threshold.** "Compare in the precision stated for that rule. The four cases `step9`, `bd8`, `bd9` and `bd18` must be in the gate."
+3. **O44 to O48 ask me for gate numbers. I can't supply them.** They are in notes that I and the writers may not open. The coordinator or glacier must paste only the case definitions and numbers of g4-masks S and M, g3, g6 and #36, without the text around them. Code can start without them, acceptance can't.
+4. **Do not make diagnostic builds of the old code for X01 to X04.** They ask for internal steps, and a build that prints those is a reading of the GPL file by another route. Use instead: "X01 to X04 are not part of the contract. The new unit follows O36 to O41, and its final images, components and stop reasons must pass the gate."
+5. **X05, O42 and O43 wait for the 0.8.0 release**, because the lost-cycle retry changes there. Mark them "after 0.8.0", not "before code".
+6. **Add the missing gate line:** "No slower than the released version on nash, for one auto-masked single image and one joined-channel image."
+7. Keep B63, B77 and B83 as they are. The spec lists them as oddities for later, and that is right.
