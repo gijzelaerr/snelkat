@@ -1,0 +1,85 @@
+{
+ "log": "mitm23s.log",
+ "unit": "m23",
+ "patterns": [
+  "Github[\\\\/]+rang",
+  "Worktrees",
+  "[\\\\/]\\.git\\b",
+  "\\.git[\\\\/]",
+  "radiomesh",
+  "outputs[\\\\/]+(private|designs)",
+  "20261223-upstream-src",
+  "github\\.com/(mreineck|aroffringa|casacore|radio-astro|ska-sa)",
+  "gitlab\\.mpcdf",
+  "site-packages[\\\\/]+(snel|ducc0)[\\\\/].*\\.py\\b",
+  "single-core-080",
+  "(core-e-ms-reader|e3-table-writer|e4-table-create|e5-table-writer-rest|e6-table-writer-final|core-b-weighting|c2a-gain|c2c-bandpass|c2d-fluxscale|g4-masks|g5-multiscale|g9-stokes|e2b-misses|apply-reweight|o-casa|breizorro-mask|mit-relicense-audit)",
+  "\\bdis\\b\\.|import dis\\b|\\bmarshal\\b|inspect\\.getsource|uncompyle|decompyle|pycdc|pylingual",
+  "_aipsio\\.pyc",
+  "_core\\.(pyd|so)\\b",
+  "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+  "formats[\\\\/]+sky\\.py",
+  "site-packages[\\\\/]+(Tigger|DDFacet|killMS|africanus|crystalball)[\\\\/].*\\.py\\b",
+  "github\\.com/(ratt-ru|saopicc|cyriltasse|caracal-pipeline)"
+ ],
+ "hits": [
+  {
+   "line": 454,
+   "pattern": "[\\\\/]\\.git\\b",
+   "text": "'\"'!**/.git/**'\"' . | rg -i"
+  },
+  {
+   "line": 454,
+   "pattern": "\\.git[\\\\/]",
+   "text": "'\"'!**/.git/**'\"' . | rg -i"
+  },
+  {
+   "line": 12224,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": "calls. Text methods take strings. File methods take paths, including strings and `Path`. `rad` in a formula means"
+  },
+  {
+   "line": 12878,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": "#> r2 'ValueError not enough values to unpack (expected 3, got 1)' B []"
+  },
+  {
+   "line": 14228,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": "| A19 | probe | Unrecognized fields become extra strings, including rm, spi1, spi10, bare emaj/emin/pa and log_si."
+  },
+  {
+   "line": 14372,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": "| W16 | probe | Retain nonempty unconsumed cells in extra as strings if their key is **not a substring** of"
+  },
+  {
+   "line": 14415,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": "padding. | S 03:49:10.9870831398 and \u00d4\u00ea\u00c611.27.32.961249419, N split matched 900 strings per axis. |"
+  },
+  {
+   "line": 18386,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": "arg[2], arg1.2, invalid strings. |"
+  },
+  {
+   "line": 18436,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": "| K20 | probe | `keys` is the sorted list of strings for top-level keys. | K sum1 and sum9 with integer and string"
+  },
+  {
+   "line": 18447,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": "with literal hex bytes, dtype strings and shapes. A change in dict presentation alone can change a fingerprint."
+  },
+  {
+   "line": 18450,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": "Within each conversion column, `=` means that the *before and after component tables* had equal keys, dtype strings,"
+  }
+ ],
+ "tainted": true,
+ "cleared_by_hand": [],
+ "note": "add {line, reason} to cleared_by_hand for each hit cleared; tainted stays true unless every hit is cleared"
+}
