@@ -1,14 +1,18 @@
 # SPDX-License-Identifier: MIT
-"""caracal-compare-430 (research/caracal-compare-430.md): the flag copy tool, the CARACal
-configuration writer and the tolerance reader. The MS round trip needs python-casacore
-and is skipped without it."""
+"""caracal-compare-430 (research/caracal-compare-430.md): the step runner, flag copy tool,
+CARACal configuration writer and tolerance reader. The MS round trip needs
+python-casacore and is skipped without it."""
 
 import importlib.util
 import json
+import shutil
+import subprocess
+import sys
 from pathlib import Path
 
 import numpy as np
 import pytest
+from test_heavy_lock_msys import git_bash
 
 HERE = Path(__file__).resolve().parents[1] / "research/results/caracal-compare-430"
 
@@ -23,6 +27,58 @@ def _load(name):
 fc = _load("flagcopy")
 bounds = _load("bounds")
 kconfig = _load("kconfig")
+
+
+def test_step_stops_at_middle_failure_and_retries_until_success(tmp_path):
+    bash = (
+        git_bash()
+        if sys.platform == "win32"
+        else shutil.which("bash") or pytest.skip("bash unavailable")
+    )
+    # Stand in for GNU time (-v -o FILE), keeping the real child Bash.
+    script = """
+    set -euo pipefail
+    source "$1"
+    timer() { shift 3; "$@"; }
+    TIME_BIN=timer
+    out=.
+    steps=status.tsv
+    work() { echo start; (exit "$1"); echo finish; }
+    export -f work
+    step demo work "$2"
+    echo continued
+    """
+
+    def run(status):
+        return subprocess.run(
+            [bash, "-c", script, "_", (HERE / "common.sh").as_posix(), str(status)],
+            cwd=tmp_path,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+    def recorded():
+        lines = (tmp_path / "status.tsv").read_text().splitlines()
+        return [(name, int(rc)) for name, _, _, rc in (s.split("\t") for s in lines)]
+
+    log = tmp_path / "demo.log"
+    failed = run(7)
+    assert failed.returncode == 7, failed.stderr
+    assert failed.stdout == ""
+    assert recorded() == [("demo", 7)]
+    assert log.read_bytes() == b"start\n"
+
+    resumed = run(0)
+    assert resumed.returncode == 0, resumed.stderr
+    assert resumed.stdout == "continued\n"
+    assert recorded() == [("demo", 7), ("demo", 0)]
+    assert log.read_bytes() == b"start\nfinish\n"
+
+    skipped = run(7)
+    assert skipped.returncode == 0, skipped.stderr
+    assert recorded() == [("demo", 7), ("demo", 0)]
+    assert log.read_bytes() == b"start\nfinish\n"
 
 
 # --- flagcopy, pure parts ---------------------------------------------------------------

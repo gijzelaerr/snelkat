@@ -23,7 +23,8 @@ step() {
   local name=$1; shift
   grep -q "^$name	.*	0$" "$steps" 2>/dev/null && return 0
   local t0 rc=0; t0=$(date +%s.%N)
-  "$TIME_BIN" -v -o "$out/$name.time" bash -c '"$@"' _ "$@" > "$out/$name.log" 2>&1 || rc=$?
+  # The new Bash needs its own -e so a later command in a function cannot hide a failure.
+  "$TIME_BIN" -v -o "$out/$name.time" bash -ec '"$@"' _ "$@" > "$out/$name.log" 2>&1 || rc=$?
   printf '%s\t%s\t%s\t%s\n' "$name" "$t0" "$(date +%s.%N)" "$rc" >> "$steps"
   return $rc
 }
