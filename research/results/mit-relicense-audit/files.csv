@@ -480,6 +480,7 @@ tests/test_w4_unsupported.py,365,a,-,-,-,0,-,-
 tests/test_w5_recipes.py,98,a,-,-,-,0,-,-
 tests/test_x2_gpu.py,102,a,-,-,-,0,-,-
 tests/test_xf_avg_fix.py,239,a,-,-,-,0,-,-
+tools/_probe_756.py,129,a,-,-,-,0,-,-
 tools/agent_bench.py,1440,a,-,-,-,0,-,-
 tools/a1_casa.sh,17,a,-,-,-,0,-,-
 tools/a1_checks.sh,29,a,-,-,-,0,-,-
