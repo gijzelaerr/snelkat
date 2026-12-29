@@ -26,6 +26,7 @@ class Reader:
 
     def __init__(self, data):
         self.data = data
+        self.size = len(data)
         self.calls = []
 
     def __call__(self, start, count):
@@ -42,11 +43,16 @@ def trial(b, read, cube):
         if name != "beam.npy":
             report(name, b.read_member, read, entry)
     meta = members["beam.npy"]
+    read.calls.clear()
+    whole = report("whole beam", b.read_member, read, meta)
+    if whole is not None:
+        print("whole array equality", np.array_equal(whole, cube), "write", whole.flags.writeable)
+    print("whole requests", read.calls)
     for pos in ((0, 0, 0), (2, 1, 3), (3, 2, 4), (4, 0, 0), (0, 3, 0),
                 (0, 0, 5), (-1, 0, 0), (0, -1, 0), (0, 0, -1)):
         report(("offset", pos), b.map_offset, meta, *pos)
     for pos in ((0, 0, 0, 1), (2, 1, 3, 1), (3, 2, 4, 1), (1, 2, 1, 3),
-                (0, 0, 4, 2), (0, 0, 3, 0), (0, 0, 5, 0), (0, 0, -1, 1)):
+                (0, 0, 4, 2), (0, 0, 3, 0), (0, 0, 5, 0), (0, 0, -1, 1), (0, 0, 1, -1)):
         read.calls.clear()
         maps = report(("maps", pos), b.read_maps, read, meta, *pos)
         print("requested", read.calls)
@@ -60,7 +66,8 @@ def run(b):
     if b is not None:
         path = Path("tests/data/core-backends-golden.npz")
         reader = b.file_reader(path)
-        print("file reader", type(reader).__name__)
+        print("file reader", type(reader).__name__, reader.size)
+        report("golden index", b.npz_members, reader)
         if isinstance(reader, tuple):
             print("reader tuple", [type(x).__name__ for x in reader])
             reader = next(x for x in reader if callable(x))
@@ -114,6 +121,39 @@ def run(b):
     members = report("object", b.npz_members, read)
     if members:
         report("object payload", b.read_member, read, members["names.npy"])
+    buf = io.BytesIO()
+    np.save(buf, cube)
+    forced = io.BytesIO()
+    with ZipFile(forced, "w") as z:
+        with z.open("beam.npy", "w", force_zip64=True) as f:
+            f.write(buf.getvalue())
+    read = Reader(forced.getvalue())
+    print("zip64 local size sentinel", forced.getvalue()[18:26].hex())
+    entry = report("zip64", b.npz_members, read)
+    if entry:
+        report("zip64 last", b.read_maps, read, entry["beam.npy"], 3, 2, 4, 1)
+    short = io.BytesIO()
+    with ZipFile(short, "w") as z:
+        z.writestr("beam.npy", buf.getvalue()[:-256])
+    read = Reader(short.getvalue())
+    entry = report("short payload", b.npz_members, read)
+    if entry:
+        report("short last", b.read_maps, read, entry["beam.npy"], 3, 2, 4, 1)
+        report("short whole", b.read_member, read, entry["beam.npy"])
+    for name, payload in (("text.txt", b"hello"), ("bad.npy", b"not an array")):
+        data = io.BytesIO()
+        with ZipFile(data, "w") as z:
+            z.writestr(name, payload)
+        report(name, b.npz_members, Reader(data.getvalue()))
+    data = io.BytesIO()
+    np.savez(data, beam=cube)
+    payload = data.getvalue()
+    for length in (186, 30700, 30906, len(payload) - 1):
+        read = Reader(payload[:length])
+        entries = report(("truncated", length), b.npz_members, read)
+        print("requests", read.calls)
+        if entries:
+            report("last", b.read_maps, read, entries["beam.npy"], 3, 2, 4, 1)
     for data in (b"", b"no archive", output.getvalue()[:80]):
         report(("bad", len(data)), b.npz_members, Reader(data))
 

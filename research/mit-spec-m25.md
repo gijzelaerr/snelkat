@@ -1,18 +1,20 @@
 # M25 · Beam holography and the EIDOS comparison control
 
-Issue #300 · specification only · 2026-12-28 · target `snel.beam_holography` in snelkat 0.7.0
+Issue #300 · specification only · 2026-12-29 · second pass · target `snel.beam_holography` in snelkat 0.7.0
 
-**Partial freeze.** The exported main tree still has callers and tests for this unit, including the EIDOS control. The owner removed the module from this export for licence separation. The missing file here is intentional. No numerical bug in the original module has been established. A complete 0.7.0 freeze is blocked at import by missing SciPy. EIDOS and katbeam were also absent. The available observations, caller contracts and open questions are separated below. No reconstruction or acceptance result is claimed.
+**Scope.** The owner requested a full rewrite for licence separation. The supplied export of main retains the consumers and tests and intentionally omits their implementation. The first probe environment lacked SciPy, katbeam and EIDOS. The replacement environment loads the target. This note specifies behaviour only. No implementation, numerical fix, performance claim or acceptance result is included.
+
+**Evidence limits.** The range and file observations use real 0.7.0 calls and HTTP messages over in-memory streams. Windows blocked TCP to the local server before the first HEAD arrived. The live transport check remains unverified. Review 5 supplies the EIDOS reconstruction rules. Direct EIDOS image generation failed in this environment. Q23 requires a successful comparison to both oracles on the finished code.
 
 The comparison target is the observable 0.7.0 API, even where a paper or an intuitive convention differs. Keep the two comparison models and the measured-beam path distinct. A model's disagreement with measured data is not a compatibility failure. Do not replace the EIDOS arm with katbeam, power-only maps, the measured average or a new fit to the fixture.
 
 ## Reading the evidence
 
-Each numbered row is one rule. **P** means public, **B** means probe, **O** means own (including requirements imposed by the brief or visible MIT callers, without a 0.7.0 observation), **Q** means pending probe. The last column gives the basis. Public sentences are paraphrased with section or equation locators. A citation key in a row incorporates the linked URL and retrieval date here. B rows name the exact script and observed output. Q rows ask for evidence, they do not specify fallback behaviour.
+Each numbered row counts once. **P** is a public reference, **B** a black-box observation (including explicitly attributed review 5 measurements), **O** a caller requirement, mathematical consequence or test design, and **Q** an outstanding gate. Caller requirements keep their original IDs even when a new observation corroborates them. The historical Q numbers in headings locate the first-pass questions. B rows take precedence for details of 0.7.0. All review 5 amendments are incorporated below. Public citations use the URL and date in the following log.
 
 ### Public documents and URL log
 
-All retrievals and attempts were on **2026-12-28**. Page numbers below refer to the author manuscript, not the journal pagination.
+The first pass made all retrievals and attempts on **2026-12-28**. Page numbers below refer to the author manuscript, not the journal pagination.
 
 - **A** · K. M. B. Asad et al., *Primary beam effects of radio astronomy antennas – II. Modelling the MeerKAT L-band beam*, MNRAS 502, 2970 (2021). [Abstract and v2 bibliographic record](https://arxiv.org/abs/1904.07155). The web index supplied text for the paper at [p. 1](https://arxiv.org/pdf/1904.07155#page=1), [2](https://arxiv.org/pdf/1904.07155#page=2), [8](https://arxiv.org/pdf/1904.07155#page=8), [9](https://arxiv.org/pdf/1904.07155#page=9), [10](https://arxiv.org/pdf/1904.07155#page=10), [11](https://arxiv.org/pdf/1904.07155#page=11), [12](https://arxiv.org/pdf/1904.07155#page=12), [13](https://arxiv.org/pdf/1904.07155#page=13), [14](https://arxiv.org/pdf/1904.07155#page=14), [15](https://arxiv.org/pdf/1904.07155#page=15) and [16](https://arxiv.org/pdf/1904.07155#page=16). Used the indexed article text where cited. Direct opens of [the PDF](https://arxiv.org/pdf/1904.07155), its page 11 fragment, [the .pdf form](https://arxiv.org/pdf/1904.07155.pdf), [v2 PDF](https://arxiv.org/pdf/1904.07155v2) and [the journal DOI](https://doi.org/10.1093/mnras/stab104) failed. No reliance on unverified equation typography beyond what the indexed text shows.
 - **Z** · E. W. Weisstein, [Zernike Polynomial, MathWorld](https://mathworld.wolfram.com/ZernikePolynomial.html), equations 1–12 and 21. Used for the textbook real basis.
@@ -20,7 +22,7 @@ All retrievals and attempts were on **2026-12-28**. Page numbers below refer to 
 
 ### Local documents and callers read
 
-The brief and `AGENTS.md` set scope. Only the supplied export was consulted for caller evidence. The following key covers full reads and matched lines or excerpts. A test assertion is an expectation, not a record that the test passed.
+The brief and `AGENTS.md` set scope. Only the supplied export was consulted for caller evidence. The first pass supplied the caller inventory. This pass used the instructions, note, probes and golden fixture in the export and the approved black boxes. The following key covers full reads and matched lines or excerpts. A test assertion is an expectation, not a record that the test passed.
 
 | Key | File and scope |
 | --- | --- |
@@ -37,7 +39,7 @@ The brief and `AGENTS.md` set scope. Only the supplied export was consulted for 
 | I | `pyproject.toml` dependency pins, `python/snel/core_cli.py` dependency name, `docs/installation.md` beam extras, `docs/research/index.md` HTTP usage |
 | Other matches | `python/snel/mosaic.py` and `examples/gc-mosaic/gc_mosaic.py`, mentions only |
 
-No stopped read or installed source line. File-name-only hits were not read as documents. The brief supplied the issue description. No issue tracker or history was consulted. The only new files are this note and the probe scripts linked below.
+Neither pass encountered a file requiring a stopped read or an installed source line. File-name-only hits were not read as documents. The brief supplied the issue description. No issue tracker or history was consulted. The only deliverables are this note and the probe scripts linked below.
 
 ## Public reconstruction model
 
@@ -59,7 +61,7 @@ Here AH denotes the astro-holography model, EM the electromagnetic model. The eq
 | P12 | The paper's interpolation grid is 900 + 0.1t MHz for t=0…7700. | A p. 11 describes linear interpolation onto 7701 channels, filling AH gaps from clean channels first. |
 | P13 | The spectral transform in the paper is orthonormal DCT-II, with cosine argument πk(2t+1)/(2N) and scale 1/√N for k=0, √(2/N) otherwise. | A p. 11 eq. 5 and the adjacent definition of w give the weights. |
 | P14 | The reported spectral truncation keeps 40 DCT terms for AH and 30 for EM. | A p. 11 reports different counts because the noise differs. |
-| P15 | Where spectral reconstruction is needed the paper calls for inverse DCT, type III. | A p. 11 text preceding eq. 6 describes the inverse. Its indexed formula has an ambiguous DC term and index order. See Q13. |
+| P15 | Where spectral reconstruction is needed the paper calls for inverse DCT, type III. | A p. 11 text preceding eq. 6 describes the inverse. Its indexed formula has an ambiguous DC term and index order. See B40. |
 | P16 | Do not introduce a new frequency-dependent pointing displacement on the strength of the paper. | A p. 15 says squint was removed while the beam-width variation remains in the fitted coefficients. |
 
 The following are mathematical consequences and test design choices. They have no claim to be observations of EIDOS.
@@ -70,27 +72,39 @@ The following are mathematical consequences and test design choices. They have n
 | O02 | For coefficients in the P13 convention the mathematical inverse is $C_t=d_0/\sqrt N+\sqrt{2/N}\sum_{k=1}^{N-1}d_k\cos[\pi k(2t+1)/(2N)]$, with absent frequencies set to zero at their actual indices. | Own, transpose of P13. Check a constant and a single nonzero k before assuming any stored representation uses this convention. |
 | O03 | A gate comparison must use the same legally accessible model data on both sides. Do not derive model files from the inspected installation or use a refit to emulate missing coefficients. | Own, source boundary. The paper alone gives neither the numerical tables nor their index mapping. |
 
-## Black-box receipts
+## Reproducing the observations
 
-Run from the root of the export, on glacier, Windows. Use the approved interpreter only. Scripts catch errors by type and message. The command discards stderr as additional protection against tracebacks. A failed import is a failed probe, even if some input checks precede it. No packages installed, no data jobs, no model downloads, no builds or host lock.
+Glacier, Windows, 2026-12-29. Run from the root of the supplied export. [surface.py](results/mit-spec-m25/surface.py) reported Python 3.12.12, snelkat 0.7.0, NumPy 2.6.0, SciPy 1.18.1, katbeam 0.1, EIDOS 1.1.2 and requests 2.34.2. No pytest distribution was found. In the first pass NumPy was 2.5.5 and the module import stopped with `ModuleNotFoundError` for SciPy. This pass supersedes the earlier dependency failures.
 
 ```powershell
-$env:PYTHONWARNINGS = 'ignore'
-$env:CARGO_BUILD_JOBS = '4'
-$env:RAYON_NUM_THREADS = '4'
-$env:OPENBLAS_NUM_THREADS = '1'
-$env:OMP_NUM_THREADS = '1'
-$python = 'D:\rang\tmp\m4-design\bbox\Scripts\python.exe'
-foreach ($name in 'surface','bands','archive','profiles','product','controls') {
-    & $python -I -B -W ignore ".\research\results\mit-spec-m25\$name.py" 2>$null
-    Write-Output "$name exit $LASTEXITCODE"
+$env:PYTHONWARNINGS='ignore'
+$env:CARGO_BUILD_JOBS='4'
+$env:RAYON_NUM_THREADS='4'
+$env:OPENBLAS_NUM_THREADS='1'
+$env:OMP_NUM_THREADS='1'
+$env:NO_PROXY='127.0.0.1'
+$python='D:\rang\tmp\m25-spec\bbox2\Scripts\python.exe'
+$dir = '.\research\results\mit-spec-m25'
+foreach ($name in 'surface','bands','profiles','controls') {
+    & $python -I -B -W ignore "$dir\$name.py" 2>$null
 }
+foreach ($pkg in 'scipy','katbeam','eidos') {
+    & $python -I -B -W ignore "$dir\surface.py" --without $pkg 2>$null
+}
+& $python -I -B -W ignore "$dir\archive.py" --temporary-fixtures 2>$null
+foreach ($fixture in 'holography','pointing','validation') {
+    & $python -I -B -W ignore "$dir\product.py" --temporary-fixtures --case $fixture 2>$null
+}
+& $python -I -B -W ignore "$dir\controls.py" --direct 2>$null
+& $python -I -B -W ignore "$dir\fetch.py" --offline 2>$null
+& $python -I -B -W ignore "$dir\fetch.py" 2>$null
 ```
 
-- [surface.py](results/mit-spec-m25/surface.py) reported `python 3.12.12`, `snelkat 0.7.0` and `numpy 2.5.5`. For scipy, katbeam, eidos, pytest and requests it reported `PackageNotFoundError No package metadata was found for …`. The module import ended with `ModuleNotFoundError No module named 'scipy'`, exit 1. A separate guarded pytest import gave `ModuleNotFoundError No module named 'pytest'`. I lists `katbeam==0.1` and `eidos==1.1.2` as beam extras and `scipy>=1.12` under pointing. These pins are targets, not installed versions.
-- [bands.py](results/mit-spec-m25/bands.py) completed, exit 0. These are observations of the separate **0.7.0 public selector** `snel.meerkat.katbeam_model`. They constrain the compatible selection behaviour. They do not establish the wrapper signature or its evaluation limits. Pairs below are MHz multiplied by 10⁶ on input.
-- [archive.py](results/mit-spec-m25/archive.py) measured the **input** using public NumPy and ZIP interfaces, then failed to import the target, exit 1. B08–B10 below describe only those fixture facts.
-- [profiles.py](results/mit-spec-m25/profiles.py), [product.py](results/mit-spec-m25/product.py) and [controls.py](results/mit-spec-m25/controls.py) each exited 1 on the same SciPy import. No product was materialised in this run. No class construction, beam sampling, fit, reader or EIDOS execution has been observed. There are **zero completed target-module probes**.
+Surface, [bands.py](results/mit-spec-m25/bands.py), [profiles.py](results/mit-spec-m25/profiles.py), [controls.py](results/mit-spec-m25/controls.py), [archive.py](results/mit-spec-m25/archive.py), [product.py](results/mit-spec-m25/product.py) and the offline cases of [fetch.py](results/mit-spec-m25/fetch.py) exited 0. Probes catch individual exceptions, so exit 0 includes the negative cases below and the direct EIDOS failure. The live fetch run exited 1. The initial long product runs were interrupted before completion, cause unknown. The split fixture runs completed, with all temporary fixtures removed. No host lock, pipeline, data job, build, remote product, package install or external search in this pass.
+
+### Selector and archive inputs
+
+B01–B07 concern the separate public `snel.meerkat.katbeam_model`. Inputs shown in MHz were multiplied by 10⁶. B08–B10 describe the seeded archive input. The wrapper and reader results follow.
 
 | ID | Observed constraint | Script and output excerpt |
 | --- | --- | --- |
@@ -105,9 +119,184 @@ foreach ($name in 'surface','bands','archive','profiles','product','controls') {
 | B09 | The two following ZIP members in the stored input are numeric frequencies and antenna byte strings. | archive.py · `('freq_MHz.npy', 30906, 0, 168)` and `('antnames.npy', 31136, 0, 131)`, tuples are name, local header offset, method and uncompressed size. |
 | B10 | The map selection probes refer to distinct planes. | archive.py · first complex64 sample by (pol,ant,channel), rounded for display. (0,0,0) `2.040919-0.8738108j`, (2,1,3) `-0.40711838-0.07796919j`, (3,2,4) `-1.0098628-0.3988869j`, (1,2,1) `0.78109354+1.3347778j`. |
 
+### Public surface (former Q01–Q02)
+
+| ID | Contract | Evidence |
+| --- | --- | --- |
+| B11 | Preserve the signatures and names in the inventory below. All listed parameters accept positional or keyword arguments. Method signatures omit the leading `self`. | surface.py · public signatures plus the caller hooks. |
+| B12 | Integer constants are `ARRAY_AVERAGE=64`, `CENTRE_INDEX=64`, `NANT=65`, `NCHAN=1024`, `NPIX=128`. Float `PIXEL_DEG=0.0625`. Tuples `POLS=('HH','HV','VH','VV')`, `COMPARISON_BAND_HZ=(900000000.0,1650000000.0)`. | surface.py · constants with types. |
+| B13 | `PRODUCT_CHANNELS` is the 95-element tuple of multiples of 11 from 0 through 1023 inclusive followed by another 1023. | surface.py · tail 990,1001,1012,1023,1023. fetch.py confirmed both final reads. |
+| B14 | Preserve the five strings in the provenance block below. The fetch default is the value of L_BAND_URL. | surface.py · output only, no URL opened. |
+| B15 | Missing SciPy prevents module import. Without katbeam or EIDOS the module imports but using the corresponding control raises ModuleNotFoundError. | surface.py --without · simulated missing package in a fresh interpreter for each test. EIDOS failure named `eidos.create_beam`. |
+
+```text
+file_reader(path)
+http_reader(url)
+npz_members(read)
+read_member(read, member)
+map_offset(member, pol, antenna, channel)
+read_maps(read, member, pol, antenna, first, count)
+fetch_product(out_dir, url=L_BAND_URL, antennas=range(0, 64), threads=16, log=print)
+sha256_file(path)
+_prefilter(maps)
+stokes_i(jones)
+grid(half_width_deg, step_deg)
+gradient_magnitude(power, step_deg)
+radial_profile(power, x_deg, y_deg, step_deg=0.03125, rmax_deg=3.5)
+lobe_radii(radius, profile)
+gaussian_2d(params, x, y)
+fit_main_lobe(power, x_deg, y_deg, level=0.5)
+
+HolographyBeam(product_dir, flip=1, native_average=True)    name = holography
+    channels_for(antenna)
+    bracket(antenna, freq_hz)
+    pixel_coordinates(x_deg, y_deg)
+    sample_channel(antenna, channel, x_deg, y_deg)
+    _maps(antenna, channel)
+    _coefficients(antenna, channel)
+KatBeam(band=None, chan_freq=None, ms=None)                name = katbeam
+EidosBeam(npix=256, flip=1, thresh=20)                     name = eidos
+    _coefficients(channel)
+All three
+    _raw(antenna, x, y, freq_hz)
+    raw_jones(antenna, x_deg, y_deg, freq_hz)
+    norm(antenna, freq_hz)
+    jones(antenna, x_deg, y_deg, freq_hz)
+    power_i(antenna, x_deg, y_deg, freq_hz)
+```
+
+```text
+CITATION = de Villiers M. S. (2023), MeerKAT Holography Measurements in the UHF, L, and S bands, V1, South African Radio Astronomy Observatory, doi:10.48479/wdb0-h061; AJ 165, 78
+HOLOGRAPHY_BASE = https://archive-gw-1.kat.ac.za/public/repository/10.48479/wdb0-h061/data/
+LICENCE = CC BY-NC 4.0
+L_BAND_METRICS_URL = https://archive-gw-1.kat.ac.za/public/repository/10.48479/wdb0-h061/data/MeerKAT_L_band_primary_beam_metrics.npz
+L_BAND_URL = https://archive-gw-1.kat.ac.za/public/repository/10.48479/wdb0-h061/data/MeerKAT_L_band_primary_beam.npz
+```
+
+### Byte readers and NPZ layout (former Q03–Q04)
+
+The following are [archive.py](results/mit-spec-m25/archive.py) results. Pairs here denote (absolute byte start, byte count). The reader supplied by the caller must be callable with those arguments and expose `.size`. Without it listing failed with AttributeError before the first request.
+
+| ID | Contract | Observation |
+| --- | --- | --- |
+| B16 | `file_reader` returns a function with integer size. Zero count returns empty bytes. Short reads raise OSError beginning `short read of` followed by the path. | Golden fixture `tests/data/core-backends-golden.npz` size 126859. (0,4) → `b'PK\x03\x04'`, (1,2) → `b'K\x03'`, (3,0) → `b''`, (126857,5) failed. SHA-256 `7d356d75b89001b176ab1bb029b542796d5518df0d8a6930163dc839647a63f8`. All 41 listed members use method 8. |
+| B17 | Member dictionaries expose ZIP method, uncompressed size and absolute data_offset. Stored NPY entries add descr, fortran_order, shape and absolute array_offset. Read the tail, central directory, 30-byte local headers and up to 4096 bytes per stored header. | H beam values in that order 0, 30848, 58, `<c8`, False, (4,3,5,8,8), 186. H listing requested (0,31521),(31329,170),(0,30),(58,4096),(30906,30),(30968,168),(31136,30),(31198,131). Forced local ZIP64 size sentinels also yielded 58 and 186 and the last map. |
+| B18 | `read_member` reads a contiguous payload with declared dimensions and byte order. Whole-object and whole-Fortran reads fail with ValueError `object or Fortran-order members are refused`. | Whole H read (186,30720) returned read-only complex64 and the big-endian variant returned `>c8`, both array-equal to inputs. Object listing succeeded with shape (2,) and object descriptor. |
+| B19 | `map_offset` returns array_offset plus O09. Negative or one-past indices on any axis raise IndexError `map index outside the beam cube`. A run beyond F raises IndexError `channel range outside the beam cube`. | H starts 186,19642,30394 for the first three B10 probes. Count 3 at (1,2,1) read (13498,1536). All four map comparisons passed for stored native and big-endian, read-only on bytes. (0,0,4,2) failed without a read. |
+| B20 | A zero count still validates the first channel. The map reader does not enforce the whole-member Fortran check. | (0,0,3,0) read (1722,0), shape (0,8,8). First 5 with count 0 raised IndexError. Count −1 at first 1 forwarded (698,−512) to the slicing fixture, yielding an empty first axis. All four Fortran map comparisons failed numerically, consistent with C-order plane addressing. |
+| B21 | Deflated entries and the tested non-NPY payloads had only ZIP fields. Reading a compressed member raises KeyError `descr`, addressing its maps raises KeyError `shape`. | Compressed H beam method 8, size 30848, offset 58. Stored `text.txt` and invalid `bad.npy` had (size,offset) (5,38) and (12,37). |
+| B22 | Empty, arbitrary and truncated input without an end record raises ValueError `no end-of-central-directory record`. Removing only the final byte of the single-member archive still allowed listing and map access. | Truncations at 186,30700,30906 failed, 30981 succeeded. A valid ZIP with a stored beam payload shortened by 256 bytes listed shape (4,3,5,8,8) but last map and whole read both raised ValueError `buffer size must be a multiple of element size` on the slicing reader. |
+
+### HTTP and local products (former Q05–Q06)
+
+[fetch.py](results/mit-spec-m25/fetch.py) serves a stored NPZ of 2,140,473 bytes. Each 1×1 complex64 plane contains the unique value `(65p+a)×1024+c`. The other inputs are byte-string polarisations, 65 byte-string names, 1024 MHz values starting at 900 with step 0.5, one zero margin and an extra integer member. These are transport stimuli, unsuitable as a physical beam. Use `threads=1` for reproducibility, leaving the default **selection** untouched. The default output still takes about 3.7 GB. Temporary cases are removed individually. `--ranges` prints every method and Range header. `--case` followed by case names restricts the run.
+
+**Transport boundary.** The normal script binds a server on 127.0.0.1 with an ephemeral port. All 14 calls raised URLError with WinError 10013 before any request reached it. Fetch created empty directories. The approval system rejected execution outside the sandbox. The following results are from the independent `--offline` protocol test, with URL `http://127.0.0.1:8080/fixture.npz`. A standard-library opener connects HTTP client and server parsers with byte streams in one process. The same server handler sees the HTTP requests. No installed function is replaced. This tests Range generation, response handling and actual on-disk products. It cannot certify TCP behaviour, network timeouts or resets.
+
+Use these lossless abbreviations for the request log. Each pair below is an inclusive `Range: bytes=start-end` GET. Compare multisets with multiplicity because completion order can vary. The prefix **H** is one HEAD with no Range followed by these 18 GETs in the observed order.
+
+```text
+2074915-2140472  2140112-2140450  0-29             58-4153
+2130106-2130135  2130164-2130299  2130300-2130329  2130362-2131334
+2131335-2131364  2131397-2135492  2139717-2139746  2139781-2139916
+2139917-2139946  2139976-2140111  2130292-2130299  2130490-2131334
+2131525-2139716  2139909-2139916
+```
+
+- Let `s(p,a,c) = 186 + 8 × ((65p+a) × 1024+c)`. **A** comprises 64 ranges starting at s(p,64,c) with inclusive end start+511, p=0…3 and c=0,64,…,960. Each covers 64 consecutive native planes.
+- **S(L)** comprises 380 ranges per antenna occurrence, p=0…3, a in supplied list L, c in B13 order. Each starts at s(p,a,c) with end start+7. The duplicated final channel causes two GETs for the same range. H+A+S uses the listed nesting in the default, chosen and repeated runs. One recovery run had the same multiset with an ordering difference.
+- **Complete** denotes exactly `small.npz`, `array_average_native.npy`, `antennas_sampled.npy` and `manifest.json`. See file checks below. Every count includes HEAD.
+
+| ID | Case and requests | Output |
+| --- | --- | --- |
+| B23 | `http_reader(url)` returns a function with `headers` and `size`. Reader trial made HEAD, then bytes=1-2 for (1,2). | Size 2140473, result `b'K\x03'`. No files. |
+| B24 | Default L=0…63. H+A+S(L) = 24403. | Complete. Sample shape (4,64,95,128,128), 260 block hashes. Every plane and all block and file hashes checked. |
+| B25 | Chosen [2,0] and a second fetch to the same path each made H+A+S([2,0]) = 843. | Complete both times, same three data digests, fresh wall time. No request savings. 12 block keys. |
+| B26 | Repeated [2,0,2] made H+A+S([2,0,2]) = 1223. [64] made H+A+S([64]) = 463. | Both complete. Repetition preserves order and all three slices but only 12 distinct block keys. 64 also samples the native average as a listed antenna, 8 block keys. |
+| B27 | [65] and [−1] each made H+A = 83. No sample GET. | IndexError `map index outside the beam cube`. Small file, complete native average and allocated sample file (4,1,95,128,128) with 0 nonzero plane origins. No manifest. |
+| B28 | Short 206 with a consistent shorter length, or ignoring ranges with 200 and the whole body. Each made HEAD and six attempts at 2074915-2140472. | Empty directory. OSError `range 2074915+65558 of <url> failed: ValueError('short read N of 65558')`, N=65557 or 2140473 respectively. |
+| B29 | Missing Content-Length made just HEAD. Closing halfway through the first body while advertising its full length made HEAD and one 2074915-2140472. | Empty directories. Missing length raised TypeError converting None to int. Half body raised IncompleteRead with 32779 bytes read and 32779 more expected, no retry. |
+| B30 | Cut the 528570-529081 response halfway during A. H+A = 83. Then retry [2] in the same folder with normal replies, H+A+S([2]) = 463. | IncompleteRead (256 read, 256 expected). Small file and partial native allocation. Three runs had 0, 448 and 256 nonzero origins out of 4096 despite the same range multiset. The reason for the variation is unknown. No sample file or manifest. Recovery complete, 8 block keys. |
+
+**File checks for B24–B30.** The tiny planes expand across the fixed 128×128 output. Native is complex64 (4,1024,128,128), 536871040 bytes. Sampled is complex64 (4,len(L),95,128,128), 128 + 49807360×len(L) bytes. The small archive is 10063 bytes with `pols`, `antnames`, `freq_MHz`, `margin_deg` in that order, shapes (4,), (65,), (1024,), (1,) and types S2, S13, float64, float64. The extra member was omitted.
+
+| ID | Contract | fetch.py observation |
+| --- | --- | --- |
+| B31 | Success returns a dict matching the JSON manifest after JSON conversion. Include url, size, last_modified, etag, licence, citation, layout, channels_sampled, antennas_sampled, blocks, the three data filenames and wall_s. | Date `Wed, 02 Jan 2019 03:04:05 GMT`, ETag `"fixture-01"` retaining quotes. Layout has method 0, size 2130048, data_offset 58, descr `<c8`, shape (4,65,1024,1,1) as tuple in memory, list in JSON, array_offset 186. No fortran_order here. |
+| B32 | Each data filename maps to sha256 and bytes. Blocks map `pol{p}_ant64_native` and `pol{p}_ant{a}_sampled` to SHA-256 of the contiguous expanded complex64 block excluding NPY framing. | Compared each successful block, each file and the plane values independently. Native p=0 block digest starts `81d13d85323ff51e`. No manifest self-hash. |
+
+SHA-256 receipts for complete products, with the last five rows referring to antennas_sampled.npy.
+
+```text
+native    f98b7e383719e55d89eb667e152c0c7788c5a74bd1b16905c308e6743430e162
+small     933983320024f3fa4e2dc01fd995b3c13a3bfd4357d50600e81d096143911d83
+default   f03c1256824056507cd9b8c337aacb3ca7858b23be0c6bd4a299dc9480dc0c83
+[2,0]     836d71fc1ab5593ca925491cb339c861e23245ccaeb02eee634843c9e3d9414a
+[2,0,2]   4e7b7ebd78f8566cf30ea46deef0131e10dd168683d7d503d8571727d5b661fe
+[64]      dace7e96e22edf9bd8e370f4904b709b7b82b9cbe72252c174650559c98c8c67
+[2]       6da98769f388e3799cf90598b5840ce6fa71ecc05be76b7130e994fd8d39cc87
+```
+
+### Measured beams (former Q07–Q10)
+
+[product.py](results/mit-spec-m25/product.py) uses H and T as defined in O57–O59. All 216 combinations in O61 returned finite raw and normalised complex128 arrays (97,97,2,2) and float64 power (97,97). These are reference runs only.
+
+| ID | Contract | Observation |
+| --- | --- | --- |
+| B33 | H exposes `average` and `sampled` as complex64 memory maps, lists `antnames`, `sampled_antennas`, int64 array `product_channels`, float64 vectors `margin_deg`, `freq_hz`, integer flip. Only the string `array_average` selects the average. Other selectors resolve as integers by position in sampled_antennas when maps are needed. | At 1015 MHz H norms for average, 0 and 1 were 0.9388876921261725, 0.9387205482182657, 0.9481077515937442. String "1" selected 1. Reversing the manifest antennas gave 1 the original 0 norm. 2, 64, −1 raised ValueError `<index> is not in list`. m000 and absent raised ValueError converting to int, None raised TypeError. Unsampled channel 1 for antenna 1 gave KeyError `channel not in the product`. |
+| B34 | Construction rejects flip 0 with ValueError `flip must be +1 or -1` and a 0.01° shifted margin with ValueError `unexpected holography grid`. Byte names are decoded. Reordered, short or absent pols did not prevent use or reorder the test voltages. | Unicode strings raised AttributeError for decode. Missing freq_MHz or channels_sampled raised KeyError. Absent antennas_sampled manifest key defaulted to 0…63. Without the sample file the average worked and antenna evaluation failed with TypeError on subscripting None. Missing native file raised FileNotFoundError. |
+| B35 | `channels_for` gives every native channel only for native average, otherwise the manifest knots even for invalid antenna selectors. Bracket the first knot ≥ f with its predecessor, using the first two at the lower endpoint. Both ends inclusive. Outside the selected knot range or NaN raises ValueError `frequency outside the holography band`. | In order 1000,1010,1015,1020,1040,1050 MHz native returned (0,1,0),(0,1,1),(1,2,½),(1,2,1),(3,4,1),(4,5,1). Reduced average and antennas returned (0,2,0),(0,2,½),(0,2,¾),(0,2,1),(2,5,⅔),(2,5,1). At 999.999 and 1050.001 both failed. |
+| B36 | Weights use actual frequency gaps. The manifest may restrict the band further. No automatic sorting, data realignment or removal of duplicate frequencies was observed. | Uneven 1001–1020 at 1015 gave (1,2,14/19). Knots [1,3,4] gave (1,3,¼) for antenna 1 and rejected both original endpoints. [0,2] rejected 1050. [2] returned (2,2,NaN) at 1020. Descending frequencies failed at evaluation. Duplicate 1010 returned (0,1,1) there and (2,3,¼) at 1015 on native. |
+| B37 | Pixel coordinates are (64+16×flip×y,64+16×x). The accepted square includes ±3.90625° on both axes. Beyond either limit raise ValueError `beam coordinates outside the holography grid`. Filter each real and imaginary plane separately at cubic order with mirror boundaries into float64. Evaluate the coefficients with cubic order, nearest extension, no second prefilter. | Both diagonal endpoints returned pixel indices 1.5 and 126.5 at flip +1. The next outward floats failed on each axis. 5×5 corner and centre impulses differed from SciPy mirror filtering by max 0, reflect/nearest by 1.39264048, other planes unchanged. For a last-column impulse `sample_channel` gave complex128 (5,2,2), max difference 0 from nearest evaluation, 0.04575318 from mirror/constant. |
+| B38 | Interpolate voltages at the bracket weight before dividing by the common O35 scale. Do not repair singular norms. | At 1015 MHz H variant with the edge column set to one, sample points (0.125,−0.125), (0.21,−0.21), average and antenna 1, max deltas 0 for weighted raw and for normalised versus raw/norm. All-zero average gave norm 0 and NaN Jones. A NaN in central HH gave NaN norm and NaN Jones. Antenna 1 remained usable. |
+
+### EIDOS comparison (replacement for Q12–Q17)
+
+The next nine rows carry review 5 rules 1–9 in order. R5 refers to the binding 2026-12-29 review supplied with this task. Its author reports a maximum difference of 3.1×10⁻¹² against 0.7.0 over 3000 random points out to 5.6°, including exterior points. The review did not specify a seed. That measurement belongs to the review. It is neither a rerun here nor a pass for the future replacement.
+
+| ID | Binding reconstruction rule | Evidence |
+| --- | --- | --- |
+| B39 | **Read the coefficient file as data at run time. Do not copy values from it into the spec, the code or a test.** Use the installed EIDOS AH resource `data/meerkat_beam_coeffs_ah_zp_dct.npy`. Never ship it. Its dictionary contains nu (8001 frequencies nominally 870…1670 MHz at 0.1 MHz), dctc and dcti (2,40,2,2,20), zi (2,2,2,20). Axes are part (real, imaginary), spectral term where present, Jones row and column, spatial mode. | R5.1 and controls.py --direct · all four arrays float64. Only schema and beam diagnostics recorded. |
+| B40 | For each part, Jones pair and mode, channel t has weight $\sum_{h=0}^{39} dctc_h\,s(k_h)\cos[\pi k_h(2t+1)/(2N)]$, where $k_h=dcti_h$, N=8001, $s(0)=\sqrt{1/N}$ and $s(k)=\sqrt{2/N}$ otherwise. | R5.2 · resolves the DC ambiguity in P15. The data's grid supersedes the paper's P12 grid. |
+| B41 | Use Noll j = zi+1. Within each increasing radial order n, enumerate allowable q in increasing order, once for zero, twice otherwise. For q>0, even j uses cosine and odd j sine. q=0 is angularly constant. Use P05–P07 without orthonormal scaling. The radial factor is one at the rim, and the basis vanishes outside the unit disk. | R5.3 · zero-based storage. P06 fixes the piston and defocus conventions. |
+| B42 | For each Jones entry sum the real expansion plus i times the imaginary expansion. Use a square npix grid, node coordinate (index−npix/2)×2/npix, 10° across. x increases with column, y with row times flip. Equivalently sample at column npix/2+x×npix/10 and row npix/2+flip×y×npix/10. | R5.4 and controls.py · npix 128 and 256, both signs at 128. Changing sign reversed fitted y from +0.00845617° to −0.00845617°. |
+| B43 | Cubic spline filter the maps in mirror mode, then evaluate order 3 in nearest mode using the filtered coefficients. Extend the edge outside the map. The circular mask belongs to the nodes, before spline evaluation. | R5.5 and controls.py · axial and corner probes through 6° did not raise holography bounds errors. |
+| B44 | Choose the first minimum of abs(nu−f) in MHz. No spectral interpolation. | R5.6 · linear mixing differed by 2×10⁻⁵ to 6×10⁻⁵. controls.py · at (0.3,−0.4), 1284.049 and 1284.05 matched the displayed 1284 response, 1284.051 matched 1284.1. |
+| B45 | `raw_jones` returns the complex voltage including cross terms. Divide the full matrix by the square root of on-axis Stokes I (half the sum of all four squared moduli) for `jones`. | R5.7 · controls.py E128 at (0.3,−0.4), 1284 MHz gave normalised HH ≈0.750854−0.044560i and HV ≈−0.002755−0.003570i. Centre power was within 5×10⁻¹⁶ of one in all 20 direct-probe wrapper cases. |
+| B46 | At `thresh=m` retain the m largest absolute weights independently for each channel, Jones entry and part. | R5.8 · m=20,10,5 checked to 6×10⁻¹⁶ in review. Surface default 20. |
+| B47 | Ignore antenna. Reject frequency outside the stored endpoints or NaN with ValueError `frequency outside the EIDOS coefficients`. 1670 MHz is valid. Do not validate flip. | R5.9 and controls.py · reported band_hz (870000000.0,1670000000.000182), both included, adjacent outer floats rejected. npix 127 worked, flip 0 and 2 worked at 64, npix 1 returned NaN Jones, 0 raised ZeroDivisionError. |
+
+**Independent oracle status.** On EIDOS 1.1.2, `eidos.create_beam.zernike_parameters(filename, npix=n, diameter=10, thr=m)` returned an object array (8001,4) and frequencies (8001,). [controls.py --direct](results/mit-spec-m25/controls.py) called the public `recon_par(params[k])` for nearest k at 1000,1015,1050,1284,1650 MHz, with (n,m)=(128,20),(128,10),(128,5),(256,20). All 20 calls raised TypeError beginning `Calling np.sum(generator) is deprecated` under NumPy 2.6.0. No direct image was returned. No installed code was inspected or changed. A working direct oracle is necessary for Q23.
+
+### Control wrappers and array shapes (former Q10–Q11)
+
+| ID | Contract | Observation |
+| --- | --- | --- |
+| B48 | KatBeam selects JimBeam by the B01–B07 contract. Its evaluation range is the closed interval 900–1650 MHz for L or 550–1050 MHz for UHF, independently of the wider selector ranges. | bands.py · wrapper and selector agreed on the explicit, channel and override tests. controls.py · outer adjacent floats and NaN raised ValueError `frequency outside the katbeam table: <MHz to one decimal> MHz, <model> covers <lo>-<hi> MHz`. Both endpoints and inward neighbours worked. |
+| B49 | Raw diagonal entries are the signed real HH and VV results for x,y in degrees and scalar MHz. Zero cross terms. Apply the same common on-axis normalisation as O35–O37. | controls.py · six coordinate pairs including (2,1.2) and (3,−0.4), L 900,1000,1284,1650 and UHF 550,700,816,1050 MHz. Max raw and normalised differences 0 versus direct JimBeam diagonals and their common scaling. Negative responses include −0.0131431 at L 1284 and −0.0607753 at UHF 816. |
+| B50 | Broadcast coordinates to S, accept scalars, singleton, empty and 2-D inputs. Return complex128 Jones S+(2,2) and float64 powers on the tested grids. Mismatched coordinate lengths fail with ValueError. Vector frequency fails with TypeError requiring a scalar. | product.py and controls.py · scalar (2,2), singleton (1,2,2), empty (0,2,2), outer shapes (3,3,2,2) on H/T and (2,2,2,2) on controls. NaN coordinate propagated through all entries for holography and EIDOS, diagonals only for katbeam. |
+| B51 | Both controls ignore the difference between selectors 0 and array_average on these inputs. Repeating the initial frequency after other calls does not perturb these samples. | controls.py · maximum selector and repeat deltas 0 in all five instances. All 21 grid records finite. Major FWHM at 1284 MHz on the 49×49 grid was 1.13725358° for L and 1.13198335° for E128. |
+
+### Coordinate grids, profiles and fits (former Q18–Q22)
+
+[profiles.py](results/mit-spec-m25/profiles.py) provides the deterministic arrays, including the threshold and fit controls. These rules describe numerical observations. They do not prescribe a particular optimiser implementation.
+
+| ID | Contract | Observation |
+| --- | --- | --- |
+| B52 | For half width h and step d, use a float axis starting at −h, step d, stopping before h+d/2. Repeat across rows for x, down columns for y. | h=1, d=0.4,0.47,0.39,0.55,0.58 ended at 1,0.88,0.95,1.2,0.74 with lengths 6,5,6,5,4. h=2.5,3.5,4.5 with d=2 excluded exact half-step ties. (0,1) gave one zero, (1,−1) empty (0,0), (1,0) ZeroDivisionError. |
+| B53 | Stokes I reduces the last two axes regardless of their lengths, with NaN propagation. Complex64 gave float32. | Identity 1, complex test 17, (3,4) ones 6, (4,) AxisError for axis −2. Shape (2,3,2,2) produced [[7,63,183],[367,615,927]]. |
+| B54 | Gradient magnitude is the Euclidean length of the two differences divided by spacing, centred in the interior and first-order one-sided at edges. | Quadratic ramp in rows of four, d=0.5, first corner √(32²+2²)=32.06243908. 2–4 rows succeeded, one raised ValueError for insufficient size, zero spacing gave infinities on this ramp. |
+| B55 | Bin all flattened samples by floor(hypot(x,y)/step). Use ceil(rmax/step) whole bins with midpoint radii. Include the lower bound and exclude the upper. Take the arithmetic mean, NaN for empty bins and for bins containing NaN. | Defaults produced 112 bins, radii 0.015625…3.484375. Step 1, rmax 3 gave [1.5,5,7.5]. At 3.25 the extra bin centred at 3.5 averaged 10 including r=3.5. Zero maximum yielded two empty arrays. The 2-D example gave [4,NaN,4,NaN]. |
+| B56 | Skip NaN profile samples and find the first value strictly below absolute 0.5. Linearly interpolate from its preceding retained sample. Exact-half plateaux give the last half sample before the drop. | At spacing 0.25 the ordinary, scaled, plateau and NaN examples gave 0.41666667,0.59375,0.5,0.5°. No below-half sample or empty input raised IndexError, a profile starting below half raised ValueError `array of sample points is empty`. |
+| B57 | Use the first two local minima after the half-power crossing. A flat trough selects the final sample before rising. Report the radius and level of the first highest sample between the minima. The fifth key in addition to O55 is `r_first_sidelobe_deg`. | Early dip above half ignored. Wide dip selected 1°. When only one minimum existed the no-second example used its radius 0.75° for both nulls and the sidelobe, level 0.04. No minimum raised IndexError `list index out of range`. Sinc² returned 0.44294647966578,1,2,1.43° and 0.04719040823263. |
+| B58 | `gaussian_2d` takes (x₀,y₀,amplitude,σ₁,σ₂,θ) with θ in radians. For centred offsets rotate to u=dx cosθ+dy sinθ, v=dy cosθ−dx sinθ. Return amplitude times exp(−½[(u/σ₁)²+(v/σ₂)²]). | [2,1,3,4,5,θ] at (2,1) gave 3 for θ=0,π/4,π/2. At (6,5) the three values were 1.321294963518,1.103638323514,1.321294963518. |
+| B59 | For positive peaks fit the axis-connected component containing the first global peak at power ≥ level×peak. Thresholds are relative to the peak and inclusive. Use unweighted squared residuals in power. | At levels 0.25,0.5,0.75 and scales 0.1,1,2, counts 2107,1040,437 exclude the isolated 0.99 peak. The 3×3 patch included an exact-half corner and excluded its diagonal neighbour (9 pixels). An earlier tied isolated peak gave the tiny fit error. For g+0.02, measured major/minor 1.216710692/0.709757990 matched the linear residual fit within 10⁻⁸. Log fit gave 1.217280884/0.710092750. |
+| B60 | Report `x0_deg`, `y0_deg`, descending `fwhm_major_deg` and `fwhm_minor_deg` (2√(2 ln 2) times absolute σ), `angle_deg` for the major axis measured from +x toward +y modulo 180 in [−90,90), and integer `pixels`. | Rotations 0,30,−30,90° gave 0,30.00000737,−30.00000002,−90°. Scaled Gaussian widths near 1.2 and 0.7°. Truncation through 0.5 left 1040 pixels, 0.6 and 0.7 left 897 and 771. Flattening changed connectivity, selecting 28. |
+| B61 | Preserve observed degeneracies. Fewer than six selected samples raised ValueError from method lm. The NaN input failed with ValueError `Initial guess is outside of provided bounds`. Do not claim meaningful widths for constant inputs. | One through five selected samples failed, six succeeded. Flat +1, zero and −1 returned all 14641 pixels. Flat nonzero widths exceeded 445000°. Zero gave centre (−1.5,−1.5), equal widths 0.941928018°, angle 0. |
+
 ## Interface required by the exported callers
 
-These are minimum call forms. Arguments in positional examples denote roles, not verified keyword names. Keyword spellings shown with `=` are used by callers. The shape prefix `S` below is the common shape of x and y, in particular a 1-D batch or a 2-D image. Suffixes are in NumPy axis order. A frequency argument is scalar Hz unless explicitly labelled MHz.
+These are minimum call forms. The shorthand here gives argument roles. Use B11 for verified spellings and defaults. The shape prefix `S` below is the broadcast shape of x and y, in particular a 1-D batch or a 2-D image. Suffixes are in NumPy axis order. A frequency argument is scalar Hz unless explicitly labelled MHz.
 
 ### Archive and product
 
@@ -118,14 +307,14 @@ These are minimum call forms. Arguments in positional examples denote roles, not
 | O06 | `read_member(read, entry)` returns the numeric array with its original shape and values. The H `freq_MHz.npy` gives [0.,1.,2.,3.,4.]. | Own · H |
 | O07 | Listing `names.npy` with object dtype succeeds. Reading its data raises ValueError. Do not unpickle it. | Own · H, object array containing "a" and None |
 | O08 | `map_offset(entry, pol, ant, chan)` must raise IndexError at (4,0,0) for four polarisations. | Own · H |
-| O09 | For an ordinary stored C-order cube [P,A,F,Y,X], the start of the plane relative to the **array payload** is `((pol*A+ant)*F+chan)*Y*X*itemsize` bytes. The payload follows both ZIP and NPY headers. | Own · H and B08. Absolute return convention still Q03. |
+| O09 | For an ordinary stored C-order cube [P,A,F,Y,X], the start of the plane relative to the **array payload** is `((pol*A+ant)*F+chan)*Y*X*itemsize` bytes. The payload follows both ZIP and NPY headers. | Own · H and B08. Absolute offsets in B19. |
 | O10 | `read_maps(read, entry, pol, ant, chan, count)` returns [count,Y,X] including the count=1 axis. Preserve the complex samples, x fastest. | Own · H checks full array equality for the first three B10 triples at count 1 and (1,2,1) at count 3. |
-| O11 | Expose `fetch_product` and keep the local product consumable offline by path. | Own · C, M, I. Fetch call details are Q05–Q06. |
+| O11 | Expose `fetch_product` and keep the local product consumable offline by path. | Own · C, M, I. Fetch details in B23–B32. |
 | O12 | `array_average_native.npy` represents [4,F,Y,X], all native channels. `beam.average[:,ch]` gives one plane per polarisation. | Own · C, H, M |
 | O13 | `antennas_sampled.npy` represents [4,A_sample,F_sample,Y,X]. `beam.sampled[:,i,k]` uses positions in the two manifest lists, distinct from the original antenna and channel numbers. | Own · C, H, M |
 | O14 | `small.npz` supplies `pols`, `antnames`, `freq_MHz`, `margin_deg`. Accept byte strings HH, HV, VH, VV in that order and m000, m001, array_average. | Own · H, T |
 | O15 | Read `manifest.json` with just `channels_sampled` and `antennas_sampled` present. For the two products they are [0,2,5] and [0,1]. | Own · H, T |
-| O16 | A fetched product for C additionally supplies manifest `url`, `size`, `last_modified` and `etag`. Preserve the report's file entries ending in `.npy`, `_sha256` and `_bytes` where generated. | Own · C, product report |
+| O16 | A fetched product for C additionally supplies manifest `url`, `size`, `last_modified` and `etag`. The report consumes file metadata. Use the nested manifest schema of B31–B32. | Own · C, product report |
 | O17 | Expose `sha256_file(path)` for the metrics file and JSON-compatible `LICENCE` and `CITATION` values. | Own · C |
 | O18 | Export integer `NPIX` and `CENTRE_INDEX` and angular spacing `PIXEL_DEG`. H and T construct the coordinate axis as `(arange(NPIX)−CENTRE_INDEX)*PIXEL_DEG`. | Own · H, T, S |
 | O19 | Export `ARRAY_AVERAGE` as an index usable in the external metrics arrays. Keep it distinct in the contract from the string selector `"array_average"`. | Own · C uses both, and separately tests 0,1,2,3. |
@@ -140,10 +329,10 @@ These are minimum call forms. Arguments in positional examples denote roles, not
 | O23 | Expose `margin_deg` in degrees, `freq_hz` as a vector of native MHz values multiplied by 10⁶, and `flip` as a numeric sign. | Own · H, M, S, C |
 | O24 | For `pixel_coordinates(x,y)` return (rows,cols) in pixel units. At grid nodes x=margin[col] and y=flip×margin[row]. Increasing x advances the column. Increasing y advances the row for flip=+1. | Own · C, D, H |
 | O25 | `_maps(ant,ch)` is a required caller interface, where ch is the original channel number. Present [2,2,Y,X] with axes [[HH,HV],[VH,VV]], suitable for separate real and imaginary filtering. | Own · S stack order, C, T |
-| O26 | `_prefilter(real_maps)` must produce per-plane real cubic B-spline coefficients preserving shape and Jones ordering. Imaginary components are passed separately. | Own · S, T. T's independent interior reference uses `ndimage.spline_filter(order=3)` plane by plane. Edge handling is Q09. |
+| O26 | `_prefilter(real_maps)` must produce per-plane real cubic B-spline coefficients preserving shape and Jones ordering. Imaginary components are passed separately. | Own · S, T. T's independent interior reference uses `ndimage.spline_filter(order=3)` plane by plane. See B37. |
 | O27 | `_coefficients(ant,ch)` returns a pair (real,imag) of those coefficient planes. D samples both directly at order 3, with no second prefilter. | Own · D, S |
 | O28 | Interior spatial interpolation must agree with the separable four-tap cubic B-spline in each coordinate. For distance d in absolute pixels the weight is (4−6d²+3d³)/6 below 1, (2−d)³/6 from 1 to 2, zero beyond. | Own · D, S, T interior interpolation contract |
-| O29 | `bracket(ant,f)` returns low and high native **indices** and a dimensionless upper weight. Between distinct nodes a and b the weight is (f−freq[a])/(freq[b]−freq[a]). | Own · D, S and H's midpoint check. Ties still Q08. |
+| O29 | `bracket(ant,f)` returns low and high native **indices** and a dimensionless upper weight. Between distinct nodes a and b the weight is (f−freq[a])/(freq[b]−freq[a]). | Own · D, S and H's midpoint check. See B35–B36. |
 | O30 | The default array-average path uses the native grid. At 1015 MHz the H raw result must be the half sum of channels 1 and 2, rtol 1e−6 and atol 1e−7. | Own · H |
 | O31 | Antenna indices refer to sampled antennas and their knots are the product channels. At 1020 MHz the H antenna 1 raw beam equals 1.01 times average channel 2 to rtol 1e−5. | Own · H. The T raster also depends on bracketing antenna 1 at 1011 and 1030 MHz. |
 | O32 | `raw_jones(ant,x,y,f)` returns complex voltage matrices with shape S+[2,2]. Interpolate the complex voltages before computing power. | Own · H, D, T |
@@ -166,10 +355,10 @@ These are minimum call forms. Arguments in positional examples denote roles, not
 | O44 | The UHF evaluation interval is (550e6,1050e6) Hz inclusive. At 1284 MHz `jones` raises ValueError matching `MKAT-AA-UHF-JIM-2020 covers 550-1050`. The default L control raises ValueError at 1700 MHz. | Own · H. Channel selection in B04 and valid evaluation frequencies differ. |
 | O45 | Keep KatBeam's caller-visible `_raw(ant,x,y,f)`. On H UHF the diagonals equal JimBeam HH and VV respectively at x,y in degrees and f/10⁶ in MHz. | Own · H compares full arrays at 550,700,816,1050 MHz on x=[0,.3,−.7,1.1], y=[0,−.4,.2,.9]. |
 | O46 | `KatBeam.jones` is diagonal, with both off-diagonals zero. `power_i` at (0,0) is one at 1284 MHz. | Own · H |
-| O47 | Keep `EidosBeam(npix=128)` and `EidosBeam(flip=sign)` on the public module. The example's default comparison includes EIDOS and accepts an explicit skip in the caller. | Own · H and C. No inference about the default pixel count. |
+| O47 | Keep `EidosBeam(npix=128)` and `EidosBeam(flip=sign)` on the public module. The example's default comparison includes EIDOS and accepts an explicit skip in the caller. | Own · H and C. B11 fixes the default at 256. |
 | O48 | Both controls accept `jones(ant,x,y,f)` and `power_i(ant,x,y,f)` with selectors 0 and `"array_average"` on the fixture and comparison paths. Return Jones matrices and powers compatible with O32 and O37. | Own · H, C, N |
 | O49 | EIDOS with npix=128 has normalised centre power one at 1284 MHz. Its fitted major FWHM agrees with katbeam to 5% relative on `grid(1.5,PIXEL_DEG)`. | Own · H. A smoke check, insufficient for the numerical gate. |
-| O50 | `grid(half,step)` supplies two same-shaped angular images x and y, x varying along columns and y along rows. Callers require steps `PIXEL_DEG`, half that, 0.02, 0.03 and 0.25 degrees. | Own · H, C, N, A1. Endpoint details Q18. |
+| O50 | `grid(half,step)` supplies two same-shaped angular images x and y, x varying along columns and y along rows. Callers require steps `PIXEL_DEG`, half that, 0.02, 0.03 and 0.25 degrees. | Own · H, C, N, A1. See B52. |
 | O51 | `gradient_magnitude(power,step_deg)` supplies a same-grid magnitude of the two spatial derivatives in power per degree. The 30 arcsec factor is applied externally. | Own · C, N |
 | O52 | `fit_main_lobe(power,x,y)` returns a mapping with `x0_deg`, `y0_deg`, `fwhm_major_deg` and `fwhm_minor_deg` for Stokes I or individual co-polar power maps. FWHM is a full power width in degrees. | Own · H, C |
 | O53 | For H channel 0 and `grid(1.5,PIXEL_DEG/2)` fitted centre is (0.05,−0.1×flip) degrees within 0.002° on each axis, and major FWHM is 1° within 0.5% relative. | Own · H, both signs |
@@ -183,60 +372,29 @@ All coordinates are in degrees in the antenna frame. No noise is added to the Ga
 
 | ID | Rule | Basis |
 | --- | --- | --- |
-| O57 | Build H and T with the 0.7.0 constants from Q02. Set m[i]=(i−CENTRE_INDEX)×PIXEL_DEG. Use x=m[col], y=m[row], six native frequencies 1000+10c MHz, c=0…5. Store maps as complex64 in O12–O15 layout. | Own · H, T, product.py `fixture` |
+| O57 | Build H and T with the 0.7.0 constants from B12. Set m[i]=(i−CENTRE_INDEX)×PIXEL_DEG. Use x=m[col], y=m[row], six native frequencies 1000+10c MHz, c=0…5. Store maps as complex64 in O12–O15 layout. | Own · H, T, product.py `fixture` |
 | O58 | For H use $v=\exp[-2\ln(2)((x-0.05)^2+(y+0.1)^2)/(1+0.1c)^2]$. Average planes are v, 0.01iv, 0, 0.9v. Antenna 0 takes the sampled average, antenna 1 scales those stored planes by 1.01. | Own · H |
 | O59 | For T use the same Gaussian form centred at (a,b) with width w(1+0.05c). Planes are sv, 0.01iv(x−a), 0, 0.95v. Tuples (a,b,w,s) for average, antenna 0, antenna 1 are (.02,−.03,1,1), (.05,−.01,1.02,1), (−.03,.04,.98,1.01). | Own · T |
 | O60 | For archive H seed NumPy default_rng(3), draw standard normal real then imaginary cubes of shape (4,3,5,8,8), combine and cast to complex64. Save uncompressed with the two B09 members, antenna names a,b,c as bytes. | Own · H, archive.py |
-| O61 | On H and T compare raw Jones, normalised Jones and power over `grid(1.5,PIXEL_DEG/2)` for average, 0 and 1 at 1000,1010,1011,1015,1020,1025,1030,1040,1050 MHz. Include both flip signs and nominal and reduced average sampling as separate arms. | Own · brief, H, T, A1. product.py covers default, flip −1 and native_average=False separately. |
-| O62 | For EIDOS compare npix 128 at flip ±1 and the default at +1. Use `grid(1.5,PIXEL_DEG)` at 1284 MHz and `grid(3.5,PIXEL_DEG)` at 1000,1015,1050,1284 MHz. Include selector 0 on the first and array_average on the second. Compare the full Jones matrix, including cross terms, and power. | Own · brief, H, C, controls.py |
+| O61 | On H and T compare raw Jones, normalised Jones and power over `grid(1.5,PIXEL_DEG/2)` for average, 0 and 1 at 1000,1010,1011,1015,1020,1025,1030,1040,1050 MHz. Include both flip signs and nominal and reduced average sampling as separate arms. | Own · brief, H, T, A1. product.py exercises the cross product of flip and native_average. |
+| O62 | For EIDOS compare npix 128 at flip ±1 and the default at +1. Use `grid(1.5,PIXEL_DEG)` at 1284 MHz and `grid(3.5,PIXEL_DEG)` at 1000,1015,1050,1284 MHz. Include selector 0 on the first and array_average on the second. Compare raw and normalised full Jones matrices, including cross terms, and power. | Own · brief, H, C, controls.py |
 | O63 | Also exercise L katbeam on the same grids, UHF on the first grid at 816 MHz, and the H raw diagonal checks. Preserve existing tests' stricter exact or relative checks wherever specified. | Own · H |
 | O64 | **Pass** only if shapes and coordinate grids match, all valid samples are finite and each array's maximum absolute elementwise error is ≤10⁻⁶ against 0.7.0. For complex elements use complex modulus, no relative allowance, averaging, post-fit scale, rephasing or axis search at acceptance time. | Own · brief, explicit norm chosen here. Also require matching errors on invalid calls. |
-| O65 | Where EIDOS is available compare its independent public reconstruction on the identical grid and in the same polarisation and normalisation convention to the same absolute tolerance. Record results separately against each oracle. | Own · brief. If the oracles disagree, preserve 0.7.0, record both discrepancies and leave the joint gate unresolved. |
+| O65 | Require a separate comparison to EIDOS 1.1.2 AH on the identical grid with the same polarisation and normalisation conventions and maximum absolute error ≤10⁻⁶. Record results separately against each oracle. | Own · brief. If either comparison fails, retain the observations and leave the joint gate unresolved. |
 | O66 | For each arm record versions, options, shape, dtype, max error, argument of maximum (channel, pixel, Jones indices), both values there, finiteness and outcome. A missing dependency, exception on a valid arm, or skipped arm is never a pass. | Own · gate reproducibility |
 
-**Probe operating notes.** In a later authorised fixture run, the --temporary-fixtures flag on archive.py adds file-backed checks using the original reader on the synthetic H cube. On the product probe, `product.py --temporary-fixtures` builds the two synthetic products and one-change validation variants in temporary directories under the script folder and cleans them up. Neither temporary option was used in this export. The default invocation tests the caller-visible filter only once import works. For full comparisons add `--full` to the temporary fixture command and to `controls.py`. The grid records are in C order. Each pixel line has four (real,imaginary) pairs in HH, HV, VH, VV order for raw then four pairs for normalised Jones on H/T, or just four normalised pairs for the controls, then one power. Use the same grid arrays as the reference and check the grid function separately. Compare the full streams numerically. Printed summaries and selected samples cannot certify the tolerance. Retain only compact comparison receipts.
+### Gate for the finished code
 
-## Pending probe register
-
-All entries here are **pending probe**. Start by restoring the missing dependencies in the coordinator's authorised environment, with the target pinned. Keep the same import isolation and source suppression. The named probes are starting points, not evidence until outputs are attached. Some cases explicitly require a follow-up stimulus after the public signatures are known.
-
-| ID | Rule to settle | Required black-box observation |
+| ID | Gate | Required record |
 | --- | --- | --- |
-| Q01 | Full export inventory, signatures, defaults, keyword-only parameters, classes, inherited methods and any extra public functions. | surface.py after import. Record every public signature as printed, including functions with no current MIT caller. Verify failures with optional controls unavailable separately. |
-| Q02 | Exact constants, including grid size and spacing, zero pixel, average index, comparison band, product provenance and any other public constants. | surface.py. Record exact values and types, including any band-specific options. H's slices and C's report cannot determine them. |
-| Q03 | Byte-reader convention, full entry schema, file size handling, offset base, zero count and bounds. | archive.py. Compare (1,2) on the file reader to the two possible range conventions. Confirm its call protocol before interpreting logged ranges. Check first/last planes, one-past and negative indices, and crossing a channel block. |
-| Q04 | Unsupported, malformed and unusual archive behaviour. | archive.py. Record big-endian, Fortran, compressed, object, empty and truncated outcomes. Extend using synthetic stored ZIP64, non-array and truncated payloads where supported, and record exception types and messages. |
-| Q05 | Complete fetch and any HTTP reader interface. | After Q01, have glacier provide an authorised local fixture endpoint. Record requested byte ranges, partial/short replies, missing length, ignored ranges, retries, timestamps, ETag and error handling. Do not contact the remote release. |
-| Q06 | How product channels and antennas are chosen and written, overwrite, reuse, interruption and integrity checks. | Use that same offline endpoint with asymmetric per-index cube values and small metadata. Compare default and explicit selections, duplicate and out-of-range selectors, repeat fetch and interrupted fetch. Capture output names, shapes, manifest fields, hashes, return type and errors. |
-| Q07 | Product validation and selector dispatch. | product.py. Resolve average string versus numeric sentinel, names, None, out-of-range, negative and missing antennas, invalid flip, missing or reordered polarisations, mismatched metadata, sparse lists and optional files. Perturb one input at a time after the nominal fixtures work. |
-| Q08 | Exact channel ties, endpoints and non-native policy. | product.py. Record all bracket triples for average and antennas in default and reduced modes, including 1000, 1010, 1020, 1050, just outside and NaN. Add exact ties and uneven frequency gaps to distinguish nearest from linear. |
-| Q09 | Spatial filtering and borders. | product.py. Compare centre and corner impulses to independent cubic spline values, note coefficient dtype, range cut, margin inclusivity, exterior error, flipping and padding. Check whether filtering spatial axes affects any other Jones plane. |
-| Q10 | Input broadcasting, dtype, frequency arrays, zero or invalid centre and nonfinite coordinates. | product.py and controls.py. Test scalar, singleton, empty, mismatched vector and broadcast grid. Repeat H with all centre planes zero or one component NaN. Record which errors occur at construction and which at evaluation. |
-| Q11 | katbeam wrapper model choices, exact L evaluation band, units, signs, raw layout and normalisation. | surface.py and controls.py with katbeam 0.1. Match both diagonal amplitudes and the phase/sign off-axis. Test each `band_hz` endpoint and the adjacent floats. Verify accepted arguments against B01–B07 and absent-extra behaviour. |
-| Q12 | EIDOS data origin, version and model choice. | With EIDOS installed, record public reconstruction entry points, supported model labels, input units, and returned structures only. Compare AH and EM via their public interface at 1000,1284,1650 MHz to the wrapper. Use no installed data files as source material. |
-| Q13 | EIDOS spectral representation and sampling. | Determine whether the public API supplies spatial weights directly or requires spectral reconstruction. Probe 900, 1670, adjacent floats, 1284, 1284.049, 1284.05, 1284.051 and 1284.1 MHz. Compare complex samples to both neighbouring nodes, their linear mixture and the public reconstruction. Check DC scale and sparse indices only via supported test inputs. |
-| Q14 | Zernike index to (n,q,branch), sign, scale and truncation. | Where a public coefficient input exists use isolated piston, x, y, defocus, both astigmatisms and a higher mode. Record centre, axes and oblique samples at several radii, swap real/imaginary weights and compare P05–P08. Otherwise compare complete model outputs on asymmetric grids and leave non-identifiable internals open. |
-| Q15 | Native spatial coordinates and boundary mask of the EIDOS control. | controls.py and matched direct calls. Compare odd/even npix, origin and half-pixel offsets, actual angular span, row/column order, signs, flip ±1, ±5° on axes, points just inside and outside the circle and square corners. Determine sampling/interpolation by comparing nodes and subpixels at two resolutions. |
-| Q16 | EIDOS Jones ordering, cross terms, handedness and on-axis normalisation. | Compare all four complex entries at origin, (.3,−.4), (−.7,.2), (1.1,.9) and reflections using matched controls and direct EIDOS. Test antenna invariance, complex conjugation, common scalar versus per-hand scaling and zero response. Do not infer off-diagonals from P01 or a power fit. |
-| Q17 | EIDOS error behaviour and repeatability. | controls.py plus calls with invalid npix, flip, out-of-band and nonfinite input. Repeat f₁,f₂,f₁ and change npix and flip between instances. Record output or failure and whether a second call changes the result. |
-| Q18 | Grid rounding, shape, axis orientation and invalid input. | profiles.py. Compare step 0.4, 0.47 and 0.39 for half-width 1 and try zero/negative cases. |
-| Q19 | Power reduction axes and gradient finite differences. | profiles.py. Resolve non-2×2, complex64 and NaN Stokes inputs. Use quadratic grid samples to separate one-sided edge orders, dimensions 1–4 and zero spacing. |
-| Q20 | Profile bins, empty bins, reduction and defaults. | profiles.py. Half-bin ties, exact upper edge, nonintegral rmax/step, NaN and a 2-D grid distinguish rounding, representative radius and cutoff. Add defaults from Q01. |
-| Q21 | Half-power crossing, extrema search and failure mode. | profiles.py. Compare sinc² to short piecewise profiles, scaling, exact half, plateaux, premature minima, missing nulls, missing half power, NaN and empty input. Record every returned key. |
-| Q22 | Fit objective, included region, orientation convention, output keys and degeneracy. | profiles.py. Compare rotated ellipses, weak wings, baseline offset, signed and constant planes, NaN, tiny samples and flattened inputs. Refine truncation around any observed threshold. Check scaling before inferring fixed versus relative cuts. |
-| Q23 | Actual acceptance. | Run O57–O66 with 0.7.0 and the later candidate, plus direct EIDOS where available. Run the H tests and T product-dependent tests with skipped dependencies listed. Record maximum errors and deviations in full. |
+| Q23 | **Pending acceptance only.** Run O57–O66 on the finished code. Require ≤10⁻⁶ maximum absolute error against 0.7.0 on every numerical beam arm and independently ≤10⁻⁶ against direct EIDOS for every EIDOS arm. Also run the H tests and T product-dependent tests. | Record every O66 receipt, failed or skipped dependency, and test result. A blocked oracle leaves this gate open. No candidate was supplied in the spec export. |
 
-## Discrepancies and faults for a later fix
+Generate the same coordinate arrays for each reference and candidate, and check grid creation separately. For EIDOS obtain the public AH reconstruction for the nearest stored channel with the same npix and thresh. Compare the native voltage maps, then use the fixed B42–B45 conventions for the off-grid comparison, including the reference's own centre scale. Compare each complex entry by modulus of the difference, including both leakage terms. Match dimensions, avoid post-hoc phase, scale or coordinate corrections, and keep independent reference receipts. A comparison of the two models to one another or a fit to the measured beam cannot stand in for this gate.
 
-- **Public basis convention.** A p. 16 presents the complex angular form. A p. 9 describes the real functions used to model each voltage component. These are different ways to span the space. The coefficients cannot be transferred between them without checking their convention. Q14 must determine the convention of the actual coefficient set.
-- **Spectral DC.** The indexed text of A eq. 6 appears to include k=0 both separately and in the sum, with a scale different from the transpose of eq. 5. The direct PDF could not be verified. Treat this as a transcription or notation question. No fault in either package is established.
-- **Cross terms.** A p. 9 describes omitting noisy cross terms from the final model, while pp. 12–15 also discuss errors for off-diagonal terms. The present wrapper's numerical choice is unknown. Keep Q16 open. The measured H and T products explicitly have nonzero HV.
-- **Fit threshold.** A p. 13 describes a Gaussian fit where beam amplitude exceeds 0.01. H and C pass power into `fit_main_lobe`. Do not silently apply the paper's cut to those inputs. Resolve Q22.
-- **Dependency check.** The pinned 0.7.0 environment was unable to import the module without SciPy. The exported extras put SciPy under pointing. Check the intended optional-dependency contract separately. This run did not test installation with all extras or establish a packaging defect.
-- **Later fixes.** No 0.7.0 numerical discrepancy could be measured. If either oracle disagrees with the public description, attach the two observations, retain present behaviour in this unit and refer the discrepancy for a separate decision. No fix or change to defaults is authorised by this note.
+For full reference streams append `--full` to the H and T product calls and the ordinary controls call. Each pixel line in C order has four (real, imaginary) pairs HH, HV, VH, VV for raw voltage, then four for normalised voltage and a power. Retain compact numerical differences. Summaries alone cannot certify tolerance. The direct diagnostic currently records parameter schema and reconstruction success or error. It does not perform the candidate comparison.
 
 ## For the coordinator
 
-The provisional register has 16 public, 10 probe (7 selector and 3 input-only), 66 own and 23 pending rows. The unit is **not ready for implementation from this note alone**. A fresh, source-isolated spec run needs a working import before it can close the interface register. Obtain the matching optional dependencies on glacier, run the six scripts, confirm signatures before interpreting the assumed byte reader or control keywords, and complete the remaining stimuli in Q01–Q22. The direct EIDOS probes require the installed public interface and matching model data. Do not infer a numerical reconstruction from the paper alone. Q23 is a later implementation gate.
+The 144 rules comprise **16 public, 61 probe, 66 own and 1 pending**. Q23 is the only pending rule. The former Q05–Q06 transport check needs a live loopback rerun before describing it as TCP-tested. The same fetch script with no flags uses 127.0.0.1 only. The direct EIDOS gate needs an environment in which its public reconstruction succeeds. Keep both limitations with any handoff. The reviewed AH data rule supersedes the first-pass ban on reading the installed coefficient resource. No coefficients are redistributed.
 
-No branch, commit, issue change, index edit or source audit change in the export. When integrating, add the index entry and account for the new probe files in the licence audit. No pipeline timing, speed, bit-identity, scientific or release claim.
+No change to defaults, no performance, bit-identity, scientific or release claim. No branch or commit in this export. The glacier session handles integration, the research index and licence audit for the probe files.

@@ -1,0 +1,175 @@
+product 2140473
+case reader
+trial reader {}
+reader function
+properties ['headers', 'size'] 2140473
+read b'K\x03'
+requests 2 [('HEAD', '-'), ('GET', 'bytes=1-2')] [('HEAD', '-'), ('GET', 'bytes=1-2')]
+no files False
+case default
+trial good {}
+array average 0.6 s
+returned dict tuple
+requests 24403 [('HEAD', '-'), ('GET', 'bytes=2074915-2140472'), ('GET', 'bytes=2140112-2140450'), ('GET', 'bytes=0-29'), ('GET', 'bytes=58-4153'), ('GET', 'bytes=2130106-2130135'), ('GET', 'bytes=2130164-2130299'), ('GET', 'bytes=2130300-2130329'), ('GET', 'bytes=2130362-2131334'), ('GET', 'bytes=2131335-2131364'), ('GET', 'bytes=2131397-2135492'), ('GET', 'bytes=2139717-2139746'), ('GET', 'bytes=2139781-2139916'), ('GET', 'bytes=2139917-2139946'), ('GET', 'bytes=2139976-2140111'), ('GET', 'bytes=2130292-2130299'), ('GET', 'bytes=2130490-2131334'), ('GET', 'bytes=2131525-2139716'), ('GET', 'bytes=2139909-2139916')] [('GET', 'bytes=2121730-2121737'), ('GET', 'bytes=2121818-2121825'), ('GET', 'bytes=2121906-2121913'), ('GET', 'bytes=2121906-2121913')]
+count expected 24384 match False multiset True
+first deviations [(9, ('GET', 'bytes=530106-530617'), ('GET', 'bytes=529082-529593')), (11, ('GET', 'bytes=530618-531129'), ('GET', 'bytes=530106-530617')), (12, ('GET', 'bytes=531642-532153'), ('GET', 'bytes=530618-531129'))]
+matches return True
+metadata {'url': 'http://127.0.0.1:51726/fixture.npz', 'size': 2140473, 'last_modified': 'Wed, 02 Jan 2019 03:04:05 GMT', 'etag': '"fixture-01"', 'licence': 'CC BY-NC 4.0', 'citation': 'de Villiers M. S. (2023), MeerKAT Holography Measurements in the UHF, L, and S bands, V1, South African Radio Astronomy Observatory, doi:10.48479/wdb0-h061; AJ 165, 78', 'layout': {'method': 0, 'size': 2130048, 'data_offset': 58, 'descr': '<c8', 'shape': [4, 65, 1024, 1, 1], 'array_offset': 186}, 'antennas_sampled': [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63], 'array_average_native.npy': {'sha256': 'f98b7e383719e55d89eb667e152c0c7788c5a74bd1b16905c308e6743430e162', 'bytes': 536871040}, 'antennas_sampled.npy': {'sha256': 'f03c1256824056507cd9b8c337aacb3ca7858b23be0c6bd4a299dc9480dc0c83', 'bytes': 3187671168}, 'small.npz': {'sha256': '933983320024f3fa4e2dc01fd995b3c13a3bfd4357d50600e81d096143911d83', 'bytes': 10063}, 'wall_s': 30.984655300009763}
+channels 95 [1012, 1023, 1023]
+blocks 260 [('pol0_ant64_native', '81d13d85323ff51e73b7c9fb68696c40e702e8c74af1f4513a17ba82de7f657a'), ('pol0_ant0_sampled', '9d8533293fa0259e3aaeda57bf3e711fe6f1e842b94fd46341d03293ce483d09')]
+antennas_sampled.npy 3187671168 f03c1256824056507cd9b8c337aacb3ca7858b23be0c6bd4a299dc9480dc0c83 hash match True
+(4, 64, 95, 128, 128) complex64 [0.+0.j 0.+0.j 0.+0.j] [265215.+0.j 265215.+0.j 265215.+0.j]
+array_average_native.npy 536871040 f98b7e383719e55d89eb667e152c0c7788c5a74bd1b16905c308e6743430e162 hash match True
+(4, 1024, 128, 128) complex64 [65536.+0.j 65536.+0.j 65536.+0.j] [266239.+0.j 266239.+0.j 266239.+0.j]
+manifest.json 25912 6b0855c3a31c0b267b154f3f445112450baf21fc4d76ec0f77a2110d9951dc90 hash match n/a
+small.npz 10063 933983320024f3fa4e2dc01fd995b3c13a3bfd4357d50600e81d096143911d83 hash match True
+[('pols', (4,), '|S2'), ('antnames', (65,), '|S13'), ('freq_MHz', (1024,), 'float64'), ('margin_deg', (1,), 'float64')]
+case chosen
+trial good {'antennas': [2, 0]}
+array average 0.6 s
+returned dict tuple
+requests 843 [('HEAD', '-'), ('GET', 'bytes=2074915-2140472'), ('GET', 'bytes=2140112-2140450'), ('GET', 'bytes=0-29'), ('GET', 'bytes=58-4153'), ('GET', 'bytes=2130106-2130135'), ('GET', 'bytes=2130164-2130299'), ('GET', 'bytes=2130300-2130329'), ('GET', 'bytes=2130362-2131334'), ('GET', 'bytes=2131335-2131364'), ('GET', 'bytes=2131397-2135492'), ('GET', 'bytes=2139717-2139746'), ('GET', 'bytes=2139781-2139916'), ('GET', 'bytes=2139917-2139946'), ('GET', 'bytes=2139976-2140111'), ('GET', 'bytes=2130292-2130299'), ('GET', 'bytes=2130490-2131334'), ('GET', 'bytes=2131525-2139716'), ('GET', 'bytes=2139909-2139916')] [('GET', 'bytes=1605634-1605641'), ('GET', 'bytes=1605722-1605729'), ('GET', 'bytes=1605810-1605817'), ('GET', 'bytes=1605810-1605817')]
+count expected 824 match False multiset True
+first deviations [(2, ('GET', 'bytes=527034-527545'), ('GET', 'bytes=525498-526009')), (3, ('GET', 'bytes=526522-527033'), ('GET', 'bytes=526010-526521')), (4, ('GET', 'bytes=527546-528057'), ('GET', 'bytes=526522-527033'))]
+matches return True
+metadata {'url': 'http://127.0.0.1:51726/fixture.npz', 'size': 2140473, 'last_modified': 'Wed, 02 Jan 2019 03:04:05 GMT', 'etag': '"fixture-01"', 'licence': 'CC BY-NC 4.0', 'citation': 'de Villiers M. S. (2023), MeerKAT Holography Measurements in the UHF, L, and S bands, V1, South African Radio Astronomy Observatory, doi:10.48479/wdb0-h061; AJ 165, 78', 'layout': {'method': 0, 'size': 2130048, 'data_offset': 58, 'descr': '<c8', 'shape': [4, 65, 1024, 1, 1], 'array_offset': 186}, 'antennas_sampled': [2, 0], 'array_average_native.npy': {'sha256': 'f98b7e383719e55d89eb667e152c0c7788c5a74bd1b16905c308e6743430e162', 'bytes': 536871040}, 'antennas_sampled.npy': {'sha256': '836d71fc1ab5593ca925491cb339c861e23245ccaeb02eee634843c9e3d9414a', 'bytes': 99614848}, 'small.npz': {'sha256': '933983320024f3fa4e2dc01fd995b3c13a3bfd4357d50600e81d096143911d83', 'bytes': 10063}, 'wall_s': 5.283054999992601}
+channels 95 [1012, 1023, 1023]
+blocks 12 [('pol0_ant64_native', '81d13d85323ff51e73b7c9fb68696c40e702e8c74af1f4513a17ba82de7f657a'), ('pol0_ant2_sampled', '6a2ed649f59f98e9cd3745786560d2fe1f009501570201e3fb93ca45c3dcc74d')]
+antennas_sampled.npy 99614848 836d71fc1ab5593ca925491cb339c861e23245ccaeb02eee634843c9e3d9414a hash match True
+(4, 2, 95, 128, 128) complex64 [2048.+0.j 2048.+0.j 2048.+0.j] [200703.+0.j 200703.+0.j 200703.+0.j]
+array_average_native.npy 536871040 f98b7e383719e55d89eb667e152c0c7788c5a74bd1b16905c308e6743430e162 hash match True
+(4, 1024, 128, 128) complex64 [65536.+0.j 65536.+0.j 65536.+0.j] [266239.+0.j 266239.+0.j 266239.+0.j]
+manifest.json 2761 d1ab7e2a5f75f3a55770eab5eaec1edd15cd87ff6910980d1bd0115e7c2d0488 hash match n/a
+small.npz 10063 933983320024f3fa4e2dc01fd995b3c13a3bfd4357d50600e81d096143911d83 hash match True
+[('pols', (4,), '|S2'), ('antnames', (65,), '|S13'), ('freq_MHz', (1024,), 'float64'), ('margin_deg', (1,), 'float64')]
+trial good {'antennas': [2, 0]}
+array average 3.2 s
+returned dict tuple
+requests 843 [('HEAD', '-'), ('GET', 'bytes=2074915-2140472'), ('GET', 'bytes=2140112-2140450'), ('GET', 'bytes=0-29'), ('GET', 'bytes=58-4153'), ('GET', 'bytes=2130106-2130135'), ('GET', 'bytes=2130164-2130299'), ('GET', 'bytes=2130300-2130329'), ('GET', 'bytes=2130362-2131334'), ('GET', 'bytes=2131335-2131364'), ('GET', 'bytes=2131397-2135492'), ('GET', 'bytes=2139717-2139746'), ('GET', 'bytes=2139781-2139916'), ('GET', 'bytes=2139917-2139946'), ('GET', 'bytes=2139976-2140111'), ('GET', 'bytes=2130292-2130299'), ('GET', 'bytes=2130490-2131334'), ('GET', 'bytes=2131525-2139716'), ('GET', 'bytes=2139909-2139916')] [('GET', 'bytes=1605634-1605641'), ('GET', 'bytes=1605722-1605729'), ('GET', 'bytes=1605810-1605817'), ('GET', 'bytes=1605810-1605817')]
+count expected 824 match False multiset True
+first deviations [(3, ('GET', 'bytes=526522-527033'), ('GET', 'bytes=526010-526521')), (4, ('GET', 'bytes=526010-526521'), ('GET', 'bytes=526522-527033')), (6, ('GET', 'bytes=528058-528569'), ('GET', 'bytes=527546-528057'))]
+matches return True
+metadata {'url': 'http://127.0.0.1:51726/fixture.npz', 'size': 2140473, 'last_modified': 'Wed, 02 Jan 2019 03:04:05 GMT', 'etag': '"fixture-01"', 'licence': 'CC BY-NC 4.0', 'citation': 'de Villiers M. S. (2023), MeerKAT Holography Measurements in the UHF, L, and S bands, V1, South African Radio Astronomy Observatory, doi:10.48479/wdb0-h061; AJ 165, 78', 'layout': {'method': 0, 'size': 2130048, 'data_offset': 58, 'descr': '<c8', 'shape': [4, 65, 1024, 1, 1], 'array_offset': 186}, 'antennas_sampled': [2, 0], 'array_average_native.npy': {'sha256': 'f98b7e383719e55d89eb667e152c0c7788c5a74bd1b16905c308e6743430e162', 'bytes': 536871040}, 'antennas_sampled.npy': {'sha256': '836d71fc1ab5593ca925491cb339c861e23245ccaeb02eee634843c9e3d9414a', 'bytes': 99614848}, 'small.npz': {'sha256': '933983320024f3fa4e2dc01fd995b3c13a3bfd4357d50600e81d096143911d83', 'bytes': 10063}, 'wall_s': 79.93245890000253}
+channels 95 [1012, 1023, 1023]
+blocks 12 [('pol0_ant64_native', '81d13d85323ff51e73b7c9fb68696c40e702e8c74af1f4513a17ba82de7f657a'), ('pol0_ant2_sampled', '6a2ed649f59f98e9cd3745786560d2fe1f009501570201e3fb93ca45c3dcc74d')]
+antennas_sampled.npy 99614848 836d71fc1ab5593ca925491cb339c861e23245ccaeb02eee634843c9e3d9414a hash match True
+(4, 2, 95, 128, 128) complex64 [2048.+0.j 2048.+0.j 2048.+0.j] [200703.+0.j 200703.+0.j 200703.+0.j]
+array_average_native.npy 536871040 f98b7e383719e55d89eb667e152c0c7788c5a74bd1b16905c308e6743430e162 hash match True
+(4, 1024, 128, 128) complex64 [65536.+0.j 65536.+0.j 65536.+0.j] [266239.+0.j 266239.+0.j 266239.+0.j]
+manifest.json 2761 2dd15bcb07889759a4227846d5839373cc2bd54fcb069eecf0b2829d9106556a hash match n/a
+small.npz 10063 933983320024f3fa4e2dc01fd995b3c13a3bfd4357d50600e81d096143911d83 hash match True
+[('pols', (4,), '|S2'), ('antnames', (65,), '|S13'), ('freq_MHz', (1024,), 'float64'), ('margin_deg', (1,), 'float64')]
+case repeated
+trial good {'antennas': [2, 0, 2]}
+array average 0.6 s
+returned dict tuple
+requests 1223 [('HEAD', '-'), ('GET', 'bytes=2074915-2140472'), ('GET', 'bytes=2140112-2140450'), ('GET', 'bytes=0-29'), ('GET', 'bytes=58-4153'), ('GET', 'bytes=2130106-2130135'), ('GET', 'bytes=2130164-2130299'), ('GET', 'bytes=2130300-2130329'), ('GET', 'bytes=2130362-2131334'), ('GET', 'bytes=2131335-2131364'), ('GET', 'bytes=2131397-2135492'), ('GET', 'bytes=2139717-2139746'), ('GET', 'bytes=2139781-2139916'), ('GET', 'bytes=2139917-2139946'), ('GET', 'bytes=2139976-2140111'), ('GET', 'bytes=2130292-2130299'), ('GET', 'bytes=2130490-2131334'), ('GET', 'bytes=2131525-2139716'), ('GET', 'bytes=2139909-2139916')] [('GET', 'bytes=1622018-1622025'), ('GET', 'bytes=1622106-1622113'), ('GET', 'bytes=1622194-1622201'), ('GET', 'bytes=1622194-1622201')]
+count expected 1204 match False multiset True
+first deviations [(6, ('GET', 'bytes=528058-528569'), ('GET', 'bytes=527546-528057')), (7, ('GET', 'bytes=527546-528057'), ('GET', 'bytes=528058-528569')), (10, ('GET', 'bytes=530618-531129'), ('GET', 'bytes=529594-530105'))]
+matches return True
+metadata {'url': 'http://127.0.0.1:51726/fixture.npz', 'size': 2140473, 'last_modified': 'Wed, 02 Jan 2019 03:04:05 GMT', 'etag': '"fixture-01"', 'licence': 'CC BY-NC 4.0', 'citation': 'de Villiers M. S. (2023), MeerKAT Holography Measurements in the UHF, L, and S bands, V1, South African Radio Astronomy Observatory, doi:10.48479/wdb0-h061; AJ 165, 78', 'layout': {'method': 0, 'size': 2130048, 'data_offset': 58, 'descr': '<c8', 'shape': [4, 65, 1024, 1, 1], 'array_offset': 186}, 'antennas_sampled': [2, 0, 2], 'array_average_native.npy': {'sha256': 'f98b7e383719e55d89eb667e152c0c7788c5a74bd1b16905c308e6743430e162', 'bytes': 536871040}, 'antennas_sampled.npy': {'sha256': '4e7b7ebd78f8566cf30ea46deef0131e10dd168683d7d503d8571727d5b661fe', 'bytes': 149422208}, 'small.npz': {'sha256': '933983320024f3fa4e2dc01fd995b3c13a3bfd4357d50600e81d096143911d83', 'bytes': 10063}, 'wall_s': 2.4092575999966357}
+channels 95 [1012, 1023, 1023]
+blocks 12 [('pol0_ant64_native', '81d13d85323ff51e73b7c9fb68696c40e702e8c74af1f4513a17ba82de7f657a'), ('pol0_ant2_sampled', '6a2ed649f59f98e9cd3745786560d2fe1f009501570201e3fb93ca45c3dcc74d')]
+antennas_sampled.npy 149422208 4e7b7ebd78f8566cf30ea46deef0131e10dd168683d7d503d8571727d5b661fe hash match True
+(4, 3, 95, 128, 128) complex64 [2048.+0.j 2048.+0.j 2048.+0.j] [202751.+0.j 202751.+0.j 202751.+0.j]
+array_average_native.npy 536871040 f98b7e383719e55d89eb667e152c0c7788c5a74bd1b16905c308e6743430e162 hash match True
+(4, 1024, 128, 128) complex64 [65536.+0.j 65536.+0.j 65536.+0.j] [266239.+0.j 266239.+0.j 266239.+0.j]
+manifest.json 2768 10126ace95156c80b0fa7f0a5e23119d07ee9f96bbae96105709c26816d73ec2 hash match n/a
+small.npz 10063 933983320024f3fa4e2dc01fd995b3c13a3bfd4357d50600e81d096143911d83 hash match True
+[('pols', (4,), '|S2'), ('antnames', (65,), '|S13'), ('freq_MHz', (1024,), 'float64'), ('margin_deg', (1,), 'float64')]
+case high
+trial good {'antennas': [65]}
+array average 0.6 s
+IndexError map index outside the beam cube
+requests 83 [('HEAD', '-'), ('GET', 'bytes=2074915-2140472'), ('GET', 'bytes=2140112-2140450'), ('GET', 'bytes=0-29'), ('GET', 'bytes=58-4153'), ('GET', 'bytes=2130106-2130135'), ('GET', 'bytes=2130164-2130299'), ('GET', 'bytes=2130300-2130329'), ('GET', 'bytes=2130362-2131334'), ('GET', 'bytes=2131335-2131364'), ('GET', 'bytes=2131397-2135492'), ('GET', 'bytes=2139717-2139746'), ('GET', 'bytes=2139781-2139916'), ('GET', 'bytes=2139917-2139946'), ('GET', 'bytes=2139976-2140111'), ('GET', 'bytes=2130292-2130299'), ('GET', 'bytes=2130490-2131334'), ('GET', 'bytes=2131525-2139716'), ('GET', 'bytes=2139909-2139916')] [('GET', 'bytes=2129082-2129593'), ('GET', 'bytes=2129594-2130105'), ('GET', 'bytes=530618-531129'), ('GET', 'bytes=529594-530105')]
+count expected 64 match False multiset True
+first deviations [(7, ('GET', 'bytes=529082-529593'), ('GET', 'bytes=528058-528569')), (9, ('GET', 'bytes=528058-528569'), ('GET', 'bytes=529082-529593')), (10, ('GET', 'bytes=530106-530617'), ('GET', 'bytes=529594-530105'))]
+antennas_sampled.npy 49807488 c8f00850d82322d7260e6313e6418efde79b84c44b59a2df2f045fb301614d44 hash match n/a
+(4, 1, 95, 128, 128) complex64 [0.+0.j 0.+0.j 0.+0.j] [0.+0.j 0.+0.j 0.+0.j]
+nonzero plane origins 0
+array_average_native.npy 536871040 f98b7e383719e55d89eb667e152c0c7788c5a74bd1b16905c308e6743430e162 hash match n/a
+(4, 1024, 128, 128) complex64 [65536.+0.j 65536.+0.j 65536.+0.j] [266239.+0.j 266239.+0.j 266239.+0.j]
+nonzero plane origins 4096
+small.npz 10063 933983320024f3fa4e2dc01fd995b3c13a3bfd4357d50600e81d096143911d83 hash match n/a
+[('pols', (4,), '|S2'), ('antnames', (65,), '|S13'), ('freq_MHz', (1024,), 'float64'), ('margin_deg', (1,), 'float64')]
+case negative
+trial good {'antennas': [-1]}
+array average 0.6 s
+IndexError map index outside the beam cube
+requests 83 [('HEAD', '-'), ('GET', 'bytes=2074915-2140472'), ('GET', 'bytes=2140112-2140450'), ('GET', 'bytes=0-29'), ('GET', 'bytes=58-4153'), ('GET', 'bytes=2130106-2130135'), ('GET', 'bytes=2130164-2130299'), ('GET', 'bytes=2130300-2130329'), ('GET', 'bytes=2130362-2131334'), ('GET', 'bytes=2131335-2131364'), ('GET', 'bytes=2131397-2135492'), ('GET', 'bytes=2139717-2139746'), ('GET', 'bytes=2139781-2139916'), ('GET', 'bytes=2139917-2139946'), ('GET', 'bytes=2139976-2140111'), ('GET', 'bytes=2130292-2130299'), ('GET', 'bytes=2130490-2131334'), ('GET', 'bytes=2131525-2139716'), ('GET', 'bytes=2139909-2139916')] [('GET', 'bytes=2129082-2129593'), ('GET', 'bytes=2129594-2130105'), ('GET', 'bytes=528570-529081'), ('GET', 'bytes=1062586-1063097')]
+count expected 64 match False multiset True
+first deviations [(8, ('GET', 'bytes=529082-529593'), ('GET', 'bytes=528570-529081')), (9, ('GET', 'bytes=529594-530105'), ('GET', 'bytes=529082-529593')), (10, ('GET', 'bytes=530106-530617'), ('GET', 'bytes=529594-530105'))]
+antennas_sampled.npy 49807488 c8f00850d82322d7260e6313e6418efde79b84c44b59a2df2f045fb301614d44 hash match n/a
+(4, 1, 95, 128, 128) complex64 [0.+0.j 0.+0.j 0.+0.j] [0.+0.j 0.+0.j 0.+0.j]
+nonzero plane origins 0
+array_average_native.npy 536871040 f98b7e383719e55d89eb667e152c0c7788c5a74bd1b16905c308e6743430e162 hash match n/a
+(4, 1024, 128, 128) complex64 [65536.+0.j 65536.+0.j 65536.+0.j] [266239.+0.j 266239.+0.j 266239.+0.j]
+nonzero plane origins 4096
+small.npz 10063 933983320024f3fa4e2dc01fd995b3c13a3bfd4357d50600e81d096143911d83 hash match n/a
+[('pols', (4,), '|S2'), ('antnames', (65,), '|S13'), ('freq_MHz', (1024,), 'float64'), ('margin_deg', (1,), 'float64')]
+case sentinel
+trial good {'antennas': [64]}
+array average 0.6 s
+returned dict tuple
+requests 463 [('HEAD', '-'), ('GET', 'bytes=2074915-2140472'), ('GET', 'bytes=2140112-2140450'), ('GET', 'bytes=0-29'), ('GET', 'bytes=58-4153'), ('GET', 'bytes=2130106-2130135'), ('GET', 'bytes=2130164-2130299'), ('GET', 'bytes=2130300-2130329'), ('GET', 'bytes=2130362-2131334'), ('GET', 'bytes=2131335-2131364'), ('GET', 'bytes=2131397-2135492'), ('GET', 'bytes=2139717-2139746'), ('GET', 'bytes=2139781-2139916'), ('GET', 'bytes=2139917-2139946'), ('GET', 'bytes=2139976-2140111'), ('GET', 'bytes=2130292-2130299'), ('GET', 'bytes=2130490-2131334'), ('GET', 'bytes=2131525-2139716'), ('GET', 'bytes=2139909-2139916')] [('GET', 'bytes=2129922-2129929'), ('GET', 'bytes=2130010-2130017'), ('GET', 'bytes=2130098-2130105'), ('GET', 'bytes=2130098-2130105')]
+count expected 444 match False multiset True
+first deviations [(3, ('GET', 'bytes=526522-527033'), ('GET', 'bytes=526010-526521')), (4, ('GET', 'bytes=527034-527545'), ('GET', 'bytes=526522-527033')), (5, ('GET', 'bytes=526010-526521'), ('GET', 'bytes=527034-527545'))]
+matches return True
+metadata {'url': 'http://127.0.0.1:51726/fixture.npz', 'size': 2140473, 'last_modified': 'Wed, 02 Jan 2019 03:04:05 GMT', 'etag': '"fixture-01"', 'licence': 'CC BY-NC 4.0', 'citation': 'de Villiers M. S. (2023), MeerKAT Holography Measurements in the UHF, L, and S bands, V1, South African Radio Astronomy Observatory, doi:10.48479/wdb0-h061; AJ 165, 78', 'layout': {'method': 0, 'size': 2130048, 'data_offset': 58, 'descr': '<c8', 'shape': [4, 65, 1024, 1, 1], 'array_offset': 186}, 'antennas_sampled': [64], 'array_average_native.npy': {'sha256': 'f98b7e383719e55d89eb667e152c0c7788c5a74bd1b16905c308e6743430e162', 'bytes': 536871040}, 'antennas_sampled.npy': {'sha256': 'dace7e96e22edf9bd8e370f4904b709b7b82b9cbe72252c174650559c98c8c67', 'bytes': 49807488}, 'small.npz': {'sha256': '933983320024f3fa4e2dc01fd995b3c13a3bfd4357d50600e81d096143911d83', 'bytes': 10063}, 'wall_s': 1.670197500003269}
+channels 95 [1012, 1023, 1023]
+blocks 8 [('pol0_ant64_native', '81d13d85323ff51e73b7c9fb68696c40e702e8c74af1f4513a17ba82de7f657a'), ('pol0_ant64_sampled', 'c5a0152efe3de448757c26c164604375e2e2500031abe94e715e5324bc9e19aa')]
+antennas_sampled.npy 49807488 dace7e96e22edf9bd8e370f4904b709b7b82b9cbe72252c174650559c98c8c67 hash match True
+(4, 1, 95, 128, 128) complex64 [65536.+0.j 65536.+0.j 65536.+0.j] [266239.+0.j 266239.+0.j 266239.+0.j]
+array_average_native.npy 536871040 f98b7e383719e55d89eb667e152c0c7788c5a74bd1b16905c308e6743430e162 hash match True
+(4, 1024, 128, 128) complex64 [65536.+0.j 65536.+0.j 65536.+0.j] [266239.+0.j 266239.+0.j 266239.+0.j]
+manifest.json 2397 c65cac51817ff1ed132c0d1117c1fdbd38d20095fd2f8a484dd9bc1c9c746a14 hash match n/a
+small.npz 10063 933983320024f3fa4e2dc01fd995b3c13a3bfd4357d50600e81d096143911d83 hash match True
+[('pols', (4,), '|S2'), ('antnames', (65,), '|S13'), ('freq_MHz', (1024,), 'float64'), ('margin_deg', (1,), 'float64')]
+case short
+trial short {'antennas': [2]}
+OSError range 2074915+65558 of http://127.0.0.1:51726/fixture.npz failed: ValueError('short read 65557 of 65558')
+requests 7 [('HEAD', '-'), ('GET', 'bytes=2074915-2140472'), ('GET', 'bytes=2074915-2140472'), ('GET', 'bytes=2074915-2140472'), ('GET', 'bytes=2074915-2140472'), ('GET', 'bytes=2074915-2140472'), ('GET', 'bytes=2074915-2140472')] [('GET', 'bytes=2074915-2140472'), ('GET', 'bytes=2074915-2140472'), ('GET', 'bytes=2074915-2140472'), ('GET', 'bytes=2074915-2140472')]
+no files True
+case ignore
+trial ignore {'antennas': [2]}
+OSError range 2074915+65558 of http://127.0.0.1:51726/fixture.npz failed: ValueError('short read 2140473 of 65558')
+requests 7 [('HEAD', '-'), ('GET', 'bytes=2074915-2140472'), ('GET', 'bytes=2074915-2140472'), ('GET', 'bytes=2074915-2140472'), ('GET', 'bytes=2074915-2140472'), ('GET', 'bytes=2074915-2140472'), ('GET', 'bytes=2074915-2140472')] [('GET', 'bytes=2074915-2140472'), ('GET', 'bytes=2074915-2140472'), ('GET', 'bytes=2074915-2140472'), ('GET', 'bytes=2074915-2140472')]
+no files True
+case missing
+trial missing {'antennas': [2]}
+TypeError int() argument must be a string, a bytes-like object or a real number, not 'NoneType'
+requests 1 [('HEAD', '-')] [('HEAD', '-')]
+no files True
+case cut
+trial cut {'antennas': [2]}
+IncompleteRead IncompleteRead(32779 bytes read, 32779 more expected)
+requests 2 [('HEAD', '-'), ('GET', 'bytes=2074915-2140472')] [('HEAD', '-'), ('GET', 'bytes=2074915-2140472')]
+no files True
+case mid
+trial mid {'antennas': [2]}
+IncompleteRead IncompleteRead(256 bytes read, 256 more expected)
+requests 83 [('HEAD', '-'), ('GET', 'bytes=2074915-2140472'), ('GET', 'bytes=2140112-2140450'), ('GET', 'bytes=0-29'), ('GET', 'bytes=58-4153'), ('GET', 'bytes=2130106-2130135'), ('GET', 'bytes=2130164-2130299'), ('GET', 'bytes=2130300-2130329'), ('GET', 'bytes=2130362-2131334'), ('GET', 'bytes=2131335-2131364'), ('GET', 'bytes=2131397-2135492'), ('GET', 'bytes=2139717-2139746'), ('GET', 'bytes=2139781-2139916'), ('GET', 'bytes=2139917-2139946'), ('GET', 'bytes=2139976-2140111'), ('GET', 'bytes=2130292-2130299'), ('GET', 'bytes=2130490-2131334'), ('GET', 'bytes=2131525-2139716'), ('GET', 'bytes=2139909-2139916')] [('GET', 'bytes=2129082-2129593'), ('GET', 'bytes=2129594-2130105'), ('GET', 'bytes=1057466-1057977'), ('GET', 'bytes=532154-532665')]
+count expected 64 match False multiset True
+first deviations [(3, ('GET', 'bytes=526522-527033'), ('GET', 'bytes=526010-526521')), (4, ('GET', 'bytes=526010-526521'), ('GET', 'bytes=526522-527033')), (6, ('GET', 'bytes=528058-528569'), ('GET', 'bytes=527546-528057'))]
+array_average_native.npy 536871040 dc4eac372f9172bb0a71d3bb8d1f7bab11353d8fc2ebe53213fe57858216494b hash match n/a
+(4, 1024, 128, 128) complex64 [65536.+0.j 65536.+0.j 65536.+0.j] [0.+0.j 0.+0.j 0.+0.j]
+nonzero plane origins 512
+small.npz 10063 933983320024f3fa4e2dc01fd995b3c13a3bfd4357d50600e81d096143911d83 hash match n/a
+[('pols', (4,), '|S2'), ('antnames', (65,), '|S13'), ('freq_MHz', (1024,), 'float64'), ('margin_deg', (1,), 'float64')]
+trial good {'antennas': [2]}
+array average 0.7 s
+returned dict tuple
+requests 463 [('HEAD', '-'), ('GET', 'bytes=2074915-2140472'), ('GET', 'bytes=2140112-2140450'), ('GET', 'bytes=0-29'), ('GET', 'bytes=58-4153'), ('GET', 'bytes=2130106-2130135'), ('GET', 'bytes=2130164-2130299'), ('GET', 'bytes=2130300-2130329'), ('GET', 'bytes=2130362-2131334'), ('GET', 'bytes=2131335-2131364'), ('GET', 'bytes=2131397-2135492'), ('GET', 'bytes=2139717-2139746'), ('GET', 'bytes=2139781-2139916'), ('GET', 'bytes=2139917-2139946'), ('GET', 'bytes=2139976-2140111'), ('GET', 'bytes=2130292-2130299'), ('GET', 'bytes=2130490-2131334'), ('GET', 'bytes=2131525-2139716'), ('GET', 'bytes=2139909-2139916')] [('GET', 'bytes=1622018-1622025'), ('GET', 'bytes=1622106-1622113'), ('GET', 'bytes=1622194-1622201'), ('GET', 'bytes=1622194-1622201')]
+count expected 444 match False multiset True
+first deviations [(1, ('GET', 'bytes=525498-526009'), ('GET', 'bytes=524986-525497')), (2, ('GET', 'bytes=524986-525497'), ('GET', 'bytes=525498-526009')), (8, ('GET', 'bytes=529082-529593'), ('GET', 'bytes=528570-529081'))]
+matches return True
+metadata {'url': 'http://127.0.0.1:51726/fixture.npz', 'size': 2140473, 'last_modified': 'Wed, 02 Jan 2019 03:04:05 GMT', 'etag': '"fixture-01"', 'licence': 'CC BY-NC 4.0', 'citation': 'de Villiers M. S. (2023), MeerKAT Holography Measurements in the UHF, L, and S bands, V1, South African Radio Astronomy Observatory, doi:10.48479/wdb0-h061; AJ 165, 78', 'layout': {'method': 0, 'size': 2130048, 'data_offset': 58, 'descr': '<c8', 'shape': [4, 65, 1024, 1, 1], 'array_offset': 186}, 'antennas_sampled': [2], 'array_average_native.npy': {'sha256': 'f98b7e383719e55d89eb667e152c0c7788c5a74bd1b16905c308e6743430e162', 'bytes': 536871040}, 'antennas_sampled.npy': {'sha256': '6da98769f388e3799cf90598b5840ce6fa71ecc05be76b7130e994fd8d39cc87', 'bytes': 49807488}, 'small.npz': {'sha256': '933983320024f3fa4e2dc01fd995b3c13a3bfd4357d50600e81d096143911d83', 'bytes': 10063}, 'wall_s': 2.042372700001579}
+channels 95 [1012, 1023, 1023]
+blocks 8 [('pol0_ant64_native', '81d13d85323ff51e73b7c9fb68696c40e702e8c74af1f4513a17ba82de7f657a'), ('pol0_ant2_sampled', '6a2ed649f59f98e9cd3745786560d2fe1f009501570201e3fb93ca45c3dcc74d')]
+antennas_sampled.npy 49807488 6da98769f388e3799cf90598b5840ce6fa71ecc05be76b7130e994fd8d39cc87 hash match True
+(4, 1, 95, 128, 128) complex64 [2048.+0.j 2048.+0.j 2048.+0.j] [202751.+0.j 202751.+0.j 202751.+0.j]
+array_average_native.npy 536871040 f98b7e383719e55d89eb667e152c0c7788c5a74bd1b16905c308e6743430e162 hash match True
+(4, 1024, 128, 128) complex64 [65536.+0.j 65536.+0.j 65536.+0.j] [266239.+0.j 266239.+0.j 266239.+0.j]
+manifest.json 2392 82ecd1886325b5440d35fd632bb93767ab227ee63b3d21657cb4acb19b59159c hash match n/a
+small.npz 10063 933983320024f3fa4e2dc01fd995b3c13a3bfd4357d50600e81d096143911d83 hash match True
+[('pols', (4,), '|S2'), ('antnames', (65,), '|S13'), ('freq_MHz', (1024,), 'float64'), ('margin_deg', (1,), 'float64')]

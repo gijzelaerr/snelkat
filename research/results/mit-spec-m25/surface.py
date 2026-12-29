@@ -7,6 +7,21 @@ from importlib import metadata
 
 def main():
     print("python", sys.version.split()[0])
+    if "--without" in sys.argv:
+        name = sys.argv[sys.argv.index("--without") + 1]
+        if name not in ("eidos", "katbeam", "scipy"):
+            raise ValueError(name)
+        sys.modules[name] = None
+        try:
+            from snel import beam_holography as b
+
+            print("module loaded without", name)
+            if name != "scipy":
+                model = (b.KatBeam if name == "katbeam" else b.EidosBeam)()
+                print(model.power_i(0, 0.0, 0.0, 1.284e9))
+        except Exception as exc:
+            print(name, type(exc).__name__, str(exc))
+        return
     have_eidos = False
     for pkg in ("snelkat", "numpy", "scipy", "katbeam", "eidos", "pytest", "requests"):
         try:
@@ -33,7 +48,7 @@ def main():
             continue
         obj = getattr(b, key)
         if key.isupper() and isinstance(obj, (int, float, str, tuple, dict, list)):
-            print(key, obj)
+            print(key, type(obj).__name__, obj)
         if callable(obj) and getattr(obj, "__module__", "") == b.__name__:
             print(key, inspect.signature(obj))
             if isinstance(obj, type):

@@ -11,9 +11,14 @@ def attempt(tag, fn, *args, **kw):
 
 def main():
     from snel.meerkat import katbeam_model
+    from snel.beam_holography import KatBeam
+
+    def wrapper(*args, **kwargs):
+        return KatBeam(*args, **kwargs).model.name
 
     for band in (None, "L", "UHF", "S", "X", "l", "uhf", ""):
         attempt(("explicit", band), katbeam_model, band)
+        attempt(("wrapper", band), wrapper, band)
     for pair in (
         (544, 1088),
         (543.999, 1088),
@@ -33,6 +38,8 @@ def main():
     ):
         freq = [f * 1e6 for f in pair]
         attempt(pair, katbeam_model, chan_freq=freq)
+        attempt(("wrapper", pair), wrapper, chan_freq=freq)
+    attempt("wrapper override", wrapper, "UHF", [900e6, 1650e6])
     attempt("override", katbeam_model, "UHF", [900e6, 1650e6])
 
 

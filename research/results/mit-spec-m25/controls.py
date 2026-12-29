@@ -24,13 +24,14 @@ def show(tag, fn, *args, **kwargs):
 
 
 def full_plane(model, label, ant, x, y, hz):
+    raw = model.raw_jones(ant, x, y, hz)
     j = model.jones(ant, x, y, hz)
     p = model.power_i(ant, x, y, hz)
     print(label, hz, j.shape, j.dtype, p.shape, p.dtype, "finite",
-          np.isfinite(j).all(), np.isfinite(p).all(), "max", np.abs(j).max(axis=(0, 1)))
+          np.isfinite(raw).all(), np.isfinite(j).all(), np.isfinite(p).all(), "max", np.abs(j).max(axis=(0, 1)))
     if "--full" in sys.argv:
-        for matrix, power in zip(j.reshape(-1, 4), p.ravel(), strict=True):
-            print(*(float(z) for v in matrix for z in (v.real, v.imag)), float(power))
+        for a, matrix, power in zip(raw.reshape(-1, 4), j.reshape(-1, 4), p.ravel(), strict=True):
+            print(*(float(z) for v in (*a, *matrix) for z in (v.real, v.imag)), float(power))
     return p
 
 
@@ -39,7 +40,23 @@ def sample(b, model, label, hz):
     for method in ("jones", "power_i", "raw_jones"):
         if hasattr(model, method):
             show((label, method), getattr(model, method), 0, x, y, hz)
+    first = model.jones(0, x, y, hz)
+    print("selector delta", label, np.max(abs(first - model.jones("array_average", x, y, hz))))
     show("average", model.jones, "array_average", x, y, hz)
+    show("mismatch", model.jones, 0, x[:2], y[:3], hz)
+    show("one", model.jones, 0, x[:1], y[:1], hz)
+    show("nan coord", model.jones, 0, np.array([np.nan]), np.zeros(1), hz)
+    show("nan freq", model.jones, 0, x[:1], y[:1], np.nan)
+    if label in ("L", "UHF"):
+        for mhz in ([900, 1000, 1284, 1650] if label == "L" else [550, 700, 816, 1050]):
+            u, v = np.append(x, [2.0, 3.0]), np.append(y, [1.2, -0.4])
+            a = model.raw_jones(0, u, v, mhz * 1e6)
+            d = np.zeros_like(a)
+            d[:, 0, 0] = model.model.HH(u, v, mhz)
+            d[:, 1, 1] = model.model.VV(u, v, mhz)
+            scale = np.sqrt(0.5 * np.sum(abs(d[0])**2))
+            print("raw delta", label, mhz, np.max(abs(a - d)), "min", d.real.min(),
+                  "J delta", np.max(abs(model.jones(0, u, v, mhz * 1e6) - d / scale)))
     show("scalar", model.jones, 0, 0.3, -0.4, hz)
     show("broadcast", model.jones, 0, x[:2, None], y[None, :2], hz)
     show("empty", model.jones, 0, x[:0], y[:0], hz)
@@ -61,7 +78,7 @@ def sample(b, model, label, hz):
         show((label, f), model.jones, 0, x[1:2], y[1:2], f * 1e6)
         if label in ("L", "UHF"):
             show(("raw", f), model._raw, 0, x, y, f * 1e6)
-    show("repeat", model.jones, 0, x, y, hz)
+    print("repeat delta", label, np.max(abs(model.jones(0, x, y, hz) - first)))
     xx, yy = b.grid(1.5, b.PIXEL_DEG)
     p = full_plane(model, label, 0, xx, yy, hz)
     show("fit", b.fit_main_lobe, p, xx, yy)
@@ -71,10 +88,36 @@ def sample(b, model, label, hz):
             full_plane(model, label, "array_average", xx, yy, f)
 
 
+def direct(b):
+    from importlib.resources import files
+
+    from eidos.create_beam import recon_par, zernike_parameters
+
+    data = files("eidos").joinpath("data/meerkat_beam_coeffs_ah_zp_dct.npy")
+    # Only the trusted package resource. Report the schema, never its data.
+    ah = np.load(data, allow_pickle=True).item()
+    print("AH", {k: (v.shape, str(v.dtype)) for k, v in ah.items()})
+    for n, thr in ((128, 20), (128, 10), (128, 5), (256, 20)):
+        model = b.EidosBeam(npix=n, thresh=thr)
+        params, freq = zernike_parameters(str(data), npix=n, diameter=10, thr=thr)
+        print("params", n, thr, params.shape, freq.shape)
+        for f in (1000, 1015, 1050, 1284, 1650):
+            k = np.argmin(abs(freq - f))
+            print("centre power", n, thr, f, model.power_i(0, 0., 0., f * 1e6))
+            try:
+                image = recon_par(params[k])
+                print("direct", n, thr, f, image.shape, image.dtype)
+            except Exception as exc:
+                print("direct", n, thr, f, type(exc).__name__, str(exc))
+
+
 def main():
     from snel import beam_holography as b
 
     np.set_printoptions(precision=13)
+    if "--direct" in sys.argv:
+        direct(b)
+        return
     for label, cls, kw, f in (
         ("L", b.KatBeam, {}, 1.284e9),
         ("UHF", b.KatBeam, {}, 816e6),
@@ -94,7 +137,7 @@ def main():
     try:
         print("eidos", metadata.version("eidos"))
     except metadata.PackageNotFoundError:
-        print("pending probe: EIDOS unavailable")
+        print("EIDOS unavailable")
         return
     for n, flip in ((127, 1), (64, 0), (64, 2), (1, 1), (0, 1)):
         try:
