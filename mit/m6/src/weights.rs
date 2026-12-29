@@ -130,7 +130,10 @@ impl WeightGrid {
         cells
             .try_reserve_exact(size)
             .map_err(|_| "cannot allocate weight grid")?;
-        cells.resize(size, 0.0);
+        // Fill the reserved storage in parallel before any samples arrive.
+        rayon::iter::repeat_n(0.0, size)
+            .with_min_len(BLOCK)
+            .collect_into_vec(&mut cells);
         let mut touched = Vec::new();
         touched
             .try_reserve_exact(size.div_ceil(64))
@@ -351,7 +354,7 @@ impl WeightGrid {
                 for j in marked(words) {
                     let i = block * BLOCK + j;
                     if self.cells[i] != 0.0 {
-                        let ceiling = self.window_mean(i, h) * limit;
+                        let ceiling = self.mean_nonzero_factor_in_window(i, h) * limit;
                         if self.cells[i] > ceiling {
                             changes.push((i, ceiling));
                         }
@@ -367,7 +370,7 @@ impl WeightGrid {
 
     // Sliding sums would change the rounding order. Each clipped window
     // includes the centre and omits +h.
-    fn window_mean(&self, i: usize, h: usize) -> f64 {
+    fn mean_nonzero_factor_in_window(&self, i: usize, h: usize) -> f64 {
         let w = self.width;
         let (y, x) = (i / w, i % w);
         let top = y.saturating_sub(h);

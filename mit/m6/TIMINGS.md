@@ -6,6 +6,34 @@ These are synthetic array calls. The coordinator's timing gate on nash
 is still open. The cloud review did not supply the exact inputs or
 benchmark driver, so these are separate measurements.
 
+## Round 3 · WeightGrid::new at 9832
+
+On 2026-12-28 at 18:16:15 and 18:17:21 local time on glacier, I ran
+the same [stage diagnostic](tests/contract.rs) before and after the
+parallel fill. Windows, four Rayon workers, four Cargo jobs, release
+build. The first interval times only the constructor, including both
+the 48,334,112 f64 cells and the touched-cell index. The rank setting
+labels the later filter stage and does not enter the constructor.
+As in round 2, run 0 is a warm-up for each group. Times are in ms.
+
+| Fill | Later rank size | Run 0 | Run 1 | Run 2 | Run 3 | Median of runs 1–3 |
+|---|---:|---:|---:|---:|---:|---:|
+| Serial | off | 68.943 | 46.691 | 42.589 | 44.104 | 44.104 |
+| Serial | 16 | 40.026 | 41.431 | 36.214 | 34.907 | 36.214 |
+| Parallel | off | 27.344 | 23.824 | 26.994 | 30.507 | 26.994 |
+| Parallel | 16 | 24.487 | 30.822 | 23.911 | 29.201 | 29.201 |
+
+Across the six measured calls per build the medians were **42.01 ms
+before** and **28.10 ms after**. These shared-host measurements are
+indicative only. The review's roughly 170 ms was not reproduced here.
+No speed claim or decision on the timing gate follows from this run.
+
+Run from `mit/m6` with the [standalone environment](RESULTS.md).
+
+```powershell
+cargo test --offline --locked --release --test contract profile_grid_stages -- --ignored --nocapture --test-threads=1
+```
+
 ## Matched calls
 
 [The script](timing.py) uses NumPy seed 263. All 20,000 rows are selected,

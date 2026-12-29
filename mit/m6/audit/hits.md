@@ -12,3 +12,8 @@ files, or tests. The GPL files are not in the folder. Full log here for the code
 - `\bweights\.rs`: log lines 1822, 7067, 7075, 7325, 9031, 9084, 10084, 18350, 18558
 - `core_weights\.py`: log lines 2414, 4285, 13172, 14183, 14184, 18561, 18563
 
+## mitm6f3: 6 hits, tainted=True (not cleared; for the reviewer)
+
+- `\bweights\.rs`: log lines 972, 2888, 3047, 3071
+- `core_weights\.py`: log lines 3050, 3052
+

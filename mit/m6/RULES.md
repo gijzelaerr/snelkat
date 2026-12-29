@@ -1,13 +1,49 @@
-# M6 imaging weights, code round 2
+# M6 imaging weights, code rounds 2 and 3
 
 2026-12-28, issue #263. Code writer only. The supplied main export has no
 Git metadata. The coordinator identifies the round-one code as 1451a05fa
 and the declaration source as 864b3b1aa. The issue brief, frozen
 [spec](../../research/mit-spec-m6.md) including both amendment sets and
-[review](../../research/results/mit-code-review-m6.md) define this round.
+[review](../../research/results/mit-code-review-m6.md) define round 2.
 The original [results](RESULTS.md) describe round one only.
 
-## Findings and decisions
+## Round 3 · Constructor and rank filter helper
+
+Code review 2 identified a serial fill in `WeightGrid::new`. After
+`try_reserve_exact`, `Vec::resize` wrote all 386,672,896 cell bytes on
+the calling thread at side 9832. Rayon now collects exactly `size`
+positive zeros into the reserved vector, with a minimum split size of
+4,096 cells. This keeps the fallible reservation and initializes the
+cells before accumulation. The touched-cell index is unchanged.
+The R01 helper and its caller now use `mean_nonzero_factor_in_window`.
+The arithmetic is unchanged.
+
+On glacier, Windows, 2026-12-28, I used the [standalone commands](RESULTS.md)
+with four Cargo jobs, four Rayon workers and the locked offline build.
+The [constructor timings](TIMINGS.md) use the existing release diagnostic.
+
+* Debug and release each passed 13 kernel and 3 ABI tests. The existing
+  byte comparison passed for 1, 2, 4 and 8 workers. The timing test ran
+  separately. Clippy with warnings denied, rustfmt and both Ruff checks passed.
+* For a direct comparison between builds I compiled the thread test from
+  stdin with an extra check around its one-worker reference. I saved the
+  original bytes under `target/` and compared them to the new reference.
+  All 8,778,352 bytes matched. On each build I also checked all 48,334,112
+  fresh cells at side 9832 with `to_bits() == 0` and verified that a
+  2³² by 2³⁰ grid at super-weight 1 returned `cannot allocate weight grid`
+  on capacity overflow. No test files changed.
+* The approved interpreter lacked pytest. All eight tests in
+  `test_weights.py` passed directly against the release DLL.
+* The full [replay](replay.py) ran from 18:17:39 to 18:18:17 local time.
+  Both array transcripts matched 171 lines and all 1,273 buffer pairs
+  matched byte for byte. The 4,097 wavelengths, 30 hand pairs, 100 sum
+  comparisons and 252 seeded array cases passed.
+* Both sky transcripts matched 50 lines. All 726 header triples matched
+  in bytes. The synthetic wheel probe took 28.843 s. Five T09 controls,
+  six T08 scans of 16 planes and the saved 3.7 receipt checks passed.
+  The standalone scope and outstanding integration gates below still apply.
+
+## Round 2 · Findings and decisions
 
 * **T08.** Round one evaluated the outer cosine throughout the allowed
   radius when d exceeded b. For an enabled limit, r > b is always outside.
@@ -169,7 +205,7 @@ candidate executable. Linux A05 is credited to the review's separate run.
 **74 passed, 20 not testable standalone, 0 failed** across the 94 IDs.
 The review additions below are separate from this count.
 
-## Rerun on glacier
+## Round 2 · Rerun on glacier
 
 Use the setup and commands in [RESULTS.md](RESULTS.md) from the supplied
 export, with the approved wheel interpreter. The isolated, warning-suppressed

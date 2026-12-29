@@ -1,0 +1,63 @@
+{
+ "log": "mitm6f3.log",
+ "unit": "m6",
+ "patterns": [
+  "Github[\\\\/]+rang",
+  "Worktrees",
+  "[\\\\/]\\.git\\b",
+  "\\.git[\\\\/]",
+  "radiomesh",
+  "outputs[\\\\/]+(private|designs)",
+  "20261223-upstream-src",
+  "github\\.com/(mreineck|aroffringa|casacore|radio-astro|ska-sa)",
+  "gitlab\\.mpcdf",
+  "site-packages[\\\\/]+(snel|ducc0)[\\\\/].*\\.py\\b",
+  "single-core-080",
+  "(core-e-ms-reader|e3-table-writer|e4-table-create|e5-table-writer-rest|e6-table-writer-final|core-b-weighting|c2a-gain|c2c-bandpass|c2d-fluxscale|g4-masks|g5-multiscale|g9-stokes|e2b-misses|apply-reweight|o-casa|breizorro-mask|mit-relicense-audit)",
+  "\\bdis\\b\\.|import dis\\b|\\bmarshal\\b|inspect\\.getsource|uncompyle|decompyle|pycdc|pylingual",
+  "_aipsio\\.pyc",
+  "_core\\.(pyd|so)\\b",
+  "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+  "\\bweights\\.rs",
+  "core_weights\\.py",
+  "imageweights",
+  "schaapcommon",
+  "aocommon",
+  "gitlab\\.com/aroffringa"
+ ],
+ "hits": [
+  {
+   "line": 972,
+   "pattern": "\\bweights\\.rs",
+   "text": ".\\\\src\\\\weights.rs -TotalCount 455; Select-String -Path .\\\\src\\\\*.rs,.\\\\tests\\\\*.rs,.\\\\stub\\\\src\\\\*.rs,.\\\\*.md,.\\\\*.py"
+  },
+  {
+   "line": 2888,
+   "pattern": "\\bweights\\.rs",
+   "text": "Select-Object Name; Get-Content .\\\\src\\\\weights.rs | Select-String -Pattern 'window_mean|cells.resize'\" in"
+  },
+  {
+   "line": 3047,
+   "pattern": "\\bweights\\.rs",
+   "text": "rustfmt --edition 2024 --config skip_children=true --check src/lib.rs src/weights.rs tests/contract.rs stub/src/lib.rs"
+  },
+  {
+   "line": 3050,
+   "pattern": "core_weights\\.py",
+   "text": "ruff check --no-cache __init__.py core_weights.py stub/core.py test_weights.py replay.py timing.py"
+  },
+  {
+   "line": 3052,
+   "pattern": "core_weights\\.py",
+   "text": "ruff format --check --no-cache __init__.py core_weights.py stub/core.py test_weights.py replay.py timing.py"
+  },
+  {
+   "line": 3071,
+   "pattern": "\\bweights\\.rs",
+   "text": "'window_mean|mean_nonzero_factor_in_window|collect_into_vec|repeat_n').Line; Get-Content .\\\\src\\\\weights.rs |"
+  }
+ ],
+ "tainted": true,
+ "cleared_by_hand": [],
+ "note": "add {line, reason} to cleared_by_hand for each hit cleared; tainted stays true unless every hit is cleared"
+}
