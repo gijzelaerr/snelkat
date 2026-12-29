@@ -113,6 +113,19 @@ def _reference():
     return {"platforms": {"linux-x86_64-glibc2.39": entry}}
 
 
+def test_the_gate_names_the_machine():
+    """Issue #756: the same files passed on one Windows runner and failed on
+    another, and the log did not say what differed between the two."""
+    machine = gate.machine()
+    assert machine["cpu"] and machine["numpy"] == np.__version__
+    used, unused = machine["numpy_simd"], machine["numpy_simd_unused"]
+    assert used and not set(used) & set(unused)
+    line = gate.machine_line(machine)
+    assert line.startswith(f"{machine['cpu']}; NumPy {np.__version__}, SIMD ")
+    fake = {"cpu": "C", "numpy": "2", "numpy_simd": ["A"], "numpy_simd_unused": ["B"]}
+    assert gate.machine_line(fake).endswith("SIMD A (built in, not used: B)")
+
+
 def test_find_entry_matches_platform_and_runtime_or_also():
     ref = _reference()
     name, entry = gate.find_entry(ref, "linux-x86_64", "glibc2.39")
