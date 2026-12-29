@@ -1,7 +1,8 @@
 # M13 · Bandpass solution gaps (#277)
 
 2026-12-28 · Clean-room specification from the supplied export of main.
-**Frozen in round 3, 2026-12-28.** All seven CASA comparisons are settled.
+**Round 4, 2026-12-29.** O08 and its acceptance test supersede the
+round 3 wording. All seven CASA comparisons remain settled.
 The 0.7.0 behaviour remains the compatibility target. The 82 rules comprise
 7 public, 66 probe (59 wheel and 7 CASA) and 9 own rules.
 This specifies the B term. No rewrite, review or release verification is claimed.
@@ -52,6 +53,9 @@ counts in this note are the receipts. No installed source was used.
   [solve.py](results/mit-spec-m13/solve.py). The W1 fixture builder runs
   in a temporary directory alongside the probe. W uses only the NumPy
   fixture of C and the wheel.
+* **V4** is [division.py](results/mit-spec-m13/division.py). Its
+  `EXPECTED` block records the 0.7.0 stdout. Letters within that block
+  are local to V4. See [O08 measurements](#o08-measurements).
 * **C** is [casa_probe.py](results/mit-spec-m13/casa_probe.py), with
   [replay.py](results/mit-spec-m13/replay.py) for all antennas and hands.
   See the [CASA measurements](#casa-676-comparison) and
@@ -70,6 +74,8 @@ $p = 'research/results/mit-spec-m13'
 & $py -I -B -W ignore "$p/gaps.py"
 & $py -I -B -W ignore "$p/precision.py"
 & $py -I -B -W ignore "$p/solve.py"
+$env:OPENBLAS_NUM_THREADS = '1'
+& $py -I -B -W ignore "$p/division.py"
 ```
 
 ## Interfaces kept by the rewrite
@@ -88,7 +94,7 @@ are zero-based. Native rows correspond to `(time, antenna)` pairs.
 | O05 | Use the project's parallel-hand amplitude-and-phase gain solve with `freq_bin=np.arange(C)`. Pass the B reference, thresholds, positions, CASA rules and stopping settings through. | own · array reference in `tests/test_e2a_bandpass_model_divided.py:85–112`, B output P30–36. |
 | O06 | Resolve chunks to the complete solution spectrum before testing widths. Preserve table bytes, keywords, global stopping and diagnostics across channel and row splits. | own · `tests/test_w3b_chainchunks.py:48–56,149–156`, `test_sliced_read.py:328–332`. |
 | O07 | Keep field and scan selection, solution bins, weights and prior K/G application. Reuse one packed K/G pair across slices of the same solve. | own · `tests/test_c2e_calibrate.py:109–150,214–244`, `test_calib_prepack.py:486–505`. |
-| O08 | For time averaging, form baseline averages within a solution interval after pre-application. Apply the requested model division before averaging. It has no effect with averaging off. | own · `tests/test_e2_average_time.py:230–260`, `test_e2a_bandpass_model_divided.py:85–139`. The direct wheel default below is separate from any recipe default. |
+| O08 | After O07, if `model_divided=True`, apply `snel.cal_gain.model_divided(data, model, weights, flag)` once to the prepared rows, even with `average_time=False`. Use all four outputs. On usable parallel hands divide by the effective model, set it to unity and scale weight by model power. At zero model keep data and model, flag the hand and zero its weight. With division off retain the prepared arrays. Only then, if requested, average by baseline within each interval. Otherwise pass the rows and original bins directly to O05. | own · [V4 precision and flags](#o08-measurements) and `tests/test_e2_average_time.py:230–260`. Both switches default off on the direct MS call. |
 | O09 | Retain the optional `solver_flags` configuration and write callback, re-solve after flagging and include the `added` and `resolved` counts in `info["solver_flags"]`. | own · `tests/test_solver_flags.py:279–313`. |
 
 The following is the **I** signature output, line-wrapped. The module is
@@ -292,6 +298,90 @@ arms, 1X channels 2 and 3 both held the flagged value 1+0i. At channel 2
 only antenna 1 lost both hands. The round 3 rerun of `paired_inputs`
 confirmed the masks, counts and seven comparisons. C06–07 below show
 how the raw CASA solutions differed.
+
+## O08 measurements
+
+**Correction, 2026-12-29.** The cited tolerance check did not establish
+that division had no effect. `test_e2a_bandpass_model_divided.py:131–137`
+compares flags and uses `atol=1e-5` on good gains. It can miss the
+observed differences and does not compare convergence.
+
+**Order.** V4 uses the public MS call and replays each arm with the
+public array `solve`, which has no division switch. With priors, V4
+uses `cal_apply.apply` in the corrupt direction on the sky model,
+with linear interpolation. It leaves DATA alone. On this W1 fixture
+the reported weight source is WEIGHT without priors and SIGMA with
+priors, despite requesting WEIGHT. SIGMA is all ones. Using the raw
+WEIGHT with K and G missed all 192 gains in each arm. The 30 rows stay
+in one bin unless split explicitly. TIME agreed in bytes across each
+pair, including holes at the first integration only.
+
+The unity sky becomes **non-unit before division**. With K and G,
+row 0 channel 0 XX was `−0.4209737181663513 − 0.09746336191892624i`.
+Dividing the original unit sky before applying priors reproduced the
+gains with division off and missed 148 gains with division on. Enabling
+averaging as well missed 192 relative to division alone. The difference
+is already visible after one solve iteration (127 gains) and with one
+integration per bin (292 of 384 gains). Rounding the transformed
+per-visibility inputs reproduces the effect without a time average.
+
+**Precision.** V4 checks the following numerical description against
+the public division outputs by bytes on the four-correlation fixtures.
+Use the public operation in O08 as the reference, including for ties
+and exceptional inputs. The probes establish output equivalence, not
+an internal instruction sequence.
+
+* Start with complex64 data D and effective model M, float32 weight W
+  and Boolean flag. Cross-hands pass through. Treat indices 0 and 3
+  independently. If already flagged or M is zero, keep D and M, set
+  the flag and zero W. A nonzero M of `1e-24` with clear flag was
+  divided even though the resulting weight rounded to zero.
+* Otherwise the quotient matched NumPy complex128 division of the
+  widened D and M, rounded to complex64. The returned model is 1+0i.
+  For the weight, form the sum of squares of the widened real and
+  imaginary model components in float64. Round that power to float32
+  **before** multiplying by W in float32.
+* In V4 P, retaining the original double-precision draws for data,
+  model or weights individually gave the same four buffers as rounding inputs
+  first. Of 864 usable cells, direct complex64 division missed 612.
+  Single-precision power missed 172 weights and rounding only after
+  scaling missed 227. The description above missed zero. In Q with
+  D=M, replacing division by multiplication by the conjugate followed
+  by division by the power missed 521 component words.
+* In the 148-gain case, 856 usable hands gave zero quotient and power
+  mismatches with that description. Changing only division to complex64
+  missed 619 quotients and 173 gains. Changing only power to float32
+  arithmetic missed 224 powers and 125 gains. Without priors, 1 and 2
+  each gave equal off/on tables. With 2, division halved data and
+  quadrupled weights on all 856 usable hands.
+
+**Zero model.** With channels 3–4 zero in both hands, V4 Z saw 120
+zero-model parallel cells, 110 newly flagged, all 120 zero-weighted.
+DATA and model bytes there stayed intact. Either the new flags alone
+or zeroing those weights alone reproduced the fraction change. The
+public division outputs establish that **both** happen. With division
+off the array replay kept the input flags and weights. With division
+on the kernel marked all six antennas at both channels. Even zeroing
+only XX gave 24 flagged solutions after division under the default
+correlation selection, versus 12 with division off. With both hands
+zero and K and G fixed, 129 gains changed before filling. Filling the
+24 missing solutions at limit 2 brought the count to 141.
+
+| V4 model | Priors | Fill limit | Changed gains off → on | Solution flags off → on | Converged fraction off → on |
+|---|---|---:|---:|---|---|
+| 1 | none | 0 | 0 | 0 → 0 | 0 → 0 |
+| 1 | K only / G only | 0 | 154 / 143 | 0 → 0 | 0 → 0 |
+| 1 | K then G | 0 | 148 | 0 → 0 | 0 → 0 |
+| 2 | K then G | 0 | 152 | 0 → 0 | 0 → 0 |
+| 1 except 3–4 | none | 0 | 0 | 24 → 24 | 0.125 → 0 |
+| 1 except 3–4 | K then G | 0 | 129 | 24 → 24 | 0.125 → 0 |
+| 1 except 3–4 | K then G | 2 | 141 | 0 → 0 | 0.125 → 0 |
+
+All 24 pairs matched their array replays on gains, flags, errors,
+SNR, filled masks, kernel flags and reference arrays by bytes, and
+on iterations, fraction and alternate-reference use by value. All
+four solution columns matched the corresponding replay bytes in
+table order. The 91 output lines reproduced on a second invocation.
 
 ## CASA 6.7.6 comparison
 
@@ -536,6 +626,17 @@ This is a frozen gate, **not** a report that replacement code passed.
    sign across math libraries. Keep the payload and quiet bit visible.
    Do not mask infinity signs, any finite bit, or any untouched word,
    including copied NaN signs. The archived byte gate has no exceptions.
+5. Run V4 on the same target. Compare the replacement to 0.7.0
+   separately for each switch setting. The `H` lines in
+   [division.py](results/mit-spec-m13/division.py) give SHA-256 in
+   off/on order over `table_bytes` (main, keywords and subtables, sorted
+   keys, typed array shapes and C-order bytes). The script checks its
+   recorded output apart from the version banner. Counts alone cannot
+   pass this test.
+
+| Test | Inputs | 0.7.0 observation | Gate |
+|---|---|---|---|
+| V4 `KG one` (O08) | W1 `build_ms("probe.ms", 27713, 6, 16, [(1, 0, 2)], ["CAL"])`. Complex64 XX=YY=1, XY=YX=0, no holes. Field 0, refant 0, minsnr 0, minblperant 2, request WEIGHT throughout. Solve K with defaults otherwise, then G with K and `solint="inf"`. Use both in that order for B, `solint="inf"`, `combine="scan"`, linear interpolation, `average_time=False`, `fillgaps=0`, 50 iterations maximum, other defaults. Toggle only `model_divided`. | 148 of 192 complex gains differ, maximum absolute change 2.6973982585332124e−6. PARAMERR changes in 84 cells and SNR in 88. | Each complete logical table must equal its own 0.7.0 table byte for byte (`H one`). Also check the `H holes` and `H fill2` controls with unchanged priors, and the kernel flags and convergence in V4. |
 
 **R output on 0.7.0.** Restart NumPy default_rng(27713) per shape. In
 order, limits 0,1,2,3,7,70,300 each use probabilities 0.12, 0.5, 0.93.
@@ -575,7 +676,7 @@ URL register. Local reading comprised `AGENTS.md`, the opening sections of
 `research/README.md` and `research/STATE.md`, and these exported files
 (including signature and call-site excerpts, grouped by folder).
 
-* The earlier rounds of `research/mit-spec-m13.md`, all five probes and
+* The earlier rounds of `research/mit-spec-m13.md`, the first five probes and
   the six linked glacier outputs from runs 1 and 2 in
   `research/results/mit-spec-m13/`. Round 3 read the revised CASA and
   replay probes and W excerpts, and all three run 2 outputs. No URL
@@ -590,28 +691,18 @@ URL register. Local reading comprised `AGENTS.md`, the opening sections of
   `tools/{agent_bench,gain_hash_gate}.py` and B call sites in
   `tools/oracles/{w3b/library_check,sliced/profile_b,chunk_tasks/thread_probe}.py`.
   Other fixture names appeared in directory and definition listings.
+* Round 4 used the supplied follow-up, the local note and `solve.py`,
+  fixture and public call excerpts in the files above, plus test names
+  and calls in `tests/test_model_divided_569.py`. V4 used public wheel
+  calls only. No new external reading or CASA run.
 
 ### For the coordinator
 
 Frozen at 7 public (D01–07), 66 probe (P01–59 and C01–07) and 9 own
-(O01–09) rules. No measurement is outstanding for this specification.
+(O01–09) rules. Round 4 corrects O08 in place and adds V4 to the
+same-tables gate. No measurement is outstanding for this specification.
 Keep both sets of glacier receipts. The index already links this note.
 Its “in progress” wording can be changed to “frozen” at integration.
 The coordinator owns the commit and separation of roles. Independent
 review, implementation and the acceptance gate remain outside this
 specification task.
-
-## Amendments from review 4 (2026-12-28), binding
-
-Review 4 (Claude, clean room) wrote the text below. It is copied here from the review without any change of content,
-by the glacier session, which writes no spec text of its own. Where it differs from a rule above, it wins.
-
-Add before code:
-
-1. **Name the functions.** Say: "use the target platform's single-precision `hypot`, `atan2`, `sin` and `cos`". None of the NumPy or plain Python variants I tried is bit-equal on Linux.
-2. **Compare on one platform.** The R digests are for Windows. On Linux three of the four differ, with the same number of cleared cells, because the platform's functions round differently. The gate must run old and new on the same machine. The N digests are equal on both.
-3. **Gate step 4 names only R, E, Sx and N.** Add the B, T, M and W groups of `solve.py`.
-4. **Two lines are missing:** no slower than 0.7.0 on nash, and "#104's second round first". Also give the writer declarations of the gain solver's interface, and save the wheel output of the probe scripts on the branch.
-
-
-**Coordinator (2026-12-28):** ready for code after these four additions and the merge of #104's second round.

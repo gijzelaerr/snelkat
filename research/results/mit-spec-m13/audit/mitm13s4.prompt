@@ -1,0 +1,44 @@
+Rules (from the repository owner, Gijs):
+- Read AGENTS.md first and follow it.
+- Never push to main, merge, tag, publish, delete branches, run data jobs, or touch the host nash.
+- No workarounds. State the root cause of what you change, or say plainly that you don't know it.
+- Builds and tests: set CARGO_BUILD_JOBS=4 and RAYON_NUM_THREADS=4, keep the cargo target dir under the worktree, and run pytest on the files the task needs. Do not take the host lock: D:\rang\locks is not writable from your sandbox, so don't retry it. One other Codex session works on this machine at the same time.
+- Every claim of bit-identity is tested (to_bits equality, or byte-identical outputs on the fixtures), not argued.
+- Speed claims are timings on glacier (Windows, 16 threads) labelled as such and indicative; nash timings come later from the coordinator.
+- Clean room: do NOT open, search or follow links into research/single-core-080.md, anything under outputs/designs/, outputs/private/, C:\Users\gijsm\Build\tmp\20261223-upstream-src, or the source of radler, WSClean or ducc0 (no web browsing of their repositories either). Work only from snelkat's own code, its research notes other than those, and published papers.
+- Queue rules (coordinator, 2026-12-28):
+  - Read `AGENTS.md` and the issue first. Check that the problem still exists on main. If it doesn't, stop and say so.
+  - State the root cause, or say plainly that it isn't known. Ship no workaround for a cause you don't understand.
+  - Default results stay byte-identical. If a fix would change one, stop and report it; the owner decides.
+  - A new `research/*.md` needs a line in `research/README.md`. A new source file needs its rows in `research/results/mit-relicense-audit/{files,spdx}.csv`. A new `SNEL_*` variable goes in `snel.core.ENVIRONMENT`. Regenerate `docs/cli.md` with `python docs/gen_cli.py`.
+  - Never run `ruff format` on `research/results`; format named files only.
+  - Claim no speed gain. Speed counts only when it's measured on nash.
+  - Use and copy nothing from the radiomesh project.
+  - Don't comment on, close, move or relabel issues.
+  - Hand back: branch and commit, root cause, what changed, tests run with their results, what you did not check.
+**Files 0.8.0 still changes. No task below may touch these before the release:**
+`core/src/gemclean.rs`, `core/src/gemclean/{cli,joined,measure,narrow,scratch}.rs`, `core/src/wgridder.rs`, `core/tests/gemclean_memory.rs`, `python/snel/{cal_chain,cal_pol,cal_polcheck}.py`, `docs/cli.md`, `docs/limits.md`, `docs/howto/calibrate.md`, `docs/api/index.md`, `CHANGELOG.md`.
+
+`research/README.md` also changes there, but adding a line is fine. If a task needs a line in `CHANGELOG.md`, `docs/limits.md` or `docs/cli.md`, put the text in the hand-back and add it when the branch is rebased after the release.
+
+- End your answer with the hand-back: branch and commit, root cause, what changed, tests run with their results, what you did not check. Under 25 lines.
+
+
+## Clean-room set-up for this run (MIT rewrite, spec writer for unit M13, issue #277)
+- You are a fresh run with one role: spec writer for M13. You take no other role in M13 (not spec review, code, code review or similarity check). An earlier M13 attempt broke the clean room; nothing from it is in your folder and you must not look for it.
+- Work only in D:\rang\tmp\m13-spec\src: an export of main with no .git, without all 68 files the licence register lists as GPL or LGPL (among them the unit's own: core/src/cal/bandpass.rs, python/snel/cal_bandpass.py), examples/check_bandpass.py, the porting notes of research/mit-rewrite-plan.md section 4 and the licence register. Write only research/mit-spec-m13.md and black-box probe scripts under research/results/mit-spec-m13/. Do not commit; the glacier session commits your note.
+- Do not open, search or follow any path outside that folder except the black boxes below. In particular do not read C:\Users\gijsm\Github\rang, C:\Users\gijsm\Worktrees, any copy of the removed files or their git history, CASA or casacore source (any version, mirror, or doxygen source listing), QuartiCal or other upstream source, anything from radiomesh, or GitHub issues. If a remaining file in the folder turns out to describe the removed files' code or rules read in upstream source, stop reading it and list it in your hand-back.
+- Black boxes, used only by calling their public commands and functions and looking at outputs (never read, disassemble, decompile or dump an installed file: no dis, marshal, inspect.getsource, decompilers, strings, objdump or dumpbin):
+  - D:\rang\tmp\m4-design\bbox\Scripts\python.exe: snelkat 0.7.0 from PyPI (snel.exe beside it), our present implementation. snel._core.cal_bandpass_fill_gaps and snel.cal_bandpass's public functions may be called.
+  - CASA 6.7.6 under WSL: wsl -d Ubuntu -- /opt/casa/bin/python -I <script>, with the script and its inputs inside your folder (it is /mnt/d/rang/tmp/m13-spec/src there). If WSL can't be started from your sandbox, write the probe scripts and the outputs you need, and stop; glacier runs them and gives you only their outputs.
+  - Inputs: the Measurement Sets and tables under tests/data and the fixtures in your folder.
+- Hide source lines of installed files from the start: run black boxes with -I -B -W ignore and PYTHONWARNINGS=ignore, catch exceptions in your own scripts and print only their type and message (tracebacks quote installed lines). If a line is shown anyway, stop reading it and say so in the hand-back.
+- Every command you run is logged, and the log is searched afterwards for any path or web fetch listed above; one hit voids the run. Use explicit paths inside your folder; no recursive searches from C:\ or your home folder.
+- Web: public documentation pages only (casadocs task pages and chapters, AIPS++ notes, papers). No source repositories.
+
+## Follow-up task (round 4), same unit and same folder: correct O08
+The coordinator decided: M13 keeps 0.7.0's behaviour (the gate is "same tables"). Your rule O08 says model division "has no effect with averaging off". The code writer found that it does: W1 seed 27713, six antennas, 16 channels, two integrations in scan 1 on field 0, XX and YY model unity, minimum SNR 0, two baselines, K then G with K applied, both priors, no model holes, averaging off: enabling model division changed 148 complex gains (largest absolute difference 2.6973982585332124e-6). With channels 3-4 of the model zeroed, 141 gains changed, and even without priors the converged fraction went from 0.125 to 0.0 when division was enabled. Public array solves with and without division reproduce those fractions.
+1. With black-box calls only, find what 0.7.0 does with model division and averaging off: is the unity-model difference the order of floating-point operations (for example dividing before or after a sum, or in which precision), and what happens to channels where the model is zero (flagged, weighted, skipped)? Vary one thing at a time (precision of inputs, model values 1 vs 2, zeroed channels, priors on/off) and record each probe and its output under research/results/mit-spec-m13/.
+2. Rewrite O08 so it states exactly what 0.7.0 does, and add a test row with the 148-gain case (its inputs, and the gate: equal to 0.7.0's tables).
+3. If the probes do not show the rule clearly enough that a code writer need not guess, stop and say so in the hand-back; do not write a guessed rule.
+Hand back in under 15 lines: the new O08 text, the probes, whether the rule is clear, rule counts, hours.

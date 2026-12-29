@@ -14,3 +14,6 @@
 The hits name files that are in the clean folder (MIT `ffi_*` files and tests whose names contain a GPL file's
 name) or a word such as `strings` in a script's own label. The GPL files are not in the folder. The full logs are
 here for the reviewer to check.
+## mitm13s4: 0 hits, tainted=False (not cleared; for the reviewer)
+
+
