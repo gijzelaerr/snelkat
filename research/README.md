@@ -740,3 +740,4 @@ scripts and patches sent upstream are in `research/upstream-prs-files/` and
 - [DD calibration against the other packages at matched cost (#396)](dd-matched-cost-396.md) (frozen plan, 2026-12-27, **on hold for v0.9.0, do not run**: review points open). Answers the solve and image part on DD16's data. The pipeline stage and direction finder do not exist and are not in this plan.
 - [A blind search for transients: scope (#233)](transient-scope-233.md) (scope note, 2026-12-27, **on hold for v0.9.0, do not run**: review points open). One prototype test on simulated snapshots and on the result of #229 says whether a search is worth building.
 - [M12 joined to the real code](results/mit-join-m12/README.md) (2026-12-28, wiring only): the #104 gate and 410 calibration tests pass; CASA gate and nash timing owed.
+- [M25 beam holography and EIDOS](mit-spec-m25.md) — MIT rewrite specification, partial freeze pending black-box dependencies.
