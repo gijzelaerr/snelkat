@@ -93,7 +93,7 @@ One option changed at a time on field E, second sigma WSClean / snelkat in mJy:
 - The multiscale runs of snelkat ended on their cycle budget (`-auto-mask-nmiter`), not on the threshold.
 - In snelkat, `line.cube.mgain` is 1.0 by default (CARACal's value), so line cubes are where users meet it.
 - **A separate difference, not this one:** without a mask, snelkat measures sigma again and cleans on until it settles (tried at `-mgain` 1 and 0.9)
-  (30,550 components against 12,785 at 0.9 and 3 sigma; image error 0.151 against 0.208 mJy here, for 6 times the CPU). That is a different
+  (30,550 components against about 12,800 at 0.9 and 3 sigma; image error 0.151 against 0.208 mJy here, for 6 times the CPU). That is a different
   rule, with clean bias as its known risk. At `-mgain 1` the unmasked snelkat run stopped at its limit of 20 major cycles, not at the threshold.
 
 ## 5. Where the time goes at one thread
@@ -154,3 +154,30 @@ The cause and the proposal stand. Changed: the scores were standard deviations a
 now uses the CLEAN's own; section 3 used two image sizes, which also changes weights and mask, and now compares residuals of one
 model; the scatter was called "about twice" and is given as a range; the tailed galaxies hold 3.25 Jy, not 3; the conclusions name the settings tried; the scripts need a new directory;
 and all runs were made again.
+
+## 9. One arm does not repeat exactly: WSClean with several threads (added 2026-12-29)
+
+glacier ran `run.sh` again on nash. All results were the same except one line, WSClean without a mask at `-mgain 0.9` on field E: the largest error 2.7
+instead of 2.8 mJy, the median ratio 1.0004 instead of 1.0003, its scatter 0.0078 instead of 0.0081.
+
+**Cause: WSClean gives a slightly different image each time it runs with more than one thread.** Nothing in snelkat, the data or the
+scoring changes. Repeats of the same command in the container ([`repeat.sh`](results/mgain1-222/repeat.sh),
+[output](results/mgain1-222/repeat.txt)):
+
+| Runs of that arm | distinct images | largest error, mJy | median ratio | scatter | components |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| WSClean, 1 thread, 3 runs | 1 | 2.7 | 1.0005 | 0.0084 | 12,783 |
+| WSClean, 4 threads, 40 runs | 40 | 2.7-2.8 | 1.0001-1.0004 | 0.0076-0.0090 | 12,761-12,809 |
+| nash, 4 threads, 1 run | - | 2.7 | 1.0004 | 0.0078 | - |
+| snelkat, 1, 2 and 4 threads, 3 runs each | 1 | 2.6 | 0.9984 | 0.0045 | 30,550 |
+
+- **It starts in WSClean's gridding.** The dirty image, made before any cleaning, already differs by up to 3e-7 of its peak, which is the size of single
+  precision rounding. The order in which threads add their parts would do that; this is the likely mechanism, not one seen in its code. With the cleaning
+  held to one thread the runs still differ. Whether threaded cleaning adds to it was not shown.
+- **Deep cleaning makes it larger.** After some 12,800 components without a mask, pixels of the restored image differ by up to 0.2 mJy. In the two
+  masked arms repeated here (731 and 919 components, six runs each) they differ by at most 0.0002 mJy, and no printed number changes.
+- **The host's processor is not needed to explain nash's line**, which lies inside the container's own spread. Whether it adds anything was not tested.
+
+**Nothing in this note rests on the numbers that moved.** From this arm section 4 uses the image error, 0.208 mJy in all 40 runs, the component count, now rounded, and
+the CPU ratio. "0.99 to 1.02" in section 2 holds in every run. When `run.sh` is repeated, expect this line to vary within the ranges of the table; the
+residual rms can read 0.225 or 0.226. The table is what 40 runs gave, not a guaranteed bound.

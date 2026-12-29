@@ -1,0 +1,28 @@
+W/E.ms: 227808 rows; points 4.205 Jy, extended 3.250, outside 0.000, all 7.455
+snelkat deep-j1: 3 runs; distinct files {'dirty': 1, 'model': 1, 'residual': 1, 'image': 1}
+  largest pixel difference from run 1: dirty 0.0e+00 of its peak, restored image 0 mJy
+  residual rms 0.153; image-truth rms 0.151; max 2.6; ratio median 0.9984; ratio scatter 0.0045; components 30550 to 30550
+snelkat deep-j2: 3 runs; distinct files {'dirty': 1, 'model': 1, 'residual': 1, 'image': 1}
+  largest pixel difference from run 1: dirty 0.0e+00 of its peak, restored image 0 mJy
+  residual rms 0.153; image-truth rms 0.151; max 2.6; ratio median 0.9984; ratio scatter 0.0045; components 30550 to 30550
+snelkat deep-j4: 3 runs; distinct files {'dirty': 1, 'model': 1, 'residual': 1, 'image': 1}
+  largest pixel difference from run 1: dirty 0.0e+00 of its peak, restored image 0 mJy
+  residual rms 0.153; image-truth rms 0.151; max 2.6; ratio median 0.9984; ratio scatter 0.0045; components 30550 to 30550
+WSClean deep-j1: 3 runs; distinct files {'dirty': 1, 'model': 1, 'residual': 1, 'image': 1}
+  largest pixel difference from run 1: dirty 0.0e+00 of its peak, restored image 0 mJy
+  residual rms 0.225; image-truth rms 0.208; max 2.7; ratio median 1.0005; ratio scatter 0.0084; components 12783 to 12783
+WSClean deep-j2: 3 runs; distinct files {'dirty': 3, 'model': 3, 'residual': 3, 'image': 3}
+  largest pixel difference from run 1: dirty 2.2e-07 of its peak, restored image 0.2 mJy
+  residual rms 0.225 to 0.226; image-truth rms 0.208; max 2.7 to 2.8; ratio median 1.0003 to 1.0004; ratio scatter 0.0083 to 0.0089; components 12762 to 12782
+WSClean deep-j4-one-clean-thread: 3 runs; distinct files {'dirty': 3, 'model': 3, 'residual': 3, 'image': 3}
+  largest pixel difference from run 1: dirty 2.2e-07 of its peak, restored image 0.15 mJy
+  residual rms 0.225; image-truth rms 0.208; max 2.7; ratio median 1.0001 to 1.0004; ratio scatter 0.0081 to 0.0084; components 12772 to 12784
+WSClean deep-j4: 40 runs; distinct files {'dirty': 40, 'model': 40, 'residual': 40, 'image': 40}
+  largest pixel difference from run 1: dirty 3.0e-07 of its peak, restored image 0.21 mJy
+  residual rms 0.225 to 0.226; image-truth rms 0.208; max 2.7 to 2.8; ratio median 1.0001 to 1.0004; ratio scatter 0.0076 to 0.0090; components 12761 to 12809
+WSClean mask-mg1-j4: 6 runs; distinct files {'dirty': 6, 'model': 6, 'residual': 6, 'image': 6}
+  largest pixel difference from run 1: dirty 2.3e-07 of its peak, restored image 0.00012 mJy
+  residual rms 1.933; image-truth rms 1.861; max 12.4; ratio median 0.9896; ratio scatter 0.0480; components 731 to 731
+WSClean mask-mg.99999-j4: 6 runs; distinct files {'dirty': 6, 'model': 6, 'residual': 6, 'image': 6}
+  largest pixel difference from run 1: dirty 2.3e-07 of its peak, restored image 8.9e-05 mJy
+  residual rms 0.928; image-truth rms 0.765; max 11.6; ratio median 1.0015; ratio scatter 0.0270; components 919 to 919
