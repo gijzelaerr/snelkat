@@ -1,0 +1,95 @@
+{
+ "log": "mitm25f.log",
+ "unit": "m25",
+ "patterns": [
+  "Github[\\\\/]+rang",
+  "Worktrees",
+  "[\\\\/]\\.git\\b",
+  "\\.git[\\\\/]",
+  "radiomesh",
+  "outputs[\\\\/]+(private|designs)",
+  "20261223-upstream-src",
+  "github\\.com/(mreineck|aroffringa|casacore|radio-astro|ska-sa)",
+  "gitlab\\.mpcdf",
+  "site-packages[\\\\/]+(snel|ducc0)[\\\\/].*\\.py\\b",
+  "single-core-080",
+  "(core-e-ms-reader|e3-table-writer|e4-table-create|e5-table-writer-rest|e6-table-writer-final|core-b-weighting|c2a-gain|c2c-bandpass|c2d-fluxscale|g4-masks|g5-multiscale|g9-stokes|e2b-misses|apply-reweight|o-casa|breizorro-mask|mit-relicense-audit)",
+  "\\bdis\\b\\.|import dis\\b|\\bmarshal\\b|inspect\\.getsource|uncompyle|decompyle|pycdc|pylingual",
+  "_aipsio\\.pyc",
+  "_core\\.(pyd|so)\\b",
+  "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+  "beam_holography\\.py",
+  "site-packages[\\\\/]+eidos[\\\\/].*\\.py\\b",
+  "github\\.com/(kmbasad|ratt-ru)"
+ ],
+ "hits": [
+  {
+   "line": 4880,
+   "pattern": "beam_holography\\.py",
+   "text": "# Inputs from tests/test_beam_holography.py and tests/test_b1_pointing_selfcal.py."
+  },
+  {
+   "line": 6806,
+   "pattern": "beam_holography\\.py",
+   "text": "# Inputs from tests/test_beam_holography.py and tests/test_b1_pointing_selfcal.py."
+  },
+  {
+   "line": 10176,
+   "pattern": "beam_holography\\.py",
+   "text": "# Inputs from tests/test_beam_holography.py and tests/test_b1_pointing_selfcal.py."
+  },
+  {
+   "line": 17780,
+   "pattern": "beam_holography\\.py",
+   "text": "| H | `tests/test_beam_holography.py`, both NPZ cases, Gaussian product, controls and diagnostics |"
+  },
+  {
+   "line": 17934,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": "| B09 | The two following ZIP members in the stored input are numeric frequencies and antenna byte strings. |"
+  },
+  {
+   "line": 17952,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": "| B14 | Preserve the five strings in the provenance block below. The fetch default is the value of L_BAND_URL. |"
+  },
+  {
+   "line": 18159,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": "or reorder the test voltages. | Unicode strings raised AttributeError for decode. Missing freq_MHz or channels_sampled"
+  },
+  {
+   "line": 18351,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": "| O14 | `small.npz` supplies `pols`, `antnames`, `freq_MHz`, `margin_deg`. Accept byte strings HH, HV, VH, VV in that"
+  },
+  {
+   "line": 20073,
+   "pattern": "beam_holography\\.py",
+   "text": "| H | `tests/test_beam_holography.py`, both NPZ cases, Gaussian product, controls and diagnostics |"
+  },
+  {
+   "line": 20227,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": "| B09 | The two following ZIP members in the stored input are numeric frequencies and antenna byte strings. |"
+  },
+  {
+   "line": 20245,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": "| B14 | Preserve the five strings in the provenance block below. The fetch default is the value of L_BAND_URL. |"
+  },
+  {
+   "line": 20453,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": "or reorder the test voltages. | Unicode strings raised AttributeError for decode. Missing freq_MHz or channels_sampled"
+  },
+  {
+   "line": 20645,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": "| O14 | `small.npz` supplies `pols`, `antnames`, `freq_MHz`, `margin_deg`. Accept byte strings HH, HV, VH, VV in that"
+  }
+ ],
+ "tainted": true,
+ "cleared_by_hand": [],
+ "note": "add {line, reason} to cleared_by_hand for each hit cleared; tainted stays true unless every hit is cleared"
+}
