@@ -1,0 +1,110 @@
+== logs
+E-mg1 | W sigma ['2.450', '1.730'] stop ['0.844'] comp ['731'] {'invert': '1'} cpu 2.87 | S sigma ['2.446', '0.704'] [('946', '2')] ['Threshold'] cpu 6.29 
+E-mg.99999 | W sigma ['2.450', '0.699'] stop ['0.348'] comp ['919'] {'invert': '3', 'predict': '2'} cpu 3.98 | S sigma ['2.446', '0.704'] [('946', '2')] ['Threshold'] cpu 6.71 
+E-3600 | W sigma ['1.850', '1.200'] stop ['0.598'] comp ['2000'] {'invert': '1'} cpu 8.16 | S sigma ['1.852', '0.478'] [('2890', '2')] ['Threshold'] cpu 40.73 
+E-mg.95 | W sigma ['2.450', '0.731', '0.697'] stop ['0.342'] comp ['581'] {'invert': '4', 'predict': '3'} cpu 4.62 | S sigma ['2.446', '0.732', '0.703'] [('594', '3')] ['Threshold'] cpu 7.04 
+E-mg.8 | W sigma ['2.450', '0.839', '0.575', '0.446', '0.446'] stop ['0.217'] comp ['1911'] {'invert': '6', 'predict': '5'} cpu 6.59 | S sigma ['2.446', '0.836', '0.576', '0.446', '0.446'] [('1908', '5')] ['Threshold'] cpu 8.86 
+E-masknmiter1 | W sigma ['2.450', '1.730'] stop ['0.844'] comp ['731'] {'invert': '1'} cpu 2.67 | S sigma ['2.446', '0.704'] [('946', '2')] ['Threshold'] cpu 5.79 
+E-masknmiter4 | W sigma ['2.450', '1.730'] stop ['0.844'] comp ['731'] {'invert': '1'} cpu 2.87 | S sigma ['2.446', '0.704'] [('946', '2')] ['Threshold'] cpu 5.97 
+E-single | W sigma ['2.450', '1.710'] stop ['0.848'] comp ['473'] {'invert': '1'} cpu 2.61 | S sigma ['2.446', '0.777'] [('516', '2')] ['Threshold'] cpu 5.84 
+E-threshold1.5 | W sigma ['2.450', '1.730'] stop ['2.480'] comp ['550'] {'invert': '1'} cpu 2.70 | S sigma ['2.446', '0.705'] [('611', '2')] ['Threshold'] cpu 5.97 
+E-threshold3 | W sigma ['2.450', '1.720'] stop ['4.840'] comp ['440'] {'invert': '1'} cpu 2.76 | S sigma ['2.446', '0.710'] [('487', '2')] ['Threshold'] cpu 5.99 
+E-mask5 | W sigma ['2.450', '1.660'] stop ['0.823'] comp ['2641'] {'invert': '1'} cpu 2.78 | S sigma ['2.446', '0.501'] [('4098', '2')] ['Threshold'] cpu 6.70 
+E-nmiter1 | W sigma ['2.450'] stop ['24.300'] comp ['212'] {'invert': '1'} cpu 2.44 | S sigma ['2.446'] [('211', '1')] ['MajorCycles'] cpu 5.06 
+E-selfcal | W sigma ['2.450', '0.737', '0.362'] stop ['1.080'] comp ['3253'] {'invert': '4', 'predict': '3'} cpu 4.85 | S sigma ['2.446', '0.735', '0.362'] [('3261', '3')] ['Threshold'] cpu 7.73 
+E-multiscale-mg1 | W sigma ['2.450', '1.320'] stop [] comp [] {'invert': '1'} cpu 27.54 | S sigma ['2.446', '0.484'] [('3681', '2')] ['CycleBudget'] cpu 49.25 
+E-multiscale-mg.9 | W sigma ['2.450', '0.670', '0.307', '0.284'] stop [] comp [] {'invert': '5', 'predict': '4'} cpu 94.00 | S sigma ['2.446', '0.677', '0.309', '0.286'] [('7622', '4')] ['CycleBudget'] cpu 84.15 
+E-joined-mg1 | W sigma ['2.260', '1.550'] stop ['0.769'] comp ['849'] {'invert': '2'} cpu 3.46 | S sigma ['2.260', '0.620'] [('1042', '2')] ['Threshold'] cpu 11.88 
+E-joined-mg.9 | W sigma ['2.260', '0.706', '0.448', '0.447'] stop ['0.215'] comp ['1533'] {'invert': '10', 'predict': '8'} cpu 10.99 | S sigma ['2.260', '0.703', '0.448', '0.447'] [('1532', '4')] ['Threshold'] cpu 15.98 
+E-nomask-mg1 | W sigma ['2.450'] stop ['7.340'] comp ['1391'] {'invert': '1'} cpu 2.60 | S sigma [] [('30455', '20')] ['MajorCycles'] cpu 40.28 
+E-nomask-mg0.9 | W sigma ['2.450', '0.811', '0.334'] stop ['1.000'] comp ['12791'] {'invert': '4', 'predict': '3'} cpu 5.95 | S sigma [] [('30550', '16')] ['Threshold'] cpu 36.27 
+E2-mg1 | W sigma ['1.900', '1.360'] stop ['0.672'] comp ['1568'] {'invert': '1'} cpu 3.04 | S sigma ['1.902', '0.611'] [('1969', '2')] ['Threshold'] cpu 6.52 
+E2-mg.99999 | W sigma ['1.900', '0.611'] stop ['0.300'] comp ['1885'] {'invert': '3', 'predict': '2'} cpu 4.28 | S sigma ['1.902', '0.611'] [('1969', '2')] ['Threshold'] cpu 6.69 
+P-mg1 | W sigma ['2.370', '1.610'] stop ['0.793'] comp ['742'] {'invert': '1'} cpu 2.89 | S sigma ['2.372', '0.430'] [('1276', '2')] ['Threshold'] cpu 6.45 
+P-mg.99999 | W sigma ['2.370', '0.429'] stop ['0.214'] comp ['1166'] {'invert': '3', 'predict': '2'} cpu 3.78 | S sigma ['2.372', '0.430'] [('1276', '2')] ['Threshold'] cpu 6.08 
+F-mg1 | W sigma ['2.450', '1.490'] stop ['0.743'] comp ['675'] {'invert': '1'} cpu 2.97 | S sigma ['2.449', '0.703'] [('772', '2')] ['Threshold'] cpu 5.95 
+F-mg.99999 | W sigma ['2.450', '0.710'] stop ['0.353'] comp ['864'] {'invert': '3', 'predict': '2'} cpu 3.63 | S sigma ['2.449', '0.703'] [('772', '2')] ['Threshold'] cpu 5.72 
+F-3600 | W sigma ['1.850', '0.727'] stop ['0.360'] comp ['1890'] {'invert': '1'} cpu 6.81 | S sigma ['1.850', '0.483'] [('2180', '2')] ['Threshold'] cpu 20.67 
+C-mg1 | W sigma ['2.450', '1.740'] stop ['0.811'] comp ['697'] {'invert': '1'} cpu 2.89 | S sigma ['2.448', '0.720'] [('840', '2')] ['Threshold'] cpu 6.23 
+C-mg.99999 | W sigma ['2.450', '0.720'] stop ['0.359'] comp ['890'] {'invert': '3', 'predict': '2'} cpu 3.61 | S sigma ['2.448', '0.720'] [('840', '2')] ['Threshold'] cpu 6.45 
+O-mg1 | W sigma ['2.470', '1.750'] stop ['0.861'] comp ['733'] {'invert': '1'} cpu 2.78 | S sigma ['2.468', '0.792'] [('815', '2')] ['Threshold'] cpu 6.13 
+O-mg.99999 | W sigma ['2.470', '0.783'] stop ['0.388'] comp ['889'] {'invert': '3', 'predict': '2'} cpu 3.75 | S sigma ['2.468', '0.792'] [('815', '2')] ['Threshold'] cpu 6.89 
+M-mg1 | W sigma ['0.852', '0.776'] stop ['0.342'] comp ['444'] {'invert': '1'} cpu 2.98 | S sigma ['0.852', '0.702'] [('458', '2')] ['Threshold'] cpu 6.31 
+M-mg.99999 | W sigma ['0.852', '0.702'] stop ['0.348'] comp ['461'] {'invert': '3', 'predict': '2'} cpu 4.21 | S sigma ['0.852', '0.702'] [('458', '2')] ['Threshold'] cpu 6.65 
+L-mg1 | W sigma ['0.280', '0.278'] stop ['0.118'] comp ['225'] {'invert': '1'} cpu 3.37 | S sigma ['0.280', '0.276'] [('228', '2')] ['Threshold'] cpu 6.53 
+L-mg.99999 | W sigma ['0.280', '0.276'] stop ['0.133'] comp ['229'] {'invert': '3', 'predict': '2'} cpu 4.46 | S sigma ['0.280', '0.276'] [('228', '2')] ['Threshold'] cpu 6.62 
+== truth
+w/E-mg1          resid rms 1.933 mad 1.733 | image-truth rms 1.860 mad 1.726 mJy max 12.4 | 30 brightest points peak ratio median 0.9896 scatter 0.0480
+w/E-mg.99999     resid rms 0.928 mad 0.698 | image-truth rms 0.764 mad 0.693 mJy max 11.6 | 30 brightest points peak ratio median 1.0015 scatter 0.0270
+s/E-mg1          resid rms 0.932 mad 0.703 | image-truth rms 0.768 mad 0.698 mJy max 11.5 | 30 brightest points peak ratio median 1.0018 scatter 0.0276
+w/E2-mg1         resid rms 1.512 mad 1.358 | image-truth rms 1.444 mad 1.350 mJy max 10.7 | 30 brightest points peak ratio median 1.0012 scatter 0.0330
+w/E2-mg.99999    resid rms 0.810 mad 0.610 | image-truth rms 0.672 mad 0.605 mJy max 11.5 | 30 brightest points peak ratio median 0.9961 scatter 0.0164
+s/E2-mg1         resid rms 0.810 mad 0.610 | image-truth rms 0.672 mad 0.605 mJy max 10.5 | 30 brightest points peak ratio median 0.9970 scatter 0.0168
+w/P-mg1          resid rms 1.763 mad 1.610 | image-truth rms 1.753 mad 1.607 mJy max 11.7 | 30 brightest points peak ratio median 0.9947 scatter 0.0448
+w/P-mg.99999     resid rms 0.489 mad 0.427 | image-truth rms 0.449 mad 0.424 mJy max 5.9 | 30 brightest points peak ratio median 1.0024 scatter 0.0118
+s/P-mg1          resid rms 0.490 mad 0.428 | image-truth rms 0.450 mad 0.425 mJy max 6.1 | 30 brightest points peak ratio median 1.0034 scatter 0.0137
+w/F-mg1          resid rms 1.799 mad 1.488 | image-truth rms 1.718 mad 1.478 mJy max 12.5 | 30 brightest points peak ratio median 0.9994 scatter 0.0351
+w/F-mg.99999     resid rms 0.941 mad 0.709 | image-truth rms 0.774 mad 0.704 mJy max 9.6 | 30 brightest points peak ratio median 1.0014 scatter 0.0276
+s/F-mg1          resid rms 0.936 mad 0.702 | image-truth rms 0.769 mad 0.698 mJy max 9.6 | 30 brightest points peak ratio median 1.0018 scatter 0.0254
+w/C-mg1          resid rms 1.940 mad 1.744 | image-truth rms 1.868 mad 1.737 mJy max 12.6 | 30 brightest points peak ratio median 0.9888 scatter 0.0427
+w/C-mg.99999     resid rms 0.943 mad 0.718 | image-truth rms 0.783 mad 0.713 mJy max 11.4 | 30 brightest points peak ratio median 0.9987 scatter 0.0254
+s/C-mg1          resid rms 0.944 mad 0.719 | image-truth rms 0.783 mad 0.714 mJy max 11.3 | 30 brightest points peak ratio median 0.9983 scatter 0.0254
+w/O-mg1          resid rms 1.878 mad 1.752 | image-truth rms 1.869 mad 1.749 mJy max 11.5 | 30 brightest points peak ratio median 0.9925 scatter 0.0572
+w/O-mg.99999     resid rms 0.814 mad 0.782 | image-truth rms 0.790 mad 0.779 mJy max 6.6 | 30 brightest points peak ratio median 1.0063 scatter 0.0245
+s/O-mg1          resid rms 0.827 mad 0.791 | image-truth rms 0.801 mad 0.788 mJy max 6.6 | 30 brightest points peak ratio median 1.0061 scatter 0.0208
+w/M-mg1          resid rms 0.783 mad 0.776 | image-truth rms 0.777 mad 0.774 mJy max 4.0 | 30 brightest points peak ratio median 0.9936 scatter 0.1056
+w/M-mg.99999     resid rms 0.707 mad 0.702 | image-truth rms 0.700 mad 0.700 mJy max 3.9 | 30 brightest points peak ratio median 0.9950 scatter 0.0897
+s/M-mg1          resid rms 0.707 mad 0.702 | image-truth rms 0.700 mad 0.700 mJy max 3.9 | 30 brightest points peak ratio median 0.9955 scatter 0.0894
+w/L-mg1          resid rms 0.278 mad 0.278 | image-truth rms 0.277 mad 0.277 mJy max 1.4 | 30 brightest points peak ratio median 1.0180 scatter 0.3806
+w/L-mg.99999     resid rms 0.276 mad 0.276 | image-truth rms 0.275 mad 0.275 mJy max 1.4 | 30 brightest points peak ratio median 0.9957 scatter 0.3681
+s/L-mg1          resid rms 0.276 mad 0.276 | image-truth rms 0.275 mad 0.275 mJy max 1.4 | 30 brightest points peak ratio median 0.9955 scatter 0.3688
+w/E-nomask-mg1   resid rms 1.791 mad 1.635 | image-truth rms 1.763 mad 1.626 mJy max 11.9 | 30 brightest points peak ratio median 0.9933 scatter 0.0531
+s/E-nomask-mg1   resid rms 0.154 mad 0.153 | image-truth rms 0.152 mad 0.150 mJy max 2.5 | 30 brightest points peak ratio median 0.9988 scatter 0.0042
+w/E-nomask-mg0.9 resid rms 0.225 mad 0.208 | image-truth rms 0.208 mad 0.204 mJy max 2.8 | 30 brightest points peak ratio median 1.0004 scatter 0.0084
+s/E-nomask-mg0.9 resid rms 0.153 mad 0.152 | image-truth rms 0.151 mad 0.150 mJy max 2.6 | 30 brightest points peak ratio median 0.9984 scatter 0.0045
+== inner 1800 of 3600 pixels
+E w MAD sigma 1.241 mJy, rms 1.424
+E s MAD sigma 0.610 mJy, rms 0.808
+F w MAD sigma 0.622 mJy, rms 0.819
+F s MAD sigma 0.622 mJy, rms 0.819
+== one thread
+s/cube-1.log:TIME wall 54.18 user 49.47 sys 4.54 rss 2947964
+s/cube-2.log:TIME wall 54.57 user 49.33 sys 5.06 rss 2947988
+s/cube-3.log:TIME wall 54.28 user 49.54 sys 4.53 rss 2947944
+w/cube-mg.99999-1.log:TIME wall 28.71 user 26.16 sys 2.75 rss 299284
+w/cube-mg.99999-2.log:TIME wall 30.72 user 27.82 sys 3.10 rss 299152
+w/cube-mg.99999-3.log:TIME wall 30.29 user 27.74 sys 2.69 rss 299048
+w/cube-mg1-1.log:TIME wall 15.83 user 13.42 sys 2.50 rss 275332
+w/cube-mg1-2.log:TIME wall 16.64 user 14.15 sys 2.61 rss 275480
+w/cube-mg1-3.log:TIME wall 17.04 user 14.53 sys 2.63 rss 275480
+s/one-1.log:TIME wall 8.55 user 7.01 sys 1.50 rss 694564
+s/beam-no-w.log:TIME wall 6.17 user 4.79 sys 1.35 rss 694432
+cube-mg1-1
+Job timings of the whole run (wall time 15.787 s):
+  job type        jobs   wall (s)  total run (s)  longest (s)
+  deconvolution     16      5.078          5.078        0.421
+  psf                8      3.732          3.732        0.524
+  invert             8      3.660          3.660        0.563
+  reorder            1      0.934          0.934        0.934
+  restore images     8      0.922          0.922        0.125
+  mfs images         1      0.577          0.577        0.577
+  write model        8      0.173          0.173        0.035
+  wall: wall-clock time in which at least one job of the type ran; total run: the run
+cube-mg.99999-1
+Job timings of the whole run (wall time 28.663 s):
+  job type        jobs   wall (s)  total run (s)  longest (s)
+  invert            24     10.810         10.810        0.496
+  predict           16      6.443          6.443        0.444
+  deconvolution     16      4.695          4.695        0.410
+  psf                8      3.695          3.695        0.501
+  restore images     8      0.831          0.831        0.119
+  reorder            1      0.811          0.811        0.811
+  mfs images         1      0.480          0.480        0.480
+  write model        8      0.154          0.154        0.021
+{'read': 0.701270229, 'weights': 0.805370368, 'psf_and_beams': 24.952298866, 'write': 4.10339458, 'wall': 54.169535417}
+beam: peak 0.999999821186, patch ±64, f 5.4751e-2 outside the patch; 1801 of 1801 spectrum columns, -0.00e0 left out; restoring beam 11.892" × 6.325" PA -34.52° (900 pixels fitted); PSF 2.95 s, FFT 0.29 s
+955 components, 2 major cycles, 3 resyncs, stop Threshold; Q/Q0 1.0197e-1; tau min 1.000 median 1.000; minor 0.07 s (corrections 0.000 s), resync 0.39 s, major 1.86 s
+beam: peak 0.999999940395, patch ±64, f 5.4538e-2 outside the patch; 1801 of 1801 spectrum columns, -0.00e0 left out; restoring beam 11.892" × 6.325" PA -34.52° (900 pixels fitted); PSF 0.47 s, FFT 0.28 s
+786 components, 2 major cycles, 3 resyncs, stop Threshold; Q/Q0 1.0171e-1; tau min 1.000 median 1.000; minor 0.06 s (corrections 0.000 s), resync 0.38 s, major 1.85 s
+s/one-1          resid rms 0.920 mad 0.695 | image-truth rms 0.760 mad 0.691 mJy max 10.7 | 30 brightest points peak ratio median 1.0012 scatter 0.0202
+s/beam-no-w      resid rms 0.922 mad 0.694 | image-truth rms 0.759 mad 0.689 mJy max 9.5 | 30 brightest points peak ratio median 1.0016 scatter 0.0246
