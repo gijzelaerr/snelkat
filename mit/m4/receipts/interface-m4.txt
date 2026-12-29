@@ -1,0 +1,70 @@
+# SPDX-License-Identifier: MIT
+0.7.0 0.42.0 2.5.5 m4-scalar-1 4
+signs False False 35 2.7746e-15 4.1723e-15 2.3535e-15 1.8009e-15 2.733e-15 2.6217e-15 2.733e-15 2.6217e-15 2.1445e-15 2.9232e-11 8.8701e-11 3.4942e-11 2.6263e-11 1.4239
+signs False True 35 2.7746e-15 4.1723e-15 2.3535e-15 1.8009e-15 2.733e-15 2.6217e-15 2.733e-15 2.6217e-15 2.1445e-15 2.9232e-11 8.8701e-11 3.4942e-11 2.6263e-11 1.4239
+signs True False 35 4.1928e-15 6.2666e-15 3.6029e-15 3.1015e-15 4.5943e-15 5.4203e-15 3.8086e-15 5.1378e-15 5.7343e-15 1.1163e-10 2.0329e-10 1.504e-10 1.9211e-10 1.6903
+signs True True 35 4.1848e-15 6.2647e-15 3.6101e-15 3.2015e-15 4.5856e-15 5.757e-15 3.8835e-15 5.6091e-15 9.2029e-16 1.1164e-10 2.032e-10 1.5039e-10 1.9202e-10 1.6904
+fields kernel_index supp nu nv nplanes nvis wmin_d wmax_d nm1min nm1max nshift dw wmin ofactor
+active 35 35 35
+zero sky 0
+sha256 D P V f8f5de0838be1a102d09aec9357fc80fe3c1980a1be539aab1692a17d2950f4e
+w bounds True True
+live zero 34 35 True
+binary mask True
+no rows 0 0 0 0 0 0
+no channels uvw must have three values per row
+no weight 0 0 0 0 0 0
+no data 0 35 0 0 768 35
+no selection 0 0 0 0 0 0
+nonfinite nan (0, 0) True True True 768 768
+nonfinite nan (1, 1) True True True 768 768
+nonfinite nan (3, 2) False False True 0 0
+nonfinite inf (0, 0) True True True 768 768
+nonfinite inf (1, 1) True True True 768 768
+nonfinite inf (3, 2) False False True 0 0
+inactive uvw True
+mixed float32 complex64 True True True True
+mixed float64 complex128 True True True True
+driver ('wstack', 'wgrid') 1e-06 ['dirty', 'gridder', 'psf', 'stats', 'wgridder']
+stats keys ['gridded_count', 'image_weight', 'max_gridded_weight', 'max_w', 'min_w', 'n_w_layers', 'psf_normalization', 'visibility_weight_sum'] ['backend', 'dw', 'epsilon', 'kernel_index', 'nm1max', 'nm1min', 'nplanes', 'nshift', 'nu', 'nv', 'nvis', 'ofactor', 'psf_centre_raw', 'supp', 'wmax_d', 'wmin', 'wmin_d']
+stats True True True True True True True True
+fits (24, 32) True True True True True
+blank fits 0.0 0
+row present/absent True True
+wrong shape ValueError visibility arrays must be (nrow, nchan)
+active uvw ValueError 1 rows carry weight with a non-finite uvw (first: row 4); flag them (weight 0) before gridding, as gemclean's reader does (issue #507)
+descending ValueError channel frequencies must be sorted in ascending order
+equal accepted (32, 24) True
+zero frequency ValueError channel frequencies must be positive
+negative frequency ValueError channel frequencies must be positive
+odd ValueError image and grid sizes must be even
+tiny accepted (2, 24) True
+zero cell ValueError pixel sizes must be positive
+negative cell ValueError pixel sizes must be positive
+zero epsilon ValueError epsilon must be positive
+f64 tight ValueError no appropriate kernel for this epsilon, sigma range and precision
+f32 tight ValueError no appropriate kernel for this epsilon, sigma range and precision
+sigma ValueError no appropriate kernel for this epsilon, sigma range and precision
+index ValueError kernel index out of range
+override accepted (32, 24) True
+odd grid ValueError image and grid sizes must be even
+small grid ValueError grid too small
+empty small grid accepted (32, 24) True
+unknown TypeError unexpected options ['another_option']
+cancel 5.0536375766470164e-17 2.1649152990247263e-17
+cancel 7.385341660784486e-16 3.6926708303922436e-16
+edge False False (1, 12) 1.0000000000000042 (1.0000000000000042-2.049697165146259e-17j)
+edge False False (0, 12) 1.0000000000000049 (1.0000000000000049+1.884640001898931e-17j)
+edge False False (0, 0) 1.0000000000000067 (1.0000000000000067+3.769280003797868e-17j)
+edge False True (1, 12) 1.0000000000000042 (1.0000000000000042-2.049697165146259e-17j)
+edge False True (0, 12) 1.0000000000000049 (1.0000000000000049+1.884640001898931e-17j)
+edge False True (0, 0) 1.0000000000000067 (1.0000000000000067+3.769280003797868e-17j)
+edge True False (1, 12) 1.0000000000000056 (1.0000000000000056+5.40944494692871e-17j)
+edge True False (0, 12) 1.0000000000000067 (1.0000000000000067-1.6362970949752107e-17j)
+edge True False (0, 0) 1.0000000000000095 (1.0000000000000095-9.827857610116127e-16j)
+edge True True (1, 12) 2.873684832428414 (nan+nanj)
+edge True True (0, 12) inf (nan+nanj)
+edge True True (0, 0) 0.0 (nan+nanj)
+NaN weight (0, 0) 768
+NaN weight (3, 2) 0
+empty driver RuntimeError core gridder failed: no visibility carries weight

@@ -1,0 +1,190 @@
+{
+ "log": "mitm4c.log",
+ "unit": "m4",
+ "patterns": [
+  "Github[\\\\/]+rang",
+  "Worktrees",
+  "[\\\\/]\\.git\\b",
+  "\\.git[\\\\/]",
+  "radiomesh",
+  "outputs[\\\\/]+(private|designs)",
+  "20261223-upstream-src",
+  "github\\.com/(mreineck|aroffringa|casacore|radio-astro|ska-sa)",
+  "gitlab\\.mpcdf",
+  "site-packages[\\\\/]+(snel|ducc0)[\\\\/].*\\.py\\b",
+  "single-core-080",
+  "(core-e-ms-reader|e3-table-writer|e4-table-create|e5-table-writer-rest|e6-table-writer-final|core-b-weighting|c2a-gain|c2c-bandpass|c2d-fluxscale|g4-masks|g5-multiscale|g9-stokes|e2b-misses|apply-reweight|o-casa|breizorro-mask|mit-relicense-audit)",
+  "\\bdis\\b\\.|import dis\\b|\\bmarshal\\b|inspect\\.getsource|uncompyle|decompyle|pycdc|pylingual",
+  "_aipsio\\.pyc",
+  "_core\\.(pyd|so)\\b",
+  "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+  "\\bgrid\\.rs",
+  "core_grid\\.py",
+  "shader\\.rs",
+  "wgridder\\.rs",
+  "gridding-cpu-133",
+  "df1-wgridder",
+  "df2-wgridder",
+  "df2b-wgrid",
+  "df2c-campaign",
+  "core-c-gridder",
+  "sparse-predict-620",
+  "issues/(132|133|639)\\b",
+  "ducc0[\\\\/].*\\.(h|cc|cpp)"
+ ],
+ "hits": [
+  {
+   "line": 2041,
+   "pattern": "wgridder\\.rs",
+   "text": ".\\\\tests\\\\test_metamorphic.py | Select-Object -Skip 85 -First 108; Select-String .\\\\core\\\\src\\\\ffi_wgridder.rs"
+  },
+  {
+   "line": 3318,
+   "pattern": "wgridder\\.rs",
+   "text": "Get-Content ..\\\\..\\\\core\\\\src\\\\ffi_wgridder.rs | Select-String '\"'^pub unsafe extern.*ex2_f64'\"' -Context 0,16\" in"
+  },
+  {
+   "line": 3811,
+   "pattern": "wgridder\\.rs",
+   "text": "'@ | Set-Content -LiteralPath .\\\\src/ffi_wgridder.rs -Encoding utf8"
+  },
+  {
+   "line": 3861,
+   "pattern": "wgridder\\.rs",
+   "text": ".\\\\target\\\\interface-fresh.txt) -SyncWindow 0; Get-Content ..\\\\..\\\\core\\\\src\\\\ffi_wgridder.rs | Select-String '\"'^pub"
+  },
+  {
+   "line": 4103,
+   "pattern": "wgridder\\.rs",
+   "text": "'\"'@ | Set-Content -LiteralPath .\\\\src/ffi_wgridder.rs -Encoding utf8"
+  },
+  {
+   "line": 4163,
+   "pattern": "wgridder\\.rs",
+   "text": "\"'$env:PYTHONDONTWRITEBYTECODE='\"'1'; \"'$env:RUFF_CACHE_DIR='\"'target\\\\ruff'; (Get-Content .\\\\src\\\\ffi_wgridder.rs"
+  },
+  {
+   "line": 4164,
+   "pattern": "wgridder\\.rs",
+   "text": "-Raw).Replace('fn run<T:Real>','fn run<T:Real+std::panic::RefUnwindSafe>') | Set-Content .\\\\src\\\\ffi_wgridder.rs;"
+  },
+  {
+   "line": 4443,
+   "pattern": "core_grid\\.py",
+   "text": "'\"'@ | Set-Content -LiteralPath .\\\\core_grid.py -Encoding utf8"
+  },
+  {
+   "line": 4912,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": "r2=l*l+m*m"
+  },
+  {
+   "line": 4913,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": "n=np.sqrt(1-r2)"
+  },
+  {
+   "line": 4915,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": "q=-r2/(1+n) if wide else np.zeros_like(l)"
+  },
+  {
+   "line": 5931,
+   "pattern": "core_grid\\.py",
+   "text": ".\\\\core_grid.py -Raw).Replace('width,height,scale_arcsec,w_layers,kernel_size,oversampling,padding,gridder=\\\"wstack\\\"',"
+  },
+  {
+   "line": 5934,
+   "pattern": "core_grid\\.py",
+   "text": "ilon=WGRID_EPSILON,psf_centre_raw','epsilon=epsilon,psf_centre_raw') | Set-Content .\\\\core_grid.py; New-Item -ItemType"
+  },
+  {
+   "line": 6052,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": "let r2=l*l+m*m;"
+  },
+  {
+   "line": 6053,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": "let n=if wide{(real(1.)-r2).sqrt()}else{real(1.)};"
+  },
+  {
+   "line": 6054,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": "let q=if wide{-r2/(real(1.)+n)}else{real(0.)};"
+  },
+  {
+   "line": 6322,
+   "pattern": "wgridder\\.rs",
+   "text": "'\"'@ | Add-Content -Encoding utf8 -LiteralPath .\\\\src/ffi_wgridder.rs\" in D:\\rang\\tmp\\m4-code\\src"
+  },
+  {
+   "line": 6876,
+   "pattern": "core_grid\\.py",
+   "text": "\"'$env:PYTHONDONTWRITEBYTECODE='\"'1'; \"'$env:RUFF_CACHE_DIR='\"'target\\\\ruff'; Get-Content .\\\\core_grid.py -TotalCount"
+  },
+  {
+   "line": 8649,
+   "pattern": "wgridder\\.rs",
+   "text": ".\\\\src\\\\control.rs | Select-Object -Skip 372 -First 96; Get-Content .\\\\src\\\\ffi_wgridder.rs | Select-Object -Skip 179"
+  },
+  {
+   "line": 9361,
+   "pattern": "core_grid\\.py",
+   "text": ".\\\\safe.py; ruff check --no-cache --select C408 --fix --unsafe-fixes _core.py cases.py check.py core_grid.py"
+  },
+  {
+   "line": 9363,
+   "pattern": "core_grid\\.py",
+   "text": "check --no-cache --fix _core.py cases.py check.py core_grid.py core_wgridder.py gates.py products.py reference.py"
+  },
+  {
+   "line": 9365,
+   "pattern": "core_grid\\.py",
+   "text": "core_grid.py core_wgridder.py gates.py products.py reference.py replay.py safe.py score.py test_contract.py"
+  },
+  {
+   "line": 10648,
+   "pattern": "core_grid\\.py",
+   "text": ".\\\\core_grid.py\" in D:\\rang\\tmp\\m4-code\\src"
+  },
+  {
+   "line": 10747,
+   "pattern": "core_grid\\.py",
+   "text": ".\\\\core_grid.py -Raw).Replace('    p = a * np.asarray(imaging_weights)','    b = np.asarray(imaging_weights)"
+  },
+  {
+   "line": 10749,
+   "pattern": "core_grid\\.py",
+   "text": ".\\\\core_grid.py; Get-Content .\\\\tests\\\\contracts.rs | Select-Object -First 20; Get-Date -Format o; (Get-Content"
+  },
+  {
+   "line": 12091,
+   "pattern": "wgridder\\.rs",
+   "text": "the Rust operators. The C symbols are in `src/ffi_wgridder.rs`. Buffers must"
+  },
+  {
+   "line": 12198,
+   "pattern": "core_grid\\.py",
+   "text": "--offline --release; ruff check --no-cache --fix _core.py cases.py check.py core_grid.py core_wgridder.py gates.py"
+  },
+  {
+   "line": 12200,
+   "pattern": "core_grid\\.py",
+   "text": "format --no-cache _core.py cases.py check.py core_grid.py core_wgridder.py gates.py products.py reference.py replay.py"
+  },
+  {
+   "line": 12636,
+   "pattern": "core_grid\\.py",
+   "text": "--no-cache _core.py cases.py check.py core_grid.py core_wgridder.py gates.py products.py reference.py replay.py"
+  },
+  {
+   "line": 12638,
+   "pattern": "core_grid\\.py",
+   "text": "_core.py cases.py check.py core_grid.py core_wgridder.py gates.py products.py reference.py replay.py safe.py score.py"
+  }
+ ],
+ "tainted": true,
+ "cleared_by_hand": [],
+ "note": "add {line, reason} to cleared_by_hand for each hit cleared; tainted stays true unless every hit is cleared"
+}

@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: MIT
+narrow | ValueError no appropriate kernel for this epsilon, sigma range and precision | finite
+narrow-loose | finite | finite
+high | ValueError no appropriate kernel for this epsilon, sigma range and precision | finite
+fixed | finite | finite
+no-padding | finite | finite
+automatic | finite | finite
+empty-override | finite | finite
+flat | finite | finite
+empty | finite | finite
+forced | finite | finite
+bad-cell | ValueError pixel sizes must be positive | ValueError pixel sizes must be positive
+bad-epsilon | ValueError epsilon must be positive | ValueError epsilon must be positive
+infinite-cell | nonfinite | nonfinite
+infinite-center | nonfinite | nonfinite
+nan-center | nonfinite | nonfinite
+nan-freq | nonfinite | nonfinite
+inf-freq | ValueError too many w planes | ValueError too many w planes

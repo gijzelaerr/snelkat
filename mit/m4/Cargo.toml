@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: MIT
+[package]
+name = "m4"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[workspace]
+members = ["stub"]
+
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[dependencies]
+stub = { path = "stub" }
+rustfft = "6.4.1"
