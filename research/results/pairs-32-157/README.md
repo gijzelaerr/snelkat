@@ -27,7 +27,7 @@ Same cut, flags and host as above, `-pol I -reorder` in both arms, exclusive und
 | base 72c1b796, -reorder | 342.4, 309.7, 307.9 | 309.7 | 3565 | 1043-1155 % | 14.86 GB |
 | main 3e3cedac3, -reorder | 357.3, 348.9, 352.2 | 352.2 | 3602 | 1010-1030 % | 14.18 GB |
 
-- Main against base, both with `-reorder`: wall **1.137**, RSS **0.954**.
-- Base with `-reorder` (309.7 s) takes the same wall as base without it (310.3 s, from the table above): before #157, reordering cost nothing here.
-- So the 15-16 % is not the cost of reordering. It came with #157's leaner `-reorder` buffers: the same CPU time (+1 %) spread over fewer cores (about 10.2 instead of 11.5), which saves 0.68 GB. Which step waits is not measured; the cause is not known.
-- Not a claim beyond this cut. For #157: the saving of `-reorder`'s buffers costs wall on nash, and a fix should keep both.
+- **Measured:** on this cut, main with `-reorder` takes **1.137** times the wall of base with `-reorder`, with **0.954** of the memory and about the same CPU time (+1 %) on fewer cores (about 10.2 instead of 11.5).
+- **Base is no control for the reordering.** Its log says `warning: -reorder is ignored with one polarisation (it acts on several -pol entries)`: before 0f9aaf75b the option did nothing in joined Stokes I, so base with and without it taking the same wall (309.7 and 310.3 s) is what an option without effect gives. Main prints no such warning and does reorder. Whether the 14 % is a fault or the price of the option is therefore undecided.
+- The imager's own progress lines (round 2) put most of it before the first major cycle ends: cycle ends at 81.1, 130.6 and 219.1 s in main against 68.1, 111.1 and 194.7 s in base, total wall 346.5 against 309.3 s. A per-stage profile of main with and without `-reorder` would say where; **the cause is not known.**
+- Not a claim beyond this cut. `-reorder` is optional and off by default; the docs should give its cost.
