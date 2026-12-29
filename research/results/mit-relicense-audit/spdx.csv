@@ -654,6 +654,7 @@ tools/oracles/ts-p2/e2a_replay.py,a,MIT
 tools/oracles/ts-p2/split_scan10.sh,a,MIT
 tools/oracles/ts-p2/wsclean_dynspec.sh,a,MIT
 tools/oracles/ts-p3/unit_copy.sh,a,MIT
+tools/oracles/tsm-order/coordinates.py,a,MIT
 tools/oracles/tsm-order/fixture.py,a,MIT
 tools/oracles/w1/compare.py,a,MIT
 tools/oracles/w1/m3.sh,a,MIT

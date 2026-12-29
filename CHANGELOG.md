@@ -94,6 +94,7 @@ the release notes are the section of this file for that version.
   removes only its own. For Rust code that builds on the `snelkat-core` source (the crate is not published):
   `gemclean::scratch::temp_path` is now `temp_prefix(temp_dir, name)`, `TempFile::create` takes the start of the name
   (`&Path`) instead of the whole path, and so does the `spill` argument of `gemclean::joined::run_joined_spilling`.
+- **Tiled managers that hold coordinate columns beside the data are refused** (#748). 0.7.0 counted coordinate columns (for example POL, CHAN or ROW in the same TiledColumnStMan or TiledShapeStMan as DATA) as part of the data tile: a whole-column read failed, and a partial read returned wrong values without an error. The reader, and the writer when it opens an existing table, now refuse such a manager with an error naming the table, the manager and the coordinate columns. CASA's default tables never have this layout.
 - GeMClean now marks the model column in MAIN before the first write and clears the mark after the last, both for
   `-predict` and for the model update after imaging (#682). After an interruption, snelkat refuses to read the marked
   column until the same command finishes. With the original inputs, the rerun writes a model column byte-identical

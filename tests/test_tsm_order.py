@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""Shared tiles (#747), checked against python-casacore 3.8.1.
+"""Shared tiles (#747, #748), checked against python-casacore 3.8.1.
 
 See tools/oracles/tsm-order/fixture.py. The writer and reader can agree
 while both swap columns, so check the actual tile bytes independently.
@@ -46,6 +46,89 @@ def values(index, kind):
 def tiles(path):
     (file,) = path.glob("table.f*_TSM*")
     return file.read_bytes()
+
+
+def make_vectors(path, manager, coord, *, multifile=False):
+    """A two-axis hypercolumn. The row axis has no coordinate column."""
+    names = ["DATA", "POL"] if coord else ["POL"]
+    desc = w.maketabdesc(
+        [w.makearrcoldesc(n, 0.0, shape=[2], valuetype="float") for n in names]
+    )
+    w.tabledefinehypercolumn(desc, "Vectors", 2, names[:1], [coord, ""])
+    dm = {
+        "TYPE": manager,
+        "NAME": "Vectors",
+        "COLUMNS": names,
+        "SPEC": {"DEFAULTTILESHAPE": [2, 2]},
+    }
+    data = np.arange(400, dtype=np.float32).reshape(200, 2)
+    with w.create_table(path, desc, len(data), {"*1": dm}, multifile=multifile) as t:
+        t.putcol(names[0], data)
+    return data
+
+
+@pytest.mark.parametrize("manager", MANAGERS)
+def test_empty_coordinate_slots_are_data_only(tmp_path, manager):
+    path = tmp_path / "ordinary.tab"
+    data = make_vectors(path, manager, "")
+    assert tiles(path) == data.tobytes()
+    with core_ms.open_table(path) as t:
+        assert t.getcol("POL").tobytes() == data.tobytes()
+        assert t.getcol("POL", 0, 5).tobytes() == data[:5].tobytes()
+    assert np.stack(w.read_cells(path, "POL", 0, 5)).tobytes() == data[:5].tobytes()
+
+
+@pytest.fixture(params=["synthetic", "casacore"])
+def coordinates(request, manager, tmp_path):
+    path = tmp_path / "coordinates.tab"
+    if request.param == "casacore":
+        source = ROOT / "coords" / f"{manager}.tab"
+        if not source.exists():
+            pytest.skip("run tools/oracles/tsm-order/coordinates.py")
+        shutil.copytree(source, path)
+        return path, "Visibility", "POL, CHAN, ROW"
+    # Exercise the real metadata parser even without python-casacore. The
+    # local creator allocates tiles for both vectors. Supply only DATA, as
+    # on disk when POL is a coordinate. The old reader skipped every other
+    # tile and ran off the end only on a longer read.
+    data = make_vectors(path, manager, "POL")
+    (file,) = path.glob("table.f*_TSM*")
+    file.write_bytes(data.tobytes())
+    return path, "Vectors", "POL"
+
+
+@pytest.mark.parametrize("manager", MANAGERS)
+@pytest.mark.parametrize("access", ["partial", "whole", "cells", "writer"])
+def test_refuse_tiled_coordinates(coordinates, manager, access):
+    path, name, columns = coordinates
+    before = {f: f.read_bytes() for f in path.iterdir()}
+    with pytest.raises(OSError) as error:
+        if access == "writer":
+            with w.open_table(path, readonly=False):
+                pass
+        elif access == "cells":
+            w.read_cells(path, "DATA", 0, 5)
+        else:
+            with core_ms.open_table(path) as t:
+                t.getcol("DATA", 0, 5 if access == "partial" else None)
+    for detail in (str(path), manager, name, f"coordinate columns {columns}"):
+        assert detail in str(error.value)
+    assert {f: f.read_bytes() for f in path.iterdir()} == before
+
+
+@pytest.mark.parametrize("manager", MANAGERS)
+def test_multifile_coordinate_error_names_original_table(tmp_path, manager):
+    path = tmp_path / "packed.tab"
+    make_vectors(path, manager, "POL", multifile=True)
+    with (
+        pytest.raises(OSError, match="coordinate columns POL") as error,
+        w.open_table(path, readonly=False),
+    ):
+        pass
+    assert str(path) in str(error.value)
+    with pytest.raises(OSError, match="coordinate columns POL") as error:
+        w.read_cells(path, "DATA", 0, 5)
+    assert str(path) in str(error.value)
 
 
 @pytest.mark.parametrize("case", CASES)
