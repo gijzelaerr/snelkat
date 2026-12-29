@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MIT
 """Self-checks of the A1 simulated truth (research/a1-simtruth.md)."""
 
+import itertools
 import math
 from fractions import Fraction
 
@@ -244,6 +245,24 @@ def test_fma_rounds_once():
         for third in (c, -a * b, np.nextafter(-a * b, 0)):
             want = [fused(*x) for x in zip(a, b, third, strict=True)]
             assert np.array_equal(exact.fma(a, b, third), want)
+
+
+def test_fma_within_its_limits():
+    """The limits its docstring states, and no floating-point warning in them."""
+
+    def fused(a, b, c):
+        return float(Fraction(a) * Fraction(b) + Fraction(c))
+
+    big, small = 0.99e300, 1.01e-290
+    factors = [(1.0, 1.0), (big, 1.0), (-1.0, big), (small, 1.0), (1e5, small / 1e5)]
+    factors += [(1e-300, 1e299), (0.99e150, 1.0000000000000002e150), (0.0, big)]
+    others = [0.0, 1.0, big, -big, 1e-300, -5e-324, small, 2.0**-53, -1.0]
+    with np.errstate(all="raise"):
+        for (a, b), c in itertools.product(factors, others):
+            for x in (c, math.nextafter(-a * b, 0)):
+                assert exact.fma(a, b, x) == fused(a, b, x), (a, b, x)
+        zeros = [exact.fma(x, 1.0, c) for x in (0.0, -0.0) for c in (0.0, -0.0)]
+    assert zeros == [0.0] * 4 and not np.signbit(zeros).any()
 
 
 def test_along_rounds_the_same_on_every_machine():

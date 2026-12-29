@@ -21,9 +21,10 @@ def fma(a, b, c):
 
     The exact product is Dekker's; the last bits are kept by rounding the
     correction to odd (Boldo and Melquiond, 2008, IEEE Trans. Comput. 57, 462).
-    Equal to `math.fma` while nothing overflows or gets near the smallest
-    doubles: |a|, |b| and |a * b| below 1e300, and a * b zero or above 1e-290
-    in size. Beyond that the result may be rounded twice, or NaN."""
+    Equal to `math.fma` when |a|, |b|, |c| and |a * b| are below 1e300 and
+    |a * b| is above 1e-290, or a or b is zero; but a zero result is always +0,
+    where `math.fma` gives -0 for a product and a c that are both -0. Outside
+    these limits the result may be rounded twice, or be NaN or infinite."""
     split = 134217729.0  # 2^27 + 1
     p = a * b
     t = split * a
@@ -39,10 +40,12 @@ def fma(a, b, c):
     # nearest could end halfway between two doubles and then go the wrong way;
     # an odd last bit says that something was cut off.
     odd, cut = _sum(rest, lower)
-    odd, cut = np.asarray(odd, np.float64), np.asarray(cut, np.float64)
+    odd, cut = np.array(odd, np.float64), np.asarray(cut, np.float64)
     even = odd.view(np.int64) & 1 == 0
     toward = np.where(cut > 0, np.inf, -np.inf)
-    return high + np.where((cut != 0) & even, np.nextafter(odd, toward), odd)
+    # only where needed: next to a zero it would signal an underflow
+    np.nextafter(odd, toward, out=odd, where=(cut != 0) & even)
+    return high + odd
 
 
 def along(b, s):
