@@ -513,3 +513,55 @@ Written by the coordinator from code review 1 (Claude, clean room; `research/res
 - A08 (src/weights.rs:406-408): *if YY is flagged or its data are nonfinite, the result is +0. Otherwise compare the two hands as now.*
 - Speed: one thread only. At 4 threads the new code took 1.2 to 2.1 times as long as 0.7.0, and at grid 9832 without a strong rank filter it is slower on one thread as well, cause unknown. Use threads with every bit the same, find the cause at 9832, and time grids of 616, 4916 and 9832.
 - P2: a grid with zero width or height gives a clean error where 0.7.0 returns zeros or an internal error. That's fine; write it down.
+
+## 2026-12-29 · Round 4 amendment · `GridOptions::default()`
+
+**D01 · own.** Require `impl Default for GridOptions` in the Rust weighting
+interface. The coordinator's integration check found six imager call sites
+that rely on the omitted trait, both directly and via `..GridOptions::default()`.
+Every field left out of an update retains its default. All earlier rules stand.
+
+Use the following 0.7.0 defaults for the existing grid options. The keys
+identify settings by their public names. This export ends at round 2 and
+does not contain the reviewed Rust field declaration. Keep the integrated
+field layout unchanged. The evidence establishes the values exposed to
+callers, without observing a Rust constructor in the wheel.
+
+| Option | Default | Evidence from 0.7.0 |
+|---|---|---|
+| `padding` | `1.2_f64` | GeMClean `-padding` help and the `padded_size` signature agree. Omitting padding takes 512 to 616 (A01). |
+| `super_weight` | `1.0_f64` | `-super-weight` help, `grid_shape` and `imaging_weights` signatures. The probe below returns a 32 by 64 half grid for 64 by 64. |
+| `rank_filter_level` | `3.0_f64` | `-weighting-rank-filter` help and the first component of `rank_filter` in I04. S r3 gives WSCIMGWG 3.9375000447 versus 4.0000000447 with filtering disabled (R07). |
+| `rank_filter_size` | `16_usize` | `-weighting-rank-filter-size` help and the second component in I04 give 16. The observed offsets below confirm the window. R03 alone would also admit 17. |
+
+The no-option imager context is uniform weighting (R07) with no active
+UV taper or cut (S plain, all 43 differences equal 1). For a taper group
+carried by the options use the inactive `UvTapers` default. These settings
+do not add fields or change the Python mode in I04.
+
+**Rust acceptance test `grid_options_default_values`.** Destructure
+`GridOptions::default()` exhaustively, without `..` or ignored fields.
+Compare each grid scalar directly with its literal above, using `to_bits()`
+on both sides for f64 and exact equality for the window size. Check any
+grouped taper settings individually for the inactive values. Repeat with
+`GridOptions { rank_filter_level: 1.0, ..GridOptions::default() }`, requiring
+only the level to change. This test is specified for the integration tree.
+
+**Reproduction.** With `$py` and the thread limits from Local probes, run
+
+```powershell
+& $py -I -B -W ignore -m snel.gemclean -version
+& $py -I -B -W ignore -m snel.gemclean -help
+& $py -I -B -W ignore .\research\results\mit-spec-m6\grid_defaults_probe.py
+```
+
+[The probe](results/mit-spec-m6/grid_defaults_probe.py) checks the public
+signatures and moves the fourth uniform sample of weights [1,10,20,10].
+At offsets −9, −8, 3, 7, 8 the first factors were 1, .9375, .9375, .9375, 1.
+For all five inputs the returned factors and grids matched in shape, dtype
+and bytes with the options omitted and with explicit super-weight 1 and
+rank (3,16). The probe passed on glacier in 0.36 s. The public scalar
+names for super-weight and rank are also in `core/src/ffi_weights.rs`
+and `core/py/src/lib.rs`. In addition to the local record above, round 4
+consulted the option lines in `docs/cli.md`, `python/snel/mcp_tools.py`
+and `tests/test_mcp_pid_and_options.py`. No new external documents were used.
