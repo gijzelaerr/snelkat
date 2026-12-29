@@ -8,11 +8,11 @@ Medians of 3 rounds:
 
 | arm | wall | CPU (user+sys) | max RSS | wall / base | RSS / base |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| base, -pol I | 310.2 s | 3593 s | 14.87 GB | 1 | 1 |
+| base, -pol I | 310.2 s | 3575 s | 14.87 GB | 1 | 1 |
 | main, -pol I | 305.6 s | 3541 s | 14.57 GB | 0.985 | 0.980 |
-| main, -pol I -reorder | 355.9 s | 3645 s | 14.19 GB | 1.147 | 0.954 |
+| main, -pol I -reorder | 355.9 s | 3647 s | 14.19 GB | 1.147 | 0.954 |
 | base, -pol IQUV | 1250.2 s | 12101 s | 5.15 GB | 1 | 1 |
-| main, -pol IQUV | 1228.2 s | 12048 s | 5.00 GB | 0.982 | 0.971 |
+| main, -pol IQUV | 1228.2 s | 12058 s | 5.00 GB | 0.982 | 0.971 |
 
 Spread between rounds: under 1 % except base I round 1 (339 s, the first run of the chain).
 
