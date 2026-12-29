@@ -113,3 +113,11 @@ signal-to-noise. L band is not covered. A recommendation says so.
 About 7 h: 1.7 h alone on the machine (four runs with staging; 2.6 h with a third pair) and about 5 h
 in shared holds of 16 slots. Each repeat that is not byte-identical adds about half an hour of
 shared holds, at most 2 h. Up to 48 GB of memory per hold and 120 GB of temporary disk.
+
+## Result (2026-12-28, nash, measured)
+
+Run root `~/rang-data/outputs/20261228-sd534` (`chain.sh`, build main `864b3b1a`, wheel `2951db71`). Reading by the frozen
+rule: **keep the default: a gain that costs too much; the numbers go to the owner.** The least-squares step (B) against the
+default (D), two pairs: wall 1.528 and 1.525, solve wall 2.797 and 2.782, CPU 1.176 and 1.174, peak RSS 1.98 and 1.95.
+No solve missed in any pair, no delay jump, no non-finite value; mask valid fraction 0.969. Owner decision recorded by the
+coordinator (2026-12-29): the default stays; no code change. Receipt: `results/sd-step-real-534/receipts/result.json`.

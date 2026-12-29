@@ -244,3 +244,22 @@ CPU by stage (medians, `attrib.py`, no trace variables, so GeMClean's image is u
   `results/speed-main-vs-070/receipts-72/` (the six result and provenance files, the BUILD records, compare.json,
   score.json, the image differences, the smoke's compare and the chain log).
 - **L band** (`chain72.sh l`, about 2.3 h exclusive and 275 GB of room) has not run.
+
+## Result of amendment 1, L band (2026-12-28, nash, measured)
+
+One pair, V then M, on R3's target (`chain72.sh l`, exclusive, node 1's 16 cores). **V is v0.7.0 `3e354051`, M is main
+`72c1b796`** (main of 27 December, not today's main), both built on nash by the same route (`wheel-V-3e354051`,
+`wheel-M-72c1b796`). Run root `~/rang-data/outputs/20261228-speed/l` (V 10:17-11:36, M 11:36-12:33, scoring to 14:31).
+
+| | V (0.7.0) | M (main `72c1b796`) | M/V |
+| --- | ---: | ---: | ---: |
+| wall | 4,219 s | 2,865 s | 0.679 |
+| CPU | 32,584 s | 25,696 s | 0.789 |
+| imaging CPU | 14,117 s | 12,579 s | 0.891 |
+| deconvolution CPU | 2,445 s | 1,128 s | 0.461 |
+| peak RSS | 67.3 GB | 66.9 GB | 0.993 |
+
+Both arms are within all five #430 bounds against Q (M: flux_bdsf 1.0000036, flux_m1 1.0000786, imgdiff 0.0365, q1_f 0.99980,
+q2 0.99986; V: 1.00010, 1.00015, 0.0418, 0.99956, 0.99966), and every T2 check passes for both (peak, model flux and sigma
+within 1 %, major cycles within one, the same mask iteration). It is a single pair, as the amendment says: no interval, and
+no speed claim beyond this one measurement on nash. Receipt: `results/speed-main-vs-070/receipts-72/l-score.json`.
