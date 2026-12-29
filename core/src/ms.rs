@@ -23,6 +23,7 @@ use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 
+use crate::aipsio::{Record, Value, decode_string_array};
 use crate::ms_pending::{Pending, read_keywords};
 use rayon::prelude::*;
 
@@ -1741,6 +1742,42 @@ fn ism_strings(src: &[u8], n: usize, big: bool) -> Result<Vec<String>> {
 // ---------------------------------------------------------------------------
 // TiledShapeStMan, TiledColumnStMan and TiledCellStMan.
 
+/// Look up the definition named by the manager header. Coordinates live in
+/// the cube's values record. Counting them in the tile stride can return
+/// another row's pixels before reaching EOF (#748).
+pub(crate) fn checked_hypercolumn<'a>(
+    dir: &Path,
+    kind: &str,
+    hypercolumn: &str,
+    private: &'a Record,
+    bound: impl Fn(&str) -> bool,
+) -> Result<Option<&'a Record>> {
+    let Some(i) = private.field(&format!("Hypercolumn_{hypercolumn}")) else {
+        return Ok(None);
+    };
+    let Value::Record(h) = &private.values[i] else {
+        return err(format!("{kind} {hypercolumn}: invalid hypercolumn record"));
+    };
+    // The writer has a separate implementation for TiledDataStMan coordinates.
+    if kind != "TiledDataStMan"
+        && let Some(i) = h.field("coord")
+    {
+        let Value::Raw(raw) = &h.values[i] else {
+            return err(format!("{kind} {hypercolumn}: invalid coordinate list"));
+        };
+        let mut names = decode_string_array(raw)?;
+        names.retain(|name| !name.is_empty() && bound(name));
+        if !names.is_empty() {
+            return err(format!(
+                "{}: {kind} {hypercolumn} with coordinate columns {} is not supported",
+                dir.display(),
+                names.join(", ")
+            ));
+        }
+    }
+    Ok(Some(h))
+}
+
 /// Data columns occupy contiguous blocks in descending pixel size, ties
 /// in reverse table-description order. The casacore 3.8.1 fixtures in
 /// tests/data/tsm-order (#747) put (int, double, float, complex) A..D at
@@ -1820,7 +1857,14 @@ impl Tsm {
             }
             dtypes.push(desc.dtype);
         }
-        let _hypercolumn = h.string()?;
+        let hypercolumn = h.string()?;
+        checked_hypercolumn(
+            &table.dir,
+            kind,
+            &hypercolumn,
+            &table.private_keywords,
+            |name| columns.iter().any(|c| c.name == name),
+        )?;
         let _max_cache = if inner.version >= 3 {
             h.u64()?
         } else {
@@ -3020,6 +3064,7 @@ struct TableFiles {
     dir: PathBuf,
     little: bool,
     nrows: u64,
+    private_keywords: Record,
 }
 
 impl TableFiles {
@@ -3089,9 +3134,11 @@ impl Table {
         let _version = c.string()?;
         let _comment = c.string()?;
         let mut pending = read_keywords(&mut c, nrows)?;
-        if desc.version != 1 {
-            c.skip_object()?;
-        }
+        let private_keywords = if desc.version != 1 {
+            Record::read(&mut c)?
+        } else {
+            Record::default()
+        };
         let ncol = c.u32()? as usize;
         let mut columns = Vec::with_capacity(ncol);
         for _ in 0..ncol {
@@ -3213,6 +3260,7 @@ impl Table {
             dir: dir.clone(),
             little,
             nrows,
+            private_keywords,
         };
         let mut managers = Vec::with_capacity(n);
         let mut binding = vec![(usize::MAX, usize::MAX); columns.len()];

@@ -1,21 +1,23 @@
 # SPDX-License-Identifier: MIT
-"""The core Measurement Set reader against the python-casacore oracle dump.
+"""Measurement Set reader errors and comparisons with python-casacore.
 
-The oracle (`outputs/core-e-oracle-20261029-01`, research/core-e-ms-reader.md)
-and the MSs it reads live in ignored `outputs/`; the tests skip when they or
-the reader symbols are absent, so they run after the coordinator adds the
-module lines to `core/src/lib.rs`.
+Only the comparisons need the archived oracle (research/core-e-ms-reader.md).
+The error cases use newly written tables and temporary copies of msv2-edge.
 """
 
+import errno
 import json
+import os
+import shutil
 from pathlib import Path
 
 import numpy as np
 import pytest
-from snel import core_ms
+from snel import core_ms, core_ms_write
 
 ROOT = Path(__file__).resolve().parents[1]
 ORACLE = ROOT / "outputs/core-e-oracle-20261029-01"
+EDGE = ROOT / "tests/data/msv2-edge"
 
 
 def _skip_unless_available():
@@ -68,13 +70,123 @@ def test_subtable_strings_and_arrays():
         np.testing.assert_array_equal(antenna.getcol("POSITION"), arrays["POSITION"])
 
 
-def test_errors_are_reported():
-    _skip_unless_available()
-    path, _ = _table("ms1")
-    with pytest.raises(OSError):
-        core_ms.open_table(path / "no-such-table")
-    with core_ms.open_table(path) as table:
-        with pytest.raises(OSError, match="does not exist"):
+@pytest.fixture
+def ms(tmp_path):
+    path = tmp_path / "tiny.ms"
+    with core_ms_write.default_ms(path) as table:
+        table.addrows(2)
+        table.putcol("TIME", np.array([1.0, 2.0]))
+    return path
+
+
+def test_errors_are_reported(ms):
+    with pytest.raises(OSError, match=r"no-such-table.*table\.dat"):
+        core_ms.open_table(ms / "no-such-table")
+    with core_ms.open_table(ms) as table:
+        with pytest.raises(OSError, match="column NO_SUCH_COLUMN does not exist"):
             table.getcol("NO_SUCH_COLUMN")
-        with pytest.raises(OSError, match="exceed"):
+        with pytest.raises(OSError, match=r"rows 2\.\.3 exceed the 2 rows"):
             table.getcol("TIME", table.nrows, 1)
+
+
+def test_bad_table_version(ms):
+    # The big-endian AipsIO version immediately follows the object name.
+    path = ms / "table.dat"
+    header = bytearray(path.read_bytes())
+    version = header.index(b"Table") + len(b"Table")
+    header[version : version + 4] = (99).to_bytes(4, "big")
+    path.write_bytes(header)
+    with pytest.raises(OSError, match=r"table\.dat version 99 is not supported"):
+        core_ms.open_table(ms)
+
+
+def _cut_last_byte(path):
+    os.truncate(path, path.stat().st_size - 1)
+
+
+@pytest.mark.parametrize(
+    "filename, message",
+    [
+        ("table.f0", r"read of \d+ bytes at \d+ failed: failed to fill whole buffer"),
+        ("table.lock", r"truncated table\.lock sync record"),
+    ],
+    ids=["standard-index", "lock-sync"],
+)
+def test_truncated_file_fails_at_open(ms, filename, message):
+    # A missing lock falls back to table.dat. Cut inside the declared record.
+    _cut_last_byte(ms / filename)
+    with pytest.raises(OSError, match=message):
+        core_ms.open_table(ms)
+
+
+def test_missing_standard_file_fails_at_open(ms):
+    (ms / "table.f0").unlink()
+    with pytest.raises(OSError, match=rf"table\.f0: .*os error {errno.ENOENT}\)"):
+        core_ms.open_table(ms)
+
+
+def _tiled_table(path, nrows):
+    cols = [core_ms_write.makearrcoldesc("DATA", 0.0, ndim=1, valuetype="float")]
+    manager = {
+        "TYPE": "TiledShapeStMan",
+        "NAME": "T",
+        "COLUMNS": ["DATA"],
+        "SPEC": {"DEFAULTTILESHAPE": [2, 1]},
+    }
+    with core_ms_write.create_table(path, cols, nrows, {"*1": manager}) as table:
+        table.putcol("DATA", np.arange(nrows * 2, dtype=np.float32).reshape(nrows, 2))
+    return path
+
+
+def test_wrong_tiled_shape_header(tmp_path):
+    path = _tiled_table(tmp_path / "two", 2)
+    other = _tiled_table(tmp_path / "one", 1)
+    shutil.copyfile(other / "table.f0", path / "table.f0")
+    with pytest.raises(OSError, match=r"TiledStMan header of .*table\.f0 mismatches"):
+        core_ms.open_table(path)
+
+
+def test_cut_tile_does_not_return_a_partial_column(tmp_path):
+    path = _tiled_table(tmp_path / "two", 2)
+    (tiles,) = path.glob("table.f0_TSM*")
+    _cut_last_byte(tiles)
+    with core_ms.open_table(path) as table:
+        np.testing.assert_array_equal(table.getcol("DATA", 0, 1), [[0.0, 1.0]])
+        with pytest.raises(OSError, match="DATA: .*failed to fill whole buffer"):
+            table.getcol("DATA")
+
+
+def test_truncated_incremental_index(tmp_path):
+    path = shutil.copytree(EDGE / "t06-ism", tmp_path / "ism")
+    # In 0.7.0 an unreadable IncrementalStMan fails at the first column read.
+    _cut_last_byte(path / "table.f0")
+    with (
+        core_ms.open_table(path) as table,
+        pytest.raises(OSError, match="ARR: truncated AipsIO object"),
+    ):
+        table.getcol("ARR", 0, 1)
+
+
+@pytest.mark.parametrize(
+    "fixture, column, filename",
+    [
+        ("t05-tcellsm", "F32", "table.f0_TSM0"),
+        ("t06-ism", "ARR", "table.f0i"),
+    ],
+)
+@pytest.mark.parametrize("damage", ["cut", "missing"])
+def test_damaged_data_file(tmp_path, fixture, column, filename, damage):
+    """In 0.7.0 tile and indirect array files are first read by getcol."""
+    path = shutil.copytree(EDGE / fixture, tmp_path / fixture)
+    if damage == "cut":
+        _cut_last_byte(path / filename)
+        message = rf"{column}: .*failed to fill whole buffer"
+    else:
+        (path / filename).unlink()
+        message = rf"{column}: .*os error {errno.ENOENT}\)"
+
+    with core_ms.open_table(path) as table:
+        if damage == "cut":
+            assert len(table.getcol(column, 0, 1)) == 1
+        with pytest.raises(OSError, match=message):
+            table.getcol(column, table.nrows - 1, 1)
