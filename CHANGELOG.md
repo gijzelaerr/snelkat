@@ -114,6 +114,9 @@ The old names stop working in 0.10.0. Entries for 0.7.0 and earlier, and the res
   the simulated interference was a matrix-vector product, which OpenBLAS rounds by the kernel it picks for the CPU; with
   NumPy 2.6.0 on Windows, machines with and without AVX-512 gave different last bits in a few values. The recorded hashes are
   unchanged. `tools/output_hash_gate.py` now prints the CPU, NumPy's version and its SIMD levels.
+- Shadow flagging (`snel flagdata MS mode=shadow`) no longer depends on the CPU (#756). For a pair of antennas without a row at
+  that time the separation came from the same kind of product, so a pair within 1e-9 m of the limit could be
+  flagged on one machine and not on another. No flag changed in a simulated 8-hour track of MeerKAT.
 - Two SnelClean jobs with the same file name in `-name` and the same `-temp-dir` no longer share temporary files (#735; in 0.7.0
   too). In joined imaging of several polarisations, the dirty images and each cycle's residuals went to files named after
   `-name` only. In pairs of simulated IQUV jobs one always failed, and the other could finish with exit status 0 and wrong

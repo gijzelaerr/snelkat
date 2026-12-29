@@ -50,6 +50,8 @@ from pathlib import Path
 
 import numpy as np
 
+from . import exact
+
 C = 299_792_458.0
 MJD_S = 86400.0
 DEG = math.pi / 180.0
@@ -1122,35 +1124,6 @@ def enu_baselines(d):
     return (xyz - c) @ rot.T
 
 
-def _fma(a, b, c):
-    """a * b + c with the product kept in full (Dekker's exact product,
-    Knuth's exact sum), as a fused multiply-add keeps it. Only plain IEEE
-    additions and multiplications, so every machine gives the same bits."""
-    split = 134217729.0  # 2^27 + 1
-    p = a * b
-    t = split * a
-    ah = t - (t - a)
-    al = a - ah
-    t = split * b
-    bh = t - (t - b)
-    bl = b - bh
-    lost = ((ah * bh - p) + ah * bl + al * bh) + al * bl
-    total = p + c
-    v = total - p
-    return total + (((p - (total - v)) + (c - v)) + lost)
-
-
-def _along(b, s):
-    """(n,) lengths of the baselines `b` (n, 3) along the unit vector `s`.
-
-    Not `b @ s`: that is a BLAS call, and OpenBLAS rounds it by the kernel it
-    picks for the CPU, so a few simulated visibilities differed in their last
-    bits between Windows machines (issue #756). The order of the terms and the
-    unrounded products are those of the kernels that made the recorded data."""
-    x, y, z = b.T
-    return _fma(z, s[2], _fma(x, s[0], y * s[1]))
-
-
 def rfi_chunk(events, d, rows, enu):
     """(row, chan, 4) RFI added to DATA for the chunk's rows."""
     nu = d.freq
@@ -1168,7 +1141,7 @@ def rfi_chunk(events, d, rows, enu):
         s = np.array(
             [math.sin(az) * math.cos(el), math.cos(az) * math.cos(el), math.sin(el)]
         )
-        delay = _along(b[sel], s) / C
+        delay = exact.along(b[sel], s) / C
         ch = np.asarray(e["chans"])
         phase = 2 * math.pi * delay[:, None] * nu[ch][None] + e["phase0"]
         ex = e["pol"][0]
