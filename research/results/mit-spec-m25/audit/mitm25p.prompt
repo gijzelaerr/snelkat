@@ -1,0 +1,75 @@
+Rules (from the repository owner, Gijs):
+- Read AGENTS.md first and follow it.
+- Never push to main, merge, tag, publish, delete branches, run data jobs, or touch the host nash.
+- No workarounds. State the root cause of what you change, or say plainly that you don't know it.
+- Builds and tests: set CARGO_BUILD_JOBS=4 and RAYON_NUM_THREADS=4, keep the cargo target dir under the worktree, and run pytest on the files the task needs. Do not take the host lock: D:\rang\locks is not writable from your sandbox, so don't retry it. One other Codex session works on this machine at the same time.
+- Every claim of bit-identity is tested (to_bits equality, or byte-identical outputs on the fixtures), not argued.
+- Speed claims are timings on glacier (Windows, 16 threads) labelled as such and indicative; nash timings come later from the coordinator.
+- Clean room: do NOT open, search or follow links into research/single-core-080.md, anything under outputs/designs/, outputs/private/, C:\Users\gijsm\Build\tmp\20261223-upstream-src, or the source of radler, WSClean or ducc0 (no web browsing of their repositories either). Work only from snelkat's own code, its research notes other than those, and published papers.
+- Queue rules (coordinator, 2026-12-28):
+  - Read `AGENTS.md` and the issue first. Check that the problem still exists on main. If it doesn't, stop and say so.
+  - State the root cause, or say plainly that it isn't known. Ship no workaround for a cause you don't understand.
+  - Default results stay byte-identical. If a fix would change one, stop and report it; the owner decides.
+  - A new `research/*.md` needs a line in `research/README.md`. A new source file needs its rows in `research/results/mit-relicense-audit/{files,spdx}.csv`. A new `SNEL_*` variable goes in `snel.core.ENVIRONMENT`. Regenerate `docs/cli.md` with `python docs/gen_cli.py`.
+  - Never run `ruff format` on `research/results`; format named files only.
+  - Claim no speed gain. Speed counts only when it's measured on nash.
+  - Use and copy nothing from the radiomesh project.
+  - Don't comment on, close, move or relabel issues.
+  - Hand back: branch and commit, root cause, what changed, tests run with their results, what you did not check.
+**Files 0.8.0 still changes. No task below may touch these before the release:**
+`core/src/gemclean.rs`, `core/src/gemclean/{cli,joined,measure,narrow,scratch}.rs`, `core/src/wgridder.rs`, `core/tests/gemclean_memory.rs`, `python/snel/{cal_chain,cal_pol,cal_polcheck}.py`, `docs/cli.md`, `docs/limits.md`, `docs/howto/calibrate.md`, `docs/api/index.md`, `CHANGELOG.md`.
+
+`research/README.md` also changes there, but adding a line is fine. If a task needs a line in `CHANGELOG.md`, `docs/limits.md` or `docs/cli.md`, put the text in the hand-back and add it when the branch is rebased after the release.
+
+- End your answer with the hand-back: branch and commit, root cause, what changed, tests run with their results, what you did not check. Under 25 lines.
+
+
+## Clean-room set-up for this run (MIT rewrite, spec writer for unit M25, issue #300)
+- You are a fresh run with one role: spec writer for M25 (third pass: pasting review 6). You take no other role in M25 (not spec review, code, code review or similarity check).
+- Work only in D:\rang\tmp\m25-spec\src: an export of main with no .git, without all 68 files the licence register lists as GPL or LGPL (among them the unit's own: python/snel/beam_holography.py), the porting notes of research/mit-rewrite-plan.md section 4 and the licence register. Write only research/mit-spec-m25.md (your earlier pass is there; edit it) and black-box probe scripts under research/results/mit-spec-m25/. Do not commit; the glacier session commits your note.
+- The folder holds no research/ files at all, on purpose: research notes on main can quote removed code. Where AGENTS.md says to read research/README.md or research/STATE.md, skip that. Create research/mit-spec-m25.md and research/results/mit-spec-m25/ yourself.
+- Do not open, search or follow any path outside that folder except the black boxes below. In particular do not read C:\Users\gijsm\Github\rang, C:\Users\gijsm\Worktrees, any copy of the removed files or their git history, the source of the upstream tools (CASA, casacore, WSClean, radler, schaapcommon, aocommon, ducc0, breizorro, DDFacet, killMS, losoto, CARACal, msutils, oxkat, simms, EIDOS: any version, mirror, or doxygen source listing), anything from radiomesh, or GitHub issues. If a remaining file in the folder turns out to describe the removed files' code, or rules read in upstream source, stop reading it and list it in your hand-back.
+- Black boxes, used only by calling their public commands and functions and looking at outputs (never read, disassemble, decompile or dump an installed file: no dis, marshal, inspect.getsource, decompilers, strings, objdump or dumpbin):
+  - D:\rang\tmp\m25-spec\bbox2\Scripts\python.exe: snelkat 0.7.0 from PyPI (snel.exe beside it), our present implementation, with scipy 1.18.1, katbeam 0.1, eidos 1.1.2 and requests 2.34.2 from PyPI. You may import and call these packages; never open their Python files. You may read the EIDOS coefficient file as data at run time (np.load), but never copy its values into the spec or a test.
+
+  - Inputs: the Measurement Sets, tables and images under tests/data and the fixtures in your folder.
+- Hide source lines of installed files from the start: run black boxes with -I -B -W ignore and PYTHONWARNINGS=ignore, catch exceptions in your own scripts and print only their type and message (tracebacks quote installed lines). If a line is shown anyway, stop reading it and say so in the hand-back.
+- Every command you run is logged, and the log is searched afterwards for any path or web fetch listed above; one hit voids the run. Use explicit paths inside your folder; no recursive searches from C:\ or your home folder.
+- Web: public documentation pages and papers only. No source repositories.
+
+
+## Task: paste review 6's blocks into research/mit-spec-m25.md (no new probes)
+The sixth review found the spec ready for code once these are in. Paste them as written, into the right rows, then fix the two texts. Change nothing else.
+
+### Paste 1: replace B57
+B57 says "use the first two local minima after the half-power crossing". That is not what 0.7.0 does. Written that way, my model gave another second null in many profiles.
+
+> "Drop NaN samples. A minimum is a sample after the half-power crossing that is not above the one before it and is below the one after it. So the last sample of a flat stretch counts, also on a rising slope. The last sample of the profile never counts. The first null is the first minimum, at radius a. The second null is the first later minimum with radius **greater than a + 0.2 degrees**, compared as `r > a + 0.2`. If there is none, use the last minimum, which may be the first null itself. The first sidelobe is the first highest sample from the first null to the second, both included. If there is no minimum, raise IndexError, also when the profile starts below half power."
+
+With this text the model equals 0.7.0 in 19,990 of 20,000 random profiles, including the error type. The other 10 start below half power and have no minimum. They differ only in which of the two errors comes first, and the last sentence settles that.
+
+The 0.2 degrees is a fixed angle that does not scale with frequency. Add it to the spec's list for a later fix, and don't change it now.
+
+### Paste 2: extend the gate (O61 to O66)
+O61 to O66 compare only the beams. Add:
+
+> "Also compare with 0.7.0 on the same machine: archive reading (B16 to B22), fetching (B23 to B32), and grids, reductions, profiles and lobes (B52 to B58). Values, shapes, types and error types must be equal, with 1e-12 allowed for the profile means, lobe results and Gaussian values. Include 20,000 random profiles for `lobe_radii`, with flat stretches, NaN samples and steps from 0.01 to 0.4 degrees."
+>
+> "For `fit_main_lobe` the selected pixels must be equal. Allow 0.001 degrees in centre and widths, and 0.05 degrees in angle for clearly elongated beams. The 1e-6 limit does not apply to fits."
+>
+> "Run the direct EIDOS comparison with NumPy 2.3.5. Run the comparison with 0.7.0 on the NumPy version that the release uses."
+>
+> "Compare request lists as sets with counts, not in order. Do not compare the digest of `small.npz` across platforms."
+>
+> "No slower than 0.7.0 on nash for the default comparison in `examples/b1_beam_product.py`."
+
+Why the fit needs its own limit: 0.7.0 stops before the exact minimum. A tighter fit to the same pixels differed by up to 0.0005 degrees in width in my 100 cases, and by 0.004 degrees in angle. That is far below the tests' own limits, 0.002 degrees in the centre and 0.5 % in width.
+
+Why `small.npz` is an exception: its size and content are the same, but its digest is `15317af8...` on Linux and `93398332...` on Windows. The two large files have the same digests on both.
+
+### Small text fixes
+1. "Evidence limits", "Transport boundary" and the last section still say that the live run is missing. Replace with: "The live run on 127.0.0.1 succeeded on Windows and Linux."
+2. "Independent oracle status" should name the cause and the NumPy versions above.
+For fix 2, the cause: the failing np.sum over a generator is inside EIDOS 1.1.2's own reconstruction (started by recon_par); direct EIDOS works with NumPy 2.2.6 and 2.3.5 and raises TypeError from 2.4 on (2.4.6, 2.5.5, 2.6.0); snelkat 0.7.0's EIDOS beam does not make that call. The direct comparison runs in a separate environment with NumPy 2.3.5.
+
+Hand back in under 10 lines: the rows changed and the rule counts.
