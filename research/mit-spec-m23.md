@@ -417,3 +417,22 @@ These are discrepancies or losses to preserve in the compatibility pass. The obs
 ## For the coordinator
 
 The export contains inline fixtures and no independent standalone Tigger, Crystalball, DDFacet or killMS observation products. F and K define the available baseline. Include any additional release fixtures in G01–G03 if supplied later. The Tigger decision is open under G05–G06. No private helper was invoked. There is no direct caller here beyond the four imports in I13. This note and its probes are the whole handoff. Glacier owns the index and commit.
+
+## Amendments from review 5 (2026-12-29), binding
+
+Copied from the fifth clean-room review as written. Where it says "paste", the text below is the rule; it wins over the rows above.
+
+All 12 probe scripts ran on Linux and give the recorded results. The differences are Python 3.13 wording, paths, object addresses, and counts for rejected power formulas. The chosen formulas still give no mismatch.
+
+It covers Tigger text and HTML, WSClean and Crystalball lists, BBS, DicoModel and cluster catalogues, so it is the full rewrite the plan asks for.
+
+**G05 settled** with `astro-tigger-lsm` 1.8.0 from PyPI. Paste: "Tigger loads every HTML fixture written by 0.7.0, with the same number of sources, order, names, fluxes, positions, shapes, reference frequency and spectral terms. Gate: the new writer's files give the same Tigger output."
+
+**G06 settled** with a model made and saved by Tigger. Paste:
+
+- "Points, polarised sources, Gaussians, spectral terms, tags and nested tags saved by Tigger read back with the same values, including names with accents, `&` and `<`."
+- "A source with a rotation measure but no spectrum reads back with `extra={'rm': value}` and `freq0=None`. The reference frequency of the rotation measure is lost. Keep this, and list it for a later fix."
+- "A model centre set in Tigger is accepted and ignored."
+- "A model name that contains a double quote makes the 0.7.0 HTML reader fail with SyntaxError. List it for a later fix. The new reader may raise ValueError instead."
+
+The second and last lines are small faults in 0.7.0. The gate should allow a clearer error on the last one.
