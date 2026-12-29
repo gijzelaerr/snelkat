@@ -154,25 +154,39 @@ def partitions_check(ms, store, flag_in):
     return results, others
 
 
+OPTIONS = ("--snelclean", "--gemclean", "--freqint", "--strategy")
+
+
+def option(args, *names):
+    """The value of the first of the options `names` in `args`, or None:
+    `--option VALUE` or `--option=VALUE`. Only a string is an option. The second
+    form counts neither as `args[0]`, the run, nor as the value of an option."""
+    found = [(args.index(name), name) for name in names if name in args]
+    at = 2 if args[0] in OPTIONS else 1
+    while at < len(args):
+        name, equals, value = str(args[at]).partition("=")
+        if isinstance(args[at], str) and name in OPTIONS:
+            if equals and name in names:
+                found.append((at, name, value))
+            at += not equals  # the next one is its value
+        at += 1
+    if not found:
+        return None
+    at, name, *value = min(found)
+    legacy.imager_options([name])  # the notice, for the old name
+    return value[0] if value else args[at + 1]
+
+
 def main(argv):
-    # `--option=VALUE` as well as `--option VALUE`; a path is no option
-    options = ("--freqint=", "--snelclean=", "--strategy=")
-    args = [
-        part
-        for arg in legacy.imager_options(argv[1:])
-        for part in (arg.split("=", 1) if str(arg).startswith(options) else [arg])
-    ]
-    if "--freqint" in args:
-        FREQINT[0] = int(args[args.index("--freqint") + 1])
+    args = argv[1:]
+    freqint = option(args, "--freqint")
+    if freqint is not None:
+        FREQINT[0] = int(freqint)
     run = Path(args[0]).resolve()
-    snelclean = (
-        Path(args[args.index("--snelclean") + 1])
-        if "--snelclean" in args
-        else SNELCLEAN
-    )
-    strategy = (
-        Path(args[args.index("--strategy") + 1]) if "--strategy" in args else STRATEGY
-    )
+    snelclean = option(args, "--snelclean", "--gemclean")
+    snelclean = SNELCLEAN if snelclean is None else Path(snelclean)
+    strategy = option(args, "--strategy")
+    strategy = STRATEGY if strategy is None else Path(strategy)
     run.mkdir(parents=True, exist_ok=False)
     started = time.perf_counter()
     shutil.copy(strategy, run / "strategy.yaml")

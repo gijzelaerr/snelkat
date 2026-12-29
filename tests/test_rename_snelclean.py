@@ -182,17 +182,45 @@ def test_check_w2b_takes_the_option_in_every_form(given, tmp_path, monkeypatch):
     assert "/x/bin" in seen
 
 
+W2B = ("--gemclean", "--snelclean", "--freqint", "--strategy")
+
+
+@pytest.mark.parametrize("equals", [False, True], ids=["space", "equals"])
+@pytest.mark.parametrize("kind", [str, Path])
+@pytest.mark.parametrize("name", W2B)
+@pytest.mark.filterwarnings("ignore:--gemclean is now:FutureWarning")
+def test_check_w2b_reads_its_arguments_as_before(name, kind, equals, monkeypatch):
+    """`--option=VALUE` is new, for a string where an option can stand. All else
+    is read as before the rename, by the first `args.index(name) + 1`."""
+    w2b = _example("check_w2b", monkeypatch)
+
+    def before(args, *names):
+        found = [args.index(n) for n in names if n in args]
+        return args[min(found) + 1] if found else None
+
+    given = [kind(f"{name}=8")] if equals else [kind(name), "8"]
+    places = {"option": ["run", *given], "positional": [*given, "9"]}
+    for other in W2B:
+        places[f"value of {other}"] = ["run", other, *given, "9"]
+        places[f"after {other}"] = ["run", other, "7", *given]
+    for place, args in places.items():
+        for names in (W2B[:2], W2B[2:3], W2B[3:]):
+            want = before(args, *names)
+            stands = place == "option" or place.startswith("after")
+            if equals and kind is str and stands and name in names and want is None:
+                want = "8"
+            assert w2b.option(args, *names) == want, (place, args, names)
+
+
 def test_check_w2b_takes_a_path_as_it_is(tmp_path, monkeypatch):
     w2b = _example("check_w2b", monkeypatch)
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(w2b.shutil, "copy", _stop)
-    for run in (Path("run"), Path("--bin=v1"), "--bin=v2"):
+    for run in (Path("run"), Path("--strategy=v1"), "--strategy=v2"):
         with pytest.raises(_Stop) as at:
             w2b.main(["check_w2b.py", run, "--strategy=s=1.yaml"])
-        assert at.value.args[0] == (
-            Path("s=1.yaml"),
-            (tmp_path / run) / "strategy.yaml",
-        )
+        folder = tmp_path / run
+        assert at.value.args[0] == (Path("s=1.yaml"), folder / "strategy.yaml")
 
 
 def test_the_g6_summary_reads_no_old_times_for_new_ones_it_cannot_read(
