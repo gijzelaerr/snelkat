@@ -86,6 +86,10 @@ the release notes are the section of this file for that version.
 
 ### Fixed
 
+- The A1 simulation (`python -m snel.simtruth_ms`) no longer depends on the CPU through OpenBLAS (#756). The delay of
+  the simulated interference was a matrix-vector product, which OpenBLAS rounds by the kernel it picks for the CPU; with
+  NumPy 2.6.0 on Windows, machines with and without AVX-512 gave different last bits in a few values. The recorded hashes are
+  unchanged. `tools/output_hash_gate.py` now prints the CPU, NumPy's version and its SIMD levels.
 - Two GeMClean jobs with the same file name in `-name` and the same `-temp-dir` no longer share temporary files (#735; in 0.7.0
   too). In joined imaging of several polarisations, the dirty images and each cycle's residuals went to files named after
   `-name` only. In pairs of simulated IQUV jobs one always failed, and the other could finish with exit status 0 and wrong
