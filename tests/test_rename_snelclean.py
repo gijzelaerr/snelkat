@@ -182,6 +182,31 @@ def test_check_w2b_takes_the_option_in_every_form(given, tmp_path, monkeypatch):
     assert "/x/bin" in seen
 
 
+def test_check_w2b_takes_a_path_as_it_is(tmp_path, monkeypatch):
+    w2b = _example("check_w2b", monkeypatch)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(w2b.shutil, "copy", _stop)
+    for run in (Path("run"), Path("--bin=v1"), "--bin=v2"):
+        with pytest.raises(_Stop) as at:
+            w2b.main(["check_w2b.py", run, "--strategy=s=1.yaml"])
+        assert at.value.args[0] == (
+            Path("s=1.yaml"),
+            (tmp_path / run) / "strategy.yaml",
+        )
+
+
+def test_the_g6_summary_reads_no_old_times_for_new_ones_it_cannot_read(
+    tmp_path, monkeypatch
+):
+    module = _g6_summary()
+    monkeypatch.setattr(sys, "argv", ["summary.py", str(tmp_path), "a"])
+    text = "Maximum resident set size (kbytes): 1000\n"
+    (tmp_path / "time-gemclean-a.txt").write_text(text)
+    (tmp_path / "time-snelclean-a.txt").mkdir()
+    with pytest.raises(OSError):
+        module.main()
+
+
 @pytest.mark.parametrize(
     "name, function, args",
     [
@@ -205,13 +230,18 @@ def test_the_checkers_take_the_old_keyword(name, function, args, monkeypatch):
         assert module.GEMCLEAN == module.SNELCLEAN
 
 
-def test_the_g6_summary_reads_the_times_of_before(tmp_path, monkeypatch):
-    """It gave null for a run of before the rename."""
+def _g6_summary():
     spec = importlib.util.spec_from_file_location(
         "rename_g6_summary", ROOT / "tools" / "oracles" / "g6" / "summary.py"
     )
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
+    return module
+
+
+def test_the_g6_summary_reads_the_times_of_before(tmp_path, monkeypatch):
+    """It gave null for a run of before the rename."""
+    module = _g6_summary()
     monkeypatch.setattr(sys, "argv", ["summary.py", str(tmp_path), "a"])
     line = "Maximum resident set size (kbytes): {}\n"
     for name, kbytes in (("gemclean", 1_000_000), ("snelclean", 2_000_000)):

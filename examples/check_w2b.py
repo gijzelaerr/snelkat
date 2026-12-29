@@ -155,11 +155,12 @@ def partitions_check(ms, store, flag_in):
 
 
 def main(argv):
-    # `--option=VALUE` as well as `--option VALUE`
+    # `--option=VALUE` as well as `--option VALUE`; a path is no option
+    options = ("--freqint=", "--snelclean=", "--strategy=")
     args = [
         part
         for arg in legacy.imager_options(argv[1:])
-        for part in (arg.split("=", 1) if arg.startswith("--") else [arg])
+        for part in (arg.split("=", 1) if str(arg).startswith(options) else [arg])
     ]
     if "--freqint" in args:
         FREQINT[0] = int(args[args.index("--freqint") + 1])

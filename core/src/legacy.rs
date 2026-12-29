@@ -10,6 +10,7 @@ use std::borrow::Cow;
 use std::collections::BTreeSet;
 use std::env::VarError;
 use std::ffi::OsString;
+use std::path::Path;
 use std::sync::Mutex;
 
 use crate::snelclean::cli::gives_name;
@@ -129,6 +130,18 @@ pub fn same_operation(a: &str, b: &str) -> bool {
     }
 }
 
+/// The text of the file `name` in `folder`, or of the file with the imager's
+/// old name when there is none. A file that is there but cannot be read is an
+/// error: the old one holds other measurements.
+pub fn read_to_string(folder: &Path, name: &str) -> std::io::Result<String> {
+    match std::fs::read_to_string(folder.join(name)) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            std::fs::read_to_string(folder.join(name.replace("snelclean", OLD_NAME)))
+        }
+        read => read,
+    }
+}
+
 /// `std::env::var_os`, reading the old name when `name` is unset.
 pub fn var_os(name: &str) -> Option<OsString> {
     let (value, warning) = lookup(name, |n| std::env::var_os(n));
@@ -168,6 +181,26 @@ mod tests {
         );
         assert_eq!(lookup("SNEL_Y", old), (None, None));
         assert_eq!(lookup("OTHER", old), (None, None));
+    }
+
+    #[test]
+    fn an_old_file_is_read_only_when_there_is_no_new_one() {
+        let dir = std::env::temp_dir().join(format!("snel-legacy-{}", std::process::id()));
+        let (new, old) = (dir.join("snelclean-b.json"), dir.join("gemclean-b.json"));
+        std::fs::create_dir_all(&dir).unwrap();
+        let read = || read_to_string(&dir, "snelclean-b.json");
+        assert!(read().is_err());
+        std::fs::write(&old, "old").unwrap();
+        assert_eq!(read().unwrap(), "old");
+        std::fs::write(&new, [0xff]).unwrap(); // not text
+        assert!(read().is_err());
+        std::fs::remove_file(&new).unwrap();
+        std::fs::create_dir(&new).unwrap(); // there, and no file to read
+        assert!(read().is_err());
+        std::fs::remove_dir(&new).unwrap();
+        std::fs::write(&new, "new").unwrap();
+        assert_eq!(read().unwrap(), "new");
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
