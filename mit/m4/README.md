@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-# M4 scalar control, round 1
+# M4 scalar control, round 2
 
 The frozen #259 brief in the supplied main export calls for a licence replacement.
 The implementation and the old table are absent. Everything here is standalone.
@@ -10,7 +10,7 @@ No project default, application output, release hash or installer is changed.
 Work from this directory in PowerShell. Supply the authorised black-box Python as
 `$py`. The tests run with NumPy and the supplied public command environment.
 `safe.py` catches top-level exceptions. `check.py` suppresses traceback rendering
-in unittest. Keep all four environment settings for each probe.
+in unittest. Keep these environment settings for each probe.
 
 ```powershell
 $env:CARGO_BUILD_JOBS='4'
@@ -20,7 +20,8 @@ $env:PYTHONWARNINGS='ignore'
 $env:OPENBLAS_NUM_THREADS='1'
 $env:OMP_NUM_THREADS='1'
 cargo build --release --offline
-cargo test --workspace --offline
+cargo test --workspace --offline -- --test-threads=4
+cargo test --workspace --release --offline -- --test-threads=4
 cargo clippy --workspace --all-targets --offline -- -D warnings
 cargo fmt --all -- --check
 & $py -I -B -W ignore .\safe.py check.py
@@ -36,6 +37,7 @@ $probes='..\..\research\results\mit-spec-m4'
 & $py -I -B -W ignore .\safe.py products.py T I L controls
 & $py -I -B -W ignore .\safe.py score.py target/all.txt T I L controls
 & $py -I -B -W ignore .\safe.py verify.py audit target/all.txt
+& $py -I -B -W ignore .\safe.py repeat.py
 ```
 
 Pytest is optional for these same test classes and was unavailable in this run.
@@ -76,13 +78,17 @@ Report the identifier as `m4-scalar-1` plus its row index. Row 0 has width 16
 and row 1 width 10. The row numbers are local to this build. The nominal
 epsilon in a row identifies its design target. It does not certify overrides.
 
-The independent family fixes beta at 2.35 times width, with exponent 1/2.
+The [O12 search](KERNEL-SEARCH.md) selected beta at 2.30 times width,
+with exponent 1/2. It includes the round 1 value 2.35 as a rejected trial.
 Default padding targets 2.5, rounded up to even lengths on each axis.
 The retained Fourier coordinates then satisfy |X|, |Y| <= 0.2. Choose
 dw = 0.2 / max |q - q0| over the retained field, or 1 for zero radius.
 Flat fields omit the w response, phase, window and shift. The independent
-choice puts all three axes in the same response test interval. Explicit
-dimensions and clamped sigma ranges can leave that interval.
+choice puts all three axes in the same response test interval by default.
+For live automatic requests require sigma_max >= 2 and epsilon >= 2e-14,
+with the existing stricter single-precision limits. Clamp the target to
+the allowed range above that padding floor. This keeps |X| and |Y| at
+most 0.25. Explicit rows and grids bypass automatic feasibility checks.
 
 The Rust sweep uses widths 6, 10 and 16, offsets j/64 for j from -64 to
 64, even j for calibration and odd j for validation. For each frequency
@@ -92,20 +98,20 @@ rejected. The rows below are maxima, with no binary table input.
 
 | Width | Calibration | Validation | Relative quadrature change, 64 to 96 |
 |---|---:|---:|---:|
-| 6 | 1.28217e-5 | 1.27312e-5 | 2.23e-16 |
-| 10 | 1.23924e-9 | 1.23972e-9 | 1.12e-15 |
-| 16 | 5.45961e-15 | 5.21333e-15 | 1.34e-15 |
+| 6 | 1.21892e-5 | 1.21002e-5 | 3.33e-16 |
+| 10 | 1.29024e-9 | 1.28784e-9 | 2.22e-16 |
+| 16 | 5.22277e-15 | 4.96786e-15 | 8.88e-16 |
 
 Gauss–Legendre quadrature uses s = W sin(theta)/2 to remove the endpoint
 square root. The scalar response uses order 96. The first 64-node check
 under-resolved the unpadded Nyquist edge. At 32 by 24 the corner product
-changed from 9.436536871151e-8 at 64 nodes to 9.436536951110e-8 at 96.
-Verification now uses 192 nodes, giving 9.436536951020e-8. The relative
-change is 9.56e-12. The unchanged guards reject nonfinite products, magnitude
+changed from 5.645788666999e-8 at 64 nodes to 5.645788711683e-8 at 96.
+Verification uses 192 nodes, giving 5.645788711656e-8. The relative
+change is 4.89e-12. The unchanged guards reject nonfinite products, magnitude
 below 1e-10 or disagreement over 1e-11. The separate Rust `correction` result
 reports the minimum raw product, largest inverse on the perimeter and its
 pixel, field maximum, maximum extra division and convergence. On that forced
-grid the largest inverse is 1.05971e7 at (0,0). Acceptance of such a forced
+grid the largest inverse is 1.77123e7 at (0,0). Acceptance of such a forced
 grid is a boundary test only. The large correction and aliasing preclude
 inferring default accuracy there.
 

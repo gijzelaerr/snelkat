@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: MIT
-narrow | ValueError no appropriate kernel for this epsilon, sigma range and precision | finite
-narrow-loose | finite | finite
+narrow | ValueError no appropriate kernel for this epsilon, sigma range and precision | ValueError no appropriate kernel for this epsilon, sigma range and precision
+narrow-loose | finite | ValueError no appropriate kernel for this epsilon, sigma range and precision
 high | ValueError no appropriate kernel for this epsilon, sigma range and precision | finite
 fixed | finite | finite
 no-padding | finite | finite
 automatic | finite | finite
 empty-override | finite | finite
-flat | finite | finite
+flat | finite | ValueError no appropriate kernel for this epsilon, sigma range and precision
 empty | finite | finite
 forced | finite | finite
 bad-cell | ValueError pixel sizes must be positive | ValueError pixel sizes must be positive

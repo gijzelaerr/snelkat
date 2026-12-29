@@ -4,3 +4,9 @@
 - `core_grid\.py`: log lines 4443, 5931, 5934, 6876, 9361, 9363, 9365, 10648, 10747, 10749, 12198, 12200 ...
 - `\bstrings\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\br2\`: log lines 4912, 4913, 4915, 6052, 6053, 6054
 
+## mitm4k: 29 hits, tainted=True (not cleared; for the reviewer)
+
+- `core_grid\.py`: log lines 3346
+- `wgridder\.rs`: log lines 4017, 6301
+- `\bstrings\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\br2\`: log lines 6266, 6274, 6282, 6290, 6303, 6979, 9081, 9082, 9083, 9084, 9307, 9308 ...
+

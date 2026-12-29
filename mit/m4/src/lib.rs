@@ -153,6 +153,8 @@ pub struct KernelRow {
 pub fn kernel_count() -> usize {
     2
 }
+// Common minimax choice on the automatic field (KERNEL-SEARCH.md).
+const BETA_PER_CELL: f64 = 2.30;
 pub fn kernel_row(index: usize) -> Option<KernelRow> {
     let (w, epsilon) = match index {
         0 => (16, 1e-12),
@@ -163,7 +165,7 @@ pub fn kernel_row(index: usize) -> Option<KernelRow> {
         w,
         ofactor: 2.5,
         epsilon,
-        beta: 2.35 * w as f64,
+        beta: BETA_PER_CELL * w as f64,
         e0: 0.5,
         ndim: 3,
         singleprec: index == 1,

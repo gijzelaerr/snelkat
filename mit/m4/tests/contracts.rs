@@ -31,6 +31,22 @@ fn as_c() -> WgridderOptions {
 }
 
 #[test]
+fn negative_c_flips_are_true() {
+    for (u, v, w) in [(-1, 0, 0), (0, -2, 0), (0, 0, i32::MIN)] {
+        let opts = Options::from(WgridderOptions {
+            flip_u: u,
+            flip_v: v,
+            flip_w: w,
+            ..as_c()
+        });
+        assert_eq!(
+            (opts.flip_u, opts.flip_v, opts.flip_w),
+            (u != 0, v != 0, w != 0)
+        );
+    }
+}
+
+#[test]
 fn options_and_strict_caller() {
     let mut o = example();
     assert_eq!(o, Options::from(as_c()));

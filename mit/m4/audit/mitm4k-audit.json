@@ -1,0 +1,185 @@
+{
+ "log": "mitm4k.log",
+ "unit": "m4",
+ "patterns": [
+  "Github[\\\\/]+rang",
+  "Worktrees",
+  "[\\\\/]\\.git\\b",
+  "\\.git[\\\\/]",
+  "radiomesh",
+  "outputs[\\\\/]+(private|designs)",
+  "20261223-upstream-src",
+  "github\\.com/(mreineck|aroffringa|casacore|radio-astro|ska-sa)",
+  "gitlab\\.mpcdf",
+  "site-packages[\\\\/]+(snel|ducc0)[\\\\/].*\\.py\\b",
+  "single-core-080",
+  "(core-e-ms-reader|e3-table-writer|e4-table-create|e5-table-writer-rest|e6-table-writer-final|core-b-weighting|c2a-gain|c2c-bandpass|c2d-fluxscale|g4-masks|g5-multiscale|g9-stokes|e2b-misses|apply-reweight|o-casa|breizorro-mask|mit-relicense-audit)",
+  "\\bdis\\b\\.|import dis\\b|\\bmarshal\\b|inspect\\.getsource|uncompyle|decompyle|pycdc|pylingual",
+  "_aipsio\\.pyc",
+  "_core\\.(pyd|so)\\b",
+  "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+  "\\bgrid\\.rs",
+  "core_grid\\.py",
+  "shader\\.rs",
+  "wgridder\\.rs",
+  "gridding-cpu-133",
+  "df1-wgridder",
+  "df2-wgridder",
+  "df2b-wgrid",
+  "df2c-campaign",
+  "core-c-gridder",
+  "sparse-predict-620",
+  "issues/(132|133|639)\\b",
+  "ducc0[\\\\/].*\\.(h|cc|cpp)"
+ ],
+ "hits": [
+  {
+   "line": 3346,
+   "pattern": "core_grid\\.py",
+   "text": ".\\\\core_grid.py,.\\\\replay.py,.\\\\boundaries.py,.\\\\reference.py; Get-ChildItem -LiteralPath"
+  },
+  {
+   "line": 4017,
+   "pattern": "wgridder\\.rs",
+   "text": ".\\\\receipts\\\\boundaries.txt; Get-Content -LiteralPath .\\\\src\\\\ffi_wgridder.rs -TotalCount 245\" in"
+  },
+  {
+   "line": 6266,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": "large-1e-6 T I | Tee-Object -FilePath .\\\\target\\\\r2-products-0.txt; Get-Date -Format o; exit \"'$LASTEXITCODE' in"
+  },
+  {
+   "line": 6274,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": "large-1e-9 base cancel | Tee-Object -FilePath .\\\\target\\\\r2-products-1.txt; Get-Date -Format o; exit \"'$LASTEXITCODE'"
+  },
+  {
+   "line": 6282,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": "large-1e-4 shift unequal divn widew | Tee-Object -FilePath .\\\\target\\\\r2-products-2.txt; Get-Date -Format o; exit"
+  },
+  {
+   "line": 6290,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": "| Tee-Object -FilePath .\\\\target\\\\r2-products-3.txt; Get-Date -Format o; exit \"'$LASTEXITCODE' in"
+  },
+  {
+   "line": 6301,
+   "pattern": "wgridder\\.rs",
+   "text": "'D:\\\\rang\\\\tmp\\\\m4-code\\\\src\\\\mit\\\\m4'; Get-Content -LiteralPath .\\\\src\\\\ffi_wgridder.rs | Select-Object -Last 69;"
+  },
+  {
+   "line": 6303,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": ".\\\\_core.py | Select-Object -Skip 65; Get-Date -Format o; Get-ChildItem -LiteralPath .\\\\target -Filter 'r2-products*'"
+  },
+  {
+   "line": 6979,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": "'r2-products*' | Format-Table Name,Length,LastWriteTime; Get-ChildItem -LiteralPath .\\\\target -Filter '*.npz' |"
+  },
+  {
+   "line": 9081,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": "-Encoding utf8 .\\\\target\\\\r2-first.txt; if (\"'$LASTEXITCODE -ne 0) {exit $LASTEXITCODE}; & $py -I -B -W ignore"
+  },
+  {
+   "line": 9082,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": ".'\"\\\\safe.py verify.py repeat | Set-Content -Encoding utf8 .\\\\target\\\\r2-second.txt; if (\"'$LASTEXITCODE -ne 0) {exit"
+  },
+  {
+   "line": 9083,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": "$LASTEXITCODE}; if ((Get-FileHash .'\"\\\\target\\\\r2-first.txt).Hash -ne (Get-FileHash .\\\\target\\\\r2-second.txt).Hash)"
+  },
+  {
+   "line": 9084,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": "{throw \\\"repeats differ\\\"}; @('# SPDX-License-Identifier: MIT'; Get-Content -LiteralPath .\\\\target\\\\r2-first.txt) |"
+  },
+  {
+   "line": 9307,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": "(\"'$sum + $response + $main) | rustc --edition 2021 -O - -o .'\"\\\\target\\\\r2-corner.exe"
+  },
+  {
+   "line": 9308,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": "if (\"'$LASTEXITCODE -eq 0) { .'\"\\\\target\\\\r2-corner.exe }; Get-Date -Format o\" in D:\\rang\\tmp\\m4-code\\src"
+  },
+  {
+   "line": 10156,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": "-TotalCount 95; Get-ChildItem -LiteralPath .\\\\target -Filter 'r2-products*' | Format-Table Name,Length,LastWriteTime;"
+  },
+  {
+   "line": 12455,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": "-LiteralPath .'\"\\\\target -Filter 'r2-products*' | Select-Object Name,Length\" in D:\\rang\\tmp\\m4-code\\src"
+  },
+  {
+   "line": 13839,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": "| Select-Object Name,LastWriteTime; (Get-Content .\\\\target\\\\r2-products-3.txt).Count; Get-ChildItem -LiteralPath"
+  },
+  {
+   "line": 13840,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": ".\\\\target -Filter 'r2-products*' | Select-Object Name,Length,LastWriteTime\" in D:\\rang\\tmp\\m4-code\\src"
+  },
+  {
+   "line": 13933,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": ".'\"\\\\target\\\\r2-products-3.txt; if (\"'$files.Count -ne 112) {throw \"bad control inventory\"}; foreach ($line in $files)"
+  },
+  {
+   "line": 13936,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": "target/r2-controls.txt controls; if (\"'$LASTEXITCODE -ne 0) {exit 1}; Get-Date -Format o' in D:\\rang\\tmp\\m4-code\\src"
+  },
+  {
+   "line": 14000,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": "target/r2-ti.txt T I; if (\"'$LASTEXITCODE -ne 0) {exit 1}; Get-Date -Format o; Get-ChildItem -LiteralPath .'\"\\\\target"
+  },
+  {
+   "line": 14122,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": "-Skip 250 -First 30; Get-Content .\\\\target\\\\r2-products-0.txt -TotalCount 10; Get-Date -Format o\" in"
+  },
+  {
+   "line": 14289,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": ".'\"\\\\target\\\\r2-products-0.txt,.\\\\target\\\\r2-products-1.txt,.\\\\target\\\\r2-products-2.txt,.\\\\target\\\\r2-products-3.txt)"
+  },
+  {
+   "line": 14295,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": "& \"'$py -I -B -W ignore .'\"\\\\safe.py score.py target/r2-l.txt L"
+  },
+  {
+   "line": 14297,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": "& $py -I -B -W ignore .'\"\\\\safe.py verify.py audit target/r2-ti.txt target/r2-l.txt target/r2-controls.txt"
+  },
+  {
+   "line": 14368,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": ".\\\\target\\\\r2-recheck.txt; if (\"'$LASTEXITCODE -ne 0) {Get-Content .'\"\\\\target\\\\r2-recheck.txt -Tail 2; exit 1}; if"
+  },
+  {
+   "line": 14369,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": "((Get-Content .\\\\target\\\\r2-recheck.txt).Count -ne 41) {throw 'recheck incomplete'}; Copy-Item -LiteralPath"
+  },
+  {
+   "line": 14370,
+   "pattern": "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+   "text": ".\\\\target\\\\r2-recheck.txt -Destination .\\\\receipts\\\\recheck.txt; Get-Content .\\\\receipts\\\\recheck.txt -Tail 3;"
+  }
+ ],
+ "tainted": true,
+ "cleared_by_hand": [],
+ "note": "add {line, reason} to cleared_by_hand for each hit cleared; tainted stays true unless every hit is cleared"
+}

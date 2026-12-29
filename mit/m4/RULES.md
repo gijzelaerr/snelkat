@@ -1,17 +1,17 @@
 # SPDX-License-Identifier: MIT
-# M4 round 1 rule ledger
+# M4 round 2 rule ledger
 
 The 143 numbered rules in the supplied 28 December 2026 specification are
 counted once, including Q items. Review 4 and the adopted O71 take priority.
 A pass covers the named standalone checks only. Missing integrations cannot
-qualify any later candidate. The H measurement itself ran successfully.
-I count O70 as failed to keep the numerical exception visible.
+qualify any later candidate. O70 remains a measured exception outside the
+ordinary pass count. The round 2 brief resolves B15 for the scalar rows.
 
 | Status | Count |
 |---|---:|
-| Passed | 87 |
+| Passed | 88 |
 | Not standalone | 9 |
-| Failed | 2 |
+| Documented exception | 1 |
 | Waiting | 45 |
 
 ## Passed
@@ -21,23 +21,23 @@ I count O70 as failed to keep the numerical exception visible.
 | P01–P02, O01–O05, B01–B05 | Independent dirty, unit PSF and prediction in reference.py, full-size 2N PSF test and the 32 I geometries. Signed weights, nonbinary mask and flipped offsets included. |
 | B06–B08 | Aligned public comparison in I and seed 12, shift permission on and off, asymmetric curved PSF and flat symmetry controls. |
 | P03–P05, O06–O11 | Scalar DFT of the rank-one spread, full signed support, endpoint test, phase-origin test, flat cases and conjugate transpose. |
-| P06–P07, O12–O13, O16 | Independent response sweep, held-out fractions, rectangles, corners and correction diagnostics. See README.md for the rejected width, parameters, limits and quadrature correction. |
-| O17–O20 | Rust typed interfaces and C conversions, exact 18-field vector, layout exercised at both precisions. |
-| O21–O22 | 14 fields including reported w bounds in both probe runs. The sign and layer-count conventions are in README.md. |
-| O23–O24, B09 | Rust generic methods including ToPrimitive, mixed, unit, single-rounded product and strided-pair checks. |
+| P06–P07, O12–O13, O16 | [Independent search](KERNEL-SEARCH.md) over 51 settings, 24 field checks, order sweep and forced edge. Tests bracket the 1e-10 product floor at both signs with matching independent estimates. |
+| O17–O20 | Rust typed interfaces and C conversions, exact 18-field vector, layout exercised at both precisions. Each negative flip is checked at the C and Python boundaries. |
+| O21–O22 | 14 fields including reported w bounds in both probe runs. The sign and layer-count conventions are in README.md. Tested both signs at and on either side of the 2^52 plane bound. |
+| O23–O24, B09 | Rust generic methods including ToPrimitive, mixed, unit, single-rounded product and strided-pair checks. A cancelling pair of f64 weights tests rounding to f32 for single images. Prediction is compared bytewise with explicit casts. |
 | O25 | Strict caller test before work, including empty rows and doubled extents. The public empty call remains permissive. |
 | O26–O28, O30 | Typed scalar entry points, either output, both, prediction, missing-output rejection. |
 | O42, O48, Q01 | Local row 0, indexed typed tuples, end-of-table and null rows. Use m4-scalar-1 beside the local index. |
-| O43–O47 | Both native and mixed ABIs. Tests cover missing, overlapping and unaligned pointers, overflow, wrong kinds, error length, truncation, thread isolation and panic conversion. |
+| O43–O47 | Both native and mixed ABIs. Tests cover missing, overlapping and unaligned pointers, overflow, wrong kinds, error length, truncation, thread isolation and panic conversion. A partial overlap with an earlier UVW input must fail before any write. |
 | O49–O51 | The standalone extension adapter checks counts, dtype, contiguity, alignment and writable outputs. ctypes.CDLL dispatches ex2 and ex with the GIL released. Error mapping and unknown keywords tested. |
 | O52–O55 | Public keyword signatures, inferred dimensions, precision, borrowed arrays and paired outputs in test_contract.py and interface replay. |
-| B10–B14, O56, Q02 | All named review-4 boundaries, #507 and #558, masked and active invalid samples, horizon, outside phase, zero rows, zero sky, empty overrides, automatic index and bad live overrides. See the separate B15 limitation below. |
-| B16–B18, O57 | FITS transpose and division in working precision, raw zero centre and validity, driver output and all eight statistics in I. |
+| B10–B15, O56, Q02 | Review-4 boundaries, #507 and #558, masked and active invalid samples, horizon, outside phase, zero rows, zero sky, empty overrides, automatic index and bad live overrides. See the round 2 decisions below. |
+| B16–B18, O57 | FITS transpose and division in working precision, raw zero centre and validity, driver output and all eight statistics in I. An imaging weight of zero excludes a visibility weight of 100. A controlled raw centre of 0.25 and weight sum 6 require normalization 24. |
 | O60–O62 | Modulus, validity, shape and type tests. Rounded compensated reference, O62 estimates, second readings on 32 settings and H. |
 | O63–O66 | Ordinary, cancelling and zero controls. Exact threshold, failed threshold, inactive predictions and signed-zero mutations in test_gates.py. |
 | O67–O68 | No real fallback needed. Tested metadata and direct-subset refusal, sign-aligned dispatch and the two fallback limits on synthetic controls. |
 | O69 | Same inputs and references for both implementations. Receipts have both errors, ratios, deltas, phase estimates and second-reading differences. None of the five product errors exceeded twice the old value. Repeat evidence below is limited to the stated domains. |
-| O71–O73 | 60-digit dots, predeclared scale, f32 screen, seed-8 check and metamorphic limits. Tests include mutations well above threshold. |
+| O71–O73 | 60-digit dots, predeclared scale, f32 screen, seed-8 check and metamorphic limits. Test both adjacent floats and equality for 1e-12 relative, 1e-13 norm-scaled and the strict 1% cutoff at declaration and measurement. |
 | O79 | The historical fixtures remain untouched. Seed 12 checks the historical comparator separately from the scalar direct test. |
 | O103 | Seven T settings, I interface and geometry, 27 L settings including all seven rounded cases and H. Five raw products and matched dots in each ledger entry. |
 | O104 | 28 controls at each of four accuracies, including the single-factor controls before combined flips. |
@@ -55,12 +55,14 @@ I count O70 as failed to keep the numerical exception visible.
 | O78 | File-set and content mutation checks ran on a temporary manifest. Neither the integrated default nor the Linux and Windows archive manifests are available here. |
 | O106 | Both precisions, mixed weights, validity, FITS, changed inputs and five cold repeats tested. Plane groups, invalidation of cached plans and five reused majors require the deferred paths. |
 
-## Failed and open
+## Round 2 decisions and exception
 
 | ID | Observation |
 |---|---|
-| B15 | All frozen validation cases matched. Additional live probes at 32 by 24, epsilon 1e-9, found two differences. The wheel refuses sigma ranges [1.1, 1.2] and [3, 4]. The scalar control accepts both because it clamps the nominal padding into an ordered positive interval and has no kernel-feasibility planner. At 1e-4 the wheel accepts [1.1, 1.2]. See boundaries.py and receipts/boundaries.txt. Which automatic sigma and precision feasibility domain should the independent rows enforce before the planner exists? The rejection bounds in control.rs cover measured cases only. No legacy table was reconstructed. |
-| O70 | At thousands of turns the binary64 phase limit remains. All five H RMS readings miss the 1e-12 gate. Peak readings pass the separate 3e-12 bound. The amended spec identifies double-precision phase rounding as the cause. No tolerance was changed. |
+| B15, Q02 (P1a) | Clamping 2.5 into ranges entirely below 2 let the field extend beyond the supported interval, causing aliasing. Live automatic requests now reject sigma_max < 2 with the existing infeasibility error and otherwise use at least 2. Both precisions and both geometries reject 1.05, 1.5 and 1.99. All five products are checked against direct sums at 2, 3.5 and [3, 4]. The scalar accepts [3, 4] where 0.7.0 refuses it at 1e-9. At 1e-4 the wheel accepts [1.1, 1.2] and the scalar refuses it. See [public comparisons](receipts/boundaries.txt), wheel then scalar. |
+| B15, Q02 (P2.3) | Round 1 used different rejection limits for flat and curved double precision. Both now reject live automatic requests below 2e-14, including the flat 1e-14 call accepted by 0.7.0. This is a feasibility floor, with no universal accuracy guarantee. Stricter f32 limits stand. Empty selections and caller-forced rows and grids keep their prior positive-epsilon and override semantics. |
+| B17–B18, O24 (P2.2) | The 0.7.0 driver rounds data and weights to single precision first. M4 keeps supplied f64 weights for double work and the driver sums, avoiding that input rounding. Review 1 reported differences up to 4e-8 of peak and agreement for f32 weights. Those comparison figures are from the review. The new driver test independently checks a 2^-25 increment against the exact weighted mean. |
+| O70, Q06 | At thousands of turns plain double-precision phases lose accuracy. All five H RMS readings miss the 1e-12 gate. Report this documented exception separately, with the original limits and phase implementation unchanged. |
 
 ## Waiting
 
@@ -75,8 +77,9 @@ I count O70 as failed to keep the numerical exception visible.
 ## Measured margins on glacier, Windows
 
 The 178 settings cover 885 ordinary or cancellation products plus five H
-products. The worst ordinary RMS error was 0.089787 epsilon (limit 1)
-and peak was 0.159913 epsilon (limit 3). Every inactive prediction was
+products. All 885 passed. The worst ordinary RMS error was 0.0897582
+epsilon (limit 1) and peak was 0.159429 epsilon (limit 3), both on divn
+at 1e-12. Every inactive prediction was
 numerically zero. Separate and paired D and P matched by byte comparison
 in all 178 cases for each implementation. This says nothing about equality
 between implementations. The small-dot classification was frozen from the
@@ -84,11 +87,11 @@ direct result before either call, as described in README.md.
 
 | Scalar adjoint gate | Cases | Worst | Limit |
 |---|---:|---:|---:|
-| f64 relative | 53 | 5.258e-16 | 1e-12 |
-| f64 predeclared small, norm scale | 88 | 8.019e-18 | 1e-13 |
-| f32 norm screen | 37 | 9.563e-10 | 1e-5 |
+| f64 relative | 53 | 2.611e-16 | 1e-12 |
+| f64 predeclared small, norm scale | 88 | 7.393e-18 | 1e-13 |
+| f32 norm screen | 37 | 8.662e-10 | 1e-5 |
 
-The largest f32 dot-relative value was 6.498e-7. All scalar metamorphic
+The largest f32 dot-relative value was 6.368e-7. All scalar metamorphic
 checks passed. The wheel exceeded the small-dot limit at 1e-6 on shift,
 unequal, divn and widew. Their respective normalised gaps were 4.427e-13,
 7.009e-13, 2.086e-12 and 5.230e-13. The divn wheel reading also missed
@@ -99,28 +102,39 @@ P give the same measured errors as the separate calls.
 
 | Product | Scalar RMS / peak | Wheel RMS / peak | Scalar over wheel, RMS / peak |
 |---|---:|---:|---:|
-| D | 1.56172 / 1.15974 | 3.52109 / 3.32913 | 0.44353 / 0.34836 |
-| P | 2.04752 / 0.17775 | 2.95840 / 0.17999 | 0.69210 / 0.98760 |
-| V | 1.51990 / 1.42377 | 3.02095 / 3.22993 | 0.50312 / 0.44080 |
+| D | 1.56137 / 1.15979 | 3.52109 / 3.32913 | 0.44343 / 0.34838 |
+| P | 2.04719 / 0.17772 | 2.95840 / 0.17999 | 0.69199 / 0.98743 |
+| V | 1.51994 / 1.42331 | 3.02095 / 3.22993 | 0.50313 / 0.44066 |
 
 ## For the coordinator
 
-The two fresh probe transcripts reproduced the saved public outputs, including
-the 73 I lines and 15 U lines after removing the run headings and repeated
-version banners. The seven combined wheel D/P/V digest prefixes matched T.
-The candidate digests are independent. See receipts/gates.txt for the full
-arrays' digests and errors and receipts/repeat.txt for the fresh-process
-comparison. The full ledger used the initial scalar build. After the
-validation and quadrature-verification changes, repeat.py matched all five products byte for byte
-on 32 I, seven T and one H settings (receipts/recheck.txt). The full ledger
-was not repeated. Eleven Rust tests passed in debug and release. All 24
-Python tests, Clippy, Ruff and formatting checks passed.
+On 29 December 2026 all 178 synthetic settings were regenerated with the
+round 2 scalar changes. The 178 distinct saved paths were checked against
+the fresh files before the combined audit. The four `products.py` groups
+were `large-1e-6 T I`, `large-1e-9 base cancel`, `large-1e-4 shift unequal
+divn widew` and `controls`. The README replay gives the equivalent single
+invocation. The three score files in `target/` were `r2-ti.txt` (T I),
+`r2-l.txt` (L) and `r2-controls.txt` (controls), in audit order.
 
-All work is under mit/m4 in the provided export. No Git metadata, commit,
-merge, CI, host lock, archive jobs, timing study or downstream image work.
-Pytest was absent from both interpreters and the offline tool could not
-acquire its cache lock. The same test classes ran under unittest. A signature
-search exposed introductory legacy implementation context in the surviving
-python/snel/core_wgridder.py wrapper. I stopped consulting it. The historical
-table assertion in tests/test_core_wgridder.py was excluded from the new
-implementation. No installed source lines appeared.
+[Full ledger](receipts/gates.txt) includes 145 compensated references, 32
+two-component readings and one H subset. All ordered input digest lists
+and wheel product digests matched the supplied round 1 ledger. Changing
+the kernel and quadrature changed 846 of 890 standalone M4 product hashes.
+No integrated default or reference hash was updated.
+
+The two fresh probe transcripts reproduced the saved public outputs,
+73 I lines and 15 U lines after removing headings and repeated banners.
+The seven combined wheel D/P/V digest prefixes matched T. See the
+[fresh-process comparison](receipts/repeat.txt). A separate rebuild
+matched all five products byte for byte on 32 I, seven T and one H settings
+against the new arrays ([recheck](receipts/recheck.txt)).
+
+Fourteen Rust tests passed in each of debug and release. All 33 Python
+tests passed under unittest. The isolated interpreter lacks pytest.
+Clippy with warnings denied, Ruff and formatting checks passed.
+No Git metadata, CI, archive jobs, timing study or downstream image work.
+Round 1 reported introductory implementation context in the surviving
+Python wrapper and stopped reading it. Round 2 used the supplied spec, local M4 work,
+project instructions, research index and status, probes and public calls.
+No installed source lines appeared. The coordinator handles the new
+`mit/m4/search/sweep.py` MIT register rows outside this export.

@@ -2,13 +2,14 @@
 """Runnable with pytest or the source-suppressing unittest entry point."""
 
 import unittest
+from unittest import mock
 
 import _core
 import core_grid as driver
 import core_wgridder as g
 import numpy as np
 from cases import Case
-from gates import adjoint, bits, compare, norms
+from gates import adjoint, bits, compare, decide, error, norms
 from products import declare_small, products
 from reference import direct, extended
 from replay import limits
@@ -226,8 +227,11 @@ class Interface(unittest.TestCase):
             "pixsize_x": 0.003,
             "pixsize_y": 0.002,
         }
+        # The wheel accepts this flat request. B15 sets a common automatic
+        # floor for both scalar geometries, tested separately below.
+        flat = kw | {"do_wgridding": False, "epsilon": 1e-14}
+        self.assertTrue(np.isfinite(limits.wheel.vis2dirty(**flat)).all())
         for patch in [
-            {"do_wgridding": False, "epsilon": 1e-14},
             {"epsilon": 1e-14, "wgt": np.zeros((1, 1))},
             {"epsilon": 1e-14, "kernel": (0, 64, 64)},
             {"sigma_min": 2.0, "sigma_max": 1.0, "kernel": (0, 64, 64)},
@@ -236,6 +240,140 @@ class Interface(unittest.TestCase):
         ]:
             for api in (limits.wheel, g):
                 self.assertTrue(np.isfinite(api.vis2dirty(**(kw | patch))).all(), patch)
+
+    def test_automatic_epsilon_floor(self):
+        for curved in (False, True):
+            kw = self.d | {"do_wgridding": curved, "epsilon": 2e-14}
+            np.testing.assert_allclose(g.vis2dirty(**kw), 1, rtol=2e-14, atol=0)
+            for eps in (1e-14, np.nextafter(2e-14, 0)):
+                with (
+                    self.subTest(curved=curved, eps=eps),
+                    self.assertRaisesRegex(ValueError, "no appropriate kernel"),
+                ):
+                    g.vis2dirty(**(kw | {"epsilon": eps}))
+
+    def test_automatic_padding_accuracy(self):
+        for single in (False, True):
+            a = fixture(nrow=8, eps=1e-6 if single else 1e-12)
+            if single:
+                a.z = a.z.astype("c8")
+                a.sky = a.sky.astype("f4")
+            for curved in (False, True):
+                a.kw.update(do_wgridding=curved)
+                ref, _, _ = direct(a)
+                for sigma in (1.05, 1.5, 1.99, np.nextafter(2.0, 0)):
+                    with self.subTest(single=single, curved=curved, sigma=sigma):
+                        kw = a.kw | {"sigma_min": sigma, "sigma_max": sigma}
+                        with self.assertRaisesRegex(
+                            ValueError, "no appropriate kernel"
+                        ):
+                            g.vis2dirty(**kw, **a.dims, vis=a.z)
+                        with self.assertRaisesRegex(
+                            ValueError, "no appropriate kernel"
+                        ):
+                            g.dirty2vis(**kw, dirty=a.sky)
+                for lo, hi in [(2, 2), (1.1, 2), (3.5, 3.5), (3, 4)]:
+                    with self.subTest(single=single, curved=curved, bounds=(lo, hi)):
+                        a.kw.update(sigma_min=lo, sigma_max=hi)
+                        values, info, _ = products(g, a)
+                        self.assertEqual(info["ofactor"], max(2, lo))
+                        for name, actual in values.items():
+                            err = error(ref[name[-1]], actual, actual.dtype)
+                            self.assertEqual(
+                                decide(err, a.eps)[0], "passed", (name, err)
+                            )
+        narrow = self.d | {"sigma_min": 1.05, "sigma_max": 1.05}
+        empty = g.vis2dirty(**narrow, wgt=np.zeros((1, 1)))
+        self.assertTrue(bits(empty, np.zeros_like(empty)))
+        forced = g.vis2dirty(**narrow, kernel=(0, 16, 12))
+        np.testing.assert_allclose(forced, 1, rtol=1e-9, atol=0)
+
+    def test_image_precision_weights(self):
+        # The two co-located rows cancel only after rounding the f64 weights.
+        w = np.array([[1 + 2**-25], [-1.0]])
+        kw = self.d | {
+            "uvw": np.zeros((2, 3)),
+            "vis": np.ones((2, 1), "c8"),
+            "epsilon": 1e-6,
+        }
+        pair = g.dirty_psf(**kw, wgt=w, single=True)
+        rounded = g.dirty_psf(**kw, wgt=w.astype("f4"), single=True)
+        for y, ref in zip(pair, rounded, strict=True):
+            self.assertTrue(bits(y, ref))
+            self.assertTrue(np.all(y == 0))
+        for y in g.dirty_psf(**kw, wgt=w):
+            np.testing.assert_allclose(y, 2**-25, rtol=1e-7, atol=0)
+        a = fixture(eps=1e-4)
+        x = a.sky.astype("f4")
+        v = g.dirty2vis(**a.kw, dirty=x)
+        rounded = a.kw | {"wgt": a.kw["wgt"].astype("f4")}
+        self.assertTrue(bits(v, g.dirty2vis(**rounded, dirty=x)))
+
+    def test_driver_live_sum_and_precision(self):
+        w = np.array([[1 + 2**-25], [100.0], [3.0]])
+        b = np.array([[2.0], [0.0], [0.5]])
+        z = np.array([[1.0], [9.0], [-1.0]], dtype="c8")
+        out = driver.invert(
+            np.zeros((3, 3)), [C], z, w, b, width=8, height=6, gridder="wgrid"
+        )
+        self.assertEqual(out["stats"]["visibility_weight_sum"], 4 + 2**-25)
+        self.assertEqual(out["stats"]["image_weight"], 3.5 + 2**-24)
+        self.assertEqual(out["stats"]["gridded_count"], 2)
+        expected = (0.5 + 2**-24) / (3.5 + 2**-24)
+        np.testing.assert_allclose(out["dirty"], expected, atol=1e-14, rtol=0)
+
+    def test_driver_normalization_direction(self):
+        # The unshifted PSF centre normally equals the weight sum to roundoff.
+        # Supply a distinct raw centre at the FITS boundary to isolate B18.
+        fit = {
+            "info": {"nvis": 1, "wmin_d": 0, "wmax_d": 0, "nplanes": 1},
+            "dirty": np.zeros((6, 8)),
+            "psf": np.ones((6, 8)),
+            "psf_centre_raw": 0.25,
+        }
+        with mock.patch.object(g, "fits_image", return_value=fit):
+            out = driver.invert(
+                np.zeros((1, 3)),
+                [C],
+                self.d["vis"],
+                [[2.0]],
+                [[3.0]],
+                width=8,
+                height=6,
+                gridder="wgrid",
+            )
+        self.assertEqual(out["stats"]["psf_normalization"], 24.0)
+
+    def test_negative_flip_switches(self):
+        a = fixture(nrow=3)
+        kw = a.kw | a.dims | {"vis": a.z}
+        plain = g.vis2dirty(**kw)
+        for key in ("flip_u", "flip_v", "flip_w"):
+            flipped = g.vis2dirty(**kw, **{key: True})
+            self.assertFalse(bits(flipped, plain))
+            self.assertTrue(bits(g.vis2dirty(**kw, **{key: -7}), flipped))
+
+    def test_output_overlaps_earlier_input(self):
+        opts = g._options(8, 6, 0.01, 0.01, 1e-9, {})
+        storage = np.arange(51, dtype="f8")
+        before = storage.copy()
+        uvw = storage[:3].reshape(1, 3)
+        # Only the last coordinate overlaps the start of the image.
+        status = _core.wgridder_vis2dirty_f64(
+            opts,
+            uvw,
+            self.kw["freq"],
+            None,
+            None,
+            None,
+            None,
+            storage[2:50],
+            None,
+            np.empty(14),
+        )
+        self.assertEqual(status, 1)
+        self.assertEqual(_core.wgridder_last_error(), "overlapping buffers")
+        self.assertTrue(bits(storage, before))
 
     def test_507(self):
         u = np.random.default_rng(1).normal(0, 200, (40, 3))

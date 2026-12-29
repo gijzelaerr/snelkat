@@ -115,11 +115,15 @@ impl Response {
                     }
                     let d = legendre(n, x).1;
                     let weight = 2. / ((1. - x * x) * d * d);
-                    let (sin, cos) = (FRAC_PI_2 * x).sin_cos();
+                    let theta = FRAC_PI_2 * x;
+                    let (sin, cos) = theta.sin_cos();
                     let s = k.w as f64 * sin / 2.;
+                    // Avoid losing the leading digits of cos(theta)-1 near
+                    // the origin. Nyquist responses subtract nearly equal sums.
+                    let exponent = -2. * k.beta * (theta / 2.).sin().powi(2);
                     (
                         TAU * s,
-                        weight * FRAC_PI_2 * k.w as f64 * cos * (k.beta * (cos - 1.)).exp(),
+                        weight * FRAC_PI_2 * k.w as f64 * cos * exponent.exp(),
                     )
                 })
                 .collect(),
@@ -161,6 +165,14 @@ fn direction(o: &Options, i: usize, j: usize) -> (f64, f64) {
     (-r / (1. + n), if o.divide_by_n { n.recip() } else { 1. })
 }
 
+fn correction_change(product: f64, check: f64) -> Result<f64> {
+    let change = ((check - product) / product).abs();
+    if !product.is_finite() || product.abs() < 1e-10 || !change.is_finite() || change > 1e-11 {
+        return Err("unresolved correction denominator".into());
+    }
+    Ok(change)
+}
+
 fn field(o: &Options, p: &Plan) -> Result<(Vec<Pixel>, Diagnostics)> {
     let k = kernel_row(p.kernel_index).ok_or("kernel index out of range")?;
     // Verify the 96-node rule against double the order. The 64-node
@@ -193,14 +205,7 @@ fn field(o: &Options, p: &Plan) -> Result<(Vec<Pixel>, Diagnostics)> {
                 (1., 1.)
             };
             let product = b * d * f;
-            let change = ((a * c * e - product) / product).abs();
-            if !product.is_finite()
-                || product.abs() < 1e-10
-                || !change.is_finite()
-                || change > 1e-11
-            {
-                return Err("unresolved correction denominator".into());
-            }
+            let change = correction_change(product, a * c * e)?;
             let inv = product.abs().recip();
             diag.min_product = diag.min_product.min(product.abs());
             diag.field_inverse = diag.field_inverse.max(inv);
@@ -299,17 +304,14 @@ impl<'a> Operator<'a> {
         // Feasibility is a property of live automatic requests. Empty calls
         // and forced rows still require positive epsilon and valid input arrays.
         let sigma = if o.kernel.is_none() {
-            // Public rejection bounds, not a reconstruction of a cost table.
-            let rejected = match (T::SINGLE, o.do_wgridding) {
-                (true, true) => 8e-7,
-                (true, false) => 1e-9,
-                (false, true) => 1e-14,
-                (false, false) => 1e-15,
-            };
-            if !(o.sigma_min <= o.sigma_max && o.sigma_max > 1.) || o.epsilon <= rejected {
+            // Both rows require |X|, |Y| <= 1/4, including the corners.
+            if !(o.sigma_min <= o.sigma_max && o.sigma_max >= 2.)
+                || o.epsilon < 2e-14
+                || (T::SINGLE && o.epsilon <= if o.do_wgridding { 8e-7 } else { 1e-9 })
+            {
                 return Err(INFEASIBLE.into());
             }
-            k.ofactor.clamp(o.sigma_min, o.sigma_max)
+            k.ofactor.clamp(o.sigma_min.max(2.), o.sigma_max)
         } else {
             k.ofactor
         };
@@ -447,11 +449,62 @@ mod tests {
     use super::*;
 
     #[test]
+    fn correction_floor() {
+        // Equal estimates isolate the magnitude test from quadrature convergence.
+        let limit = 1e-10_f64;
+        for sign in [-1., 1.] {
+            let small = sign * limit.next_down();
+            assert_eq!(
+                correction_change(small, small).unwrap_err(),
+                "unresolved correction denominator"
+            );
+            for x in [sign * limit, sign * limit.next_up()] {
+                assert_eq!(correction_change(x, x).unwrap(), 0.);
+            }
+        }
+    }
+
+    #[test]
+    fn signed_plane_limit() {
+        // The horizon corner gives q_min = -1, hence dw = 0.2 without a shift.
+        let o = Options {
+            nx: 2,
+            ny: 2,
+            pixsize_x: 0.6,
+            pixsize_y: 0.8,
+            epsilon: 1e-9,
+            allow_nshift: false,
+            ..Default::default()
+        };
+        let plan = |w| {
+            vis2dirty(
+                &o,
+                &[0., 0., w],
+                &[C_LIGHT],
+                &[Z::new(1_f64, 0.)],
+                None,
+                None,
+                &mut [0.; 4],
+            )
+        };
+        let edge = 0.2 * 2_f64.powi(52);
+        for sign in [-1., 1.] {
+            for w in [edge.next_down(), edge] {
+                assert_eq!(plan(sign * w).unwrap().dw, 0.2);
+            }
+            assert_eq!(
+                plan(sign * edge.next_up()).unwrap_err(),
+                "too many w planes"
+            );
+        }
+    }
+
+    #[test]
     fn response_sweep() {
         for width in [6, 10, 16] {
             let k = KernelRow {
                 w: width,
-                beta: 2.35 * width as f64,
+                beta: BETA_PER_CELL * width as f64,
                 ..kernel_row(0).unwrap()
             };
             let (a, b) = (Response::new(k, 64), Response::new(k, 96));
@@ -538,6 +591,15 @@ mod tests {
     #[test]
     fn boundary_diagnostic() {
         let k = kernel_row(0).unwrap();
+        for n in [48, 64, 80, 96, 112, 128, 144, 160, 192, 256] {
+            let r = Response::new(k, n);
+            println!(
+                "order {} R(.5) {:.17e} corner {:.12e}",
+                n,
+                r.at(0.5),
+                r.at(0.5).powi(2) * r.at(0.2)
+            );
+        }
         let o = Options {
             nx: 32,
             ny: 24,
@@ -565,15 +627,6 @@ mod tests {
         let diagnostic = correction(&o, &p).unwrap();
         println!("{diagnostic:?}");
         assert!(diagnostic.max_relative_change <= 1e-11);
-        for n in [48, 64, 80, 96, 112, 128, 144, 160, 192, 256] {
-            let r = Response::new(k, n);
-            println!(
-                "order {} R(.5) {:.17e} corner {:.12e}",
-                n,
-                r.at(0.5),
-                r.at(0.5).powi(2) * r.at(0.2)
-            );
-        }
     }
 
     #[test]

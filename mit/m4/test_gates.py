@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 
 import core_wgridder as g
 import numpy as np
-from cases import controls, points, signs
+from cases import Case, controls, points, signs
 from gates import (
     adjoint,
     aligned_fallback,
@@ -23,6 +23,7 @@ from gates import (
     stable_receipt,
     within_envelope,
 )
+from products import declare_small
 from reference import weights
 from replay import limits
 from test_contract import fixture
@@ -118,7 +119,48 @@ class Gates(unittest.TestCase):
         v[0] += 1e-4
         self.assertFalse(adjoint(x.astype("f4"), d, v, z, p)["passed"])
 
+    def test_adjoint_limit_neighbors(self):
+        plan = {"nplanes": 1, "supp": 8, "nu": 32, "nv": 32}
+        x = np.array([1.0, 0.0])
+        for small, limit in [(False, 1e-12), (True, 1e-13)]:
+            for gap in (np.nextafter(limit, 0), limit, np.nextafter(limit, 1)):
+                with self.subTest(small=small, gap=gap):
+                    if small:
+                        # s=0, t=gap, norm product=1.
+                        d, v, z = x[::-1], gap * x, x
+                    else:
+                        # s=1, t=1-gap. Form t inside the high-precision dot.
+                        d, v, z = x, np.array([1.0, -gap]), np.ones(2)
+                    result = adjoint(x, d, v, z, plan, small=small)
+                    metric = "normalized" if small else "relative"
+                    self.assertEqual(result[metric], gap)
+                    self.assertEqual(result["passed"], gap <= limit)
+
+    def test_small_dot_neighbors(self):
+        plan = {"nplanes": 1, "supp": 8, "nu": 32, "nv": 32}
+        x = np.array([1.0, 0.0])
+        case = Case("cutoff", {}, x.astype("c16"), x)
+        # The visibility norm product is 100 and its dot is zero.
+        v = np.array([0j, 100 + 0j])
+        for s in (np.nextafter(1.0, 0), 1.0, np.nextafter(1.0, 2)):
+            with self.subTest(s=s):
+                d = s * x
+                self.assertEqual(declare_small(case, {"D": d, "V": v}), s < 1)
+                if s < 1:
+                    result = adjoint(x, d, v, case.z, plan, small=True)
+                    self.assertFalse(result["passed"])
+                else:
+                    with self.assertRaisesRegex(ValueError, "did not qualify"):
+                        adjoint(x, d, v, case.z, plan, small=True)
+
     def test_changed_order_and_byte_gates(self):
+        unit = np.ones(1)
+        near = unit - 1e-12
+        beyond = np.nextafter(near, 0)
+        self.assertLess(1 - near[0], 1e-12)
+        self.assertGreater(1 - beyond[0], 1e-12)
+        self.assertTrue(same_order(unit, near))
+        self.assertFalse(same_order(unit, beyond))
         a = np.arange(4.0).reshape(2, 2)
         b = a.copy()
         b[1, 0] += 1e-13
