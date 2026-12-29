@@ -1,0 +1,11 @@
+/home/gijs/rang-data/outputs/20261229-cube222/venv-222/bin/gemclean:4: FutureWarning: RANG_ARCHIVE_OUTPUTS, RANG_FIXTURE: rang is now snelkat; set SNEL_* instead of RANG_* (the old names stop working in 0.9.0)
+  from snel.gemclean import main
+/home/gijs/rang-data/outputs/20261229-cube222/input/line.ms: 823500 of 1047614 rows selected (field 1, DATA), 1 channels 1353.2783-1353.2783 MHz, 711471 visibilities weighted, weight sum 63155222.162958 (1.62 s read, 0.09 s weights)
+beam: peak 0.999999880791, patch ±64, f 4.9427e-2 outside the patch; 1801 of 1801 spectrum columns, -0.00e0 left out; restoring beam 11.685" × 6.034" PA 24.32° (900 pixels fitted); PSF 2.25 s, FFT 0.28 s
+gemclean cycle 1: peak 9.7084e-2, threshold 6.3441e-4, 6551 components so far, 2.0 s
+gemclean cycle 2: peak 2.7707e-3, threshold 3.9680e-4, 7819 components so far, 2.9 s
+auto-mask: major iteration 1, sigma 1.268813e-3 Jy, threshold 1.268813e-2 Jy; continued in the mask at gain 1.0000, threshold 6.344065e-4 Jy
+auto-mask: major iteration 2, sigma 7.935957e-4 Jy, threshold 3.967979e-4 Jy, in the mask
+auto-mask: threshold reached in major iteration 1
+7819 components, 2 major cycles, 5 resyncs, stop Threshold; Q/Q0 3.9958e-1; tau min 1.000 median 1.000; minor 0.52 s (corrections 0.000 s), resync 0.37 s, major 1.26 s
+wall 8.04 s
