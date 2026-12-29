@@ -1,0 +1,72 @@
+{
+ "log": "mitm27s.log",
+ "unit": "m27",
+ "patterns": [
+  "Github[\\\\/]+rang",
+  "Worktrees",
+  "[\\\\/]\\.git\\b",
+  "\\.git[\\\\/]",
+  "radiomesh",
+  "outputs[\\\\/]+(private|designs)",
+  "20261223-upstream-src",
+  "github\\.com/(mreineck|aroffringa|casacore|radio-astro|ska-sa)",
+  "gitlab\\.mpcdf",
+  "site-packages[\\\\/]+(snel|ducc0)[\\\\/].*\\.py\\b",
+  "single-core-080",
+  "(core-e-ms-reader|e3-table-writer|e4-table-create|e5-table-writer-rest|e6-table-writer-final|core-b-weighting|c2a-gain|c2c-bandpass|c2d-fluxscale|g4-masks|g5-multiscale|g9-stokes|e2b-misses|apply-reweight|o-casa|breizorro-mask|mit-relicense-audit)",
+  "\\bdis\\b\\.|import dis\\b|\\bmarshal\\b|inspect\\.getsource|uncompyle|decompyle|pycdc|pylingual",
+  "_aipsio\\.pyc",
+  "_core\\.(pyd|so)\\b",
+  "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+  "meerkat\\.py",
+  "interferometer[\\\\/]+index\\.html",
+  "oxkat",
+  "simms",
+  "meerkat\\.itrf"
+ ],
+ "hits": [
+  {
+   "line": 781,
+   "pattern": "meerkat\\.itrf",
+   "text": "\"C:\\\\Program Files\\\\PowerShell\\\\7\\\\pwsh.exe\" -NoProfile -Command \"Get-Content .\\\\data\\\\meerkat.itrf.txt -TotalCount 3"
+  },
+  {
+   "line": 2226,
+   "pattern": "meerkat\\.itrf",
+   "text": "for f in [\\\"data/meerkat.itrf.txt\\\",\\\"python/snel/data/meerkat.itrf.txt\\\",\\\"python/snel/data/casacore_observatories"
+  },
+  {
+   "line": 4149,
+   "pattern": "meerkat\\.itrf",
+   "text": "+    repo = (root / \"data/meerkat.itrf.txt\").read_bytes()"
+  },
+  {
+   "line": 4150,
+   "pattern": "meerkat\\.itrf",
+   "text": "+    package = (root / \"python/snel/data/meerkat.itrf.txt\").read_bytes()"
+  },
+  {
+   "line": 4190,
+   "pattern": "(core-e-ms-reader|e3-table-writer|e4-table-create|e5-table-writer-rest|e6-table-writer-final|core-b-weighting|c2a-gain|c2c-bandpass|c2d-fluxscale|g4-masks|g5-multiscale|g9-stokes|e2b-misses|apply-reweight|o-casa|breizorro-mask|mit-relicense-audit)",
+   "text": "+SOURCE = \"casacore-data 20250826-160001-5, me.observatory() in rang-o-casa:6.7.6.14\""
+  },
+  {
+   "line": 4584,
+   "pattern": "meerkat\\.itrf",
+   "text": "+    repo = (root / \"data/meerkat.itrf.txt\").read_bytes()"
+  },
+  {
+   "line": 4585,
+   "pattern": "meerkat\\.itrf",
+   "text": "+    package = (root / \"python/snel/data/meerkat.itrf.txt\").read_bytes()"
+  },
+  {
+   "line": 4625,
+   "pattern": "(core-e-ms-reader|e3-table-writer|e4-table-create|e5-table-writer-rest|e6-table-writer-final|core-b-weighting|c2a-gain|c2c-bandpass|c2d-fluxscale|g4-masks|g5-multiscale|g9-stokes|e2b-misses|apply-reweight|o-casa|breizorro-mask|mit-relicense-audit)",
+   "text": "+SOURCE = \"casacore-data 20250826-160001-5, me.observatory() in rang-o-casa:6.7.6.14\""
+  }
+ ],
+ "tainted": true,
+ "cleared_by_hand": [],
+ "note": "add {line, reason} to cleared_by_hand for each hit cleared; tainted stays true unless every hit is cleared"
+}
