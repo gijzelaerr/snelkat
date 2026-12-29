@@ -1,0 +1,113 @@
+{
+ "log": "C:/Users/gijsm/AppData/Local/Temp/claude/s/148702095479/scratchpad/mitm6f2.log",
+ "unit": "m6",
+ "patterns": [
+  "Github[\\\\/]+rang",
+  "Worktrees",
+  "[\\\\/]\\.git\\b",
+  "\\.git[\\\\/]",
+  "radiomesh",
+  "outputs[\\\\/]+(private|designs)",
+  "20261223-upstream-src",
+  "github\\.com/(mreineck|aroffringa|casacore|radio-astro|ska-sa)",
+  "gitlab\\.mpcdf",
+  "site-packages[\\\\/]+(snel|ducc0)[\\\\/].*\\.py\\b",
+  "single-core-080",
+  "(core-e-ms-reader|e3-table-writer|e4-table-create|e5-table-writer-rest|e6-table-writer-final|core-b-weighting|c2a-gain|c2c-bandpass|c2d-fluxscale|g4-masks|g5-multiscale|g9-stokes|e2b-misses|apply-reweight|o-casa|breizorro-mask|mit-relicense-audit)",
+  "\\bdis\\b\\.|import dis\\b|\\bmarshal\\b|inspect\\.getsource|uncompyle|decompyle|pycdc|pylingual",
+  "_aipsio\\.pyc",
+  "_core\\.(pyd|so)\\b",
+  "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+  "\\bweights\\.rs",
+  "core_weights\\.py",
+  "imageweights",
+  "schaapcommon",
+  "aocommon",
+  "gitlab\\.com/aroffringa"
+ ],
+ "hits": [
+  {
+   "line": 1822,
+   "pattern": "\\bweights\\.rs",
+   "text": ".\\\\research\\\\results\\\\mit-decl-m6\\\\*; Get-Content .\\\\mit\\\\m6\\\\src\\\\weights.rs; Select-String -Path .\\\\core\\\\Cargo.toml"
+  },
+  {
+   "line": 2414,
+   "pattern": "core_weights\\.py",
+   "text": ".\\\\timing.py,.\\\\stub\\\\core.py,.\\\\core_weights.py,.\\\\test_weights.py,.\\\\tests\\\\contract.rs; Get-Content"
+  },
+  {
+   "line": 4285,
+   "pattern": "core_weights\\.py",
+   "text": "Get-Content ..\\\\..\\\\tests\\\\test_core_weights.py -TotalCount 145\" in D:\\rang\\tmp\\m6-code\\src"
+  },
+  {
+   "line": 7067,
+   "pattern": "\\bweights\\.rs",
+   "text": "-LiteralPath .\\\\mit\\\\m6; rustfmt --edition 2024 --config skip_children=true src/weights.rs tests/contract.rs; cargo"
+  },
+  {
+   "line": 7075,
+   "pattern": "\\bweights\\.rs",
+   "text": "-LiteralPath .\\\\mit\\\\m6; Get-Date -Format o; Get-Content .\\\\src\\\\weights.rs | Select-Object -Skip 150 -First 196\" in"
+  },
+  {
+   "line": 7325,
+   "pattern": "\\bweights\\.rs",
+   "text": "-LiteralPath .\\\\mit\\\\m6; Get-Content .\\\\src\\\\weights.rs -TotalCount 155; Get-Date -Format o\" in D:\\rang\\tmp\\m6-code\\src"
+  },
+  {
+   "line": 9031,
+   "pattern": "\\bweights\\.rs",
+   "text": "-LiteralPath .\\\\mit\\\\m6; rustfmt --edition 2024 --config skip_children=true src/weights.rs tests/contract.rs; cargo"
+  },
+  {
+   "line": 9084,
+   "pattern": "\\bweights\\.rs",
+   "text": "-LiteralPath .\\\\mit\\\\m6; Get-Content .\\\\src\\\\weights.rs | Select-Object -Skip 179 -First 125; Get-Date -Format o;"
+  },
+  {
+   "line": 10084,
+   "pattern": "\\bweights\\.rs",
+   "text": "-LiteralPath .\\\\mit\\\\m6; rustfmt --edition 2024 --config skip_children=true src/weights.rs tests/contract.rs; cargo"
+  },
+  {
+   "line": 13172,
+   "pattern": "core_weights\\.py",
+   "text": "-LiteralPath .\\\\mit\\\\m6; Get-Content .\\\\test_weights.py -Tail 24; Get-Content .\\\\core_weights.py -Tail 16\" in"
+  },
+  {
+   "line": 14183,
+   "pattern": "core_weights\\.py",
+   "text": "-LiteralPath .\\\\mit\\\\m6; ruff format --no-cache timing.py test_weights.py replay.py core_weights.py; ruff check"
+  },
+  {
+   "line": 14184,
+   "pattern": "core_weights\\.py",
+   "text": "--no-cache __init__.py core_weights.py stub/core.py test_weights.py replay.py timing.py; Get-Date -Format o; cargo"
+  },
+  {
+   "line": 18350,
+   "pattern": "\\bweights\\.rs",
+   "text": "24; Get-Content .\\\\src\\\\weights.rs -Tail 136\" in D:\\rang\\tmp\\m6-code\\src"
+  },
+  {
+   "line": 18558,
+   "pattern": "\\bweights\\.rs",
+   "text": "rustfmt --edition 2024 --config skip_children=true --check src/lib.rs src/weights.rs tests/contract.rs stub/src/lib.rs"
+  },
+  {
+   "line": 18561,
+   "pattern": "core_weights\\.py",
+   "text": "ruff check --no-cache __init__.py core_weights.py stub/core.py test_weights.py replay.py timing.py"
+  },
+  {
+   "line": 18563,
+   "pattern": "core_weights\\.py",
+   "text": "ruff format --check --no-cache __init__.py core_weights.py stub/core.py test_weights.py replay.py timing.py"
+  }
+ ],
+ "tainted": true,
+ "cleared_by_hand": [],
+ "note": "add {line, reason} to cleared_by_hand for each hit cleared; tainted stays true unless every hit is cleared"
+}
