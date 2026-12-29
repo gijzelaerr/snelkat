@@ -29,7 +29,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import floor3_score as f3
 import floor4_tests as f4  # sets the nash paths
 import floor_tests as ft
-from snel import core_ms
+from snel import core_ms, legacy
 from snel import core_ms_write as tables
 
 REPO = Path(__file__).resolve().parents[1]
@@ -191,7 +191,7 @@ def cmd_score(out, run):
     fn = q / "score.json"
     if fn.exists():
         return
-    s = json.loads((q / "run/selfcal/summary.json").read_text())
+    s = legacy.modern(json.loads((q / "run/selfcal/summary.json").read_text()))
     fld = s["fields"][0]
     rounds = fld["rounds"]
     R = len(rounds)
@@ -210,7 +210,7 @@ def cmd_score(out, run):
     res = {
         "run": run,
         "config": (q / "config.yaml").read_text(),
-        "gemclean_sha256": s["gemclean_sha256"],
+        "gemclean_sha256": s["snelclean_sha256"],
         "rounds": [
             {
                 "term": r["term"],

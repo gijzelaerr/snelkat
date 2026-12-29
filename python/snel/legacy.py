@@ -32,11 +32,14 @@ Of the imager (`IMAGER`, `OLD_IMAGER`):
 - `SNEL_GEMCLEAN_*`, now `SNEL_CLEAN_*` (`environment`);
 - the command `gemclean` and `python -m snel.gemclean` (snel/gemclean.py), whose
   files are `gemclean-*` when `-name` is not given;
-- the keyword argument `gemclean_args` (`old_keyword`) and the functions and
-  classes with the old name in a module (`attribute`), with a warning; the MCP
-  tools `gemclean` and `gemclean_options` (snel/mcp_server.py) and
+- the keyword argument `gemclean_args` (`old_keyword`), the functions, classes
+  and constants with the old name in a module (`attribute`) and the methods
+  of `mcp_tools.Tools` (`old_method`), with a warning; the MCP tools `gemclean`
+  and `gemclean_options` (snel/mcp_server.py) and
   `snel._core.GemcleanPredictor`. The functions `snel._core.gemclean_*` have no
-  old name.
+  old name;
+- the options and variables of the scripts in examples/ (`imager_options`,
+  `imager_setting`), with a warning.
 
 tools/rename_to_snelkat.py and tools/rename_to_snelclean.py leave this file
 alone. The Rust side is core/src/legacy.rs.
@@ -251,12 +254,52 @@ def old_keyword(function):
 def attribute(module, name):
     """The `__getattr__` of `module` (its `__name__`): what the imager's old
     name in `name` is called now, with a warning."""
-    new = name.replace(OLD_IMAGER, IMAGER).replace("Gemclean", "Snelclean")
+    new = name
+    for case in (str.lower, str.capitalize, str.upper):
+        new = new.replace(case(OLD_IMAGER), case(IMAGER))
     found = vars(sys.modules[module])
     if new == name or new not in found:
         raise AttributeError(f"module {module!r} has no attribute {name!r}")
     _warn_name(f"{module}.{name}", new)
     return found[new]
+
+
+def old_method(new):
+    """The method `new` of a class under the imager's old name, with a
+    warning: `gemclean = old_method("snelclean")`. It calls `new` by name, so a
+    subclass that has its own is used."""
+    old = new.replace(IMAGER, OLD_IMAGER)
+
+    def call(self, *args, **kwargs):
+        _warn_name(old, new)
+        return getattr(self, new)(*args, **kwargs)
+
+    call.__name__, call.__doc__ = old, f"The old name of `{new}`."
+    return call
+
+
+def imager_options(argv):
+    """`argv` with the option `--gemclean` (or `--gemclean=X`) under its
+    present name, with a warning."""
+    old, new, out = f"--{OLD_IMAGER}", f"--{IMAGER}", []
+    for arg in argv:
+        name, equals, value = str(arg).partition("=")
+        if name == old:
+            _warn_name(old, new)
+            arg = new + equals + value
+        out.append(arg)
+    return out
+
+
+def imager_setting(name, default):
+    """The environment variable `name`, else its value under the imager's old
+    name (SNEL_ARMS_GEMCLEAN for SNEL_ARMS_SNELCLEAN) with a warning, else
+    `default`."""
+    old = name.replace(IMAGER.upper(), OLD_IMAGER.upper())
+    if name not in os.environ and old in os.environ:
+        _warn_name(old, name)
+        return os.environ[old]
+    return os.environ.get(name, default)
 
 
 def imager_log(folder):

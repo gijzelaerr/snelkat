@@ -24,7 +24,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import floor2_tests as f2
 import floor_tests as ft
-from snel import cal_selfcal, core_ms, core_weights
+from snel import cal_selfcal, core_ms, core_weights, legacy
 from snel.core_imaging import read_fits
 
 REPO = Path(__file__).resolve().parents[1]
@@ -205,7 +205,7 @@ def cmd_g0(out):
 
 
 def field_dir(run):
-    s = json.loads((run / "selfcal/summary.json").read_text())
+    s = legacy.modern(json.loads((run / "selfcal/summary.json").read_text()))
     f = s["fields"][0]
     return s, f
 
@@ -299,7 +299,7 @@ def cmd_score(out, arm):
         rnd["image"]["wall_seconds"],
         fld["final_image"]["wall_seconds"],
     ]
-    res["gemclean_sha256"] = s["gemclean_sha256"]
+    res["gemclean_sha256"] = s["snelclean_sha256"]
     res["models"] = [str(m1), str(mf)]
     ft.wjson(fn, res)
     ft.log("score", arm, json.dumps(res, default=float)[:1500])

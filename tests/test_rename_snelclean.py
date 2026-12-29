@@ -2,9 +2,11 @@
 """GeMClean's rename to SnelClean (2026-12-28): the old command, settings and
 files still work, with a notice, and no stage hash changed (`snel.legacy`)."""
 
+import importlib.util
 import json
 import subprocess
 import sys
+import types
 from pathlib import Path
 
 import pytest
@@ -15,6 +17,7 @@ from snel import (
     legacy,
     line_image,
     line_stage,
+    mcp_tools,
     snelclean,
     stability,
     watch,
@@ -114,6 +117,106 @@ def test_the_old_python_names():
         assert line_image.mf_weighting(gemclean_args=["-mf-weighting"])
     with pytest.raises(TypeError, match="give only one"):
         line_image.mf_weighting(["x"], gemclean_args=[], snelclean_args=[])
+
+
+def test_the_old_names_of_the_mcp_tools_in_python(tmp_path, monkeypatch):
+    with pytest.warns(FutureWarning, match="GEMCLEAN_OPTIONS is now SNELCLEAN_OPT"):
+        assert mcp_tools.GEMCLEAN_OPTIONS is mcp_tools.SNELCLEAN_OPTIONS
+    tools = mcp_tools.Tools(roots=[str(tmp_path)], allow_write=False)
+    calls = []
+    for new in ("snelclean", "snelclean_options"):
+        monkeypatch.setattr(tools, new, lambda *a, **k: calls.append((a, k)))
+    with pytest.warns(FutureWarning, match="gemclean is now snelclean"):
+        tools.gemclean("x.ms", "img", confirm="t")
+    with pytest.warns(FutureWarning, match="gemclean_options is now snelclean_opt"):
+        tools.gemclean_options()
+    assert calls == [(("x.ms", "img"), {"confirm": "t"}), ((), {})]
+
+
+def _example(name, monkeypatch):
+    """A fresh import of examples/<name>.py, which reads its settings then."""
+    monkeypatch.syspath_prepend(str(ROOT / "examples"))
+    spec = importlib.util.spec_from_file_location(
+        f"rename_{name}", ROOT / "examples" / f"{name}.py"
+    )
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class _Stop(Exception):
+    pass
+
+
+def _stop(*args, **kwargs):
+    raise _Stop(args)
+
+
+@pytest.mark.parametrize("given", [["--gemclean", "/x/bin"], ["--gemclean=/x/bin"]])
+def test_the_checkers_take_the_old_option(given, tmp_path, monkeypatch):
+    """They once ran the default binary, or refused the option."""
+    with pytest.warns(FutureWarning, match="--gemclean is now --snelclean"):
+        new = legacy.imager_options(["run", *given])
+    assert new == ["run", *(a.replace("gemclean", "snelclean") for a in given)]
+    assert legacy.imager_options(["-name", "gemclean"]) == ["-name", "gemclean"]
+    w4 = _example("check_w4_unsupported", monkeypatch)
+    monkeypatch.setattr(w4, "base_config", _stop)
+    with pytest.warns(FutureWarning), pytest.raises(_Stop) as at:
+        w4.main([str(tmp_path / "w4"), *given])
+    assert at.value.args[0][1] == Path("/x/bin")
+
+
+def test_check_w2b_takes_the_old_option(tmp_path, monkeypatch):
+    w2b = _example("check_w2b", monkeypatch)
+    seen = []
+    monkeypatch.setattr(w2b, "Path", lambda p: seen.append(str(p)) or Path(p))
+    monkeypatch.setattr(w2b.shutil, "copy", _stop)
+    with pytest.warns(FutureWarning), pytest.raises(_Stop):
+        w2b.main(["check_w2b.py", str(tmp_path / "w2b"), "--gemclean", "/x/bin"])
+    assert "/x/bin" in seen
+
+
+def test_the_old_variable_of_the_selfcal_arms(monkeypatch):
+    monkeypatch.delenv("SNEL_ARMS_SNELCLEAN", raising=False)
+    monkeypatch.setenv("SNEL_ARMS_GEMCLEAN", "/x/bin")
+    with pytest.warns(FutureWarning, match="SNEL_ARMS_GEMCLEAN is now SNEL_ARMS_SN"):
+        assert _example("check_selfcal_arms", monkeypatch).SNELCLEAN == "/x/bin"
+    monkeypatch.setenv("SNEL_ARMS_SNELCLEAN", "/y/bin")
+    assert _example("check_selfcal_arms", monkeypatch).SNELCLEAN == "/y/bin"
+
+
+@pytest.mark.parametrize("name", ["check_selfcal_arms", "check_c5b"])
+@pytest.mark.parametrize("imager", ["gemclean", "snelclean"])
+def test_the_scorers_read_a_summary_of_either_name(name, imager, tmp_path, monkeypatch):
+    module = _example(name, monkeypatch)
+    arm, loop = ("u", "pa") if name == "check_c5b" else next(iter(module.SCHEDULES))
+    d, _, run_dir = module.paths(tmp_path, "case", arm, loop)
+    (run_dir / "selfcal").mkdir(parents=True)
+    step = {"wall_seconds": 1.0}
+    rounds = [dict.fromkeys(("image", "model", "solve", "apply"), step)]
+    summary = {
+        imager: "/b",
+        f"{imager}_sha256": "ab",
+        "fields": [{"rounds": rounds, "final_image": step}],
+    }
+    (run_dir / "selfcal" / "summary.json").write_text(json.dumps(summary))
+    (d / "stage-timing.json").write_text('{"wall_s_with_lock_wait": 1.0}')
+    if hasattr(module, "HELD_OUT") and isinstance(module.HELD_OUT, dict):
+        monkeypatch.setitem(module.HELD_OUT, loop, ())
+    monkeypatch.setattr(module.c5, "columns", _stop)  # the first read of the MS
+    with pytest.raises(_Stop):
+        module.score(tmp_path, "case", arm, loop)
+
+
+def test_the_notebook_clears_the_variable_under_every_name():
+    notebook = json.loads((ROOT / "notebooks/09-cpu-and-gpu.ipynb").read_text("utf-8"))
+    lines = [x for c in notebook["cells"] for x in c["source"]]
+    (line,) = [x.strip() for x in lines if x.strip().startswith("env = {")]
+    names = ("SNEL_CLEAN_SIMD", *legacy.old_variables("SNEL_CLEAN_SIMD"))
+    fake = types.SimpleNamespace(environ={**dict.fromkeys(names, "scalar"), "A": "b"})
+    scope = {"os": fake}
+    exec(line, scope)  # noqa: S102 (the notebook's own line)
+    assert scope["env"] == {"A": "b"}
 
 
 def _config(image):

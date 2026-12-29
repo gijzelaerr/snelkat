@@ -24,7 +24,9 @@ snelkat's imager is renamed; the images do not change. What had the old name:
   completed by the same command under either name;
 - FITS images have `ORIGIN = 'snelclean (snelkat)'`, and the comments of two cards name snelclean: `SPECSYS` with
   `-doppler-factors` and `BTYPE` of a written mask. The other cards and the pixels do not change;
-- the MCP tools `gemclean` and `gemclean_options` are `snelclean` and `snelclean_options`. The old names still work;
+- the MCP tools `gemclean` and `gemclean_options` are `snelclean` and `snelclean_options`. The old names still work,
+  also as methods of `snel.mcp_tools.Tools`;
+- in JSON output without an old spelling: `snelclean` in `cpu.simd` and in the report of `snel line doppler-factors`, and `snelclean_cycle` in `snel watch --json`;
 - in Python, the argument `gemclean_args` is `snelclean_args`, and `core_pipeline.find_gemclean` is `find_snelclean`, and so on for
   `gemclean_arguments` (`snelclean_arguments`) and `snel._core.GemcleanPredictor` (`SnelcleanPredictor`). The old names still work,
   but the private functions `snel._core.gemclean_*` are now `snelclean_*` without an alias;
