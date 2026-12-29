@@ -590,14 +590,18 @@ def machine() -> dict:
     """What the outputs may depend on besides the code: the CPU, NumPy and the
     SIMD levels it uses here (issue #756). Of the stages, only those of `SIMD`
     are pinned."""
-    from numpy._core._multiarray_umath import __cpu_baseline__, __cpu_dispatch__
-    from numpy._core._multiarray_umath import __cpu_features__ as have
+    try:
+        from numpy._core import _multiarray_umath as umath
+    except ImportError:  # NumPy 1.26
+        from numpy.core import _multiarray_umath as umath
+    baseline, dispatch = umath.__cpu_baseline__, umath.__cpu_dispatch__
+    have = umath.__cpu_features__
 
     return {
         "cpu": cpu_model(),
         "numpy": np.__version__,
-        "numpy_simd": [*__cpu_baseline__, *(f for f in __cpu_dispatch__ if have[f])],
-        "numpy_simd_unused": [f for f in __cpu_dispatch__ if not have[f]],
+        "numpy_simd": [*baseline, *(f for f in dispatch if have[f])],
+        "numpy_simd_unused": [f for f in dispatch if not have[f]],
     }
 
 

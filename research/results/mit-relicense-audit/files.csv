@@ -218,7 +218,7 @@ python/snel/core_wgridder.py,382,a,-,-,-,0,-,-
 python/snel/core_workflow.py,157,a,-,-,-,0,-,-
 python/snel/core_writeback.py,680,a,-,-,-,0,-,-
 python/snel/core_zarr.py,192,a,-,-,-,0,-,-
-python/snel/exact.py,33,a,-,-,-,0,-,-
+python/snel/exact.py,54,a,-,-,-,0,-,-
 python/snel/example.py,124,a,-,-,-,0,-,-
 python/snel/f2flag.py,504,a,-,-,-,0,-,-
 python/snel/f2flag_sim.py,548,a,-,-,-,0,-,-
