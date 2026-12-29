@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 """G6 (research/g6-predict.md): MODEL_DATA from model images through W1's
-write-back, with the predictor the gemclean binary uses. The MS and the
+write-back, with the predictor the snelclean binary uses. The MS and the
 model image are written inside the test."""
 
 import importlib.util
@@ -38,7 +38,7 @@ def make_ms(path):
 
 
 def write_fits(path, image, scale_deg, centre):
-    """A four-axis model image as gemclean writes it (FITS order [y][x])."""
+    """A four-axis model image as snelclean writes it (FITS order [y][x])."""
     n = image.shape[0]
     cards = [
         ("SIMPLE", "T"),
@@ -232,7 +232,7 @@ def test_a_refused_prediction_leaves_the_ms_unchanged(tmp_path, monkeypatch, mod
         refused("must be even", scans=[99])
     (tmp_path / "m-model.fits").write_bytes(good)
     # Too many w-planes, in the last block only.
-    monkeypatch.setattr(core_model._core, "gemclean_block_rows", lambda nchan: 16)
+    monkeypatch.setattr(core_model._core, "snelclean_block_rows", lambda nchan: 16)
     last = int(core_model.selected_rows(ms, 0)[-1])
     with core_ms_write.open_table(ms, readonly=False) as t:
         uvw = t.getcol("UVW")

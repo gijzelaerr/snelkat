@@ -4,7 +4,7 @@ copies of A1's small MS: `snel calibrate` with a setjy model against
 complex term against a float64 NumPy reference, and `snel run` through
 flag, calibrate, apply and image.
 
-    python examples/check_w2b.py <run> [--gemclean PATH] [--strategy PATH]
+    python examples/check_w2b.py <run> [--snelclean PATH] [--strategy PATH]
 
 No CASA. Writes `<run>/w2b.json`; the MS copies are removed at the end.
 """
@@ -26,13 +26,13 @@ STRATEGY = (
     / "Github/rang/outputs/caracal-strategy-inputs-8f7bb363"
     / "mk_rfi_flagging_calibrator_fields_firstpass.yaml"
 )
-GEMCLEAN = Path.home() / "Github/rang/core/target/release/gemclean"
+SNELCLEAN = Path.home() / "Github/rang/core/target/release/snelclean"
 SEED = 20261109
 FCAL = "J1939-6342"
 FREQINT = [16]  # --freqint N changes it (reported runs)
 
 
-def config_text(gemclean, stages, column="auto", fields=(FCAL,)):
+def config_text(snelclean, stages, column="auto", fields=(FCAL,)):
     return (
         "schema: snel-config\nversion: 1\n"
         f"fields: {{fcal: [{FCAL}], target: [SIM-TARGET]}}\n"
@@ -41,7 +41,7 @@ def config_text(gemclean, stages, column="auto", fields=(FCAL,)):
         "  model: {source: setjy, standard: Stevens-Reynolds 2016}\n"
         f"  primary:\n    terms: [{{type: complex, solint: int, freqint: {FREQINT[0]}}}]\n"
         "image:\n"
-        f"  gemclean: {gemclean}\n  fields: [{', '.join(fields)}]\n"
+        f"  snelclean: {snelclean}\n  fields: [{', '.join(fields)}]\n"
         f"  column: {column}\n"
         "  size: [512, 512]\n  scale: 2asec\n  niter: 2000\n  threads: 2\n"
         f"run: {{stages: [{', '.join(stages)}]}}\n"
@@ -154,8 +154,10 @@ def main(argv):
     if "--freqint" in args:
         FREQINT[0] = int(args[args.index("--freqint") + 1])
     run = Path(args[0]).resolve()
-    gemclean = (
-        Path(args[args.index("--gemclean") + 1]) if "--gemclean" in args else GEMCLEAN
+    snelclean = (
+        Path(args[args.index("--snelclean") + 1])
+        if "--snelclean" in args
+        else SNELCLEAN
     )
     strategy = (
         Path(args[args.index("--strategy") + 1]) if "--strategy" in args else STRATEGY
@@ -169,13 +171,13 @@ def main(argv):
         "inputs": {
             "ms": str(A1_SMALL),
             "strategy": str(strategy),
-            "gemclean": str(gemclean),
+            "snelclean": str(snelclean),
         }
     }
 
     # Criterion 12: the model and the solve against it.
     (run / "calibrate.yaml").write_text(
-        config_text(gemclean, ["calibrate"]), encoding="utf-8"
+        config_text(snelclean, ["calibrate"]), encoding="utf-8"
     )
     out["12_calibrate"] = cli(
         run, "calibrate", "calibrate", run / "calibrate.yaml", run / "model.ms"
@@ -260,7 +262,7 @@ def main(argv):
 
     # Criteria 11 and 14: run through flag, calibrate, apply, image.
     stages = ["flag", "calibrate", "apply", "image"]
-    (run / "e2e.yaml").write_text(config_text(gemclean, stages), encoding="utf-8")
+    (run / "e2e.yaml").write_text(config_text(snelclean, stages), encoding="utf-8")
     out["14_run"] = cli(run, "run", "run", run / "e2e.yaml", run / "e2e.ms")
     rdir = run / "e2e.ms.snel-run"
     state = json.loads((rdir / "state.json").read_text(encoding="utf-8"))
@@ -326,7 +328,7 @@ def main(argv):
 
     # Reported: the image peaks of CORRECTED_DATA and of DATA.
     (run / "data.yaml").write_text(
-        config_text(gemclean, ["image"], column="DATA"), encoding="utf-8"
+        config_text(snelclean, ["image"], column="DATA"), encoding="utf-8"
     )
     out["14_image_data"] = cli(
         run,

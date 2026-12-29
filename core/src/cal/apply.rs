@@ -1606,7 +1606,7 @@ fn apply_cell(mp: Option<M2>, mq: Option<M2>, d: &[f32], out: &mut [f32]) {
 }
 
 /// A binned term prepared once for many rows (P9's apply half,
-/// `research/p9-selfcal-io.md` section 6): GeMClean's reader corrects the
+/// `research/p9-selfcal-io.md` section 6): SnelClean's reader corrects the
 /// rows it reads with it, with [`apply_jones`]'s arithmetic (the same
 /// per-solution matrices and the same per-cell code), so each value equals
 /// the one `apply_jones` writes to a column. Flags are not touched here: the
@@ -2423,7 +2423,7 @@ mod tests {
 
     #[test]
     fn prepared_jones_rows_equal_apply_jones_bit_for_bit() {
-        // P9's apply half: GeMClean's reader corrects rows in place with
+        // P9's apply half: SnelClean's reader corrects rows in place with
         // `PreparedJones`; the values must be those `apply_jones` writes.
         let mut rng = Rng(20261201);
         let v = vis(&mut rng);

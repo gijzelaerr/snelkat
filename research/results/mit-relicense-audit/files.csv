@@ -13,15 +13,15 @@ core/py/src/f5flag.rs,210,a,-,-,-,0,-,-
 core/py/src/flag_extend.rs,62,a,-,-,-,0,-,-
 core/py/src/flag_model.rs,39,a,-,-,-,0,-,-
 core/py/src/flag_residual.rs,219,a,-,-,-,0,-,-
-core/py/src/gemclean_cli.rs,24,a,-,-,-,0,-,-
-core/py/src/gemclean_predict.rs,90,a,-,-,-,0,-,-
+core/py/src/snelclean_cli.rs,24,a,-,-,-,0,-,-
+core/py/src/snelclean_predict.rs,90,a,-,-,-,0,-,-
 core/py/src/learned.rs,76,a,-,-,-,0,-,-
 core/py/src/lib.rs,3061,a,-,-,-,0,-,-
 core/py/src/lightcurve.rs,68,a,-,-,-,0,-,-
 core/py/src/reweight.rs,62,a,-,-,-,0,-,-
 core/py/src/multiscale_image.rs,232,a,-,-,-,0,-,-
 core/src/aipsio.rs,815,c-src,casacore,LGPL-2.0-or-later,"AipsIO.cc, TypeIO.cc, RecordDesc.cc, RecordRep.cc",0,AipsIO and record format reader (format),-
-core/src/bin/gemclean.rs,26,a,-,-,-,0,-,-
+core/src/bin/snelclean.rs,26,a,-,-,-,0,-,-
 core/src/bin/gram_solver_bench.rs,904,a,-,-,-,0,-,-
 core/src/bin/gridder_gram_bench.rs,580,a,-,-,-,0,-,-
 core/src/bin/p10_bench.rs,385,a,-,-,-,0,-,-
@@ -66,25 +66,25 @@ core/src/flag_model.rs,253,a,-,-,-,0,-,-
 core/src/flag_residual.rs,1118,b-permissive,QuartiCal,MIT,"QuartiCal 0.2.7 quartical/flagging/flagging_kernels.py (compute_bl_mad_and_med, compute_gbl_mad_and_med, compute_mad_flags)",140,"flags_quartical, med_mad, qc_bl_id (mad_flags port); flags_rang and solver_flags own",-
 core/src/fluxstd.rs,225,c,-,-,"Perley and Butler 2017, Baars 1977 coefficients (papers)",0,-,-
 core/src/fused.rs,962,a,-,-,-,0,-,-
-core/src/gemclean.rs,3148,b-copyleft,schaapcommon,GPL-3.0-or-later; WSClean GPL-3.0,schaapcommon b553fd25 gaussianfitter.cc Fit2DGaussianCentred; WSClean 3.7 imageoperations.cpp FitBeamSize; radler Perform glue (c-src),65,"restoring-beam fit (Fit2DGaussianCentred, FitBeamSize); radler Perform glue (c-src)",-
-core/src/gemclean/cli.rs,4208,c-src,WSClean,GPL-3.0,"WSClean 3.7 commandline.cpp, wsclean.cpp, settings.cpp behaviour (option names: interface; help text own; one error phrase)",300,WSClean option behaviour and messages,-
-core/src/gemclean/convolver_body.rs,771,a,-,-,-,0,-,-
-core/src/gemclean/fits.rs,342,a,-,-,-,0,-,-
-core/src/gemclean/host.rs,366,a,-,-,-,0,-,-
-core/src/gemclean/input.rs,1052,b-copyleft,schaapcommon,GPL-3.0-or-later,"schaapcommon b553fd25 reordering.cc ExtractData, ExtractWeights (stokes_cell); WSClean selection rules c-src",24,"stokes_cell (ExtractData, ExtractWeights)",-
-core/src/gemclean/joined.rs,1066,c-src,radler,LGPL-3.0-only,"radler generic_clean.cc, subminor_loop.cc, image_set.cc flow (v030-fix header: AND LGPL-3.0-only)",60,"joined-channel clean flow (radler generic_clean, subminor_loop, image_set)",rewrite later (owner 2026-11-26)
-core/src/gemclean/joined/resync_tests.rs,255,a,-,-,-,0,-,-
-core/src/gemclean/kernels.rs,415,a,-,-,-,0,-,-
-core/src/gemclean/mask.rs,557,b-copyleft,radler,LGPL-3.0-only; aocommon GPL-3.0,"radler 76fe4474 radler.cc Perform, gain_calculations.h; aocommon aa4d6a47 image.h MedianAndStdDevFromMAD",220,"auto-mask state machine (radler Perform, gain_calculations); MAD to sigma (aocommon)",rewrite later (owner 2026-11-26)
-core/src/gemclean/measure.rs,975,a,-,-,-,0,-,-
-core/src/gemclean/memory.rs,342,a,-,-,-,0,-,-
-core/src/gemclean/multiscale.rs,2034,b-copyleft,radler,LGPL-3.0-only,"radler 76fe4474 multiscale_algorithm.cc, subminor_loop.cc, multiscale_transforms.h; WSClean 3.7 and 53e25d59 CalculateMsLimits",800,"multiscale algorithm, subminor loop and scale transforms (radler); CalculateMsLimits (WSClean)",rewrite later (owner 2026-11-26)
-core/src/gemclean/predict.rs,615,c-src,WSClean,GPL-3.0,"WSClean 3.6 msprovider.cpp, 3.7 FillModelColumn behaviour",50,FillModelColumn behaviour,-
-core/src/gemclean/scratch.rs,221,a,-,-,-,0,-,-
-core/src/gemclean/sim.rs,311,a,-,-,-,0,-,-
-core/src/gemclean/spectral.rs,362,c-src,schaapcommon,GPL-3.0-or-later,schaapcommon spectralfitter.cc conventions; WSClean channel split,40,spectral fitting conventions,-
-core/src/gemclean/stale_bound.rs,671,a,-,-,-,0,-,-
-core/src/gemclean/stokes.rs,542,b-copyleft,aocommon,GPL-3.0; radler LGPL-3.0-only; schaapcommon GPL-3.0-or-later,aocommon aa4d6a47 polarization.h ParseList; radler image_set.h; schaapcommon reordering.cc,165,"-pol ParseList (aocommon); Stokes formation (radler image_set, schaapcommon)",rewrite later (owner 2026-11-26)
+core/src/snelclean.rs,3148,b-copyleft,schaapcommon,GPL-3.0-or-later; WSClean GPL-3.0,schaapcommon b553fd25 gaussianfitter.cc Fit2DGaussianCentred; WSClean 3.7 imageoperations.cpp FitBeamSize; radler Perform glue (c-src),65,"restoring-beam fit (Fit2DGaussianCentred, FitBeamSize); radler Perform glue (c-src)",-
+core/src/snelclean/cli.rs,4208,c-src,WSClean,GPL-3.0,"WSClean 3.7 commandline.cpp, wsclean.cpp, settings.cpp behaviour (option names: interface; help text own; one error phrase)",300,WSClean option behaviour and messages,-
+core/src/snelclean/convolver_body.rs,771,a,-,-,-,0,-,-
+core/src/snelclean/fits.rs,342,a,-,-,-,0,-,-
+core/src/snelclean/host.rs,366,a,-,-,-,0,-,-
+core/src/snelclean/input.rs,1052,b-copyleft,schaapcommon,GPL-3.0-or-later,"schaapcommon b553fd25 reordering.cc ExtractData, ExtractWeights (stokes_cell); WSClean selection rules c-src",24,"stokes_cell (ExtractData, ExtractWeights)",-
+core/src/snelclean/joined.rs,1066,c-src,radler,LGPL-3.0-only,"radler generic_clean.cc, subminor_loop.cc, image_set.cc flow (v030-fix header: AND LGPL-3.0-only)",60,"joined-channel clean flow (radler generic_clean, subminor_loop, image_set)",rewrite later (owner 2026-11-26)
+core/src/snelclean/joined/resync_tests.rs,255,a,-,-,-,0,-,-
+core/src/snelclean/kernels.rs,415,a,-,-,-,0,-,-
+core/src/snelclean/mask.rs,557,b-copyleft,radler,LGPL-3.0-only; aocommon GPL-3.0,"radler 76fe4474 radler.cc Perform, gain_calculations.h; aocommon aa4d6a47 image.h MedianAndStdDevFromMAD",220,"auto-mask state machine (radler Perform, gain_calculations); MAD to sigma (aocommon)",rewrite later (owner 2026-11-26)
+core/src/snelclean/measure.rs,975,a,-,-,-,0,-,-
+core/src/snelclean/memory.rs,342,a,-,-,-,0,-,-
+core/src/snelclean/multiscale.rs,2034,b-copyleft,radler,LGPL-3.0-only,"radler 76fe4474 multiscale_algorithm.cc, subminor_loop.cc, multiscale_transforms.h; WSClean 3.7 and 53e25d59 CalculateMsLimits",800,"multiscale algorithm, subminor loop and scale transforms (radler); CalculateMsLimits (WSClean)",rewrite later (owner 2026-11-26)
+core/src/snelclean/predict.rs,615,c-src,WSClean,GPL-3.0,"WSClean 3.6 msprovider.cpp, 3.7 FillModelColumn behaviour",50,FillModelColumn behaviour,-
+core/src/snelclean/scratch.rs,221,a,-,-,-,0,-,-
+core/src/snelclean/sim.rs,311,a,-,-,-,0,-,-
+core/src/snelclean/spectral.rs,362,c-src,schaapcommon,GPL-3.0-or-later,schaapcommon spectralfitter.cc conventions; WSClean channel split,40,spectral fitting conventions,-
+core/src/snelclean/stale_bound.rs,671,a,-,-,-,0,-,-
+core/src/snelclean/stokes.rs,542,b-copyleft,aocommon,GPL-3.0; radler LGPL-3.0-only; schaapcommon GPL-3.0-or-later,aocommon aa4d6a47 polarization.h ParseList; radler image_set.h; schaapcommon reordering.cc,165,"-pol ParseList (aocommon); Stokes formation (radler image_set, schaapcommon)",rewrite later (owner 2026-11-26)
 core/src/gpu/context.rs,195,a,-,-,-,0,-,-
 core/src/gpu/ffi.rs,139,a,-,-,-,0,-,-
 core/src/gpu/fft.rs,175,c,-,-,Stockham FFT from a published description,0,-,-
@@ -242,7 +242,7 @@ python/snel/formats/killms.py,190,c-src,killMS,GPL-2.0,"killMS 3.3.0 kMS.py, Mer
 python/snel/formats/quartical_store.py,387,c,-,-,QuartiCal and dask-ms layout,0,-,-
 python/snel/formats/sky.py,1160,b-copyleft,Tigger,GPL-2.0-or-later,"Tigger ModelClasses.renderAttrMarkup, ModelHTML.save (writer); readers c-src from Tigger, Crystalball 0.4.3, DDFacet 1.0, killMS 3.3.0 (GPL-2.0); two regexes from codex-africanus 0.4.4 (BSD-3-Clause)",170,"Tigger HTML writer (renderAttrMarkup, ModelHTML.save, b); Tigger, Crystalball, DDFacet, killMS readers (c-src); two africanus regexes",-
 python/snel/gauge.py,98,a,-,-,-,0,-,-
-python/snel/gemclean.py,33,a,-,-,-,0,-,-
+python/snel/snelclean.py,33,a,-,-,-,0,-,-
 python/snel/ingest.py,535,c,-,-,"katdal 0.24 mvftoms.py and ms_extra.py MS values (BSD-3-Clause; read as a specification, no code)",0,-,-
 python/snel/learned.py,537,a,-,-,-,0,-,-
 python/snel/learned_torch.py,130,a,-,-,-,0,-,-
@@ -408,7 +408,7 @@ tests/test_flux_scale_615.py,287,a,-,-,-,0,-,-
 tests/test_fluxstd.py,190,a,-,-,-,0,-,-
 tests/test_g6_model.py,116,a,-,-,-,0,-,-
 tests/test_g7_defaults.py,17,a,-,-,-,0,-,-
-tests/test_g8_gemclean.py,237,a,-,-,-,0,-,-
+tests/test_g8_snelclean.py,237,a,-,-,-,0,-,-
 tests/test_g8_identity.py,47,a,-,-,-,0,-,-
 tests/test_heavy_lock_backfill.py,350,a,-,-,-,0,-,-
 tests/test_heavy_lock_lend.py,602,a,-,-,-,0,-,-
@@ -667,7 +667,7 @@ tests/test_dd12.py,45,a,-,-,-,0,-,-
 tests/test_dd13.py,66,a,-,-,-,0,-,-
 tests/test_dd14.py,103,a,-,-,-,0,-,-
 tests/test_dd15.py,125,a,-,-,-,0,-,-
-core/src/gemclean/memlimit.rs,234,a,-,-,-,0,-,-
+core/src/snelclean/memlimit.rs,234,a,-,-,-,0,-,-
 research/results/gate3c-averaging/p1_predict.py,150,a,-,-,-,0,-,-
 research/results/gate3c-averaging/p1r_restored.py,109,a,-,-,-,0,-,-
 research/results/gate3c-averaging/skies.py,72,a,-,-,-,0,-,-
@@ -696,8 +696,8 @@ tests/test_run_speed_average.py,142,a,-,-,-,0,-,-
 research/results/predict-recurrence/p5_check.py,77,a,-,-,-,0,-,-
 tests/test_run_speed_pass_cache.py,93,a,-,-,-,0,-,-
 tests/test_run_hygiene.py,318,a,-,-,-,0,-,-
-core/src/gemclean/replay.rs,214,a,-,-,-,0,-,-
-tests/test_gemclean_replay.py,90,a,-,-,-,0,-,-
+core/src/snelclean/replay.rs,214,a,-,-,-,0,-,-
+tests/test_snelclean_replay.py,90,a,-,-,-,0,-,-
 research/results/p10-fourier-minor/dsize_cut.py,130,a,-,-,-,0,-,-
 research/results/p10-fourier-minor/dsize_arm.sh,28,a,-,-,-,0,-,-
 research/results/p10-fourier-minor/dsize_run_arms.sh,18,a,-,-,-,0,-,-
@@ -748,7 +748,7 @@ python/snel/filterbank.py,79,a,-,-,-,0,-,-
 tests/test_bf_filterbank.py,168,a,-,-,-,0,-,-
 tools/oracles/bf/sigpyproc_dump.py,102,a,-,-,-,0,-,-
 tools/oracles/bf/compare_filterbank.py,64,a,-,-,-,0,-,-
-core/src/gemclean/narrow.rs,501,a,-,-,-,0,-,-
+core/src/snelclean/narrow.rs,501,a,-,-,-,0,-,-
 research/results/iquv-mem2/cut.sh,24,a,-,-,-,0,-,-
 research/results/iquv-mem2/make_cut.py,28,a,-,-,-,0,-,-
 research/results/iquv-mem2/q.sh,31,a,-,-,-,0,-,-
@@ -765,7 +765,7 @@ python/snel/beam_compact.py,368,a,-,-,-,0,-,"own code; gambit_power re-expresses
 tests/test_beam_compact.py,79,a,-,-,-,0,-,-
 tools/beam_compact_measure.py,379,a,-,-,-,0,-,-
 tools/multiscale_trace.py,135,a,-,-,-,0,-,-
-tests/test_gemclean_start_model.py,393,a,-,-,-,0,-,-
+tests/test_snelclean_start_model.py,393,a,-,-,-,0,-,-
 tools/oracles/pinpoint_dd/ppdd.py,720,a,-,-,-,0,-,-
 tools/oracles/pinpoint_dd/pp_wsl.py,252,a,-,-,-,0,-,-
 tools/oracles/pinpoint_dd/step_pp.sh,61,a,-,-,-,0,-,-
@@ -812,7 +812,7 @@ tools/gpu_parity_weekly.py,400,a,-,-,-,0,-,-
 tools/scorecard.py,883,a,-,-,-,0,-,-
 tests/test_gpu_parity_weekly.py,206,a,-,-,-,0,-,-
 research/results/gpu-parity/pad_2048.py,146,a,-,-,-,0,-,-
-tests/test_gemclean_fits_header.py,92,a,-,-,-,0,-,-
+tests/test_snelclean_fits_header.py,92,a,-,-,-,0,-,-
 research/results/multiscale-mask-rows/collect.py,73,a,-,-,-,0,-,-
 research/results/multiscale-mask-rows/nash.sh,35,a,-,-,-,0,-,-
 research/results/multiscale-mask-rows/s3.sh,65,a,-,-,-,0,-,-
@@ -899,7 +899,7 @@ tests/test_pb_alpha_167.py,91,a,-,-,-,0,-,-
 python/snel/stability.py,169,a,-,-,-,0,-,-
 tests/test_clean_stability_383.py,42,a,-,-,-,0,-,-
 tests/test_tile_cache_242.py,52,a,-,-,-,0,-,-
-core/src/gemclean/doppler.rs,299,a,-,-,-,0,-,-
+core/src/snelclean/doppler.rs,299,a,-,-,-,0,-,-
 tests/test_gridder_doppler_226.py,205,a,-,-,-,0,-,-
 tests/test_zero_weight_537.py,76,a,-,-,-,0,-,-
 tests/test_split_speed_538.py,77,a,-,-,-,0,-,-

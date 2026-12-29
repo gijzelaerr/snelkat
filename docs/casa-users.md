@@ -27,7 +27,7 @@ There are two ways in:
 | `setjy` | `calibrate.model.source: setjy` (also `manual`, `lsm`) | exists |
 | `gaincal` (G, K, KCROSS), `bandpass`, `fluxscale`, `polcal` (Xf, Df) | `snel calibrate`, terms `G, K, B, F, Gpol, KCROSS, Xf, Df` | exists |
 | `applycal` | `snel apply` | exists |
-| `tclean` | `snel image`, `gemclean` (WSClean-style options, checked against WSClean) | exists |
+| `tclean` | `snel image`, `snelclean` (WSClean-style options, checked against WSClean) | exists |
 | `ft` | `image.write_model` | exists |
 | `exportfits` | not needed: images are written as FITS | exists |
 | `split`, `mstransform` (field and scan selection, `chanaverage`, `timeaverage`, `datacolumn`) | `snel split MS OUT [--field F] [--scan S] [--chanbin N] [--timebin S] [--datacolumn data]` | exists; the CASA oracle row (issue #363) is not read yet. Not yet: apply on the fly, `concat`, `phaseshift`, `reindex` |

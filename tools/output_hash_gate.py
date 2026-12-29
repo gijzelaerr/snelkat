@@ -41,7 +41,7 @@ with their dtype and shape, so a byte-identical change keeps every hash.
 
 Thread pools are pinned (`THREADS`, through `RAYON_NUM_THREADS` and the
 configuration's `data.threads` and `image.threads`), whatever the heavy-lock
-hold, and so are gemclean's and the gridder's SIMD levels (`SIMD`, AVX2);
+hold, and so are snelclean's and the gridder's SIMD levels (`SIMD`, AVX2);
 research/determinism-matrix.md says which outputs depend on them.
 
 References are per platform and C runtime (`<sys.platform>-<machine>-<runtime>`,
@@ -457,10 +457,10 @@ def write_config(
 # SIMD levels pinned so that one reference can serve every x86-64-v3 host of
 # a platform (GitHub's runners, four CPU models with and without AVX-512,
 # reproduce nash's and glacier's references: research/determinism-matrix.md
-# section 9): gemclean's AVX-512 gather sum agrees with AVX2 to rounding only
-# (SNEL_GEMCLEAN_SIMD in snel.core.ENVIRONMENT); the gridder's levels agree
+# section 9): snelclean's AVX-512 gather sum agrees with AVX2 to rounding only
+# (SNEL_CLEAN_SIMD in snel.core.ENVIRONMENT); the gridder's levels agree
 # bit for bit, pinned all the same.
-SIMD = {"SNEL_GEMCLEAN_SIMD": "avx2", "SNEL_WGRIDDER_SIMD": "avx2"}
+SIMD = {"SNEL_CLEAN_SIMD": "avx2", "SNEL_WGRIDDER_SIMD": "avx2"}
 
 
 def stage_env(threads: int) -> dict:

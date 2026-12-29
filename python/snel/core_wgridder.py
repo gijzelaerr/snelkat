@@ -126,7 +126,7 @@ def check_uvw(uvw, *weights):
     channel. Such a row made an image of NaN here and, in the w-stacking
     gridder, put its weight in the wrong cell. A row without weight is never
     gridded and is accepted, as before. Readers flag such rows first
-    (gemclean's reader since #381, `core_imaging.read_ms_inputs`)."""
+    (snelclean's reader since #381, `core_imaging.read_ms_inputs`)."""
     uvw = np.asarray(uvw)
     if np.isfinite(uvw).all():
         return
@@ -139,7 +139,7 @@ def check_uvw(uvw, *weights):
     if len(rows):
         raise ValueError(
             f"{len(rows)} rows carry weight with a non-finite uvw (first: row "
-            f"{rows[0]}); flag them (weight 0) before gridding, as gemclean's "
+            f"{rows[0]}); flag them (weight 0) before gridding, as snelclean's "
             "reader does (issue #507)"
         )
 

@@ -29,7 +29,7 @@ of it maps onto `snel`:
 | 1. Archive to MS | katdal | katdal's `mvftoms.py`, or `snel ingest` | E2-N used `mvftoms.py` ({gh}`research/e2n-native.md`); `snel ingest` writes the same MS without python-casacore (issue #262; equal on a synthetic archive, not yet run on this block) |
 | 2. Flag | CASA, Tricolour | `snel flag` (Tricolour port, `known_rfi: meerkat_l`) | implemented; measured on E2-N |
 | 3. 1GC | CASA: K, G, B on PKS B1934−638, gains on PKS B1827−360 | `snel calibrate`, `apply` | implemented; measured on E2-N (17 of 25 rows met) |
-| 4. Image | WSClean, multiscale, Briggs −1.5 | `gemclean` through `snel image` | implemented; 6,144² untested on this field |
+| 4. Image | WSClean, multiscale, Briggs −1.5 | `snelclean` through `snel image` | implemented; 6,144² untested on this field |
 | 5. Self-cal | phase 64 s, then amplitude and phase per scan | `snel selfcal` | implemented; does not meet its limits on simulated truth ({gh}`research/c5-selfcal.md`) |
 | 6. Beam correction | eidos, azimuthal average, cut at B = 0.5 | `snel pbcor` (katbeam) | tested on synthetic images |
 | 7. Mosaic | Montage, weights B² | `snel mosaic` | tested on synthetic images |
@@ -56,7 +56,7 @@ of it maps onto `snel`:
 
   All 20 pointings at once would need about 18 TB. Do one pointing at a
   time and keep only its images.
-- Memory: the UHF gate books 128 GB for 6,144² images. GeMClean uses 2.0 to
+- Memory: the UHF gate books 128 GB for 6,144² images. SnelClean uses 2.0 to
   2.4 times WSClean's memory ({doc}`../limits`).
 
 ## 1. Choose a pointing and fetch it from the archive
@@ -183,7 +183,7 @@ What it sets, against the paper:
 | imaging | Briggs −1.5, multiscale, 1.1″ pixels, 8 sub-bands, 4th-order polynomial | `robust: -1.5`, `multiscale`, `1.2asec`, `channels_out: 8`, `join_channels`, `fit_spectral_pol: 4` |
 | masking | thresholded masks refined each cycle | `auto_mask: 5.0`, `auto_threshold: 1.0`; refining a FITS mask between rounds is `selfcal.cleanmask_method` |
 | self-cal | phase 64 s, then amplitude and phase per scan, no spacings under 300 m | `Sp` at `64s`, then `Sa` at `inf`, `minuvw_m: 300` |
-| final resolution | model convolved to 4″, residual homogenised (pypher) | not done: GeMClean restores with its fitted beam |
+| final resolution | model convolved to 4″, residual homogenised (pypher) | not done: SnelClean restores with its fitted beam |
 
 The run directory `gc-1525645867.ms.snel-run/` holds:
 
@@ -209,11 +209,11 @@ The run directory `gc-1525645867.ms.snel-run/` holds:
   met).
 ```
 
-To image again without recalibrating, `gemclean` takes the same settings
+To image again without recalibrating, `snelclean` takes the same settings
 directly:
 
 ```sh
-gemclean -name gc17 -size 6144 6144 -scale 1.2asec -weight briggs -1.5 \
+snelclean -name gc17 -size 6144 6144 -scale 1.2asec -weight briggs -1.5 \
     -multiscale -channels-out 8 -join-channels -fit-spectral-pol 4 \
     -niter 1000000 -mgain 0.9 -auto-mask 5 -auto-threshold 1 \
     -no-update-model-required gc-1525645867.ms

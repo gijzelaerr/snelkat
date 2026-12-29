@@ -33,7 +33,7 @@ Layers:
   OR'd where a solution is invalid (`snel.cal_apply.apply_jones`).
   With `write_output=False` (P9's apply half, research/p9-selfcal-io.md
   section 6) only FLAG is written, with the kernel's flags; `write_row_gains`
-  writes what the kernel takes, for GeMClean's `-apply-diagonal-gains`.
+  writes what the kernel takes, for SnelClean's `-apply-diagonal-gains`.
 - `to_store(...)`: the solutions as a QuartiCal gain store (one partition
   per scan, diagonal 2x2 gains), with `read_store` to read them back.
 """
@@ -725,7 +725,7 @@ ROW_GAINS_MAGIC = b"RANGDGN1"
 
 
 def write_row_gains(sol, path, nrows):
-    """Write what `apply` passes to the kernel, for GeMClean's
+    """Write what `apply` passes to the kernel, for SnelClean's
     `-apply-diagonal-gains` (P9's apply half, research/p9-selfcal-io.md
     section 6): the magic, little-endian uint64 rows, channels, time bins,
     frequency bins and antennas, int32 time bin of each of the MS's `nrows`

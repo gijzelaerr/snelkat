@@ -323,9 +323,9 @@ def test_receipt_records_dependency_versions_and_cpu_dispatch(monkeypatch):
         "multiscale",
         "ms_write",
     }
-    assert set(cpu["simd"]) == {"wgridder", "gemclean", "leakage"} | avx2_families
+    assert set(cpu["simd"]) == {"wgridder", "snelclean", "leakage"} | avx2_families
     assert cpu["simd"]["wgridder"] in {"avx512", "avx2", "baseline"}
-    assert cpu["simd"]["gemclean"] in {"avx512", "avx2", "scalar"}
+    assert cpu["simd"]["snelclean"] in {"avx512", "avx2", "scalar"}
     expected_avx2 = "avx2" if "avx2" in cpu["features"] else "scalar"
     for name in avx2_families:
         assert cpu["simd"][name] == expected_avx2

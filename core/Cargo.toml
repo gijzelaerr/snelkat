@@ -12,8 +12,8 @@ path = "src/lib.rs"
 crate-type = ["rlib", "cdylib"]
 
 [[bin]]
-name = "gemclean"
-path = "src/bin/gemclean.rs"
+name = "snelclean"
+path = "src/bin/snelclean.rs"
 
 [[bin]]
 name = "gridder_gram_bench"
@@ -50,8 +50,8 @@ gpu = ["dep:wgpu", "dep:pollster"]
 lto = "thin"
 codegen-units = 1
 
-# The gemclean binary for measurement: cargo build --profile gemclean --bin gemclean
+# The snelclean binary for measurement: cargo build --profile snelclean --bin snelclean
 # (research/gemclean.md §5, 5.9 % fewer instructions than thin LTO).
-[profile.gemclean]
+[profile.snelclean]
 inherits = "release"
 lto = "fat"

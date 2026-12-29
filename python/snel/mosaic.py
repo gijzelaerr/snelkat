@@ -4,7 +4,7 @@
 notebooks. Moved from examples/gc-mosaic/gc_mosaic.py (the Galactic Centre
 tutorial), whose outputs these are, unchanged.
 
-Inputs are gemclean's (or WSClean's) restored images, not corrected for the
+Inputs are snelclean's (or WSClean's) restored images, not corrected for the
 primary beam. The beam is the Stokes I power beam at the image's frequency,
 azimuthally averaged, as Heywood et al. (2022, ApJ 925, 165) did with eidos:
 
@@ -390,7 +390,7 @@ def mosaic(
 def pb_images(prefix, beam_name="katbeam", limit=0.005, band=None):
     """`<base>-pb.fits` (the power beam) and `<base>-image-pb.fits` (the
     restored image divided by it, NaN where the beam is below `limit`, as
-    WSClean's -primary-beam-limit) for each restored image GeMClean wrote at
+    WSClean's -primary-beam-limit) for each restored image SnelClean wrote at
     `prefix`: `<prefix>-image.fits`, `<prefix>-NNNN-image.fits` and
     `<prefix>-MFS-image.fits`. A channel's beam is at its CRVAL3; the MFS
     beam is the channels' beams averaged with their imaging weights

@@ -17,7 +17,7 @@ import yaml
 from snel import core_ms, core_ms_write
 from snel import core_pipeline as pipe
 from snel.formats import flagversions
-from test_w2_commands import STRATEGY, cli, expected_flags, fake_gemclean, make_ms
+from test_w2_commands import STRATEGY, cli, expected_flags, fake_snelclean, make_ms
 
 ROOT = Path(__file__).resolve().parents[1]
 _spec = importlib.util.spec_from_file_location(
@@ -43,7 +43,7 @@ def write(tmp_path, name="config.yaml", **extra):
             "primary": {"terms": [{"type": "complex", "solint": 4, "freqint": 8}]}
         },
         "image": {
-            "gemclean": str(fake_gemclean(tmp_path)),
+            "snelclean": str(fake_snelclean(tmp_path)),
             "size": [64, 64],
             "scale": "20asec",
             "niter": 10,
@@ -160,7 +160,7 @@ def test_one_data_description_other_than_zero(tmp_path, capsys):
             {},
             ["image:", "DATA_DESC_ID 1"],
         ),
-        # gemclean selects scans since W6; TGT has no rows in scan 1.
+        # snelclean selects scans since W6; TGT has no rows in scan 1.
         (None, {"data": {"scans": [1]}}, ["image", "'TGT'", "scans [1]", "no rows"]),
     ],
 )
@@ -220,7 +220,7 @@ def test_empty_selections_are_refused_before_anything_is_written(tmp_path, capsy
     other = write(tmp_path, "o.yaml", data={"scans": [2]})
     refused(capsys, "calibrate", other, ms, "'CAL'", "scans [2]", "no rows")
     works(capsys, "flag", other, ms)
-    # data.scans that hold every scan of the imaged field: gemclean images the
+    # data.scans that hold every scan of the imaged field: snelclean images the
     # same rows either way, so image runs.
     works(capsys, "image", other, ms)
 
@@ -291,7 +291,7 @@ def test_missing_weights(tmp_path, capsys):
     assert not pipe.inspect_ms(undefined)["weight_spectrum"]
     works(capsys, "calibrate", config, undefined)
     assert same_store(undefined, base)
-    # gemclean falls back to WEIGHT there, as WSClean (task W6).
+    # snelclean falls back to WEIGHT there, as WSClean (task W6).
     works(capsys, "image", config, undefined)
     sigma = twin(tmp_path, "sigma", lambda ms: w4.remove_columns(ms, ["SIGMA"]))
     for command in ("flag", "calibrate", "apply", "image"):
@@ -348,7 +348,7 @@ def test_empty_spectrum_records_are_unwritten(empty_spectrum_ms, tmp_path):
         for row in (0, 239):
             with pytest.raises(OSError, match="has no array"):
                 t.getcol(name, row, 1)
-    inputs = core.extension().gemclean_inputs
+    inputs = core.extension().snelclean_inputs
     got = inputs(str(ms), "DATA", 0)
     assert not got["weight_spectrum"]
     assert got["weight"] == inputs(str(twin(tmp_path, "base")), "DATA", 0)["weight"]
@@ -432,8 +432,8 @@ def test_weight_spectrum_defined_on_some_rows_is_refused(tmp_path):
         pipe.inspect_ms(wrong)
 
 
-def test_non_finite_uvw_and_weights_reach_gemclean_flagged(tmp_path):
-    """Issue #381 through gemclean's reader (the image stage's): a row with
+def test_non_finite_uvw_and_weights_reach_snelclean_flagged(tmp_path):
+    """Issue #381 through snelclean's reader (the image stage's): a row with
     a NaN UVW is flagged with uvw 0 and weights 0, a row whose WEIGHT is
     NaN in XX (or infinite in YY) weighs 0 instead of NaN (or the XX weight),
     and the counts come back; the other rows are as on the clean MS."""
@@ -465,8 +465,8 @@ def test_non_finite_uvw_and_weights_reach_gemclean_flagged(tmp_path):
             t.putcol("WEIGHT", weight)
 
     bad = twin(tmp_path, "bad", dirty)
-    want = ext.gemclean_inputs(str(clean), "DATA", 0)
-    got = ext.gemclean_inputs(str(bad), "DATA", 0)
+    want = ext.snelclean_inputs(str(clean), "DATA", 0)
+    got = ext.snelclean_inputs(str(bad), "DATA", 0)
     nchan = 16
     w_want = np.frombuffer(want["weight"], np.float32).reshape(-1, nchan)
     w_got = np.frombuffer(got["weight"], np.float32).reshape(-1, nchan)
@@ -486,8 +486,8 @@ def test_non_finite_uvw_and_weights_reach_gemclean_flagged(tmp_path):
     )
 
 
-def test_uniform_imaging_weights_reach_gemclean_without_a_write(tmp_path, capsys):
-    # Task W6: data.weights: uniform images with gemclean's -unit-weights, and
+def test_uniform_imaging_weights_reach_snelclean_without_a_write(tmp_path, capsys):
+    # Task W6: data.weights: uniform images with snelclean's -unit-weights, and
     # the MS is not written (research/w6-imaging-inputs.md).
     ms = twin(tmp_path, "x")
     before = w4.fingerprint(ms)

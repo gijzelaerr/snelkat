@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
-//! `snel._core.multiscale_image`: GeMClean's multi-scale minor cycle
-//! (`snelkat_core::gemclean::multiscale`, `research/g5-multiscale.md`) on a
+//! `snel._core.multiscale_image`: SnelClean's multi-scale minor cycle
+//! (`snelkat_core::snelclean::multiscale`, `research/g5-multiscale.md`) on a
 //! residual image with an image-domain measurement, for DD12's loop
 //! (`research/dd12-msclean.md`).
 //!
@@ -8,7 +8,7 @@
 //! see `LICENSES/MIT.txt`.
 //!
 //! The measurement is the image: `residual(m) = dirty − B m`, `B` the
-//! convolution with the `2n` PSF (`gemclean::Beam`, one FFT pair on the `2n`
+//! convolution with the `2n` PSF (`snelclean::Beam`, one FFT pair on the `2n`
 //! grid, linear). Its misfit is `⟨m, B m⟩ − 2⟨m, dirty⟩`, the visibility
 //! misfit up to a constant, so the multi-scale run's predicted and exact
 //! misfit changes are those of the visibilities.
@@ -18,11 +18,11 @@ use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::types::PyDict;
 use snelkat_core::clean_certified::Measurement;
-use snelkat_core::gemclean::mask::Masking;
-use snelkat_core::gemclean::multiscale::{
+use snelkat_core::snelclean::mask::Masking;
+use snelkat_core::snelclean::multiscale::{
     self, FourierResync, MultiscaleEnd, MultiscaleSettings, Shape,
 };
-use snelkat_core::gemclean::{Beam, CycleStop, Settings, StopReason};
+use snelkat_core::snelclean::{Beam, CycleStop, Settings, StopReason};
 
 /// The residual image as a measurement of the model.
 struct ImageMeasurement<'a> {
@@ -168,7 +168,7 @@ pub fn multiscale_image<'py>(
     };
     let out = detach(py, || -> Result<_, String> {
         let beam = Beam::from_double(n, psf2n, patch)?;
-        // The n × n PSF crop centred on (n/2, n/2), as GeMClean's command line.
+        // The n × n PSF crop centred on (n/2, n/2), as SnelClean's command line.
         let mut psf = vec![0.0; nn];
         for i in 0..n {
             for j in 0..n {

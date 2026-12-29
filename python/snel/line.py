@@ -182,7 +182,7 @@ def subtract_model(
         if model not in w.colnames():
             raise LineError(
                 f"{ms} has no {model} column: predict the continuum model first "
-                "(snel selfcal, or gemclean -predict)"
+                "(snel selfcal, or snelclean -predict)"
             )
         if column == "CORRECTED_DATA":
             w.ensure_column(column)
@@ -439,7 +439,7 @@ def one_pass(
             if model not in names:
                 raise LineError(
                     f"{ms} has no {model} column: predict the continuum model first "
-                    "(snel selfcal, or gemclean -predict)"
+                    "(snel selfcal, or snelclean -predict)"
                 )
             steps["subtract_model"] = {"one_pass": True, "model": model}
         elif sub_state.get("state") != "subtracted" or sub_state.get("model") != model:
@@ -635,7 +635,7 @@ def _configure_doppler_factors(p):
 
 
 def _configure_cube(p):
-    p.add_argument("name", help="gemclean's -name: reads <name>-NNNN-<kind>.fits")
+    p.add_argument("name", help="snelclean's -name: reads <name>-NNNN-<kind>.fits")
     p.add_argument("-o", "--out", help="the cube (default <name>-<kind>-cube.fits)")
     p.add_argument(
         "--kind",
@@ -798,10 +798,10 @@ def _configure_image(p):
     p.add_argument("--name", required=True, help="writes NAME-NNNN-<kind>.fits")
     p.add_argument("--channels", help="first~last channel (default every channel)")
     p.add_argument(
-        "--batch", type=int, default=16, help="channels per gemclean process (16)"
+        "--batch", type=int, default=16, help="channels per snelclean process (16)"
     )
     p.add_argument("--mask", help="mask cube, one plane per channel")
-    p.epilog = "gemclean's own options (-size, -scale, -weight, -niter, ...) follow --"
+    p.epilog = "snelclean's own options (-size, -scale, -weight, -niter, ...) follow --"
 
 
 VERBS = {
@@ -829,7 +829,7 @@ VERBS = {
     ),
     "doppler-factors": (
         (
-            "MS OUT [--outframe BARY]: the frame factor of every row, for gemclean "
+            "MS OUT [--outframe BARY]: the frame factor of every row, for snelclean "
             "-doppler-factors (Doppler correction in the gridder, no resampled MS; "
             "#226), and the common grid as -doppler-grid"
         ),
@@ -838,7 +838,7 @@ VERBS = {
     "cube": (
         (
             "NAME [--kind image] [--ms MS] [--velocity] [--drop-stokes]: one FITS "
-            "cube from gemclean's per-channel files, per-plane beams in a BEAMS "
+            "cube from snelclean's per-channel files, per-plane beams in a BEAMS "
             "table (L10)"
         ),
         _configure_cube,
@@ -887,7 +887,7 @@ VERBS = {
     ),
     "image": (
         (
-            "MS --name NAME [--batch K] [--mask CUBE] -- OPTIONS: a cube by gemclean "
+            "MS --name NAME [--batch K] [--mask CUBE] -- OPTIONS: a cube by snelclean "
             "in channel batches, each channel as a one-channel run (L8)"
         ),
         _configure_image,
@@ -950,10 +950,10 @@ def main(argv):
         print(f"snel line: unknown verb {verb!r}\n\n{usage()}", file=sys.stderr)
         raise SystemExit(2)
     text, configure = VERBS[verb]
-    gemclean_args = []
+    snelclean_args = []
     if verb == "image" and "--" in argv:
         cut = argv.index("--")
-        argv, gemclean_args = argv[:cut], argv[cut + 1 :]
+        argv, snelclean_args = argv[:cut], argv[cut + 1 :]
     parser = argparse.ArgumentParser(
         prog=f"snel line {verb}", description=text.split(": ", 1)[1]
     )
@@ -1018,7 +1018,7 @@ def main(argv):
         if verb == "image":
             from . import line_image
 
-            extra = gemclean_args
+            extra = snelclean_args
             channels = None
             if args.channels:
                 first, _, last = args.channels.partition("~")

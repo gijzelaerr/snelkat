@@ -4,7 +4,7 @@
 # commands by hand (arm H), cases A and O (research/w5-stimela.md).
 # Usage: bash tools/oracles/w5/run.sh /mnt/d/rang/outputs/w5-20261106-NN
 # Needs .venv313 (Python 3.13, -e .[recipes,casacure,imaging]) and
-# core/target/release/gemclean. CPU-light; not a timing run.
+# core/target/release/snelclean. CPU-light; not a timing run.
 set -uo pipefail
 root=$(cd "$(dirname "$0")/../../.." && pwd)
 venv="$root/.venv313"
@@ -18,9 +18,9 @@ mkdir -p "$run/timing" "$run/logs" "$run/out" "$run/bin" "$run/.code"
 git -C "$root" rev-parse HEAD > "$run/.code/head.txt"
 git -C "$root" diff HEAD > "$run/.code/diff.patch"
 (cd "$root" && git ls-files --others --exclude-standard | tar czf "$run/.code/untracked.tgz" -T -)
-cp "$root/core/target/release/gemclean" "$run/bin/gemclean"
+cp "$root/core/target/release/snelclean" "$run/bin/snelclean"
 cp "$strategy" "$run/strategy.yaml"
-(cd "$run" && sha256sum bin/gemclean strategy.yaml > "$run/out/inputs.sha256")
+(cd "$run" && sha256sum bin/snelclean strategy.yaml > "$run/out/inputs.sha256")
 { command -v snel stimela; python -c "import sys, importlib.metadata as m; print(sys.version.split()[0], 'stimela', m.version('stimela'))"; } > "$run/out/environment.txt"
 
 step() {  # a timed step; records the exit status, never stops the run
@@ -60,7 +60,7 @@ apply:
     - {field: [gcal, target], tables: [K, F, B],
        gainfield: [J1939-6342, nearest, J1939-6342]}
 image:
-  gemclean: $run/bin/gemclean
+  snelclean: $run/bin/snelclean
   fields: [target]
   size: [512, 512]
   scale: 2asec
@@ -93,7 +93,7 @@ apply:
   targets:
     - {field: [1], tables: [K1, G1, B1]}
 image:
-  gemclean: $run/bin/gemclean
+  snelclean: $run/bin/snelclean
   fields: [fcal]
   size: [256, 256]
   scale: 10asec

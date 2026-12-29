@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 from snel import core_ms, simtruth_ms
 from snel import core_writeback as wb
-from test_g8_gemclean import SMALL, run, tiny_ms
+from test_g8_snelclean import SMALL, run, tiny_ms
 
 
 def test_git_facts_are_null_outside_a_checkout(tmp_path, monkeypatch):
@@ -41,7 +41,7 @@ def _columns(ms):
         return {c: t.getcol(c) for c in t.colnames() if c.endswith("DATA")}
 
 
-def test_gemclean_never_writes_data_or_the_column_it_images(tmp_path):
+def test_snelclean_never_writes_data_or_the_column_it_images(tmp_path):
     """E5-02: `-model-column DATA`, or the column being imaged, explicit or
     chosen at run time (CORRECTED_DATA when the MS has it), is refused with
     exit 2 and a message naming the option, before anything is written."""
@@ -55,23 +55,23 @@ def test_gemclean_never_writes_data_or_the_column_it_images(tmp_path):
         for i, o in enumerate(update)
         if o != "-data-column" and update[i - 1] != "-data-column"
     ]
-    gemclean = [sys.executable, "-m", "snel.gemclean", "-name", tmp_path / "g"]
+    snelclean = [sys.executable, "-m", "snel.snelclean", "-name", tmp_path / "g"]
     for opts in (
         [*update, "-model-column", "DATA"],
         [*auto, "-model-column", "DATA"],
         [*auto, "-data-column", "CORRECTED_DATA", "-model-column", "CORRECTED_DATA"],
         [*auto, "-model-column", "CORRECTED_DATA"],  # chosen at run time
     ):
-        out = run([*gemclean, *opts, ms])
+        out = run([*snelclean, *opts, ms])
         assert out.returncode == 2, (opts, out.stdout, out.stderr)
-        assert out.stderr.startswith("gemclean: -model-column "), out.stderr
+        assert out.stderr.startswith("snelclean: -model-column "), out.stderr
         assert not (tmp_path / "g-image.fits").exists()
     after = _columns(ms)
     assert after.keys() == before.keys()
     for c in before:
         np.testing.assert_array_equal(after[c], before[c], err_msg=c)
     # The default model column still works and leaves DATA alone.
-    out = run([*gemclean, *auto, ms])
+    out = run([*snelclean, *auto, ms])
     assert out.returncode == 0, out.stdout + out.stderr
     after = _columns(ms)
     np.testing.assert_array_equal(after["DATA"], before["DATA"])

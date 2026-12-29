@@ -33,7 +33,7 @@ def _write_state(ms, entries, images=None):
 def _image_record(model=True):
     return {
         "field_id": 0,
-        "argv": ["gemclean", "-name", "/r/t"],
+        "argv": ["snelclean", "-name", "/r/t"],
         "files": {"t-image.fits": "a", "t-model.fits": "b"},
         "model": {"rows": 1} if model else None,
     }

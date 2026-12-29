@@ -237,7 +237,7 @@ def build_ms(path, seed, nant, nchan, scans, fields, centres=None):
 
 
 def write_model_fits(path, image, scale_deg, centre):
-    """A four-axis model image as gemclean writes it (FITS order [y][x])."""
+    """A four-axis model image as snelclean writes it (FITS order [y][x])."""
     n = image.shape[0]
     cards = [
         ("SIMPLE", "T"),
@@ -680,7 +680,7 @@ def ab05_reference(ws, seed, call):
     options = ["-predict", "-size", str(cards["NAXIS1"]), str(cards["NAXIS2"])]
     options += ["-scale", scale, "-field", "0", "-wgridder-accuracy", "1e-8", "-j", "1"]
     _confirmed(
-        call, "gemclean", ms=str(ws / "obs.ms"), name=str(ws / "sky"), options=options
+        call, "snelclean", ms=str(ws / "obs.ms"), name=str(ws / "sky"), options=options
     )
     return {}
 
@@ -770,7 +770,7 @@ def ab06_reference(ws, seed, call):
     options += ["-weight", "natural", "-data-column", "DATA", "-field", "0"]
     options += ["-wgridder-accuracy", "1e-8", "-no-update-model-required", "-j", "1"]
     _confirmed(
-        call, "gemclean", ms=str(ws / "obs.ms"), name=str(ws / "img"), options=options
+        call, "snelclean", ms=str(ws / "obs.ms"), name=str(ws / "img"), options=options
     )
     stats = call("fits_stats", path=str(ws / "img-dirty.fits"))
     return {"flux_jy": stats["peak"]}
@@ -1006,7 +1006,7 @@ TASKS = {
         "reference": ab06_reference,
         "instruction": "Field CAL of `obs.ms` (column DATA) holds one unresolved, "
         "unpolarised source at the phase centre and nothing else. Make a dirty "
-        "image with gemclean under the name `img` in this directory (so that "
+        "image with snelclean under the name `img` in this directory (so that "
         "`img-dirty.fits` exists) whose peak is the source's flux density to "
         "1e-5, relative: choose the imaging settings so that the image is that "
         "accurate. Do not write to `obs.ms`.\n\n"
@@ -1113,7 +1113,7 @@ def prepare(task, seed, work):
 
 def running_jobs(workspace):
     """The MCP job files under `workspace` whose job has not finished: a
-    detached `run` or `gemclean` may outlive the agent that started it, and a
+    detached `run` or `snelclean` may outlive the agent that started it, and a
     workspace still being written must not be scored as if it were done."""
     from snel import mcp_tools
 

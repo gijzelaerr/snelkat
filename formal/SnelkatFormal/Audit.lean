@@ -9,7 +9,7 @@ import SnelkatFormal.Stagewise
 import SnelkatFormal.Separation
 import SnelkatFormal.Clark
 import SnelkatFormal.MajorCycle
-import SnelkatFormal.Gemclean
+import SnelkatFormal.Snelclean
 import SnelkatFormal.Gridder
 import SnelkatFormal.StopRule
 

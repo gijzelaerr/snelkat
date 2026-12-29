@@ -2,14 +2,14 @@
 """Step L4 (#200): the continuum model at the line MS's native channels
 (research/spectral-line-scope.md section 3, research/l1-line-gate.md).
 
-Selfcal runs on an averaged copy; its model images (gemclean's
+Selfcal runs on an averaged copy; its model images (snelclean's
 `<name>-model.fits`, or `<name>-000k-model.fits` per output channel) must
 then be predicted into MODEL_DATA of the line MS, at its own thousands of
 channels, before `snel line subtract`. Two modes:
 
 - `groups` (default): as WSClean 3.7 `-predict` does, each channel of the
   line MS takes the model image of its output-channel group
-  (`snel.core_model.write_model_data`, the gemclean binary's predictor and
+  (`snel.core_model.write_model_data`, the snelclean binary's predictor and
   rows, so the bits equal `snel image`'s write).
 - `polynomial` (`spectral_pol` K, K + 1 ≤ the number of model images): a
   per-pixel polynomial of degree K in x = ν/ν0 − 1 is fitted to the model
@@ -20,7 +20,7 @@ channels, before `snel line subtract`. Two modes:
   image per channel.
 
 Cells: XX = YY = I, XY = YX = 0 on the field's cross-correlation rows, as
-gemclean writes them. The field's autocorrelation rows (data description 0)
+snelclean writes them. The field's autocorrelation rows (data description 0)
 are set to zero, as WSClean 3.7 `-predict` leaves them (gate L-1 row L4,
 #200: a model column that held the calibrator model or clearcal's unity
 there kept it); other fields' rows keep their values, and a column added

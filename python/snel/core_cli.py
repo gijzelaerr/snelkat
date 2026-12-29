@@ -43,7 +43,7 @@ pools as `tests/conftest.py` does (an explicit environment setting wins;
 `tools/heavy_lock.py run` exported, listed in `RANG_HEAVY_THREADS_SET`, is a
 ceiling and still capped). The Rust core's `RAYON_NUM_THREADS` is left alone
 and recorded: under the heavy lock it is the hold's slots, and every rayon
-pool sized by default (solves, applies, predicts, GeMClean without `-j`)
+pool sized by default (solves, applies, predicts, SnelClean without `-j`)
 follows it; unset, rayon uses every core.
 
 The legacy forms still work under `research`: `snel research injections
@@ -1150,7 +1150,7 @@ USER_COMMANDS = {
     "flag": "CONFIG MS: flag with the Tricolour port, writing FLAG (an MSv4 store too)",
     "calibrate": "CONFIG MS: solve the calibration terms, writing tables (an MSv4 store too: complex terms)",
     "apply": "CONFIG MS: apply the complex solutions, writing CORRECTED_DATA (an MSv4 store too)",
-    "image": "CONFIG MS: image with gemclean (an MSv4 store too, read only)",
+    "image": "CONFIG MS: image with snelclean (an MSv4 store too, read only)",
     "selfcal": "CONFIG MS: self-calibrate in rounds (image, model, solve, apply)",
     "run": "CONFIG MS: the stages of run.stages in order, resuming",
 }
@@ -1180,7 +1180,7 @@ TOP_LEVEL = {
     "command and compare its outputs",
     "qa": "IMAGE [--racs F] [--nvss F] [--sumss F]: astrometry and flux scale against "
     "survey catalogues",
-    "stability": "K --out DIR [--amplitude A] -- GEMCLEAN ARGS: how far a clean moves "
+    "stability": "K --out DIR [--amplitude A] -- SNELCLEAN ARGS: how far a clean moves "
     "under input changes far below the noise",
     "polfromgain": "MS TABLE [--caltable OUT]: a calibrator's Q, U from a G table (CASA's polfromgain)",
     "spool": "submit | status | stop SPOOL: spool workers, local or by Slurm or PBS",
@@ -2258,7 +2258,7 @@ def _lightcurve_command(argv, options, pinned):
         choices=("ms", "unit"),
         default="unit",
         help="visibility weights: unit (the default), every correlation 1 with "
-        "flags still applied, as gemclean -unit-weights; or ms, the MS's "
+        "flags still applied, as snelclean -unit-weights; or ms, the MS's "
         "WEIGHT_SPECTRUM (else WEIGHT), the default before 0.5.0, which "
         "reproduces earlier light curves (research/ts-p3.md, ts-p4.md)",
     )

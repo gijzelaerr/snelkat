@@ -3,7 +3,7 @@ small MS and run `snel config check`, `flag`, `calibrate`, `apply` and
 `image` on each, against the expectations frozen in section 3 of the note
 and the comparisons of section 4.
 
-    python examples/check_w4_unsupported.py <run> [--gemclean PATH] [--strategy PATH]
+    python examples/check_w4_unsupported.py <run> [--snelclean PATH] [--strategy PATH]
         [--case ID ...] [--keep]
 
 Writes `<run>/w4.json` and `<run>/<case>/` (the MS, its run directories,
@@ -30,7 +30,7 @@ STRATEGY = (
     / "Github/rang/outputs/caracal-strategy-inputs-8f7bb363"
     / "mk_rfi_flagging_calibrator_fields_firstpass.yaml"
 )
-GEMCLEAN = Path.home() / "Github/rang/core/target/release/gemclean"
+SNELCLEAN = Path.home() / "Github/rang/core/target/release/snelclean"
 SEED = 20261106
 FCAL, TARGET = "J1939-6342", "SIM-TARGET"
 STAGES = ("flag", "calibrate", "apply", "image")
@@ -320,7 +320,12 @@ def case_list():
             "dd-one",
             two(64, "all", same_spw=True),
             std(
-                {"image": (R, ["DATA_DESC_ID 1", "gemclean images data description 0"])}
+                {
+                    "image": (
+                        R,
+                        ["DATA_DESC_ID 1", "snelclean images data description 0"],
+                    )
+                }
             ),
         ),
         (
@@ -458,7 +463,7 @@ def case_list():
                 ),
                 ("calibrate", {"data": {"weights": "uniform"}}, "uniform", (W, ())),
                 ("apply", {"data": {"weights": "uniform"}}, "uniform", (W, ())),
-                ("image", {}, "run", (R, ["WEIGHT_SPECTRUM or WEIGHT", "gemclean"])),
+                ("image", {}, "run", (R, ["WEIGHT_SPECTRUM or WEIGHT", "snelclean"])),
             ],
         ),
         ("no-sigma", plain(lambda ms: remove_columns(ms, ["SIGMA"])), std({})),
@@ -522,7 +527,7 @@ def case_list():
 # -- running -------------------------------------------------------------------
 
 
-def base_config(strategy, gemclean):
+def base_config(strategy, snelclean):
     return {
         "schema": "snel-config",
         "version": 1,
@@ -532,7 +537,7 @@ def base_config(strategy, gemclean):
             "primary": {"terms": [{"type": "complex", "solint": "int", "freqint": 16}]}
         },
         "image": {
-            "gemclean": str(gemclean),
+            "snelclean": str(snelclean),
             "size": [512, 512],
             "scale": "2asec",
             "niter": 2000,
@@ -826,7 +831,7 @@ def comparisons(root, results, strategy):
 def main(argv=None):
     p = argparse.ArgumentParser()
     p.add_argument("run")
-    p.add_argument("--gemclean", default=str(GEMCLEAN))
+    p.add_argument("--snelclean", default=str(SNELCLEAN))
     p.add_argument("--strategy", default=str(STRATEGY))
     p.add_argument("--source", default=str(A1_SMALL))
     p.add_argument("--case", action="append", default=[])
@@ -835,12 +840,12 @@ def main(argv=None):
     root = Path(args.run)
     root.mkdir(parents=True, exist_ok=True)
     python = sys.executable
-    gem = Path(args.gemclean)
+    gem = Path(args.snelclean)
     config0 = base_config(args.strategy, gem)
     results = {
         "source": args.source,
-        "gemclean": str(gem),
-        "gemclean_sha256": hashlib.sha256(gem.read_bytes()).hexdigest(),
+        "snelclean": str(gem),
+        "snelclean_sha256": hashlib.sha256(gem.read_bytes()).hexdigest(),
         "strategy": args.strategy,
         "strategy_sha256": hashlib.sha256(Path(args.strategy).read_bytes()).hexdigest(),
         "commit": subprocess.run(

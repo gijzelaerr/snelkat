@@ -1,6 +1,6 @@
 # WSClean built from source for the build host's CPU (research/gemclean-speed.md):
 # the KERN package in rang-o-casa is a portable build whose gridder has no
-# instruction wider than SSE2, which does not match a local GeMClean build.
+# instruction wider than SSE2, which does not match a local SnelClean build.
 #
 #   docker build -t rang-wsclean-native:3.7 tools/oracles/wsclean-native
 #   docker build --build-arg WSCLEAN_TAG=v3.8 -t rang-wsclean-native:3.8 tools/oracles/wsclean-native

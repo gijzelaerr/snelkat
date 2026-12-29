@@ -44,7 +44,7 @@ an `Xfparang+QU` table, as the calibration how-to showed, stops with
 `ValueError: tuple.index(x): x not in tuple`. No option avoids it. Fixed in
 0.8.0.
 
-**Two GeMClean jobs can write into each other's temporary files (issue #735).**
+**Two SnelClean jobs can write into each other's temporary files (issue #735).**
 This needs joined imaging of several polarisations (`-pol IQUV -join-polarizations`, or
 several polarisations with `-join-channels`), run at the same time with the
 same file name in `-name` and the same `-temp-dir`. One job usually stops with
@@ -54,7 +54,7 @@ restored images can be wrong too. Give each job its own `-temp-dir` or file
 name. Without `-temp-dir` the files sit beside `-name`, so jobs with different
 output directories are safe. Fixed in 0.8.0.
 
-**GeMClean can report `Threshold` at the mask level (issue #675).** This
+**SnelClean can report `Threshold` at the mask level (issue #675).** This
 affects CLEAN with `-auto-mask` or `-abs-auto-mask` and no `-auto-threshold`,
 with a lower absolute `-threshold` (also called `-abs-threshold`) or with none
 (the final threshold is then 0 Jy).
@@ -81,14 +81,14 @@ too faint. Full-band images from 8 s to 8 h were right.
 Real data are worse than the simulations. We made 2° images of single channels from two calibrated MeerKAT
 observations (UHF and L band), of one integration or 2 min. All 42 made without a mask were wrong by more than 15 % for at least one of the five brightest sources. In
 24 of them the brightest source was 9 to 44 % too faint, and the run ended as `Threshold`. In the other
-18 a source was wrong by more than its own flux. gemclean warned for all 42. With `-mgain 0.9 -auto-mask 5`
+18 a source was wrong by more than its own flux. snelclean warned for all 42. With `-mgain 0.9 -auto-mask 5`
 it warned for 22 of 42 images, 14 of them with a brightest source more than 5 % off. In the 20 without a warning
 the brightest source was within 5 %, but in half of them a fainter one differed by more than 10 %.
 The fluxes were compared with a slower CLEAN of the same data, not with known values, and
 every run had a lower limit on its stopping level, from the Stokes Q noise.
 
 Compare `gap` with
-`dq_predicted` for each cycle in `<name>-report.json`; from 0.8.0 on gemclean
+`dq_predicted` for each cycle in `<name>-report.json`; from 0.8.0 on snelclean
 warns when a cycle loses more than 10 % of the predicted decrease, or 6 % with
 fast sub-minor loops (the default since 0.8.0 with `-mgain`) and an automatic
 mask. Asking for the mask sets the 6 % for the whole run, also before the mask is
@@ -105,7 +105,7 @@ The repeats count for `-nmiter`, so the option needs `-nmiter` 9 or more (the
 default is 20). Without a mask they can also cost depth: of 22 snapshots that
 ended on `-nmiter` 20, five had a higher residual rms than without the option,
 up to 2.37 times, although their bright sources were closer to the truth.
-gemclean warns when a run ends there. A larger `-nmiter` can help but did not
+snelclean warns when a run ends there. A larger `-nmiter` can help but did not
 always: with 40, two of the three worst stayed 1.6 and 1.8 times above. If no
 cycle that cleans anything is good, the run adds no component: the model is
 empty, or the `-start-model` given. It then ends as `Diverged`, with a warning.
@@ -127,7 +127,7 @@ above 20 times the noise came within 5 % of the true flux at 4 s, and sources at
 
 - **Not a validated replacement for CARACal (issue #430,
   {gh}`research/caracal-compare-430.md`).** Comparable with CARACal 1.2.2 on one
-  UHF selfcal and imaging cut, a development row, and only with GeMClean's
+  UHF selfcal and imaging cut, a development row, and only with SnelClean's
   `-major-iteration-mode single`. The full UHF chain (R1) and the flagging
   comparison (R-F) were not run, the L-band chain (R2) is not gated, and the
   held-out L-band block (R3) has no CARACal arm. snelkat's calibration and
@@ -171,8 +171,8 @@ above 20 times the noise came within 5 % of the true flux at 4 s, and sources at
   outside remain the J1744−5144 χ (4.88° against 1°) and the target's compact
   scatter (2.40 % against 1.5 %) ({gh}`research/e2n-followup.md`). Gate 3c
   is not met with snelkat's channel averaging; the loss is explained, and
-  GeMClean reports it ({gh}`research/gate3c-averaging.md`). With a component
-  cap that cannot bind, GeMClean against WSClean 3.7 still scatters 1.20 %
+  SnelClean reports it ({gh}`research/gate3c-averaging.md`). With a component
+  cap that cannot bind, SnelClean against WSClean 3.7 still scatters 1.20 %
   (limit 1 %), 1.00 % above WSClean against itself (limit 0.5 %), and no
   stratum carries the excess ({gh}`research/gate3c-e2n.md`). A simulation
   from E2-N's own model does not reproduce the per-source difference
@@ -198,7 +198,7 @@ above 20 times the noise came within 5 % of the true flux at 4 s, and sources at
 - **MSv4 stores** (issue #5): `flag`, `calibrate`, `apply` and `image` take a
   store written by xradio or xarray-ms. `calibrate` takes `complex` terms
   only, with a `unity` or `column` model (K, B, F, the polarisation terms and
-  setjy are refused on a store); `selfcal`, `write_model` and GeMClean's
+  setjy are refused on a store); `selfcal`, `write_model` and SnelClean's
   memory limit are refused or unchecked; chunk tasks re-read the store
   (402 s against 25 s at `chunk_rows` 7) ({gh}`research/msv4-calibrate.md`,
   {gh}`research/msv4-apply.md`, {gh}`research/msv4-image.md`).
@@ -436,7 +436,7 @@ propagated variance instead. On an MS with several fields CASA Doppler-corrects
 every row with one direction (not each row's field); snelkat uses each row's
 field, so compare one field at a time.
 
-`gemclean -doppler-factors` (issue #226, off unless given) grids each
+`snelclean -doppler-factors` (issue #226, off unless given) grids each
 visibility at its own frame frequency instead of regridding the MS. It takes
 one MS, Stokes I and no `-channel-range`, `-average-channels`,
 `-channels-out`, `-start-model` or model column update, and holds one entry
@@ -459,7 +459,7 @@ Differences from CARACal's defaults: `line.qa` is on (CARACal's
 `line.field`), not a split target MS. The convergence rms is the rms of the
 whole restored cube.
 
-## Imaging (GeMClean)
+## Imaging (SnelClean)
 
 - **The default `dual` major-iteration mode leaves faint flux in the residual
   (issue #596)**, as WSClean 3.7's default does: the automatic mask freezes after
@@ -520,7 +520,7 @@ whole restored cube.
   matter. Nothing switches by itself
   ({gh}`research/speed-research-2.md` 4c-4e).
 - **Multiscale over-estimates compact sources**: a median +9 to +18 µJy on
-  sources ≥ 20σ_ap on DF5-O's field, in WSClean 3.7 and GeMClean alike; no
+  sources ≥ 20σ_ap on DF5-O's field, in WSClean 3.7 and SnelClean alike; no
   tested setting fixes it on both fields. Automatic scales come nearest;
   Högbom is unbiased at 7-11 % higher residual RMS
   ({gh}`research/multiscale-flux-fix.md` 8.1).
@@ -528,7 +528,7 @@ whole restored cube.
   flux**, as in WSClean 3.7 and radler. The scale shapes of centres inside the
   mask reach outside it. With extended emission outside a mask of small
   islands, the large scales take that emission up: after one major iteration
-  on a simulated sky, 2.7 Jy lies outside a 3,394-pixel mask in GeMClean and
+  on a simulated sky, 2.7 Jy lies outside a 3,394-pixel mask in SnelClean and
   2.9 Jy in WSClean. Cleaned deep (about 1.6σ), both imagers can diverge. When
   nothing may be cleaned outside the mask, use Högbom, cap the scales, or give
   `-fits-mask-scales`, which places a scale only where its whole shape lies in
@@ -558,13 +558,13 @@ whole restored cube.
   measured ({gh}`research/g4-masks.md`).
 - **The theoretic beam at the grid edge differs from WSClean 3.5 to 3.7** when `u` and
   `v` are accepted differently: those versions test `u` for both grid axes when they
-  compute it, and GeMClean tests `v` for the second, as WSClean's later fix !1068
+  compute it, and SnelClean tests `v` for the second, as WSClean's later fix !1068
   does. This is deliberate since issue #208; read from WSClean's GPL source, not
   measured on images (issue #718).
 - Refused options include `-fit-spectral-log-pol`, squared channel joining,
   XY, YX and circular polarisations and `-link-polarizations`
   ({gh}`research/g3-spectral.md`, {gh}`research/g9-stokes.md`).
-- `gemclean` writes the model column by default, as WSClean does; pass
+- `snelclean` writes the model column by default, as WSClean does; pass
   `-no-update-model-required` when imaging a shared MS. `snel image`
   writes MODEL_DATA only with `image.write_model: true`
   ({gh}`research/g6-predict.md`).
@@ -578,7 +578,7 @@ whole restored cube.
   macOS (issue #370). `snel` refuses a second command on the same run
   directory on every platform ({doc}`concepts/ingest`).
 - **Interrupted writes can leave a partial column** (issue #646).
-  GeMClean marks model writes as described below. Other writers, including
+  SnelClean marks model writes as described below. Other writers, including
   applies and weight steps, can still leave a mixture of new and old rows
   without an indication in the Measurement Set. A new column can be partly
   uninitialized. Complete the failed step before using its output. For an
@@ -586,7 +586,7 @@ whole restored cube.
   from DATA. Repeating it directly can apply the same correction twice.
 - **Memory limit.** `data.memory_limit_gb` is 8 GiB by default (`auto`
   reads the booking, cgroup, Slurm job or host; PBS resources are not read); flag,
-  calibrate and apply read in chunks within it. GeMClean refuses an image
+  calibrate and apply read in chunks within it. SnelClean refuses an image
   whose peak estimate is above it, naming the figure, with one
   polarisation on the single-image path and for `multiscale` with several
   output channels; other paths are not checked
@@ -603,7 +603,7 @@ whole restored cube.
 
 ### Interrupted MAIN writes (issue #682, through step 2a)
 
-GeMClean marks the model column for `-predict` and for the model update
+SnelClean marks the model column for `-predict` and for the model update
 after imaging. This also covers `snel.core_model.write_model_data`. If a
 read reports `SNEL_PENDING`, rerun the indicated command with the original
 inputs, working directory and all members of the prediction. For a Python
@@ -617,7 +617,7 @@ columns remain readable. Rerun the complete command with the same arguments.
 A different prediction cannot clear the mark. A rerun of a new column
 restarts its zero initialization, even if the column now exists.
 
-GeMClean preflights every MS and marks them all before changing any model
+SnelClean preflights every MS and marks them all before changing any model
 data. It flushes and syncs all members before clearing any. Each begin
 and finish replaces `table.dat` atomically and increments the signed 64-bit
 MAIN keyword `SNEL_REV`. A kill between clears can leave a completed

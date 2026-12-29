@@ -130,7 +130,7 @@ the smallest of the heavy-lock booking, the cgroup limit, the Slurm job's
 memory and 80 % of the memory available, and the run logs which; results do
 not depend on it. `data.processes: auto` runs the chunk tasks of flag, the complex
 solve and apply in one process per 4 booked cores (and per 2 GiB).
-`RAYON_NUM_THREADS` sets the core's threads, `image.threads` GeMClean's;
+`RAYON_NUM_THREADS` sets the core's threads, `image.threads` SnelClean's;
 `image.threads` and `data.threads` left null follow `RAYON_NUM_THREADS`, and
 with it unset every core is used. On a host shared with other heavy jobs, run
 under `tools/heavy_lock.py` from a checkout ({doc}`../contributing`):
@@ -152,17 +152,17 @@ only with `image.write_model: true` or in selfcal). Beside it,
 | `state.json`, the resolved configuration | per stage: status, wall time, configuration hash, input file digests, code version, flag version saved |
 | `<stage>/summary.json` | what the stage did and the SHA-256 of what it wrote |
 | `calibrate/<name>/` | one CASA calibration table per term, named by `name` |
-| `image/<field>/` | `image-image.fits` (restored), `-model`, `-residual`, `-dirty`, `-psf`, `image-report.json`, `gemclean.log` |
+| `image/<field>/` | `image-image.fits` (restored), `-model`, `-residual`, `-dirty`, `-psf`, `image-report.json`, `snelclean.log` |
 | `receipts/` | one `snel.receipt` per command, and `index.json`: the receipt that counts per stage |
 
-The image stage's `summary.json` records the exact `gemclean` command line.
+The image stage's `summary.json` records the exact `snelclean` command line.
 
-## 6. Or image directly with gemclean
+## 6. Or image directly with snelclean
 
-`gemclean` takes WSClean-style options ({doc}`../cli`, end of page):
+`snelclean` takes WSClean-style options ({doc}`../cli`, end of page):
 
 ```sh
-gemclean -name out/img -size 4096 4096 -scale 1.5asec -weight briggs 0 \
+snelclean -name out/img -size 4096 4096 -scale 1.5asec -weight briggs 0 \
     -niter 100000 -auto-threshold 3 -no-update-model-required my.ms
 ```
 

@@ -11,7 +11,7 @@ they rely on an image.
 
 ## 1. Check the environment and the data
 
-- `snel -h` must run; `gemclean -h` too. `gemclean` is a console script
+- `snel -h` must run; `snelclean -h` too. `snelclean` is a console script
   of the package since task G8 (`research/g8-wheel.md`), which is not yet in a
   release: the 0.1.0 wheel on PyPI lacks it, a source install (`maturin develop
   --release`, {doc}`../installation`) has it.
@@ -59,9 +59,9 @@ On a shared host, take the heavy lock:
 resumes where it stopped; `--force STAGE` reruns a finished stage. Images go to
 `<ms>.snel-run/image/<field>/`, receipts to `<ms>.snel-run/receipts/`.
 
-To image a single MS directly, without the configuration, `gemclean` takes
+To image a single MS directly, without the configuration, `snelclean` takes
 WSClean-style options, for example
-`gemclean -name out/img -size 4096 4096 -scale 1.5asec -weight briggs 0 -niter 100000 -auto-threshold 3 my.ms`
+`snelclean -name out/img -size 4096 4096 -scale 1.5asec -weight briggs 0 -niter 100000 -auto-threshold 3 my.ms`
 (`research/gemclean.md`).
 
 ## 4. Report

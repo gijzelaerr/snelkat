@@ -1,5 +1,5 @@
-"""snel.mcp_tools (issue #472): a job's liveness on Windows and the gemclean
-option allowlist against gemclean's usage text.
+"""snel.mcp_tools (issue #472): a job's liveness on Windows and the snelclean
+option allowlist against snelclean's usage text.
 
 On Windows `OpenProcess` fails with ERROR_ACCESS_DENIED for a live process
 that runs elevated, as another user or behind a restricted token;
@@ -81,7 +81,7 @@ def test_windows_calls_are_typed_and_system_is_alive():
     assert mcp_tools._pid_alive(4)
 
 
-# Options gemclean's usage lists that the MCP tool refuses, and why.
+# Options snelclean's usage lists that the MCP tool refuses, and why.
 REFUSED = {
     "-name": "the tool's `name` argument gives the prefix",
     "-apply-diagonal-gains": "a pipeline sidecar file, not checked against the roots",
@@ -99,8 +99,8 @@ REFUSED = {
 
 
 def _usage():
-    """{option: values it takes} from gemclean's usage text in the source."""
-    src = (ROOT / "core" / "src" / "gemclean" / "cli.rs").read_text(encoding="utf-8")
+    """{option: values it takes} from snelclean's usage text in the source."""
+    src = (ROOT / "core" / "src" / "snelclean" / "cli.rs").read_text(encoding="utf-8")
     usage = src.split('const USAGE: &str = "', 1)[1].split('";', 1)[0]
     out = {}
     for line in usage.splitlines():
@@ -119,14 +119,14 @@ def _usage():
     return out
 
 
-def test_gemclean_allowlist_follows_the_usage():
+def test_snelclean_allowlist_follows_the_usage():
     usage = _usage()
     assert len(usage) > 80, "the usage text was not found"
-    allowed = mcp_tools.GEMCLEAN_OPTIONS
-    assert not set(allowed) - set(usage), "allowed but not in gemclean's usage"
+    allowed = mcp_tools.SNELCLEAN_OPTIONS
+    assert not set(allowed) - set(usage), "allowed but not in snelclean's usage"
     assert not set(REFUSED) & set(allowed)
     missing = set(usage) - set(allowed) - set(REFUSED)
-    assert not missing, f"in gemclean's usage, neither allowed nor refused: {missing}"
+    assert not missing, f"in snelclean's usage, neither allowed nor refused: {missing}"
     wrong = {o: (n, usage[o]) for o, n in allowed.items() if usage[o] != n}
     assert not wrong, f"values taken (allowlist, usage): {wrong}"
 
@@ -140,10 +140,10 @@ def test_the_weighting_options_pass():
         "-no-negative",
         "-memory-limit", "40",
     ]  # fmt: skip
-    assert mcp_tools.Tools()._gemclean_options(opts) == opts
+    assert mcp_tools.Tools()._snelclean_options(opts) == opts
 
 
 @pytest.mark.parametrize("flag", ["-fast-subminor", "-no-fast-subminor"])
 def test_hogbom_options_pass(flag):
     opts = [flag, "-auto-mask-nmiter", "0"]
-    assert mcp_tools.Tools()._gemclean_options(opts) == opts
+    assert mcp_tools.Tools()._snelclean_options(opts) == opts

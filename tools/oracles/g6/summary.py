@@ -54,7 +54,7 @@ def main():
         out["criterion_3"] = d["criterion_3"]
         out["dft"] = {k: v for k, v in d.items() if k.startswith("MODEL")}
         out["dft_conjugate"] = d["conjugate_used"]
-    out["peak_gb_gemclean"] = peak_gb(o / f"time-gemclean-{label}.txt")
+    out["peak_gb_snelclean"] = peak_gb(o / f"time-snelclean-{label}.txt")
     out["peak_gb_wsclean"] = peak_gb(o / f"time-wsclean-{label}.txt")
     text = json.dumps(out, indent=1, sort_keys=True, default=str)
     (o / f"{label}-summary.json").write_text(text + "\n")

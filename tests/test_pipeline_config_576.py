@@ -198,7 +198,7 @@ def test_line_config_preflight_and_transfer_model_inputs(tmp_path):
     ],
 )
 def test_the_removed_minor_psf_is_refused_before_a_run(stage, path):
-    """`gemclean -minor-psf` was removed: a configuration that sets it stops
+    """`snelclean -minor-psf` was removed: a configuration that sets it stops
     at the check, not at the imaging stage (research/minor-psf-158.md)."""
 
     def found(args):

@@ -2,7 +2,7 @@
 """Issue #507 (research/ingest-numerics-381-382.md, addendum 2026-12-12):
 the calibrate solves count the non-finite cells they flag, and the gridders
 called from Python refuse a non-finite uvw on a row that carries weight,
-while `core_imaging`'s reader flags such rows as gemclean's reader does
+while `core_imaging`'s reader flags such rows as snelclean's reader does
 (#381)."""
 
 import json

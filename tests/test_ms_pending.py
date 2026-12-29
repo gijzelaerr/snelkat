@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""#682. MAIN read guards and GeMClean model repair."""
+"""#682. MAIN read guards and SnelClean model repair."""
 
 import hashlib
 import json
@@ -25,7 +25,7 @@ from snel import (
 from snel.formats import _aipsio
 from test_c4b_applycal import NROW, g_table, make_ms
 from test_g6_model import write_fits
-from test_g8_gemclean import tiny_ms
+from test_g8_snelclean import tiny_ms
 from test_spectrum_columns_592 import w1
 
 
@@ -405,7 +405,7 @@ def test_joint_preflight_before_mark_or_add(tmp_path):
         for file in ("table.dat", "table.lock")
     ]
     for bad in (str(b), str(a) + "/."):
-        assert core.extension().gemclean_main([*opts, bad]) == 2
+        assert core.extension().snelclean_main([*opts, bad]) == 2
         assert before == [
             (ms / file).read_bytes()
             for ms in (a, b)
@@ -418,7 +418,7 @@ def _kill_model(args, at, hit=1):
         [
             os.environ["MODEL_TEST_BIN"],
             "--exact",
-            "gemclean::predict::tests::interrupted_child",
+            "snelclean::predict::tests::interrupted_child",
             "--nocapture",
         ],
         stdin=subprocess.PIPE,
@@ -452,7 +452,7 @@ needs_test_bin = pytest.mark.skipif(
 @needs_test_bin
 @pytest.mark.parametrize("existing", [True, False])
 @pytest.mark.parametrize("predict_only", [True, False])
-def test_killed_gemclean_refuses_gaincal(tmp_path, existing, predict_only):
+def test_killed_snelclean_refuses_gaincal(tmp_path, existing, predict_only):
     """Use the Rust unit test's barrier. No fault injection in shipped binaries."""
     seed = tiny_ms(tmp_path / "seed.ms")
     ms = tmp_path / "live.ms"
@@ -488,7 +488,7 @@ def test_killed_gemclean_refuses_gaincal(tmp_path, existing, predict_only):
     with core_ms.open_table(seed) as t:
         data = t.getcol("DATA")
     shutil.copytree(seed, ms)
-    assert core.extension().gemclean_main(args) == 0
+    assert core.extension().snelclean_main(args) == 0
     with core_ms.open_table(ms) as t:
         expected = t.getcol("MODEL_DATA")
     cuts = [
@@ -529,7 +529,7 @@ def test_killed_gemclean_refuses_gaincal(tmp_path, existing, predict_only):
             == json.loads(_aipsio.table_keywords(ms)["SNEL_PENDING"])["row_digest"]
         )
         with pytest.raises(
-            OSError, match=r"MODEL_DATA.*rerun .gemclean .*channel-range 1 5"
+            OSError, match=r"MODEL_DATA.*rerun .snelclean .*channel-range 1 5"
         ):
             cal_gain.gaincal(ms, weight_column=None)
         with core_ms.open_table(ms) as t:
@@ -540,7 +540,7 @@ def test_killed_gemclean_refuses_gaincal(tmp_path, existing, predict_only):
             with pytest.raises(OSError, match="SNEL_PENDING"):
                 t.getcol("MODEL_DATA", chans=slice(5, 8))
             same(t.getcol("DATA"), data)
-        assert core.extension().gemclean_main(args) == 0
+        assert core.extension().snelclean_main(args) == 0
         with core_ms.open_table(ms) as t:
             same(t.getcol("MODEL_DATA"), expected)
             same(t.getcol("DATA"), data)
@@ -573,12 +573,12 @@ def test_joint_retry_checks_unselected_initialization_before_mark(tmp_path, capf
         if os.access(tile, os.W_OK):
             pytest.skip("read-only tile is writable by this user")
         capfd.readouterr()
-        assert core.extension().gemclean_main(args) == 2
+        assert core.extension().snelclean_main(args) == 2
         assert tile.name in capfd.readouterr().err
         assert snapshot() == before
     finally:
         tile.chmod(mode)
-    assert core.extension().gemclean_main(args) == 0
+    assert core.extension().snelclean_main(args) == 0
     for ms in (a, b):
         assert "SNEL_PENDING" not in _aipsio.table_keywords(ms)
     with core_ms.open_table(b) as t:
@@ -623,7 +623,7 @@ def test_joint_kill_local_rows_and_gaincal(tmp_path):
                     with pytest.raises(OSError, match="SNEL_PENDING"):
                         t.getcol("MODEL_DATA", 1 - skip, 1)
             assert len(ids) == 1
-        assert core.extension().gemclean_main(args) == 0
+        assert core.extension().snelclean_main(args) == 0
         for ms in (a, b):
             assert "SNEL_PENDING" not in _aipsio.table_keywords(ms)
             with core_ms.open_table(ms) as t:

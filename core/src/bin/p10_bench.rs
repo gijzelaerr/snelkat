@@ -11,8 +11,8 @@
 //! see `LICENSES/MIT.txt`.
 
 use rayon::prelude::*;
-use snelkat_core::gemclean::multiscale::{Shape, shape_function};
-use snelkat_core::gemclean::{Beam, Convolver};
+use snelkat_core::snelclean::multiscale::{Shape, shape_function};
+use snelkat_core::snelclean::{Beam, Convolver};
 use std::time::Instant;
 
 /// A small deterministic generator (xorshift64*), uniform in [0, 1).

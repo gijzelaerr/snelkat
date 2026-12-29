@@ -8,7 +8,7 @@
 
 Every tool takes plain arguments and returns a JSON-safe dict; `snel.mcp_server`
 registers them on an MCP server. Read tools create and change no file. The
-write tools (`run`, `gemclean`) exist only with `allow_write`, take two calls
+write tools (`run`, `snelclean`) exist only with `allow_write`, take two calls
 (the first returns a plan and a single-use token, the second passes it as
 `confirm`), save a flag version of the MS before anything writes to it (the
 W1 rule), and run the command line as a detached subprocess whose output
@@ -41,12 +41,12 @@ MAX_RECEIPTS = 200
 STAGES = ("flag", "calibrate", "apply", "image", "selfcal")
 STORE_WRITES = frozenset({"flag", "apply"})
 
-# gemclean options the MCP tool passes on, with the number of values each
+# snelclean options the MCP tool passes on, with the number of values each
 # takes (-weight briggs takes two, handled below). Anything else is refused:
-# the prototype and audit options, and every option not in gemclean's usage.
-# tests/test_mcp_pid_and_options.py keeps this in step with gemclean's usage
+# the prototype and audit options, and every option not in snelclean's usage.
+# tests/test_mcp_pid_and_options.py keeps this in step with snelclean's usage
 # text (issue #472), with the refused options and why.
-GEMCLEAN_OPTIONS = {
+SNELCLEAN_OPTIONS = {
     **dict.fromkeys(
         (
             "-minor-to-threshold",
@@ -156,7 +156,7 @@ GEMCLEAN_OPTIONS = {
     "-channel-range": 2,
     "-weight": 1,
 }
-GEMCLEAN_PATH_OPTIONS = ("-fits-mask", "-temp-dir")
+SNELCLEAN_PATH_OPTIONS = ("-fits-mask", "-temp-dir")
 
 
 class ToolError(ValueError):
@@ -402,7 +402,7 @@ def _fingerprint(path):
 
 
 def _is_store(path):
-    """`snel.msv4.is_store`: the predicate `snel run` and `gemclean` use."""
+    """`snel.msv4.is_store`: the predicate `snel run` and `snelclean` use."""
     from . import msv4
 
     return msv4.is_store(path)
@@ -487,7 +487,7 @@ class Tools:
 
     def _ms(self, value, store=None):
         """A Measurement Set (`table.dat`), or an MSv4 store
-        (`snel.msv4.is_store`, as `snel run` and `gemclean` take one)
+        (`snel.msv4.is_store`, as `snel run` and `snelclean` take one)
         when `store` is None; otherwise `store` is why this tool refuses one."""
         ms = self._path(value, "MS")
         if (ms / "table.dat").is_file():
@@ -802,14 +802,14 @@ class Tools:
         except Exception:  # noqa: BLE001 (a header without a celestial WCS)
             return None
 
-    def gemclean_options(self):
-        """The gemclean options the `gemclean` tool passes on, each with the
-        number of values it takes, and gemclean's own usage text (which also
-        lists options this server refuses). Runs `gemclean -h`; writes
+    def snelclean_options(self):
+        """The snelclean options the `snelclean` tool passes on, each with the
+        number of values it takes, and snelclean's own usage text (which also
+        lists options this server refuses). Runs `snelclean -h`; writes
         nothing."""
         try:
             done = subprocess.run(
-                [self.python, "-m", "snel.gemclean", "-h"],
+                [self.python, "-m", "snel.snelclean", "-h"],
                 stdin=subprocess.DEVNULL,
                 capture_output=True,
                 timeout=120,
@@ -818,9 +818,9 @@ class Tools:
             )
             usage = (done.stderr or done.stdout).decode("utf-8", "replace")
         except (OSError, subprocess.TimeoutExpired) as exc:
-            usage = f"gemclean -h did not run: {exc}"
+            usage = f"snelclean -h did not run: {exc}"
         return {
-            "allowed": dict(sorted(GEMCLEAN_OPTIONS.items())),
+            "allowed": dict(sorted(SNELCLEAN_OPTIONS.items())),
             "notes": [
                 "-weight takes one value, or two as `briggs <robust>`",
                 "give the image prefix as the tool's `name`, not -name",
@@ -944,8 +944,8 @@ class Tools:
         job = self._start("run", argv, jobs, cwd=config.parent, saved=saved)
         return self._waited(job, wait_seconds)
 
-    def gemclean(self, ms, name, options=(), confirm=None, wait_seconds=0):
-        """`gemclean [options] -name NAME MS`, options from an allowlist, in
+    def snelclean(self, ms, name, options=(), confirm=None, wait_seconds=0):
+        """`snelclean [options] -name NAME MS`, options from an allowlist, in
         two calls like `run`."""
         from . import core_writeback
 
@@ -967,11 +967,11 @@ class Tools:
                 "images are not written into a store"
             )
         options = [str(o) for o in options or ()]
-        checked = self._gemclean_options(options)
-        writes = self._gemclean_writes(options)
+        checked = self._snelclean_options(options)
+        writes = self._snelclean_writes(options)
         store = _is_store(ms)
         if store:
-            self._gemclean_store(ms, writes)
+            self._snelclean_store(ms, writes)
         payload = {
             "ms": str(ms),
             "ms_fingerprint": _fingerprint(ms),
@@ -981,7 +981,7 @@ class Tools:
         argv = [
             self.python,
             "-m",
-            "snel.gemclean",
+            "snel.snelclean",
             *checked,
             "-name",
             str(prefix),
@@ -994,9 +994,9 @@ class Tools:
             if writes:
                 if not flagversions.exists(ms, core_writeback.DEFAULT_BACKUP):
                     backups.append(core_writeback.DEFAULT_BACKUP)
-                backups.append("snel_mcp_gemclean_<UTC time>")
+                backups.append("snel_mcp_snelclean_<UTC time>")
             plan = {
-                "command": ["gemclean", *checked, "-name", str(prefix), str(ms)],
+                "command": ["snelclean", *checked, "-name", str(prefix), str(ms)],
                 "msv4_store": store,
                 "writes_ms": writes,
                 "ms_columns": [self._model_column(options)] if writes else [],
@@ -1005,38 +1005,38 @@ class Tools:
             }
             return {
                 "plan": plan,
-                "confirm": self._issue("gemclean", payload),
+                "confirm": self._issue("snelclean", payload),
                 "expires_seconds": TOKEN_SECONDS,
-                "note": "nothing was written; call gemclean again with confirm=<token>",
+                "note": "nothing was written; call snelclean again with confirm=<token>",
             }
-        self._redeem("gemclean", payload, confirm)
+        self._redeem("snelclean", payload, confirm)
         saved = []
         if writes:
-            saved = self._backup(ms, f"snel_mcp_gemclean_{_stamp()}")
+            saved = self._backup(ms, f"snel_mcp_snelclean_{_stamp()}")
         folder = Path(str(prefix) + ".mcp-jobs")
-        job = self._start("gemclean", argv, folder, cwd=prefix.parent, saved=saved)
+        job = self._start("snelclean", argv, folder, cwd=prefix.parent, saved=saved)
         return self._waited(job, wait_seconds)
 
-    def _gemclean_options(self, options):
+    def _snelclean_options(self, options):
         out, i = [], 0
         while i < len(options):
             opt = options[i]
             if opt in ("-name",):
                 raise ToolError("give the prefix as `name`, not -name")
-            if opt not in GEMCLEAN_OPTIONS:
+            if opt not in SNELCLEAN_OPTIONS:
                 raise ToolError(
-                    f"gemclean option {opt!r} is not allowed through MCP "
+                    f"snelclean option {opt!r} is not allowed through MCP "
                     "(research/mcp-server.md, section 4)"
                 )
-            n = GEMCLEAN_OPTIONS[opt]
+            n = SNELCLEAN_OPTIONS[opt]
             if opt == "-weight" and i + 1 < len(options) and options[i + 1] == "briggs":
                 n = 2
             values = options[i + 1 : i + 1 + n]
             if len(values) < n or any(
                 v.startswith("-") and not _number(v) for v in values
             ):
-                raise ToolError(f"gemclean option {opt} takes {n} value(s)")
-            if opt in GEMCLEAN_PATH_OPTIONS:
+                raise ToolError(f"snelclean option {opt} takes {n} value(s)")
+            if opt in SNELCLEAN_PATH_OPTIONS:
                 values = [str(self._path(values[0], f"{opt} file"))]
             if opt == "-start-model":
                 # A prefix of model images, not a file: inside the roots.
@@ -1053,14 +1053,14 @@ class Tools:
         return out
 
     @staticmethod
-    def _gemclean_store(store, writes):
-        """gemclean reads a store and writes nothing into it
-        (research/msv4-image.md): refused here as gemclean would refuse it."""
+    def _snelclean_store(store, writes):
+        """snelclean reads a store and writes nothing into it
+        (research/msv4-image.md): refused here as snelclean would refuse it."""
         from . import msv4
 
         if writes:
             raise ToolError(
-                f"{store} is an MSv4 store: gemclean reads a store but does not "
+                f"{store} is an MSv4 store: snelclean reads a store but does not "
                 "write one (-predict and the model column update are not built "
                 "for a store); pass -no-update-model-required"
             )
@@ -1071,9 +1071,9 @@ class Tools:
             )
 
     @staticmethod
-    def _gemclean_writes(options):
-        """True when gemclean will write the MS: -predict, or the model update
-        after imaging, which is gemclean's default."""
+    def _snelclean_writes(options):
+        """True when snelclean will write the MS: -predict, or the model update
+        after imaging, which is snelclean's default."""
         if "-predict" in options:
             return True
         update = True
@@ -1099,7 +1099,7 @@ class Tools:
         saved = []
         if writeback.backup_flags(ms, core_writeback.DEFAULT_BACKUP):
             saved.append(core_writeback.DEFAULT_BACKUP)
-        if extra and writeback.backup_flags(ms, extra, comment="before MCP gemclean"):
+        if extra and writeback.backup_flags(ms, extra, comment="before MCP snelclean"):
             saved.append(extra)
         return saved
 

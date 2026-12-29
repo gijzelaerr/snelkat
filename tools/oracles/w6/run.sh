@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 # W6 cases (research/w6-imaging-inputs.md). Small runs: nice, 4 threads, no heavy lock
 # (CASA split under the lock).
-#   bash run.sh OUTDIR GEMCLEAN dev|held
+#   bash run.sh OUTDIR SNELCLEAN dev|held
 set -u
 O=$1; GEM=$2; SET=$3
 HERE=$(dirname "$(readlink -f "$0")")
@@ -13,7 +13,7 @@ UIDS="$(id -u):$(id -g)"
 mkdir -p "$O/.code"
 cp -r "$HERE" "$O/.code/w6"; git -C "$WT" rev-parse HEAD > "$O/.code/commit.txt"
 git -C "$WT" status --porcelain > "$O/.code/status.txt"; git -C "$WT" diff > "$O/.code/diff.patch"
-sha256sum "$GEM" > "$O/.code/gemclean.sha256"
+sha256sum "$GEM" > "$O/.code/snelclean.sha256"
 R="$O/results.jsonl"
 
 casa_py() { docker run --rm --user "$UIDS" --network none -e HOME=/tmp -v "$O:$O" -v "$D:$D:ro" \
@@ -30,7 +30,7 @@ wsc() { local out=$1 ms=$2 field=$3; shift 3; mkdir -p "$(dirname "$out")"
 GARGS=(-size 512 512 -scale 2asec -weight briggs 0 -data-column DATA -j 4)
 gem() { local out=$1 ms=$2 field=$3 niter=$4; shift 4; mkdir -p "$(dirname "$out")"
   nice -n 10 "$GEM" -name "$out" "${GARGS[@]}" -niter "$niter" -field "$field" "$@" "$ms" > "$out.log" 2>&1
-  echo "gemclean $out exit $?" >> "$O/exits.txt"; }
+  echo "snelclean $out exit $?" >> "$O/exits.txt"; }
 copy() { rm -rf "$2"; cp -r "$1" "$2"; }
 cmp() { "$WT/.venv/bin/python" "$HERE/fits_cmp.py" "$@"; }  # numpy is in the venv
 rec() { echo "{\"case\": \"$1\", \"check\": \"$2\", \"result\": $3}" | tee -a "$R"; }
@@ -77,7 +77,7 @@ fields:
 data:
   weights: uniform
 image:
-  gemclean: $GEM
+  snelclean: $GEM
   column: DATA
   size: [512, 512]
   scale: 2asec
@@ -113,7 +113,7 @@ version: 1
 fields:
   target: [SIM-TARGET]
 image:
-  gemclean: $GEM
+  snelclean: $GEM
   column: DATA
   size: [512, 512]
   scale: 2asec
@@ -144,7 +144,7 @@ data:
   weights: uniform
   scans: [1, 4, 6]
 image:
-  gemclean: $GEM
+  snelclean: $GEM
   fields: [target]
   column: DATA
   size: [512, 512]
@@ -159,7 +159,7 @@ EOF
   (cd "$d" && nice -n 10 "$WT/.venv/bin/python" -m snel.core_cli image config.yaml e2.ms --run-dir "$d/run" > "$d/core.log" 2>&1)
   echo "snelkat e2 exit $?" >> "$O/exits.txt"
   local id; id=$(split "$d/unit.ms" "$d/split.ms" "1,4,6" SIM-TARGET)
-  # The argv snelkat gave gemclean, on the split, without -scans and -unit-weights.
+  # The argv snelkat gave snelclean, on the split, without -scans and -unit-weights.
   mapfile -t argv < <(python3 - "$d" "$id" <<'PY'
 import json, sys
 d, fid = sys.argv[1], sys.argv[2]
@@ -180,7 +180,7 @@ PY
 )
   mkdir -p "$d/g-split"
   nice -n 10 "$GEM" "${argv[@]}" "$d/split.ms" > "$d/g-split.log" 2>&1
-  echo "gemclean e2 split exit $?" >> "$O/exits.txt"
+  echo "snelclean e2 split exit $?" >> "$O/exits.txt"
   rec E2 4b "$(cmp same "$d/run/image/SIM-TARGET/image" "$d/g-split/image")"
 }
 

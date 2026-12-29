@@ -17,7 +17,7 @@ fields:
   gcal: [J1830-3602]
   target: [GC17]
 
-# GeMClean refuses an image whose estimated peak is above this limit (default 8). 8 channels at
+# SnelClean refuses an image whose estimated peak is above this limit (default 8). 8 channels at
 # 6,144^2 need about 32 GiB on a 300 s cut (research/multiscale-memlimit.md); a whole track needs more.
 # 90 is rcw41.yaml's figure on a 96 GB booking: lower it to what your machine has.
 data:

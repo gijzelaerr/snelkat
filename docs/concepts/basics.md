@@ -65,7 +65,7 @@ visibilities into a **dirty image**: the sky convolved with the PSF.
 scaled PSF there, and repeats (**minor cycles**), returning to the
 visibilities for an exact residual now and then (**major cycles**). The
 components, convolved with a Gaussian **restoring beam** and added to the
-residual, give the restored image. snelkat's imager is GeMClean
+residual, give the restored image. snelkat's imager is SnelClean
 ({doc}`imaging`, {doc}`../tutorials/notebooks/i7-imaging-and-deconvolution`).
 
 ## Checking the result

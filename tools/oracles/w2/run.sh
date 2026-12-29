@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 # W2 end-to-end run into a fresh directory (research/w2-commands.md, criteria 1-4).
 # Usage: bash tools/oracles/w2/run.sh /mnt/d/rang/outputs/fp-w2-20261106/run-NN [MS] [STRATEGY]
-# Needs the worktree .venv (with casacure) and core/target/release/gemclean.
+# Needs the worktree .venv (with casacure) and core/target/release/snelclean.
 # CPU-light (a 40 MB MS); not a timing run.
 set -uo pipefail
 root=$(cd "$(dirname "$0")/../../.." && pwd)
@@ -12,7 +12,7 @@ cli=("$py" -m snel.core_cli)
 run=$(realpath -m "$1")
 src=${2:-/mnt/d/rang/outputs/fp-a1-20261106-simtruth/small/a1-small.ms}
 strategy=${3:-$HOME/Github/rang/outputs/caracal-strategy-inputs-8f7bb363/mk_rfi_flagging_calibrator_fields_firstpass.yaml}
-gemclean="$root/core/target/release/gemclean"
+snelclean="$root/core/target/release/snelclean"
 if [ -e "$run" ]; then echo "$run exists; choose a fresh run directory" >&2; exit 1; fi
 mkdir -p "$run/timing" "$run/logs" "$run/out"
 cp "$strategy" "$run/strategy.yaml"
@@ -23,7 +23,7 @@ step() {  # a timed step; records the exit status, never stops the run
   /usr/bin/time -f "%e %M %x" -o "$run/timing/$name.txt" "$@" > "$run/logs/$name.log" 2>&1
   echo "   exit $(tail -1 "$run/timing/$name.txt" | awk '{print $3}')"
 }
-config() {  # config NAME GEMCLEAN [EXTRA...]
+config() {  # config NAME SNELCLEAN [EXTRA...]
   local name=$1 binary=$2; shift 2
   cat > "$run/$name.yaml" <<EOF
 schema: snel-config
@@ -37,7 +37,7 @@ calibrate:
   primary:
     terms: [{type: complex, solint: int, freqint: 16}]
 image:
-  gemclean: $binary
+  snelclean: $binary
   size: [512, 512]
   scale: 2asec
   niter: 2000
@@ -47,10 +47,10 @@ EOF
 }
 copy() { cp -r "$src" "$run/$1"; }
 
-config good "$gemclean"
-config bad "$run/no-such-gemclean"
-config selfcal "$gemclean" "run:" "  stages: [flag, calibrate, image, selfcal]"
-config apply "$gemclean" "run:" "  stages: [flag, calibrate, apply, image]"
+config good "$snelclean"
+config bad "$run/no-such-snelclean"
+config selfcal "$snelclean" "run:" "  stages: [flag, calibrate, image, selfcal]"
+config apply "$snelclean" "run:" "  stages: [flag, calibrate, apply, image]"
 
 # Criterion 1 and 2: the commands one by one on a copy; the oracle on a pristine copy.
 copy pristine.ms
@@ -83,7 +83,7 @@ step oracle-seeded-flag "$py" "$code/oracle.py" flag "$run/seeded-pristine.ms" "
 step compare-seeded-flag "$py" "$code/compare.py" flag "$run/seeded-pristine.ms" "$run/seeded.ms" \
   "$run/out/oracle-seeded-flag.npz" "$run/out/hashes-seeded-pristine.json" "$run/out/hashes-seeded.json"
 
-# Criterion 4: resume after a forced failure (a gemclean path that does not exist).
+# Criterion 4: resume after a forced failure (a snelclean path that does not exist).
 copy resume.ms
 step run-bad "${cli[@]}" run "$run/bad.yaml" "$run/resume.ms"
 cp "$run/resume.ms.snel-run/state.json" "$run/out/state-after-bad.json"

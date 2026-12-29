@@ -21,7 +21,7 @@ reach the core:
 | `snel.cal_chain`, `snel.cal_delay`, `snel.cal_gain`, `snel.cal_bandpass`, `snel.cal_fluxscale`, `snel.cal_pol`, `snel.cal_apply`, `snel.cal_selfcal`, `snel.cal_refant` | calibrate's K, G, B, F and polarisation solves, applycal and self-calibration |
 | `snel.calmodels` | calibrator models into MODEL_DATA, as CASA's setjy writes them |
 | `snel.listobs`, `snel.tasks` | the Measurement Set summary of CASA's `listobs`; CASA's tasks under CASA's keyword names |
-| `snel.gemclean` | the `gemclean` console script (GeMClean, the imager) |
+| `snel.snelclean` | the `snelclean` console script (SnelClean, the imager) |
 | `snel.formats` | the file formats of the tools the core replaces: CASA calibration tables, flag versions, sky models |
 | `snel.notebook` | the tutorials' plot, table and steering functions |
 

@@ -1,33 +1,33 @@
 # SPDX-License-Identifier: MIT
-"""Step L8 (#208, #210): a line cube made by gemclean in channel batches,
+"""Step L8 (#208, #210): a line cube made by snelclean in channel batches,
 with an optional 3-D mask (research/spectral-line-scope.md section 3).
 
 CARACal 1.2.2 images every channel alone (WSClean `-channels-out n`, no
-joining). gemclean does the same within one process but holds every
+joining). snelclean does the same within one process but holds every
 channel at once (#71). Measured on a small MS (2026-12-14, issue #208):
 `-channel-range s e -channels-out (e - s)` gives each channel's dirty, psf,
 model, residual and image byte-identical to the one-channel run
 `-channel-range c c+1`. So `run` images the selected channels in batches
-of `batch`, each batch in its own gemclean process (memory follows the
+of `batch`, each batch in its own snelclean process (memory follows the
 batch, not the cube), and renames the planes to `<name>-NNNN-<kind>.fits`
 (NNNN counts from the first selected channel) for `line cube`.
 
 With a mask cube (one plane per selected channel, e.g. SoFiA-2's), each
 batch gets its own planes as one FITS cube, passed as `-fits-mask` (#210):
-gemclean cleans output channel k inside plane k, byte-identical to the
+snelclean cleans output channel k inside plane k, byte-identical to the
 one-channel run with that plane (tests/test_line_image.py). The MFS images
 of a batch are removed (they describe the batch, not the cube).
 
 A channel with no weighted visibilities (every row flagged, or zero
-weight) gets empty planes, as WSClean writes them, where gemclean refuses
-the whole batch (#208, gate L-1 row L8): when gemclean names such an
+weight) gets empty planes, as WSClean writes them, where snelclean refuses
+the whole batch (#208, gate L-1 row L8): when snelclean names such an
 output channel, the batch is imaged again around it and that channel's
 planes are written with zero pixels, the header of the nearest imaged
 channel at its own frequency, no restoring beam and the visibility counts
 0. `line cube` stacks them (and blanks them with `blank_empty`).
 
 `-mf-weighting` (off by default) makes one weight grid of all channels of a
-gemclean run, where WSClean makes one of all channels it images. With the
+snelclean run, where WSClean makes one of all channels it images. With the
 channels in more than one run each run would have its own grid, and a
 channel's image would depend on `batch` (#709), so `run` takes the option
 only when one run holds every channel with weight, and refuses it otherwise,
@@ -46,9 +46,9 @@ from pathlib import Path
 import numpy as np
 
 KINDS = ("dirty", "psf", "model", "residual", "image")
-# gemclean options this step sets itself.
+# snelclean options this step sets itself.
 OWNED = ("-name", "-channel-range", "-channels-out", "-fits-mask", "-join-channels")
-# One weight grid for all channels of a gemclean run, and one per channel (its
+# One weight grid for all channels of a snelclean run, and one per channel (its
 # default without -join-channels); the last one given counts.
 MF_WEIGHTING = ("-mf-weighting", "-no-mf-weighting")
 
@@ -58,21 +58,21 @@ _AXIS_3_4 = re.compile(
     r"|(PC|CD)(\d_[34]|[34]_\d|00\d00[34]|00[34]00\d)|P[VS][34]_\d+"
 )
 MF_REFUSAL = (
-    "-mf-weighting makes one weight grid of all channels of a gemclean run, and "
+    "-mf-weighting makes one weight grid of all channels of a snelclean run, and "
     "{count} channels with batch {batch} take several runs: a channel's image "
     "would depend on the batch. Give a batch of {count} or more (it holds them "
     "all in memory), or leave the option out for weights per channel"
 )
 MF_EMPTY = (
     "-mf-weighting: channel {channel} has no weighted visibilities and lies between "
-    "channels that have; gemclean would image them in two runs with a weight "
+    "channels that have; snelclean would image them in two runs with a weight "
     "grid each. Leave the option out, or image the channels on one side of it"
 )
 
 
-def mf_weighting(gemclean_args):
+def mf_weighting(snelclean_args):
     """Whether these options turn on one weight grid for all channels."""
-    given = [str(a) for a in gemclean_args if str(a) in MF_WEIGHTING]
+    given = [str(a) for a in snelclean_args if str(a) in MF_WEIGHTING]
     return given[-1:] == [MF_WEIGHTING[0]]
 
 
@@ -81,14 +81,14 @@ class LineImageError(Exception):
 
 
 class EmptyChannel(LineImageError):
-    """gemclean found no weighted visibilities in output channel `k`."""
+    """snelclean found no weighted visibilities in output channel `k`."""
 
     def __init__(self, message, k):
         super().__init__(message)
         self.k = k
 
 
-# gemclean's refusal of a channel without weighted visibilities (the
+# snelclean's refusal of a channel without weighted visibilities (the
 # single-polarisation and the per-polarisation wording).
 _EMPTY = re.compile(r"output channel (\d+)(?:,| has) [^\n]*no weighted visibilities")
 # ... and of a run whose channels hold no weight at all (k unknown).
@@ -108,7 +108,7 @@ def ms_channels(ms):
 def _chan_freq(ms):
     from . import core_ms
 
-    # gemclean sorts CHAN_FREQ ascending before slicing -channel-range.
+    # snelclean sorts CHAN_FREQ ascending before slicing -channel-range.
     with core_ms.open_table(Path(ms) / "SPECTRAL_WINDOW") as sw:
         return np.sort(np.asarray(sw.getcol("CHAN_FREQ")[0], float))
 
@@ -129,12 +129,12 @@ def _write_empty(template, path, df_hz):
     fits.PrimaryHDU(np.zeros_like(data), h).writeto(path, overwrite=True)
 
 
-# The group a warning names, counted within the batch and in gemclean's order.
+# The group a warning names, counted within the batch and in snelclean's order.
 _GROUP = re.compile(r", (?:channel (?:group )?\d+|polarization group \[[\d, ]*\])")
 
 
 def _affected(report, count, line=""):
-    """The planes of a batch of `count` that gemclean's warning `line` is for
+    """The planes of a batch of `count` that snelclean's warning `line` is for
     (issue #678), from the batch's report: those whose CLEAN run diverged,
     those that ended on -nmiter after a repeat, or else those that kept a lost
     cycle. Every plane when that is unknown."""
@@ -161,11 +161,11 @@ def _affected(report, count, line=""):
     return sorted(found) if found else list(range(count))
 
 
-def _gemclean(args, log, plane=0, count=1):
-    """gemclean in its own process (its memory is returned at the end).
+def _snelclean(args, log, plane=0, count=1):
+    """snelclean in its own process (its memory is returned at the end).
     `args` starts with -name. The batch makes `count` planes of the cube from
-    `plane` on; gemclean's warnings are repeated with the planes they are for."""
-    command = [sys.executable, "-m", "snel.gemclean", *map(str, args)]
+    `plane` on; snelclean's warnings are repeated with the planes they are for."""
+    command = [sys.executable, "-m", "snel.snelclean", *map(str, args)]
     done = subprocess.run(
         command,
         check=False,
@@ -176,7 +176,7 @@ def _gemclean(args, log, plane=0, count=1):
     )
     if done.returncode != 0:
         tail = "\n".join((done.stderr or done.stdout).splitlines()[-15:])
-        message = f"gemclean exited {done.returncode}:\n{tail}"
+        message = f"snelclean exited {done.returncode}:\n{tail}"
         empty = _EMPTY.search(tail)
         if empty:
             raise EmptyChannel(message, int(empty.group(1)))
@@ -186,7 +186,7 @@ def _gemclean(args, log, plane=0, count=1):
     warnings = [
         line
         for line in done.stderr.splitlines()
-        if line.startswith("warning: gemclean ")
+        if line.startswith("warning: snelclean ")
     ]
     for line in warnings:
         found = _affected(f"{args[1]}-report.json", count, line)
@@ -247,7 +247,7 @@ def _mask_planes(mask, count):
 
 
 def _write_planes(header, planes, path):
-    """Planes (channel, y, x) of the mask cube as gemclean's -fits-mask reads
+    """Planes (channel, y, x) of the mask cube as snelclean's -fits-mask reads
     them (NAXIS 4: x, y, frequency, one Stokes plane)."""
     from astropy.io import fits
 
@@ -257,7 +257,7 @@ def _write_planes(header, planes, path):
     for key in [k for k in h if k.startswith("NAXIS")]:
         h.remove(key, ignore_missing=True, remove_all=True)
     # The planes are in ascending frequency whatever the cube's own axis was;
-    # gemclean goes by their order and finds the axis by its name.
+    # snelclean goes by their order and finds the axis by its name.
     for key in list(h):
         if _AXIS_3_4.fullmatch(key):
             h.remove(key)
@@ -269,9 +269,9 @@ def _write_planes(header, planes, path):
 
 def _dirty(ms, name, args, channels, log):
     """A dirty image of `channels`, which writes nothing to the MS: whether
-    gemclean, with its own rule for a sample that counts, finds weight."""
+    snelclean, with its own rule for a sample that counts, finds weight."""
     args = ["-name", name, "-channel-range", *channels, *args]
-    _gemclean([*args, "-niter", 0, "-no-update-model-required", ms], log)
+    _snelclean([*args, "-niter", 0, "-no-update-model-required", ms], log)
 
 
 def _held_sides(ms, tmp, args, lo, c, hi, log):
@@ -289,9 +289,9 @@ def _held_sides(ms, tmp, args, lo, c, hi, log):
     return held
 
 
-def check_empty(ms, gemclean_args, channels, folder, log=None):
+def check_empty(ms, snelclean_args, channels, folder, log=None):
     """Refuse `-mf-weighting` on `channels` when an empty one lies between
-    others, before a caller changes the MS. gemclean decides, with the options
+    others, before a caller changes the MS. snelclean decides, with the options
     of the cube, so this makes a dirty cube (in `folder`, removed)."""
     say = log or (lambda text: None)
     lo, hi = channels
@@ -299,14 +299,14 @@ def check_empty(ms, gemclean_args, channels, folder, log=None):
         while lo < hi:
             split = ["-channels-out", hi - lo] if hi - lo > 1 else []
             try:
-                _dirty(ms, Path(tmp) / "all", [*split, *gemclean_args], (lo, hi), say)
+                _dirty(ms, Path(tmp) / "all", [*split, *snelclean_args], (lo, hi), say)
                 return
             except EmptyChannel as exc:
                 if exc.k is None:
                     break
                 c = lo + exc.k
             if lo < c < hi - 1:
-                held = _held_sides(ms, tmp, gemclean_args, lo, c, hi, say)
+                held = _held_sides(ms, tmp, snelclean_args, lo, c, hi, say)
                 if not held:
                     break
                 lo, hi = held[0]
@@ -320,19 +320,19 @@ def check_empty(ms, gemclean_args, channels, folder, log=None):
 def run(
     ms,
     name,
-    gemclean_args,
+    snelclean_args,
     channels=None,
     batch=16,
     mask=None,
     log=None,
 ):
     """Image `channels` ((start, stop), default every channel) of `ms` with
-    gemclean in batches; returns {"planes", "batches", "files"}.
-    `gemclean_args` are the other gemclean options (size, scale, weight,
+    snelclean in batches; returns {"planes", "batches", "files"}.
+    `snelclean_args` are the other snelclean options (size, scale, weight,
     niter, ...), passed unchanged to every batch."""
     say = log or (lambda text: None)
     for opt in OWNED:
-        if opt in gemclean_args:
+        if opt in snelclean_args:
             raise LineImageError(f"{opt} is set by line image; leave it out")
     nchan = ms_channels(ms)
     start, stop = channels if channels is not None else (0, nchan)
@@ -344,7 +344,7 @@ def run(
     planes = None
     if mask is not None:
         header, planes = _mask_planes(mask, count)
-    shared = mf_weighting(gemclean_args)
+    shared = mf_weighting(snelclean_args)
     if shared and count > batch:
         raise LineImageError(MF_REFUSAL.format(count=count, batch=batch))
 
@@ -369,7 +369,7 @@ def run(
             say(f"line image: channels {lo}~{hi - 1}")
             nbatch += 1
             try:
-                _gemclean([*args, *gemclean_args, ms], say, lo - start, hi - lo)
+                _snelclean([*args, *snelclean_args, ms], say, lo - start, hi - lo)
             except EmptyChannel as exc:
                 if exc.k is None and hi - lo > 1:
                     # No weight in the batch, channel not named: one by one.
@@ -383,7 +383,7 @@ def run(
                 empty.append(c)
                 if shared and lo < c < hi - 1:
                     # Asked before a run that could write the MS.
-                    held = _held_sides(ms, tmp, gemclean_args, lo, c, hi, say)
+                    held = _held_sides(ms, tmp, snelclean_args, lo, c, hi, say)
                     kept = {i for r in held for i in range(*r)}
                     empty += [i for i in range(lo, hi) if i != c and i not in kept]
                     todo[:0] = held
