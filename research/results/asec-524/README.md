@@ -113,3 +113,19 @@ times are not timings. Not coded.
 
 Lead (e), unit weights without an array of ones, was not part of this task and
 stays open. Lead (c) was settled on 2026-12-15 (the column stays).
+
+### Measured (2026-12-27, nash; read 2026-12-29): timing passes, identity DIFFERENT, no verdict yet
+
+Run root `~/rang-data/outputs/20261227-r524`. All six runs exited 0.
+- **Identity, as the frozen rule gives it: DIFFERENT.** `dev_bench` reports `differences: []` against main-1 (211 stage, 66 MS and
+  12 normalised flag-version hashes equal). But `check524.py compare` prints `DIFFERENT` (exit 1) for 50 files, every one a
+  flag-version path named with its timestamp (`flagversions/flags.snel_calibrate_<UTC time>/...`, `FLAG_VERSION_LIST`,
+  `snel-writeback.json`) or `tables/summary.json`, and these differ **between main's own runs too**. So the comparer could not have
+  passed any run, main against main included. No column and no calibration table differs. The result is not accepted on the
+  dev_bench hashes after the fact: settling it needs a dated, reviewed amendment to the comparer (written after this result was
+  seen) that passes main against main and fails a planted change, run on these outputs.
+- **Timing: passes the rule.** Mean wall 270.02 s (main, 268.04-272.19) against 259.36 s (branch, 257.70-260.25): -3.95 %,
+  ranges apart. User/system CPU 1135.2/194.6 s against 1132.3/195.8 s. **Peak RSS rose** 4.71 to 4.96 GiB, where the plan expected
+  no rise. Light load (1-minute averages 1.5-2.0 before each stage), 8 threads, exclusive lock.
+- The branch is already on main (bd71a813, #725); this does not undo that.
+

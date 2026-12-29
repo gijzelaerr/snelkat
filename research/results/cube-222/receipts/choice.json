@@ -1,0 +1,18 @@
+{
+ "snelkat-D": {
+  "setting": "b16",
+  "checks": {}
+ },
+ "wsclean-D": {
+  "setting": "T0",
+  "checks": {}
+ },
+ "snelkat-C": {
+  "setting": "b16",
+  "checks": {}
+ },
+ "wsclean-C": {
+  "setting": "T0",
+  "checks": {}
+ }
+}

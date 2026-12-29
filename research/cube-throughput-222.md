@@ -153,3 +153,22 @@ about 2353 pixels away in both tools, at 7.3e-8 of its flux. Only sources more t
 use up the limit alone one must appear about four times brighter than the image's peak. The primary beam and the
 continuum subtraction make that unlikely; December's cube of the same data gave 2.4e-7. If D does miss its limit, look first whether the largest
 difference is one compact spot, `N` pixels from a bright source.
+
+## 9. Result (2026-12-28/29, nash, measured)
+
+Run root `~/rang-data/outputs/20261229-cube222` (kept), build main `864b3b1a` (`wheel-222-864b3b1a`), WSClean 3.8 native.
+Full table: `results/cube-222/receipts/table.md`; scores `score.json`, the batch choice `choice.json`. **S2: undecided.**
+
+| job | -j | reading | wall snelkat/WSClean, per pair |
+| --- | --- | --- | --- |
+| D (dirty cube) | 16 | snelkat faster | 0.991 [0.985-0.994]; CPU 1.094, memory 7.9x |
+| D | 1 | WSClean faster | 1.126 [1.120-1.126]; memory 7.2x |
+| C (cleaned cube) | 16 | undecided: products not equal | 1.582; CPU 4.2x, memory 17x |
+| C | 1 | undecided: products not equal | 4.330; memory 16x |
+
+Job C's products are not equal under section 4: snelkat's residual RMS is 0.64-0.87 of WSClean's in every channel with data
+(median 0.75; channel 40 empty in both). On channel 0, rerun alone, the two tools agree in the first major iteration (sigma
+1.2688 mJy, stop 634 µJy) and part in the second: snelkat stops at 397 µJy, WSClean at 486 µJy. Recorded as: **snelkat cleans
+deeper in the second major iteration; cause under investigation** (commands and logs: `results/cube-222/diag-c/` on branch
+`claude/222-diag-c`). The 130 extra components on that channel do not by themselves explain the 4x CPU; that stays open too.
+Job C is run again only once the cause is known, with no change to limits or products.
