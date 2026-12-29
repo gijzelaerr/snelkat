@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: MIT
+[package]
+name = "m13"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[lib]
+name = "snelkat_core"
+path = "lib.rs"
+crate-type = ["rlib", "cdylib"]
+
+[dependencies]
+m13-stub = { path = "stub" }
+
+[workspace]
+members = ["stub"]

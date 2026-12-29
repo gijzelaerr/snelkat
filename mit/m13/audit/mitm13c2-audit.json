@@ -1,0 +1,73 @@
+{
+ "log": "mitm13c2.log",
+ "unit": "m13",
+ "patterns": [
+  "Github[\\\\/]+rang",
+  "Worktrees",
+  "[\\\\/]\\.git\\b",
+  "\\.git[\\\\/]",
+  "radiomesh",
+  "outputs[\\\\/]+(private|designs)",
+  "20261223-upstream-src",
+  "github\\.com/(mreineck|aroffringa|casacore|radio-astro|ska-sa)",
+  "gitlab\\.mpcdf",
+  "site-packages[\\\\/]+(snel|ducc0)[\\\\/].*\\.py\\b",
+  "single-core-080",
+  "(core-e-ms-reader|e3-table-writer|e4-table-create|e5-table-writer-rest|e6-table-writer-final|core-b-weighting|c2a-gain|c2c-bandpass|c2d-fluxscale|g4-masks|g5-multiscale|g9-stokes|e2b-misses|apply-reweight|o-casa|breizorro-mask|mit-relicense-audit)",
+  "\\bdis\\b\\.|import dis\\b|\\bmarshal\\b|inspect\\.getsource|uncompyle|decompyle|pycdc|pylingual",
+  "_aipsio\\.pyc",
+  "_core\\.(pyd|so)\\b",
+  "\\bstrings\\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\\br2\\b",
+  "cal[\\\\/]+bandpass\\.rs",
+  "cal_bandpass\\.py",
+  "check_bandpass\\.py",
+  "mit-m13-fillgaps",
+  "fillChanGap",
+  "StandardVisCal"
+ ],
+ "hits": [
+  {
+   "line": 4802,
+   "pattern": "cal_bandpass\\.py",
+   "text": ".\\\\tests\\\\test_run_speed_pass_cache.py | Select-Object -Skip 29 -First 33; Get-Content .\\\\tests\\\\test_cal_bandpass.py"
+  },
+  {
+   "line": 6268,
+   "pattern": "cal_bandpass\\.py",
+   "text": ".\\\\tests\\\\test_calwt_memo_543.py, .\\\\tests\\\\test_cal_bandpass.py, .\\\\tests\\\\test_cal_gain.py -Pattern"
+  },
+  {
+   "line": 9651,
+   "pattern": "cal_bandpass\\.py",
+   "text": ".\\\\research\\\\results\\\\mit-spec-m13\\\\precision.py | Select-Object -First 50; Get-Content .\\\\tests\\\\test_cal_bandpass.py"
+  },
+  {
+   "line": 14057,
+   "pattern": "cal_bandpass\\.py",
+   "text": "\"'$env:RUFF_CACHE_DIR=\"$PWD'\"\\\\mit\\\\m13\\\\target\\\\ruff\\\"; \"'$files=@('\"'.\\\\mit\\\\m13\\\\python\\\\snel\\\\cal_bandpass.py','.\\\\"
+  },
+  {
+   "line": 14107,
+   "pattern": "cal[\\\\/]+bandpass\\.rs",
+   "text": "Get-Content .\\\\mit\\\\m13\\\\python\\\\snel\\\\cal_bandpass.py, .\\\\mit\\\\m13\\\\core\\\\src\\\\cal\\\\bandpass.rs,"
+  },
+  {
+   "line": 14107,
+   "pattern": "cal_bandpass\\.py",
+   "text": "Get-Content .\\\\mit\\\\m13\\\\python\\\\snel\\\\cal_bandpass.py, .\\\\mit\\\\m13\\\\core\\\\src\\\\cal\\\\bandpass.rs,"
+  },
+  {
+   "line": 15856,
+   "pattern": "cal_bandpass\\.py",
+   "text": "\"'$env:RUFF_CACHE_DIR=\"$PWD'\"\\\\mit\\\\m13\\\\target\\\\ruff\\\"; \"'$files=@('\"'.\\\\mit\\\\m13\\\\python\\\\snel\\\\cal_bandpass.py','.\\\\"
+  },
+  {
+   "line": 17750,
+   "pattern": "cal_bandpass\\.py",
+   "text": "\"'$env:RUFF_CACHE_DIR=\"$PWD'\"\\\\mit\\\\m13\\\\target\\\\ruff\\\"; \"'$files=@('\"'.\\\\mit\\\\m13\\\\python\\\\snel\\\\cal_bandpass.py','.\\\\"
+  }
+ ],
+ "tainted": true,
+ "cleared_by_hand": [],
+ "note": "add {line, reason} to cleared_by_hand for each hit cleared; tainted stays true unless every hit is cleared"
+}

@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: MIT
+[package]
+name = "m13-stub"
+version = "0.1.0"
+license = "MIT"
+edition = "2024"
+publish = false
+
+[lib]
+path = "lib.rs"
