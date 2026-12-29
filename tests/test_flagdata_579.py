@@ -237,7 +237,9 @@ def test_a_shadow_at_the_limit_is_the_same_on_every_machine(monkeypatch):
     machines only."""
     rng = np.random.default_rng(756)
     base, tried = _synthetic_meta(shared=False), 0
-    while tried < 20:
+    for _ in range(2000):
+        if tried == 20:
+            break
         b = rng.uniform(-40.0, 40.0, 3)
         s = rng.normal(size=3)
         s /= np.linalg.norm(s)
@@ -270,3 +272,4 @@ def test_a_shadow_at_the_limit_is_the_same_on_every_machine(monkeypatch):
         # the antenna farther from the source is flagged: A, in the row, when w <= 0
         assert got[0] == (shadowed and w <= 0)
         assert meta.extra["shadow_margin_m"] == max(dist, other) - dist
+    assert tried == 20  # else `along` rounds as the plain sum does

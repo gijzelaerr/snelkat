@@ -225,6 +225,27 @@ def test_small_ms_is_written_and_reproducible(small_ms):
     assert mask["any"].shape == (12480, 8)
 
 
+def test_fma_rounds_once():
+    """Also where the correction itself needs rounding: 2.0 came out here."""
+
+    def fused(a, b, c):
+        return float(Fraction(a) * Fraction(b) + Fraction(c))
+
+    a, c = 1 - 2.0**-53, 1 + 2.0**-51
+    assert exact.fma(a, a, c) == fused(a, a, c) == 2.0 + 2.0**-51
+    assert exact.fma(-a, a, -c) == -2.0 - 2.0**-51
+    rng = np.random.default_rng(757)
+    for bits in (2, 20, 52):  # few bits of mantissa give ties
+        a, b, c = np.ldexp(
+            1 + rng.integers(0, 2**bits, (3, 3000)) * 2.0 ** -rng.choice([bits, 52]),
+            rng.integers(-3, 4, (3, 3000)),
+        ) * rng.choice([-1, 1], (3, 3000))
+        c *= 2.0 ** rng.choice([-107, -54, -53, -52, -1, 0, 1, 52, 53, 54], 3000)
+        for third in (c, -a * b, np.nextafter(-a * b, 0)):
+            want = [fused(*x) for x in zip(a, b, third, strict=True)]
+            assert np.array_equal(exact.fma(a, b, third), want)
+
+
 def test_along_rounds_the_same_on_every_machine():
     """Issue #756: `b @ s` is rounded by the kernel OpenBLAS picks for the CPU.
     The recorded data has fused multiply-adds in one fixed order; exact

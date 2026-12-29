@@ -86,11 +86,12 @@ the release notes are the section of this file for that version.
 
 ### Fixed
 
-- The A1 simulation (`python -m snel.simtruth_ms`) no longer depends on the CPU through OpenBLAS (#756). The delay of
-  the simulated interference was a matrix-vector product, which OpenBLAS rounds by the kernel it picks for the CPU; with
+- The A1 simulation (`python -m snel.simtruth_ms`) projects a baseline on the direction of the simulated interference
+  with the same rounding on every CPU (#756). That projection was a matrix-vector product, which OpenBLAS rounds by the kernel it picks for the CPU; with
   NumPy 2.6.0 on Windows, machines with and without AVX-512 gave different last bits in a few values. The recorded hashes are
-  unchanged. `tools/output_hash_gate.py` now prints the CPU, NumPy's version and its SIMD levels.
-- Shadow flagging (`snel flagdata MS mode=shadow`) no longer depends on the CPU (#756). For a pair of antennas without a row at
+  unchanged. The antenna positions it starts from still come from a matrix product, which some kernels round differently.
+  `tools/output_hash_gate.py` now prints the CPU, NumPy's version and its SIMD levels.
+- Shadow flagging (`snel flagdata MS mode=shadow`) computes a pair's separation with the same rounding on every CPU (#756). For a pair of antennas without a row at
   that time the separation came from the same kind of product, so a pair within 1e-9 m of the limit could be
   flagged on one machine and not on another. No flag changed in a simulated 8-hour track of MeerKAT.
 - Two GeMClean jobs with the same file name in `-name` and the same `-temp-dir` no longer share temporary files (#735; in 0.7.0
