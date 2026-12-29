@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MIT
 """The names of before 2026-12-21, when snelkat was called rang (PyPI
-`rang-core`), and how files and settings that carry them are still read.
+`rang-core`), and of before 2026-12-28, when its imager SnelClean was called
+GeMClean, and how files and settings that carry them are still read.
 
 Everything snelkat writes carries the new name. This module is the one list of
 what it reads under the old one:
@@ -20,13 +21,35 @@ what it reads under the old one:
   0.9.0. The shared-host lock's own variables (`LOCK_PREFIXES`)
   keep their names: checkouts of any age share one lock.
 
-tools/rename_to_snelkat.py leaves this file alone. The Rust side is
-core/src/legacy.rs.
+Of the imager (`IMAGER`, `OLD_IMAGER`):
+
+- the keys `image.imager` and `image.gemclean` of a configuration
+  (`configuration`, with a warning) and the same in a run state and in the
+  summaries (`modern`); stage hashes keep the old names (`hashed`), so a run
+  of 0.7.0 resumes;
+- the log `gemclean.log` (`imager_log`) and the marks in it (`IMAGER_WARNINGS`,
+  `IMAGER_CYCLES`), which a gemclean binary of before still writes;
+- `SNEL_GEMCLEAN_*`, now `SNEL_CLEAN_*` (`environment`);
+- the command `gemclean` and `python -m snel.gemclean` (snel/gemclean.py), whose
+  files are `gemclean-*` when `-name` is not given;
+- the keyword argument `gemclean_args` (`old_keyword`), the functions, classes
+  and constants with the old name in a module (`attribute`) and the methods
+  of `mcp_tools.Tools` (`old_method`), with a warning; the MCP tools `gemclean`
+  and `gemclean_options` (snel/mcp_server.py) and
+  `snel._core.GemcleanPredictor`. The functions `snel._core.gemclean_*` have no
+  old name;
+- the options and variables of the scripts in examples/ (`imager_options`,
+  `imager_setting`), with a warning.
+
+tools/rename_to_snelkat.py and tools/rename_to_snelclean.py leave this file
+alone. The Rust side is core/src/legacy.rs.
 """
 
 from __future__ import annotations
 
+import functools
 import os
+import sys
 import warnings
 from pathlib import Path
 
@@ -69,34 +92,63 @@ KEYWORDS = {
 }
 LOCK_PREFIXES = ("RANG_HEAVY", "RANG_CHECKALL_LOCK")
 
+IMAGER, OLD_IMAGER = "snelclean", "gemclean"
+KEYS |= {OLD_IMAGER + end: IMAGER + end for end in ("", "_sha256", "_args")}
+IMAGER_WARNINGS = tuple(f"warning: {name} " for name in (IMAGER, OLD_IMAGER))
+IMAGER_CYCLES = tuple(f"{name} cycle " for name in (IMAGER, OLD_IMAGER))
+IMAGER_LOG, OLD_IMAGER_LOG = f"{IMAGER}.log", f"{OLD_IMAGER}.log"
+IMAGER_VARIABLES, OLD_IMAGER_VARIABLES = "SNEL_CLEAN_", "SNEL_GEMCLEAN_"
+# The first release without the imager's old name.
+IMAGER_UNTIL = "0.10.0"
+
 
 def variable(name):
     """The present name of the environment variable `name`."""
     if name.startswith("RANG_") and not name.startswith(LOCK_PREFIXES):
-        return "SNEL_" + name[len("RANG_") :]
+        name = "SNEL_" + name[len("RANG_") :]
+    if name.startswith(OLD_IMAGER_VARIABLES):
+        name = IMAGER_VARIABLES + name[len(OLD_IMAGER_VARIABLES) :]
     return name
 
 
-def old_variable(name):
-    """The name `name` (`SNEL_*`) had before the rename."""
-    return "RANG_" + name[len("SNEL_") :] if name.startswith("SNEL_") else name
+def old_variables(name):
+    """The names `name` (`SNEL_*`) had before, the latest first."""
+    if not name.startswith("SNEL_"):
+        return ()
+    old = ()
+    if name.startswith(IMAGER_VARIABLES):
+        name = OLD_IMAGER_VARIABLES + name[len(IMAGER_VARIABLES) :]
+        old = (name,)
+    return (*old, "RANG_" + name[len("SNEL_") :])
 
 
 def environment(environ=None):
     """Give every `RANG_*` variable its `SNEL_*` name in `environ` (default
-    `os.environ`) unless that is set, and warn once with the list. Called when
-    the package is imported, before anything reads a variable; the old names
-    stay set for child processes. Returns the old names taken over."""
+    `os.environ`) and every `SNEL_GEMCLEAN_*` its `SNEL_CLEAN_*` name, unless
+    that is set, and warn once with the list. Called when the package is
+    imported, before anything reads a variable; the old names stay set for
+    child processes. Returns the old names taken over."""
     environ = os.environ if environ is None else environ
     taken = []
-    for old in sorted(environ):
+    for old in sorted(environ, reverse=True):  # SNEL_* before RANG_*
         new = variable(old)
         if new != old and new not in environ:
             environ[new] = environ[old]
             taken.append(old)
-    if taken:
+    taken.sort()
+    imager = [name for name in taken if name.startswith(OLD_IMAGER_VARIABLES)]
+    project = [name for name in taken if name not in imager]
+    if imager:
         warnings.warn(
-            f"{', '.join(taken)}: rang is now snelkat; set SNEL_* instead of RANG_* "
+            f"{', '.join(imager)}: {OLD_IMAGER} is now {IMAGER}; set "
+            f"{IMAGER_VARIABLES}* instead of {OLD_IMAGER_VARIABLES}* (the old names "
+            f"stop working in {IMAGER_UNTIL})",
+            FutureWarning,
+            stacklevel=3,
+        )
+    if project:
+        warnings.warn(
+            f"{', '.join(project)}: rang is now snelkat; set SNEL_* instead of RANG_* "
             "(the old names stop working in 0.9.0)",
             FutureWarning,
             stacklevel=3,
@@ -123,6 +175,8 @@ def modern(record):
             continue
         if new in ("schema", "format"):
             value = schema(value)
+        elif new in ("imager", "tool") and value == OLD_IMAGER:
+            value = IMAGER
         elif new == "snel_environment" and isinstance(value, dict):
             value = {variable(k): v for k, v in value.items()}
         out[new] = modern(value)
@@ -133,6 +187,124 @@ def existing(new, old):
     """The path `new`, or `old` when only that exists."""
     new, old = Path(new), Path(old)
     return old if old.exists() and not new.exists() else new
+
+
+def configuration(raw):
+    """(`raw`, a configuration as given, with the imager's present name in its
+    `image` section; [errors]). Warns when the old name was there."""
+    image = raw.get("image") if isinstance(raw, dict) else None
+    if not isinstance(image, dict):
+        return raw, []
+    if OLD_IMAGER in image and IMAGER in image:
+        text = f"the old name of image.{IMAGER}; give only one of the two"
+        image = {k: v for k, v in image.items() if k != OLD_IMAGER}
+        return {**raw, "image": image}, [(f"image.{OLD_IMAGER}", text)]
+    old = [f"image.{OLD_IMAGER}"] if OLD_IMAGER in image else []
+    old += ["image.imager"] if image.get("imager") == OLD_IMAGER else []
+    if not old:
+        return raw, []
+    warnings.warn(
+        f"{', '.join(old)}: {OLD_IMAGER} is now {IMAGER}; the old name stops working "
+        f"in {IMAGER_UNTIL}",
+        FutureWarning,
+        stacklevel=3,
+    )
+    image = {(IMAGER if k == OLD_IMAGER else k): v for k, v in image.items()}
+    if image.get("imager") == OLD_IMAGER:
+        image["imager"] = IMAGER
+    return {**raw, "image": image}, []
+
+
+def hashed(part):
+    """`part`, the sections of a configuration that a stage hash covers, with
+    the imager's old name: the rename changes no hash."""
+    if not isinstance(part.get("image"), dict):
+        return part
+    image = {(OLD_IMAGER if k == IMAGER else k): v for k, v in part["image"].items()}
+    if image.get("imager") == IMAGER:
+        image["imager"] = OLD_IMAGER
+    return {**part, "image": image}
+
+
+def _warn_name(old, new):
+    warnings.warn(
+        f"{old} is now {new}; the old name stops working in {IMAGER_UNTIL}",
+        FutureWarning,
+        stacklevel=3,
+    )
+
+
+def old_keyword(function):
+    """`function`, whose argument `snelclean_args` may also be given by its old
+    name `gemclean_args`, with a warning."""
+    new, old = IMAGER + "_args", OLD_IMAGER + "_args"
+
+    @functools.wraps(function)
+    def call(*args, **kwargs):
+        if old in kwargs:
+            if new in kwargs:
+                raise TypeError(f"{old} is the old name of {new}; give only one")
+            _warn_name(old, new)
+            kwargs[new] = kwargs.pop(old)
+        return function(*args, **kwargs)
+
+    return call
+
+
+def attribute(module, name):
+    """The `__getattr__` of `module` (its `__name__`): what the imager's old
+    name in `name` is called now, with a warning."""
+    new = name
+    for case in (str.lower, str.capitalize, str.upper):
+        new = new.replace(case(OLD_IMAGER), case(IMAGER))
+    found = vars(sys.modules[module])
+    if new == name or new not in found:
+        raise AttributeError(f"module {module!r} has no attribute {name!r}")
+    _warn_name(f"{module}.{name}", new)
+    return found[new]
+
+
+def old_method(new):
+    """The method `new` of a class under the imager's old name, with a
+    warning: `gemclean = old_method("snelclean")`. It calls `new` by name, so a
+    subclass that has its own is used."""
+    old = new.replace(IMAGER, OLD_IMAGER)
+
+    def call(self, *args, **kwargs):
+        _warn_name(old, new)
+        return getattr(self, new)(*args, **kwargs)
+
+    call.__name__, call.__doc__ = old, f"The old name of `{new}`."
+    return call
+
+
+def imager_options(argv):
+    """`argv` with the option `--gemclean` (or `--gemclean=X`) under its
+    present name, with a warning."""
+    old, new, out = f"--{OLD_IMAGER}", f"--{IMAGER}", []
+    for arg in argv:
+        name, equals, value = str(arg).partition("=")
+        if name == old:
+            _warn_name(old, new)
+            arg = new + equals + value
+        out.append(arg)
+    return out
+
+
+def imager_setting(name, default):
+    """The environment variable `name`, else its value under the imager's old
+    name (SNEL_ARMS_GEMCLEAN for SNEL_ARMS_SNELCLEAN) with a warning, else
+    `default`."""
+    old = name.replace(IMAGER.upper(), OLD_IMAGER.upper())
+    if name not in os.environ and old in os.environ:
+        _warn_name(old, name)
+        return os.environ[old]
+    return os.environ.get(name, default)
+
+
+def imager_log(folder):
+    """The imager's log in `folder`, under its present name or the old one."""
+    return existing(Path(folder) / IMAGER_LOG, Path(folder) / OLD_IMAGER_LOG)
 
 
 def run_dir(ms):

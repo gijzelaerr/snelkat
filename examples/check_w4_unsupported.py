@@ -21,7 +21,7 @@ import time
 from pathlib import Path
 
 import numpy as np
-from snel import core_ms, core_ms_write
+from snel import core_ms, core_ms_write, legacy
 from snel.formats import flagversions, quartical_store
 
 A1_SMALL = Path("/mnt/d/rang/outputs/fp-a1-20261106-simtruth/small/a1-small.ms")
@@ -836,7 +836,7 @@ def main(argv=None):
     p.add_argument("--source", default=str(A1_SMALL))
     p.add_argument("--case", action="append", default=[])
     p.add_argument("--keep", action="store_true")
-    args = p.parse_args(argv)
+    args = p.parse_args(legacy.imager_options(sys.argv[1:] if argv is None else argv))
     root = Path(args.run)
     root.mkdir(parents=True, exist_ok=True)
     python = sys.executable

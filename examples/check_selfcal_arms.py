@@ -39,12 +39,12 @@ sys.path.insert(0, str(HERE))
 
 import check_c5 as c5
 import check_c5b as c5b
-from snel import cal_selfcal, core_config, core_model, core_ms
+from snel import cal_selfcal, core_config, core_model, core_ms, legacy
 from snel import core_pipeline as pipe
 
 EXE = ".exe" if os.name == "nt" else ""
 # `auto`: the extension's snelclean (task G8), recorded by snel._core's sha256.
-SNELCLEAN = os.environ.get("SNEL_ARMS_SNELCLEAN", "auto")
+SNELCLEAN = legacy.imager_setting("SNEL_ARMS_SNELCLEAN", "auto")
 SNEL_CORE = Path(sys.executable).parent / f"snelkat{EXE}"
 # The main checkout's lock (AGENTS.md), shared slots at normal priority.
 MAIN_LOCK = Path(r"C:\Users\gijsm\Github\rang\tools\heavy_lock.py")
@@ -186,7 +186,9 @@ def stage_seconds(summary_field):
 
 def score(run, case, arm, loop_name):
     d, ms, run_dir = paths(run, case, arm, loop_name)
-    summary = json.loads((run_dir / "selfcal" / "summary.json").read_text())
+    summary = legacy.modern(
+        json.loads((run_dir / "selfcal" / "summary.json").read_text())
+    )
     (field,) = summary["fields"]
     timing = json.loads((d / "stage-timing.json").read_text())
     rounds = len(field["rounds"])

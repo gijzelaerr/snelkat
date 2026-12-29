@@ -276,6 +276,10 @@ def main():
         clean,
         check_output=snelclean_version,
     )
+    # The old name of the command, whose notice goes to stderr.
+    alias = venv_snelclean(venv)
+    alias = alias.with_name(alias.name.replace("snelclean", "gemclean"))
+    run("alias", [alias, "-version"], clean)
 
     def skips(text):
         bad = [

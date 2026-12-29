@@ -32,6 +32,13 @@ pub fn snelclean_main(py: Python<'_>, args: Vec<String>) -> i32 {
     })
 }
 
+/// `cli::gives_name`: whether `-name` is among these options (None when they
+/// cannot be read). The old command (`snel.legacy`) has another default for it.
+#[pyfunction]
+pub fn snelclean_gives_name(args: Vec<String>) -> Option<bool> {
+    snelkat_core::snelclean::cli::gives_name(&args)
+}
+
 /// A Python object as SnelClean's input (`input::RowSource`): methods
 /// `nrows()`, `has_column(name)`, `read(name, start, count)` returning
 /// (dtype code, bytes) with codes `i4`, `f8`, `f4`, `c8`, `b1`,

@@ -455,6 +455,10 @@ def _age_seconds(iso):
         return math.inf
 
 
+def __getattr__(name):
+    return legacy.attribute(__name__, name)
+
+
 class Tools:
     """The MCP tools of one server process.
 
@@ -1016,6 +1020,9 @@ class Tools:
         folder = Path(str(prefix) + ".mcp-jobs")
         job = self._start("snelclean", argv, folder, cwd=prefix.parent, saved=saved)
         return self._waited(job, wait_seconds)
+
+    gemclean = legacy.old_method("snelclean")
+    gemclean_options = legacy.old_method("snelclean_options")
 
     def _snelclean_options(self, options):
         out, i = [], 0

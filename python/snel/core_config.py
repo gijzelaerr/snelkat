@@ -2248,7 +2248,7 @@ def selfcal_image_settings(config, k, field=None):
 
 def resolve(raw):
     """(config with every default filled in, [schema errors])."""
-    errors = []
+    raw, errors = legacy.configuration(raw)
     config = _section("", SCHEMA, raw, errors)
     data = config["data"]
     if _is_num(data["memory_limit_gb"]) and not data["memory_limit_gb"] > 0:
@@ -3919,6 +3919,7 @@ _ABSENT = object()
 
 
 def _digest(part):
+    part = legacy.hashed(part)
     text = json.dumps(part, sort_keys=True, separators=(",", ":"), default=str)
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 

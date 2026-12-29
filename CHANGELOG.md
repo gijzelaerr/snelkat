@@ -10,6 +10,30 @@ the release notes are the section of this file for that version.
 
 ## Unreleased
 
+### GeMClean is now SnelClean
+
+snelkat's imager is renamed; the images do not change. What had the old name:
+
+- the command `gemclean` is `snelclean`. `gemclean` and `python -m snel.gemclean` still run it, with one line on stderr.
+  Without `-name`, `gemclean` still reads and writes `gemclean-*`, and `snelclean` reads and writes `snelclean-*`;
+- the configuration key `image.gemclean` is `image.snelclean`, and `image.imager` takes `snelclean`. The old spellings are read,
+  with a warning; stage hashes are as before, so a run of 0.7.0 resumes;
+- `SNEL_GEMCLEAN_*` environment variables are `SNEL_CLEAN_*`. The old names are read, with a warning;
+- `gemclean.log` in a run directory is `snelclean.log`, the keys `gemclean` and `gemclean_sha256` of its `summary.json` are
+  `snelclean` and `snelclean_sha256`. Runs with the old names are read, and a model write that `gemclean` left unfinished is
+  completed by the same command under either name;
+- FITS images have `ORIGIN = 'snelclean (snelkat)'`, and the comments of two cards name snelclean: `SPECSYS` with
+  `-doppler-factors` and `BTYPE` of a written mask. The other cards and the pixels do not change;
+- the MCP tools `gemclean` and `gemclean_options` are `snelclean` and `snelclean_options`. The old names still work,
+  also as methods of `snel.mcp_tools.Tools`;
+- in JSON output without an old spelling: `snelclean` in `cpu.simd` and in the report of `snel line doppler-factors`, and `snelclean_cycle` in `snel watch --json`;
+- in Python, the argument `gemclean_args` is `snelclean_args`, and `core_pipeline.find_gemclean` is `find_snelclean`, and so on for
+  `gemclean_arguments` (`snelclean_arguments`) and `snel._core.GemcleanPredictor` (`SnelcleanPredictor`). The old names still work,
+  but the private functions `snel._core.gemclean_*` are now `snelclean_*` without an alias;
+- a source build's binary is `core/target/release/snelclean`, without an alias, and the Rust module is `snelkat_core::snelclean`.
+
+The old names stop working in 0.10.0. Entries for 0.7.0 and earlier, and the research notes and results, keep the old name.
+
 ### Behaviour changes (changes results)
 
 - **Columns of equal element size that share one tiled storage manager are read and written in casacore's order** (#747).

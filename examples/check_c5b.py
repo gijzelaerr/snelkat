@@ -34,7 +34,7 @@ ROOT = HERE.parent
 sys.path.insert(0, str(HERE))
 
 import check_c5 as c5
-from snel import core_ms
+from snel import core_ms, legacy
 
 EXE = ".exe" if os.name == "nt" else ""
 GEMCLEAN = ROOT / "core" / "target" / "gemclean" / f"gemclean{EXE}"
@@ -187,7 +187,9 @@ def per_antenna_phase(sol, ms):
 
 def score(run, case, arm, loop_name):
     d, ms, run_dir = paths(run, case, arm, loop_name)
-    summary = json.loads((run_dir / "selfcal" / "summary.json").read_text())
+    summary = legacy.modern(
+        json.loads((run_dir / "selfcal" / "summary.json").read_text())
+    )
     (field,) = summary["fields"]
     timing = json.loads((d / "stage-timing.json").read_text())
     res = {
@@ -196,8 +198,8 @@ def score(run, case, arm, loop_name):
         "loop": loop_name,
         "gated": arm == GATED_ARM,
         "held_out": case in HELD_OUT,
-        "gemclean": summary["gemclean"],
-        "gemclean_sha256": summary["gemclean_sha256"],
+        "gemclean": summary["snelclean"],
+        "gemclean_sha256": summary["snelclean_sha256"],
         "stage_wall_s_with_lock_wait": timing["wall_s_with_lock_wait"],
         "rounds": [],
     }
