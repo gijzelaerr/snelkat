@@ -432,3 +432,37 @@ ms:FLAG_ROW 2d6172bc0c6749a4f62b87a419d7664a45dd6d7d81e898ac76215c8965688492
 - **Q2b · source required if those comparison arrays move.** Supply documented KAT-7 station IDs, the particular WSRT movable-dish setting and VLA C pad assignment. Use I for each. Do not infer millimetres from a schematic.
 - **Q3 · glacier, separate authority required.** Run `sites.py --reference` only against the declared 6.7.6.14 image with data version 20250826-160001-5 independently confirmed. This mode calls C1 and emits candidate JSON. Pipe its JSON to `sites.py --compare` under the isolated wheel. Preserve all differences, including failures to resolve names, and the data release and reuse terms. No external observatory tool was invoked here.
 - **Q4 · coordinator after implementation.** Exercise `tests/test_solver_flags.py`, the UHF/S regression files, `test_v3_intro.py`, `test_e5_decisions.py` and packaging assertions with the replacement. Run the standard output-hash gate and a paired enabled L-band fixture on the same input and settings as 0.7.0. Record both receipts and any authorised rebaseline. No data job, pytest, build or CI ran for this spec. The authorised Python lacks pytest.
+
+## Amendments from review 5 (2026-12-29), binding
+
+Copied from the fifth clean-room review as written. Where it says "paste", the text below is the rule; it wins over the rows above.
+
+`flags.py` gives exactly the recorded output on Linux. The six grids and 400 random masks are enough for the flagging rules, and R01 to R18 are honest about which edges are published and which are only measured.
+
+**F19 (Q1) settled** on small measurement sets I made. Paste:
+
+- "`known_rfi_masks(ms, 'meerkat_l')` takes a Path and returns `(every, short, 600.0)`, equal to `known_rfi_l` on the set's channels, also with reversed channels."
+- "More than one spectral window raises StageFailed `flag.known_rfi: one spectral window only`. If the windows differ in number of channels, 0.7.0 raises an OSError from the reader first. The new code may give the first message in both cases."
+- "Zero or several telescopes raise StageFailed `flag.known_rfi: several telescopes [...]`. Another telescope or band raises StageFailed with the text in F06 and F09."
+
+**O13 (Q3) settled.** The public `python-casacore` 3.8.1 wheel brings the catalogue with it. `measures().observatory(name)` gives all 57 entries **with identical numbers, frames, names and order**. It has two more, SKA-MID and SKA-LOW. Paste: "Generate the file from this public call and record the wheel version in `source`. Leave the two new names out, so that results stay the same, and list them for later."
+
+Reuse terms: Debian's package `casacore-data-observatories` states CC0-1.0 for its files, with the packager as the copyright holder. That is a good sign, but it is the packager's statement, not one by the casacore authors. Record it in the data README in place of "licence was not checked".
+
+**A17 (Q2a), antenna positions: open, but there is a direct source.** The spec tried only published tables. The telescope writes its own antenna positions into every measurement set. Paste:
+
+"Read `ANTENNA::NAME`, `POSITION` and `DISH_DIAMETER` from a MeerKAT measurement set on nash that has all 64 dishes, or from several sets together. Compare by name with the old table. If all are within 1 mm, generate the table from that and record the observation. If not, report the differences and stop for the owner."
+
+What the difference with SARAO's sheet means, from the numbers in the spec:
+
+- Nearly all of the 35 m is one shift that all dishes share. A shared shift does not change any baseline.
+- After removing it, 62 dishes agree to 0.07 m rms. The largest is 0.33 m, for M006.
+- M022 and M023 are swapped between the sheet and our table. With the names exchanged, the average of the pair fits to about 2 cm. The 2016 paper has the same order as our table. The measurement set will show which one is right.
+
+If the measurement sets do not match the old table to 1 mm, the owner has to choose: take the new positions and accept slightly different simulated data, or keep the old table under its old licence. Simulations are the main user of this table.
+
+**A18 (Q2b), KAT-7, WSRT and VLA:** they are used by one example and are not in the package. I would not search for the historical pads. Ask the owner whether that example may use generated layouts instead. Until then they keep the unit from being fully MIT in the repository, not in the wheel.
+
+**T04 (Q4)** belongs to the finished code.
+
+Before code, the RFI and flagging rows, O01 to O12 and the reader need nothing more.
