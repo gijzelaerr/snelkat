@@ -65,9 +65,23 @@ def test_manual_values_the_run_refuses_are_refused_by_the_check():
     assert paths({**good, "flux_jy": [0.0]}) == {"calibrate.model.flux_jy"}
     assert paths({**good, "flux_jy": [-1.0, 0.1]}) == {"calibrate.model.flux_jy"}
     assert paths({**good, "reffreq_hz": 0}) == {"calibrate.model.reffreq_hz"}
-    assert paths({**good, "spix": [float("nan")]}) == {"calibrate.model.spix"}
     with pytest.raises(ValueError):  # what the run would have said
         calmodels.Manual([0.0], 1.4e9)
+
+
+def test_nonfinite_model_coefficient_is_a_schema_error():
+    model = {
+        "source": "manual",
+        "flux_jy": [15.0],
+        "reffreq_hz": 1.4e9,
+        "spix": [float("nan")],
+    }
+    with pytest.raises(
+        core_config.ConfigError, match=r"calibrate.model.spix\[0\].*finite"
+    ):
+        core_config.validate(
+            {"version": 1, "calibrate": {"model": model}}, ["calibrate"]
+        )
 
 
 def test_extrapolate_only_with_setjy():
