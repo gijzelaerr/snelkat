@@ -21,6 +21,8 @@ from pathlib import Path
 
 import numpy as np
 
+from . import legacy
+
 DEFAULT_AMPLITUDE = 7.6e-7  # #68's V perturbation (selfcal-sensitivity.md)
 ENV = "SNEL_CLEAN_PERTURB"
 
@@ -90,6 +92,7 @@ def summarise(prefixes):
     }, std
 
 
+@legacy.old_keyword
 def run(k, out, amplitude, snelclean_args, python=sys.executable):
     if k < 1:
         raise StabilityError("K must be at least 1")
@@ -106,7 +109,8 @@ def run(k, out, amplitude, snelclean_args, python=sys.executable):
     for n in range(k + 1):
         prefix = out / f"run-{n}"
         env = dict(os.environ)
-        env.pop(ENV, None)
+        for name in (ENV, *legacy.old_variables(ENV)):  # or the child takes it over
+            env.pop(name, None)
         if n:
             env[ENV] = f"{n},{amplitude!r}"
         argv = [python, "-m", "snel.snelclean", "-name", str(prefix), *args]

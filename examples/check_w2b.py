@@ -17,7 +17,7 @@ import time
 from pathlib import Path
 
 import numpy as np
-from snel import cal_apply, calmodels, core, core_ms, core_pipeline
+from snel import cal_apply, calmodels, core, core_ms, core_pipeline, legacy
 from snel.formats import flagversions, quartical_store
 
 A1_SMALL = Path("/mnt/d/rang/outputs/fp-a1-20261106-simtruth/small/a1-small.ms")
@@ -150,7 +150,7 @@ def partitions_check(ms, store, flag_in):
 
 
 def main(argv):
-    args = argv[1:]
+    args = legacy.imager_options(argv[1:])
     if "--freqint" in args:
         FREQINT[0] = int(args[args.index("--freqint") + 1])
     run = Path(args[0]).resolve()

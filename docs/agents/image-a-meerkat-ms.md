@@ -11,10 +11,8 @@ they rely on an image.
 
 ## 1. Check the environment and the data
 
-- `snel -h` must run; `snelclean -h` too. `snelclean` is a console script
-  of the package since task G8 (`research/g8-wheel.md`), which is not yet in a
-  release: the 0.1.0 wheel on PyPI lacks it, a source install (`maturin develop
-  --release`, {doc}`../installation`) has it.
+- `snel -h` must run; `snelclean -h` too. Up to 0.7.0 the command is called
+  `gemclean`, with the same options: use that name when `snelclean` is missing.
 - Ask for the MS path, the field names of the calibrators and the target
   (`fcal`, `bpcal`, `gcal`, `xcal`, `target`), and whether the data are already
   calibrated (then image only).

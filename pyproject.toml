@@ -106,6 +106,7 @@ learned-train = ["torch>=2.5", "onnx>=1.17"]
 snel = "snel.core_cli:main"
 # SnelClean from the extension, not a second binary (task G8, research/g8-wheel.md).
 snelclean = "snel.snelclean:main"
+gemclean = "snel.gemclean:main"  # the old name of snelclean, until 0.10.0
 
 [tool.maturin]
 # The PyO3 extension snel._core (research/core-j-packaging.md) is built

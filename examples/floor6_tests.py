@@ -33,7 +33,7 @@ sys.path.insert(0, str(HERE))
 import floor3_score as f3
 import floor5_tests as f5
 import floor_tests as ft
-from snel import cal_selfcal, core_ms
+from snel import cal_selfcal, core_ms, legacy
 from snel.core_imaging import read_fits
 
 _spec = importlib.util.spec_from_file_location("ghr", HERE / "gemclean_heldout_real.py")
@@ -469,7 +469,7 @@ def cmd_state(out, cal2, g1, ms4, T_fixed=None):
     vc = np.load(out / "hb/prep/vis_corr.npy")
     F_Fix_ms = ft.floor(d, ft.grid(d, vc - M0))
     del M0, vc
-    s = json.loads((Path(g1) / "P/run/selfcal/summary.json").read_text())
+    s = legacy.modern(json.loads((Path(g1) / "P/run/selfcal/summary.json").read_text()))
     rnd = s["fields"][0]["rounds"][0]
     _g, flags, _gt, _gf, _sc = cal_selfcal.read_store(store, "Sp")
     health = {
@@ -477,7 +477,7 @@ def cmd_state(out, cal2, g1, ms4, T_fixed=None):
         "flagged_solution_fraction": float(np.mean(flags)),
         "round1_clean": rnd["image"]["clean"],
         "final_clean": s["fields"][0]["final_image"]["clean"],
-        "gemclean_sha256": s.get("gemclean_sha256"),
+        "gemclean_sha256": s.get("snelclean_sha256"),
     }
     health["pass"] = bool(
         (health["converged_fraction"] or 0) >= 0.9
