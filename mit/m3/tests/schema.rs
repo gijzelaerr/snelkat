@@ -65,11 +65,10 @@ fn metadata(col: &ColDef) -> (String, String) {
 }
 
 #[test]
-fn calibration_template_leaves_parameter_to_constructor() {
-    for name in ["CPARAM", "FPARAM"] {
-        assert!(CT_MAIN.column(name).is_none(), "CT_MAIN contains {name}");
-    }
-    assert_eq!(CT_MAIN.columns.len(), 12);
+fn calibration_template_has_only_cparam_at_slot_nine() {
+    assert!(CT_MAIN.column("FPARAM").is_none());
+    assert_eq!(CT_MAIN.columns[8].name, "CPARAM");
+    assert_eq!(CT_MAIN.columns.len(), 13);
 }
 
 #[test]
@@ -108,14 +107,14 @@ fn ordered_descriptors_b040_to_b181() {
             let tag = format!("B{id:03}");
             id += 1;
             assert_eq!(row[1], tag);
-            // The replay checks the two possible descriptors added at slot 9.
-            if matches!(row[1], "B176" | "B177") {
+            // B177 replaces B176 only in the float constructor path.
+            if row[1] == "B177" {
                 assert!(calibration);
                 assert_eq!(row[2], "9");
                 continue;
             }
             let (i, col) = cols.next().expect("missing template column");
-            let slot = i + 1 + usize::from(calibration && i >= 8);
+            let slot = i + 1;
             assert_eq!(row[2], slot.to_string(), "{tag}");
             assert_eq!(row[3].trim_matches('`'), col.name, "{tag} in {label}");
             assert!(std::ptr::eq(table.column(col.name).unwrap(), col), "{tag}");

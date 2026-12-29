@@ -10,7 +10,15 @@ import struct
 from contextlib import ExitStack
 from pathlib import Path
 
-TYPES = {0: "boolean", 5: "int", 7: "float", 8: "double", 9: "complex", 11: "string"}
+FLOAT = 7  # B035
+TYPES = {
+    0: "boolean",
+    5: "int",
+    FLOAT: "float",
+    8: "double",
+    9: "complex",
+    11: "string",
+}
 
 
 def keywords(record):
@@ -119,11 +127,14 @@ class Tables:
             raise ValueError("a calibration table needs a VisCal name")
         base = self.catalog["CT_MAIN"]
         _, version, comment = base["desc_header"]
-        name, dtype = ("FPARAM", "float") if float_param else ("CPARAM", "complex")
-        param = self.makearrcoldesc(name, 0, ndim=-1, valuetype=dtype)
-        param["group"] = self.header["group"]
         columns = base["columns"].copy()
-        columns.insert(8, param)
+        if float_param:
+            for i, col in enumerate(columns):
+                if col["name"] == "CPARAM":
+                    columns[i] = dict(col, name="FPARAM", dtype=FLOAT)
+                    break
+            else:
+                raise ValueError("CPARAM missing from the schema")
         keys = keywords(base["keys"])
         keys.update(
             ParType="Float" if float_param else "Complex",

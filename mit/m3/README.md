@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 
-# M3 standalone schema, round 2
+# M3 standalone schema, round 3
 
 Issue #257 concerns the provenance of the schema implementation. The supplied
 main export still declares the module and calls the constructors. Its
@@ -11,7 +11,7 @@ including review 3 supplies the schema. Its captured baseline is snelkat 0.7.0.
 ## Files and scope
 
 - [src/ms_schema.rs](src/ms_schema.rs) is the replacement. It uses the declared
-  `aipsio::tp` and `ms_create` items. The 140 fixed columns in B040–B175 and
+  `aipsio::tp` and `ms_create` items. The 141 template columns in B040–B176 and
   B178–B181 come from the Markdown blocks. The keyword records
   follow review 3. There is no runtime dependency on probes or Markdown.
 - `src/lib.rs` and `stub/` supply the standalone build. The stub contains the
@@ -55,13 +55,31 @@ It invokes the supplied `snel_probe.run` directly. The saved hold handshake
 and readiness signal are excluded from the comparison. There is no solve,
 observation input, random draw or external reader launch.
 
+## Round 3 on glacier, 2026-12-28
+
+The [second join](../../research/results/mit-join-m3-report.md) showed why
+round 2 lost the complex parameter and rejected float tables. Its double
+inserted a parameter unconditionally. The constructor expects `CPARAM` in
+the template and replaces it only for float solutions. Round 3 restores the
+complex array at slot 9 and keeps the round 2 descriptor headers.
+
+The Rust regression failed on both the round 2 omission and a temporary
+template with both parameters. The Python test also caught the old double
+accepting a float request without `CPARAM`. After the fix, 7 Rust tests and
+11 unittest cases passed, including the live 0.7.0 replay. Pytest was
+unavailable. Clippy with warnings denied, rustfmt and both Ruff checks passed.
+The double and the live baseline matched the saved 118 table paths, 36 closes
+and 27 rejections. The five complex and three float MAIN cases matched all
+13 ordered column triples, including G Jones with both parameter types.
+
 ## Round 2 on glacier, 2026-12-28
 
 The [first join](../../research/results/mit-join-m3-report.md) exposed two
 incorrect assumptions. Round 1 included both parameter columns in `CT_MAIN`
-and the double filtered one out. The real constructor adds a column itself.
-This caused duplicate FPARAM errors for float solutions and an extra FPARAM
-for complex solutions. Round 1 also used lookup labels as descriptor names
+and the double filtered one out. The joined build gave duplicate FPARAM errors
+for float solutions and an extra FPARAM for complex solutions. Round 2
+incorrectly attributed these failures to unconditional insertion by the
+constructor. Round 1 also used lookup labels as descriptor names
 and omitted the calibration version and comment.
 
 Both new Rust regression tests failed on the round 1 template. After the
@@ -129,8 +147,9 @@ creates real tables. There is no public schema-only timer and no speed claim.
   into the descriptor. Verify these fields on disk after joining.
 - **B002, B023–B025.** The complete MS builder appends DEFAULT_SUBTABLES in
   amended order after MS_VERSION. The calibration builder fills the five
-  ordered string slots before the links and inserts CPARAM or FPARAM between
-  OBSERVATION_ID and PARAMERR in the 12-column template.
+  ordered string slots before the links. Verify that it keeps CPARAM for
+  complex solutions and replaces it with FPARAM for float solutions between
+  OBSERVATION_ID and PARAMERR in the 13-column template.
 - Run O15–O19 with the joined writers and actual readers, then the independent
   O21 default checks. No on-disk identity, scientific result or release decision
   follows from this run. The session wrote only under `mit/m3/` and made no commit.

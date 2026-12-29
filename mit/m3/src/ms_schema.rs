@@ -4,7 +4,7 @@
 //! MS_MAIN describes the standalone table. The complete MS constructor appends
 //! its DEFAULT_SUBTABLES links (FLAG_CMD precedes FIELD).
 //! The calibration constructor fills the five string keywords, sets the header
-//! name to VisCal and inserts CPARAM or FPARAM at slot 9.
+//! name to VisCal and replaces CPARAM with FPARAM for float solutions.
 
 use crate::aipsio::tp::{BOOL, COMPLEX, DOUBLE, FLOAT, INT, STRING};
 use crate::ms_create::{ColDef, Kw, KwDef, TableDef, k};
@@ -404,7 +404,7 @@ pub static CT_MAIN: TableDef = TableDef {
         cal(scalar("INTERVAL", DOUBLE, SECONDS)),
         cal(scalar("SCAN_NUMBER", INT, &[])),
         cal(scalar("OBSERVATION_ID", INT, &[])),
-        // B176/B177 belong to the constructor, immediately before PARAMERR.
+        cal(array("CPARAM", COMPLEX, -1, &[])),
         cal(array("PARAMERR", FLOAT, -1, &[])),
         cal(array("FLAG", BOOL, -1, &[])),
         cal(array("SNR", FLOAT, -1, &[])),

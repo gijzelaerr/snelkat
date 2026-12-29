@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 
-# M3 round 2 rule ledger
+# M3 round 3 rule ledger
 
 [The frozen spec](../../research/mit-spec-m3.md) and review 3 define 219 numbered rules.
 **Passed** means the standalone schema or comparison itself can establish the rule.
@@ -8,21 +8,25 @@
 represented by doubles. An exact replay through doubles does not verify those neighbours.
 The amendments refine existing rules and do not add to the denominator.
 
-**155 passed, 64 not standalone, 0 failed.**
+**156 passed, 63 not standalone, 0 failed.**
 
-[The first join](../../research/results/mit-join-m3-report.md) showed that
-the constructor adds the parameter column. Round 1 included both alternatives
-and its double removed one, masking the error. P09, B176 and B177 now depend
-on that constructor and move from Passed to Not standalone. The Rust test
-rejects either column in `CT_MAIN`. Replay inserts one at slot 9 and checks
-the complete order against S and the descriptor against C.
+Round 3 on glacier took [00:03:17](HOURS.md) on 2026-12-28. All 7 Rust
+tests and 11 replay tests passed, including the fresh 0.7.0 comparison.
+
+[The second join](../../research/results/mit-join-m3-report.md) corrected
+round 2's assumption that the constructor inserts a parameter column.
+`CT_MAIN` supplies `CPARAM` at slot 9. The constructor keeps it for complex
+solutions and replaces it with `FPARAM` for float solutions. Rust now checks
+B176 directly. The double reproduces the missing-`CPARAM` error on the float
+path. Replay checks the complete order against S and the descriptors against C.
+P09 and B177 still need the joined float constructor.
 
 [Review 1, P2.1](../../research/results/mit-code-review-m3.md) establishes the
 descriptor headers omitted by S and C. Rust checks empty name, version and
 comment on MS MAIN and all shared child templates. Only `CT_MAIN` supplies
 `1.0` and `New calibration table`. Its name is a runtime value. The replay
-checks the projected headers separately from table info. Verify the serialized
-headers and parameter columns again at the next join.
+checks the projected headers separately from table info. The second join
+confirmed the headers in all 110 compared tables. Round 3 keeps those fields.
 
 ## Public format
 
@@ -36,7 +40,7 @@ headers and parameter columns again at the next join.
 | P06 | Passed | The frequency test resolves both reference names to the integer MEAS_FREQ_REF column. |
 | P07 | Passed | The calibration test checks the link, window ID and location of the frequency labels. Schema scope only. |
 | P08 | Passed | The calibration test checks distinct scalar ANTENNA1 and ANTENNA2 fields. |
-| P09 | Not standalone | Rust checks SNR and WEIGHT. The constructor adds the parameter array. |
+| P09 | Not standalone | Rust checks CPARAM, SNR and WEIGHT. The float constructor supplies FPARAM. |
 
 ## Interface and gates
 
@@ -90,8 +94,8 @@ headers and parameter columns again at the next join.
 | B020 | Not standalone | The template has the MSName string slot. The builder supplies the path. |
 | B021 | Not standalone | The template has the PolBasis string slot. The builder supplies its value. |
 | B022 | Not standalone | The template has the CASA_Version string slot. The builder supplies its value. |
-| B023 | Not standalone | The builder inserts CPARAM and sets ParType to Complex. Replay includes K Jones with float_param false. |
-| B024 | Not standalone | The builder inserts FPARAM and sets ParType to Float. Replay includes G Jones with float_param true. |
+| B023 | Not standalone | The builder keeps CPARAM and sets ParType to Complex. Replay includes K Jones with float_param false. |
+| B024 | Not standalone | The builder replaces CPARAM with FPARAM and sets ParType to Float. Replay includes G Jones with float_param true. |
 | B025 | Not standalone | The template order and targets are direct. Preserving them in raw and linked outputs needs the builder. |
 | B026 | Not standalone | Absence of child files requires actual raw creation and discovery. |
 | B027 | Not standalone | Physical assembly of five children belongs to the Python wrapper and writer. |
@@ -100,7 +104,7 @@ headers and parameter columns again at the next join.
 | B030 | Passed | The managers test verifies the default type and group for all MS templates outside POINTING. |
 | B031 | Passed | The managers test checks the StandardStMan and SSMPointing pair. |
 | B032 | Passed | The managers test checks IncrementalStMan and ISMPointing on the other eight fields. |
-| B033 | Not standalone | Rust checks the 12 fixed CT_MAIN columns. The builder sets the parameter group and regroups shared MS children. |
+| B033 | Not standalone | Rust checks all 13 CT_MAIN columns. The builder must preserve the group on FPARAM and regroup shared MS children. |
 | B034 | Not standalone | ColDef has no maxlen field. Descriptor conversion must supply the zero limit. |
 | B035 | Passed | The row test and the two probe views compare all six type codes and scalar versus array flags. |
 | B036 | Passed | The descriptor test checks the sole CATEGORY field and its empty string vector. |
@@ -110,9 +114,9 @@ headers and parameter columns again at the next join.
 
 ## Ordered descriptors
 
-The Rust row test compares the 140 fixed descriptors in B040–B175 and B178–B181
+The Rust row test compares the 141 template descriptors in B040–B176 and B178–B181
 with their Markdown blocks and final slots. Replay checks all descriptors against
-S and C, including the constructor's B176 or B177 and caller inputs B182–B189.
+S and C, including the float replacement B177 and caller inputs B182–B189.
 
 | ID | Status | Table, slot and column |
 | --- | --- | --- |
@@ -252,8 +256,8 @@ S and C, including the constructor's B176 or B177 and caller inputs B182–B189.
 | B173 | Passed | Calibration MAIN 6 `INTERVAL` |
 | B174 | Passed | Calibration MAIN 7 `SCAN_NUMBER` |
 | B175 | Passed | Calibration MAIN 8 `OBSERVATION_ID` |
-| B176 | Not standalone | Calibration MAIN 9 `CPARAM` supplied by constructor |
-| B177 | Not standalone | Calibration MAIN 9 `FPARAM` supplied by constructor |
+| B176 | Passed | Calibration MAIN 9 `CPARAM` in the template between `OBSERVATION_ID` and `PARAMERR` |
+| B177 | Not standalone | Calibration MAIN 9 `FPARAM` replaces `CPARAM` in the float constructor |
 | B178 | Passed | Calibration MAIN 10 `PARAMERR` |
 | B179 | Passed | Calibration MAIN 11 `FLAG` |
 | B180 | Passed | Calibration MAIN 12 `SNR` |

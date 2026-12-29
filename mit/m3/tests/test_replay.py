@@ -164,17 +164,28 @@ class Replay(unittest.TestCase):
 
     def test_calibration_parameter_slot(self):
         base = self.model.catalog["CT_MAIN"]["columns"]
+        self.assertEqual(base[8]["name"], "CPARAM")
+        self.assertNotIn("FPARAM", [col["name"] for col in base])
         for path in self.s:
             if self.c["snel/" + path]["info"]["type"] != "Calibration":
                 continue
             with self.subTest(path=path):
                 cols = self.model.tables[path]["columns"]
-                self.assertEqual(len(cols), 13)
-                self.assertEqual(cols[:8] + cols[9:], base)
-                self.assertEqual(
-                    [cols[8]["name"], cols[8]["dtype"], cols[8]["array"]],
-                    self.s[path]["columns"][8],
-                )
+                # Use the complete ordered 0.7.0 triples for both parameter types.
+                expected = self.s[path]["columns"]
+                self.assertEqual(self.model.ms_describe(path)[1], expected)
+                name, dtype, _ = expected[8]
+                self.assertEqual(cols[:8], base[:8])
+                self.assertEqual(cols[8], dict(base[8], name=name, dtype=dtype))
+                self.assertEqual(cols[9:], base[9:])
+
+    def test_float_requires_cparam(self):
+        # Reproduce the second join with the round 2 template.
+        base = self.model.catalog["CT_MAIN"]
+        columns = [c for c in base["columns"] if c["name"] != "CPARAM"]
+        model = Tables(self.model.header, {"CT_MAIN": dict(base, columns=columns)})
+        with self.assertRaisesRegex(ValueError, "^CPARAM missing from the schema$"):
+            model.ms_caltable_main("raw-k", "K Jones", True, "a.ms", "Linear", "v", 0)
 
     def test_descriptor_headers(self):
         # The saved probes include info, but not the descriptor header.
@@ -350,5 +361,5 @@ class Replay(unittest.TestCase):
         )
         self.assertEqual(len(set(ids)), 219)
         self.assertCountEqual(ids, [i for i, _ in entries])
-        for status, count in [("Passed", 155), ("Not standalone", 64), ("Failed", 0)]:
+        for status, count in [("Passed", 156), ("Not standalone", 63), ("Failed", 0)]:
             self.assertEqual(sum(s == status for _, s in entries), count)

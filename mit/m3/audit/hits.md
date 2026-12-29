@@ -11,3 +11,8 @@ files, or tests. The GPL files are not in the folder. Full log here for the code
 
 - `ms_schema\.rs`: log lines 1878, 7286, 7335, 7401, 7402
 
+## mitm3f3: 7 hits, tainted=True (not cleared; for the reviewer)
+
+- `radiomesh`: log lines 341, 427, 430
+- `ms_schema\.rs`: log lines 1054, 3882, 4491, 4893
+
