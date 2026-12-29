@@ -2,6 +2,7 @@
 """Self-checks of the A1 simulated truth (research/a1-simtruth.md)."""
 
 import math
+from fractions import Fraction
 
 import numpy as np
 import pytest
@@ -222,6 +223,33 @@ def test_small_ms_is_written_and_reproducible(small_ms):
     assert np.array_equal(rec, data)
     mask = np.load(small_ms / "a1-small.rfi_mask.npz")
     assert mask["any"].shape == (12480, 8)
+
+
+def test_along_rounds_the_same_on_every_machine():
+    """Issue #756: `b @ s` is rounded by the kernel OpenBLAS picks for the CPU.
+    The recorded data has fused multiply-adds in one fixed order; exact
+    fractions, rounded once per step, say what those must give."""
+
+    def fused(a, b, c):
+        return float(Fraction(a) * Fraction(b) + Fraction(c))
+
+    rng = np.random.default_rng(756)
+    b = rng.uniform(-8000, 8000, (500, 3))
+    for el in (0.0, 0.4):
+        az = 1.1
+        s = np.array(
+            [
+                math.sin(az) * math.cos(el),
+                math.cos(az) * math.cos(el),
+                math.sin(el),
+            ]
+        )
+        want = [
+            fused(z, s[2], fused(x, s[0], float(y * s[1]))) for x, y, z in b.tolist()
+        ]
+        assert np.array_equal(st._along(b, s), want)
+        # the plain sum rounds differently, so the case can tell them apart
+        assert np.any(b[:, 0] * s[0] + b[:, 1] * s[1] + b[:, 2] * s[2] != want)
 
 
 def test_rfi_mask_matches_events(case):
