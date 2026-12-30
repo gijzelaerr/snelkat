@@ -1,0 +1,6 @@
+5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b 0.7.0 q38-1 ValueError('cannot sample T4 directory')
+5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b 0.7.0 q38-2 ValueError('cannot sample T4 directory')
+5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b 0.7.0 q38-3 ValueError('cannot sample T4 directory')
+5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b 0.7.0 post-q38-1 CalledProcessError(1, ['bash', '/home/gijs/Worktrees/rang/r0s-main/research/results/caracal-compare-430/post.sh', 'R0s', '/home/gijs/rang-data/outputs/20261230-r0s-080/post-q38-1', 'kq'])
+5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b 0.7.0 post-q38-2 CalledProcessError(1, ['bash', '/home/gijs/Worktrees/rang/r0s-main/research/results/caracal-compare-430/post.sh', 'R0s', '/home/gijs/rang-data/outputs/20261230-r0s-080/post-q38-2', 'kq'])
+5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b 0.7.0 post-q38-3 CalledProcessError(1, ['bash', '/home/gijs/Worktrees/rang/r0s-main/research/results/caracal-compare-430/post.sh', 'R0s', '/home/gijs/rang-data/outputs/20261230-r0s-080/post-q38-3', 'kq'])

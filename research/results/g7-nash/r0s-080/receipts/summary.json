@@ -1,0 +1,1722 @@
+{
+ "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+ "declared_version": "0.7.0",
+ "build": {
+  "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+  "declared_version": "0.7.0",
+  "wheels": {
+   "A": {
+    "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+    "declared_version": "0.7.0",
+    "source": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+    "version": "0.7.0",
+    "wheel": "/home/gijs/rang-data/outputs/20261230-r0s-080/build/dist/snelkat-0.7.0-cp310-abi3-manylinux_2_35_x86_64.whl",
+    "wheel_sha256": "eeddb623242a4cb9f4f1dbf73f7992d38e597c4eb9863b4e7da988bc7675247b",
+    "extension_sha256": "899f6fc1c88174c5d664efc860006866f69baac57605f30f110349a3f5fec6d7",
+    "freeze": [
+     "astropy==8.0.3",
+     "astropy-iers-data==0.2026.12.21.0.35.56",
+     "numpy==2.5.5",
+     "packaging==26.4",
+     "pyerfa==2.0.1.5",
+     "python-casacore==3.8.1",
+     "pyyaml==6.0.5",
+     "scipy==1.18.1",
+     "snelkat @ file:///home/gijs/rang-data/outputs/20261230-r0s-080/build/dist/snelkat-0.7.0-cp310-abi3-manylinux_2_35_x86_64.whl"
+    ]
+   },
+   "B": {
+    "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+    "declared_version": "0.7.0",
+    "source": "PyPI",
+    "version": "0.7.0",
+    "wheel": "/home/gijs/rang-data/outputs/20261230-r0s-080/snelkat-0.7.0-cp310-abi3-manylinux_2_28_x86_64.whl",
+    "wheel_sha256": "7b007ed75ff296a9bac9068a238e542e9dcc0454eacdc2006ddfc09817f19bc0",
+    "extension_sha256": "9b99f1a9a7559302e98575b2bebb65880ca5ec83cf2b48512a64d70eb2daee36",
+    "freeze": [
+     "astropy==8.0.3",
+     "astropy-iers-data==0.2026.12.21.0.35.56",
+     "numpy==2.5.5",
+     "packaging==26.4",
+     "pyerfa==2.0.1.5",
+     "python-casacore==3.8.1",
+     "pyyaml==6.0.5",
+     "scipy==1.18.1",
+     "snelkat @ file:///home/gijs/rang-data/outputs/20261230-r0s-080/snelkat-0.7.0-cp310-abi3-manylinux_2_28_x86_64.whl"
+    ]
+   }
+  },
+  "wsclean_sif_sha256": "37924c2608873120824c7a7e74403d76ab5caa7608eaea4b19f045182fee7877",
+  "quartical_sif_sha256": "b8850ceb6082407d9ca0da0ae9b40625d191db2445c4a60fe89e4f66247a4db7",
+  "config_sha256": "a94ddfeabbacc2422594b06098594efa383999a3e4edc1ea497ac5045e22f293",
+  "bounds_sha256": "d70f8520710cf473464188afe67ffd652a68f5cc331a77da39dd48adb8987e26",
+  "input_check_sha256": "86021722efc68e65d83af144644252d7e5b4e17ca54814820ac5073ee1376221"
+ },
+ "order": [
+  "rWA-1",
+  "rWB-1",
+  "q38-1",
+  "rWB-2",
+  "q38-2",
+  "rWA-2",
+  "q38-3",
+  "rWA-3",
+  "rWB-3"
+ ],
+ "runs": {
+  "rWA-1": {
+   "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+   "declared_version": "0.7.0",
+   "name": "rWA-1",
+   "mask": "node1",
+   "env": {},
+   "wall_s": 895.56,
+   "cpu_s": 8969.8,
+   "peak_rss_gb": 23.766,
+   "neighbour_mean": 0.25,
+   "neighbour_p95": 0.3899999999999988,
+   "steps": {
+    "selfcal": 894.9
+   },
+   "rc": 0,
+   "started": "2026-12-30T09:38:10+0200",
+   "valid": true,
+   "fits_sha256": {
+    "selfcal/selfcal/ILTJ153010/final/image-0000-dirty.fits": "c05f9eea2ca79eca67862b188609107603d6a318a1f2ce9c9539771f2b3047f3",
+    "selfcal/selfcal/ILTJ153010/final/image-0000-image.fits": "c159ab814b5490add3b98eccb4d96b3c2514b766a346d2f187a574106edb751b",
+    "selfcal/selfcal/ILTJ153010/final/image-0000-model.fits": "6f449ba5de1ed54e2a52951eb0277c7175b2018357350fc5ce3cd2f8b2c58523",
+    "selfcal/selfcal/ILTJ153010/final/image-0000-psf.fits": "ff587f95eb0a2e1f40727caf2170ab39ff90852218e67351150eedaa7b90400c",
+    "selfcal/selfcal/ILTJ153010/final/image-0000-residual.fits": "6612431a82ce536deb78a96526c6a1efe594f9eed1e101899a2b1bb60f4db3d7",
+    "selfcal/selfcal/ILTJ153010/final/image-0001-dirty.fits": "525d6430faf514122d8a8760ef51be886d169df3f89ef6d4ccadb4a674d18902",
+    "selfcal/selfcal/ILTJ153010/final/image-0001-image.fits": "610a6b7283b9cd53350ae44a6a765f0bcfdff29c70aee78e578420be612a5595",
+    "selfcal/selfcal/ILTJ153010/final/image-0001-model.fits": "ccc37d1c90e79f4647e4c2c87ce5ab1d8d06d9f641c313b2c675bc87b4e54341",
+    "selfcal/selfcal/ILTJ153010/final/image-0001-psf.fits": "53aca6c4b10e37573b01e6ea0d84a8c72131ab5a3f97b1f14f33f6c0cc07dde5",
+    "selfcal/selfcal/ILTJ153010/final/image-0001-residual.fits": "ccbfc86ad7a8c853f0a76e021da67d129b3429ba09ce13d485196d9e1d6c2103",
+    "selfcal/selfcal/ILTJ153010/final/image-0002-dirty.fits": "eb4aea7650b94c052de97271424cfea94f0942a667aca7180cf67cc05457bde8",
+    "selfcal/selfcal/ILTJ153010/final/image-0002-image.fits": "d1d28c579411dd63aaf7fc135268b351a4b9804e16c04a2c91a78a5a5c0a4c87",
+    "selfcal/selfcal/ILTJ153010/final/image-0002-model.fits": "4f7f9263d53ad99d458e119ce8cefd4d379511578f115e81d8c00223992aa67e",
+    "selfcal/selfcal/ILTJ153010/final/image-0002-psf.fits": "c24324d314d5b4321d330d69679d6d48d7aba0a5749e1a42b94dfecb0f81129d",
+    "selfcal/selfcal/ILTJ153010/final/image-0002-residual.fits": "0a8964496d2b7da0224653ae68422ba4c1046523f0025db16bc38fce02faed1a",
+    "selfcal/selfcal/ILTJ153010/final/image-MFS-dirty.fits": "19f4194041df44eb6173ddeb1829fb42486653d2f585c6954a4c0705254d8fe7",
+    "selfcal/selfcal/ILTJ153010/final/image-MFS-image.fits": "607bf67b141ecab507d87025ccf063d29228067d8e7ff7fa02875251da2b173e",
+    "selfcal/selfcal/ILTJ153010/final/image-MFS-model.fits": "a28766fd32959dbcf3fa9f8a53288b067c1a0807222b593dc835d7709ca7af99",
+    "selfcal/selfcal/ILTJ153010/final/image-MFS-psf.fits": "a140c4becc425b5891df761b02f8d5aca0b794ce866290a3c34ed0a07c0aa3ca",
+    "selfcal/selfcal/ILTJ153010/final/image-MFS-residual.fits": "c1902e0a12061429b6503f328bf51ed46d089f1f18e67f920c13b04d3093d003",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0000-dirty.fits": "a6531521709d8601ebb00b29c1ae0f730388768f71764d9ff251776b698db4e0",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0000-image.fits": "f4834cb24a54e6a776fd92d0c890c1b56abda97a8ab7f909ebbabc9e688d3574",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0000-model.fits": "98a2c4f1ef8ce81d2b565dad6976c4e34cb69297c4b3c8b8a3c911299c7ecf09",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0000-psf.fits": "d5e73b307d990353da5b49e7b881470d2120390bda5ab15f57d72d2e07e88030",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0000-residual.fits": "e6fa71d17dcc8bacb66e638eb7b6f185e508e376ad565b8b63f02fb24c25f19a",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0001-dirty.fits": "6b0626cacf8baffd4a84e269c992bcddfd643249751f8eeafa770802b2b307b9",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0001-image.fits": "5efbf486ed6e3312f5fc37faa9dd03ba4962a4459200e652466186a325f75033",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0001-model.fits": "3c07ea94c5a4057408355845b146a2dbf7bdb43175baf3b2d4c7b14ac573edb6",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0001-psf.fits": "8fa40ba293603d494669ee85b09cce74536511b483551aa7691a94e6bcafb38d",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0001-residual.fits": "c66446aa665a260afe8e07cb3ae75604fdd875acdf0f2bd424f2b8c8d9c4a3fd",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0002-dirty.fits": "392c0e664253e75c379a6cd3f81ace3ccbc785b6ca0a50a3a997476d8c1fcda6",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0002-image.fits": "c2e5cc2a46b14bedde48e041de1ee4eaba4eeac7fde3b5c3226cfaaefc71e2c3",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0002-model.fits": "1f1b77aee10f5efa562647a308876e4f9c1115de388cc163b11e9a1e74135e22",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0002-psf.fits": "059d0ad1ea5f03b7631a73c82318627364282c46aae0123c6ca7b05870d716cb",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0002-residual.fits": "22b1421b5951fa21757f4d4ca84a37e7087fea3ce68c522a012fa8b5a6c138dd",
+    "selfcal/selfcal/ILTJ153010/round-1/image-MFS-dirty.fits": "7a91f72af355d51e2da4057b370961a2c2649fd53a3ad4ac40c94c8fcc4dd78a",
+    "selfcal/selfcal/ILTJ153010/round-1/image-MFS-image.fits": "8e7cc585e288693f111d441bbd56e9dd85c8ae6fb20be3c41ffbd266680516a0",
+    "selfcal/selfcal/ILTJ153010/round-1/image-MFS-model.fits": "b76170f736e98e7df0e2c209488028d4f61bf635fe73f9583c6fc8ca50b53575",
+    "selfcal/selfcal/ILTJ153010/round-1/image-MFS-psf.fits": "02380ffaf8528e8ba0e880d70816e6fe1618a17c422e006e0acfa8c54ba1d547",
+    "selfcal/selfcal/ILTJ153010/round-1/image-MFS-residual.fits": "8cf49baa29828d575760f4a435c271c119898fe2438707324e47409ec6c10ea6",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0000-dirty.fits": "ccf82dde4c132537ded4aac957fed77ce90414b0c196e8c28de2b14e5b76a22c",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0000-image.fits": "3594946e281b139d285c583ac568d039a85c24c5fd3a991926f170ef1e399dfc",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0000-model.fits": "6371524fb3ce012875a3e4f6c6dfb4d40938c61c785dfb76dc3d795556d62a3e",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0000-psf.fits": "5256c083cb1770ccefe32db72af51e529602431c315a86c0796f0bb8ea0f6a95",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0000-residual.fits": "2cc9d02e33482f6d0685b79af8837c679189b1dde3598b205fef32a3200192e5",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0001-dirty.fits": "2977d4061098219722252f9488335a368a032abff423e0077d629d39d89ee9d3",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0001-image.fits": "f83d7f138abf86e9d874b0043f40fbf0f685ec8fcc897827f1a9765ffb72876c",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0001-model.fits": "f68ba394791d6079e084f08a1df018380416d9f73c93d5ec7996dda1bf062fc4",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0001-psf.fits": "321fae9f064dd0ed393b168cb3a34516e4a0971f9cf02220a58c58c3fbee494d",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0001-residual.fits": "5198efa13c3f86a6fa2d04e7366370bcb3bb83de819b8a1ff105b21b2d923b9b",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0002-dirty.fits": "f19337416f78851f749eb640e7b8b8a447d610b2862099336cdc17604cdb7e1a",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0002-image.fits": "d8bd3c71e0f3ff489e88ba1a82b53605d6d808bf29245cf8c6ae947c9f2b7fae",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0002-model.fits": "17d97b19a92d3592f067dfda8c81e248a6f0395f422ea805130d9df72bff7eca",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0002-psf.fits": "28ff059013da76bdc6963fbeb18d8bde6b75b32ff4d27d0ca247865e6a09f55f",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0002-residual.fits": "f5822ac21f6bc51404a1c52c23f2520af5df3320c6c572a83881373b29a61129",
+    "selfcal/selfcal/ILTJ153010/round-2/image-MFS-dirty.fits": "fbbd4f70766f9cd9d5d88fe5a54a82ccf566de5637e241b235d48edf6ca135bb",
+    "selfcal/selfcal/ILTJ153010/round-2/image-MFS-image.fits": "7f805a86445cf46bc60e83dd22f224850e9a7fbecd90cee1ce1432eb89a320db",
+    "selfcal/selfcal/ILTJ153010/round-2/image-MFS-model.fits": "ef5dc237f544020ef4602efa495fa0ba1d84906b3058c9a4fa8a16ec17be41a1",
+    "selfcal/selfcal/ILTJ153010/round-2/image-MFS-psf.fits": "9079fa864f2f3d91950254951b64f5acb7024dfb9fdc28bfc3631f8f086986f2",
+    "selfcal/selfcal/ILTJ153010/round-2/image-MFS-residual.fits": "35a7c74ea1d749580f4a0534f2d6eed8d60aa290ec252577afe7bf80b879e0e2"
+   },
+   "arm": "A",
+   "version": "0.7.0",
+   "artifact": {
+    "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+    "declared_version": "0.7.0",
+    "source": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+    "version": "0.7.0",
+    "wheel": "/home/gijs/rang-data/outputs/20261230-r0s-080/build/dist/snelkat-0.7.0-cp310-abi3-manylinux_2_35_x86_64.whl",
+    "wheel_sha256": "eeddb623242a4cb9f4f1dbf73f7992d38e597c4eb9863b4e7da988bc7675247b",
+    "extension_sha256": "899f6fc1c88174c5d664efc860006866f69baac57605f30f110349a3f5fec6d7",
+    "freeze": [
+     "astropy==8.0.3",
+     "astropy-iers-data==0.2026.12.21.0.35.56",
+     "numpy==2.5.5",
+     "packaging==26.4",
+     "pyerfa==2.0.1.5",
+     "python-casacore==3.8.1",
+     "pyyaml==6.0.5",
+     "scipy==1.18.1",
+     "snelkat @ file:///home/gijs/rang-data/outputs/20261230-r0s-080/build/dist/snelkat-0.7.0-cp310-abi3-manylinux_2_35_x86_64.whl"
+    ]
+   },
+   "tmpfs_gb": 0.0,
+   "m": {
+    "wall": 895.56,
+    "cpu": 8969.8,
+    "mem": 23.766
+   },
+   "ok": true
+  },
+  "rWA-2": {
+   "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+   "declared_version": "0.7.0",
+   "name": "rWA-2",
+   "mask": "node1",
+   "env": {},
+   "wall_s": 899.97,
+   "cpu_s": 8974.8,
+   "peak_rss_gb": 23.831,
+   "neighbour_mean": 0.53,
+   "neighbour_p95": 0.57,
+   "steps": {
+    "selfcal": 899.8
+   },
+   "rc": 0,
+   "started": "2026-12-30T10:49:14+0200",
+   "valid": true,
+   "fits_sha256": {
+    "selfcal/selfcal/ILTJ153010/final/image-0000-dirty.fits": "c05f9eea2ca79eca67862b188609107603d6a318a1f2ce9c9539771f2b3047f3",
+    "selfcal/selfcal/ILTJ153010/final/image-0000-image.fits": "c159ab814b5490add3b98eccb4d96b3c2514b766a346d2f187a574106edb751b",
+    "selfcal/selfcal/ILTJ153010/final/image-0000-model.fits": "6f449ba5de1ed54e2a52951eb0277c7175b2018357350fc5ce3cd2f8b2c58523",
+    "selfcal/selfcal/ILTJ153010/final/image-0000-psf.fits": "ff587f95eb0a2e1f40727caf2170ab39ff90852218e67351150eedaa7b90400c",
+    "selfcal/selfcal/ILTJ153010/final/image-0000-residual.fits": "6612431a82ce536deb78a96526c6a1efe594f9eed1e101899a2b1bb60f4db3d7",
+    "selfcal/selfcal/ILTJ153010/final/image-0001-dirty.fits": "525d6430faf514122d8a8760ef51be886d169df3f89ef6d4ccadb4a674d18902",
+    "selfcal/selfcal/ILTJ153010/final/image-0001-image.fits": "610a6b7283b9cd53350ae44a6a765f0bcfdff29c70aee78e578420be612a5595",
+    "selfcal/selfcal/ILTJ153010/final/image-0001-model.fits": "ccc37d1c90e79f4647e4c2c87ce5ab1d8d06d9f641c313b2c675bc87b4e54341",
+    "selfcal/selfcal/ILTJ153010/final/image-0001-psf.fits": "53aca6c4b10e37573b01e6ea0d84a8c72131ab5a3f97b1f14f33f6c0cc07dde5",
+    "selfcal/selfcal/ILTJ153010/final/image-0001-residual.fits": "ccbfc86ad7a8c853f0a76e021da67d129b3429ba09ce13d485196d9e1d6c2103",
+    "selfcal/selfcal/ILTJ153010/final/image-0002-dirty.fits": "eb4aea7650b94c052de97271424cfea94f0942a667aca7180cf67cc05457bde8",
+    "selfcal/selfcal/ILTJ153010/final/image-0002-image.fits": "d1d28c579411dd63aaf7fc135268b351a4b9804e16c04a2c91a78a5a5c0a4c87",
+    "selfcal/selfcal/ILTJ153010/final/image-0002-model.fits": "4f7f9263d53ad99d458e119ce8cefd4d379511578f115e81d8c00223992aa67e",
+    "selfcal/selfcal/ILTJ153010/final/image-0002-psf.fits": "c24324d314d5b4321d330d69679d6d48d7aba0a5749e1a42b94dfecb0f81129d",
+    "selfcal/selfcal/ILTJ153010/final/image-0002-residual.fits": "0a8964496d2b7da0224653ae68422ba4c1046523f0025db16bc38fce02faed1a",
+    "selfcal/selfcal/ILTJ153010/final/image-MFS-dirty.fits": "19f4194041df44eb6173ddeb1829fb42486653d2f585c6954a4c0705254d8fe7",
+    "selfcal/selfcal/ILTJ153010/final/image-MFS-image.fits": "607bf67b141ecab507d87025ccf063d29228067d8e7ff7fa02875251da2b173e",
+    "selfcal/selfcal/ILTJ153010/final/image-MFS-model.fits": "a28766fd32959dbcf3fa9f8a53288b067c1a0807222b593dc835d7709ca7af99",
+    "selfcal/selfcal/ILTJ153010/final/image-MFS-psf.fits": "a140c4becc425b5891df761b02f8d5aca0b794ce866290a3c34ed0a07c0aa3ca",
+    "selfcal/selfcal/ILTJ153010/final/image-MFS-residual.fits": "c1902e0a12061429b6503f328bf51ed46d089f1f18e67f920c13b04d3093d003",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0000-dirty.fits": "a6531521709d8601ebb00b29c1ae0f730388768f71764d9ff251776b698db4e0",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0000-image.fits": "f4834cb24a54e6a776fd92d0c890c1b56abda97a8ab7f909ebbabc9e688d3574",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0000-model.fits": "98a2c4f1ef8ce81d2b565dad6976c4e34cb69297c4b3c8b8a3c911299c7ecf09",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0000-psf.fits": "d5e73b307d990353da5b49e7b881470d2120390bda5ab15f57d72d2e07e88030",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0000-residual.fits": "e6fa71d17dcc8bacb66e638eb7b6f185e508e376ad565b8b63f02fb24c25f19a",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0001-dirty.fits": "6b0626cacf8baffd4a84e269c992bcddfd643249751f8eeafa770802b2b307b9",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0001-image.fits": "5efbf486ed6e3312f5fc37faa9dd03ba4962a4459200e652466186a325f75033",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0001-model.fits": "3c07ea94c5a4057408355845b146a2dbf7bdb43175baf3b2d4c7b14ac573edb6",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0001-psf.fits": "8fa40ba293603d494669ee85b09cce74536511b483551aa7691a94e6bcafb38d",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0001-residual.fits": "c66446aa665a260afe8e07cb3ae75604fdd875acdf0f2bd424f2b8c8d9c4a3fd",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0002-dirty.fits": "392c0e664253e75c379a6cd3f81ace3ccbc785b6ca0a50a3a997476d8c1fcda6",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0002-image.fits": "c2e5cc2a46b14bedde48e041de1ee4eaba4eeac7fde3b5c3226cfaaefc71e2c3",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0002-model.fits": "1f1b77aee10f5efa562647a308876e4f9c1115de388cc163b11e9a1e74135e22",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0002-psf.fits": "059d0ad1ea5f03b7631a73c82318627364282c46aae0123c6ca7b05870d716cb",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0002-residual.fits": "22b1421b5951fa21757f4d4ca84a37e7087fea3ce68c522a012fa8b5a6c138dd",
+    "selfcal/selfcal/ILTJ153010/round-1/image-MFS-dirty.fits": "7a91f72af355d51e2da4057b370961a2c2649fd53a3ad4ac40c94c8fcc4dd78a",
+    "selfcal/selfcal/ILTJ153010/round-1/image-MFS-image.fits": "8e7cc585e288693f111d441bbd56e9dd85c8ae6fb20be3c41ffbd266680516a0",
+    "selfcal/selfcal/ILTJ153010/round-1/image-MFS-model.fits": "b76170f736e98e7df0e2c209488028d4f61bf635fe73f9583c6fc8ca50b53575",
+    "selfcal/selfcal/ILTJ153010/round-1/image-MFS-psf.fits": "02380ffaf8528e8ba0e880d70816e6fe1618a17c422e006e0acfa8c54ba1d547",
+    "selfcal/selfcal/ILTJ153010/round-1/image-MFS-residual.fits": "8cf49baa29828d575760f4a435c271c119898fe2438707324e47409ec6c10ea6",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0000-dirty.fits": "ccf82dde4c132537ded4aac957fed77ce90414b0c196e8c28de2b14e5b76a22c",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0000-image.fits": "3594946e281b139d285c583ac568d039a85c24c5fd3a991926f170ef1e399dfc",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0000-model.fits": "6371524fb3ce012875a3e4f6c6dfb4d40938c61c785dfb76dc3d795556d62a3e",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0000-psf.fits": "5256c083cb1770ccefe32db72af51e529602431c315a86c0796f0bb8ea0f6a95",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0000-residual.fits": "2cc9d02e33482f6d0685b79af8837c679189b1dde3598b205fef32a3200192e5",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0001-dirty.fits": "2977d4061098219722252f9488335a368a032abff423e0077d629d39d89ee9d3",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0001-image.fits": "f83d7f138abf86e9d874b0043f40fbf0f685ec8fcc897827f1a9765ffb72876c",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0001-model.fits": "f68ba394791d6079e084f08a1df018380416d9f73c93d5ec7996dda1bf062fc4",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0001-psf.fits": "321fae9f064dd0ed393b168cb3a34516e4a0971f9cf02220a58c58c3fbee494d",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0001-residual.fits": "5198efa13c3f86a6fa2d04e7366370bcb3bb83de819b8a1ff105b21b2d923b9b",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0002-dirty.fits": "f19337416f78851f749eb640e7b8b8a447d610b2862099336cdc17604cdb7e1a",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0002-image.fits": "d8bd3c71e0f3ff489e88ba1a82b53605d6d808bf29245cf8c6ae947c9f2b7fae",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0002-model.fits": "17d97b19a92d3592f067dfda8c81e248a6f0395f422ea805130d9df72bff7eca",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0002-psf.fits": "28ff059013da76bdc6963fbeb18d8bde6b75b32ff4d27d0ca247865e6a09f55f",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0002-residual.fits": "f5822ac21f6bc51404a1c52c23f2520af5df3320c6c572a83881373b29a61129",
+    "selfcal/selfcal/ILTJ153010/round-2/image-MFS-dirty.fits": "fbbd4f70766f9cd9d5d88fe5a54a82ccf566de5637e241b235d48edf6ca135bb",
+    "selfcal/selfcal/ILTJ153010/round-2/image-MFS-image.fits": "7f805a86445cf46bc60e83dd22f224850e9a7fbecd90cee1ce1432eb89a320db",
+    "selfcal/selfcal/ILTJ153010/round-2/image-MFS-model.fits": "ef5dc237f544020ef4602efa495fa0ba1d84906b3058c9a4fa8a16ec17be41a1",
+    "selfcal/selfcal/ILTJ153010/round-2/image-MFS-psf.fits": "9079fa864f2f3d91950254951b64f5acb7024dfb9fdc28bfc3631f8f086986f2",
+    "selfcal/selfcal/ILTJ153010/round-2/image-MFS-residual.fits": "35a7c74ea1d749580f4a0534f2d6eed8d60aa290ec252577afe7bf80b879e0e2"
+   },
+   "arm": "A",
+   "version": "0.7.0",
+   "artifact": {
+    "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+    "declared_version": "0.7.0",
+    "source": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+    "version": "0.7.0",
+    "wheel": "/home/gijs/rang-data/outputs/20261230-r0s-080/build/dist/snelkat-0.7.0-cp310-abi3-manylinux_2_35_x86_64.whl",
+    "wheel_sha256": "eeddb623242a4cb9f4f1dbf73f7992d38e597c4eb9863b4e7da988bc7675247b",
+    "extension_sha256": "899f6fc1c88174c5d664efc860006866f69baac57605f30f110349a3f5fec6d7",
+    "freeze": [
+     "astropy==8.0.3",
+     "astropy-iers-data==0.2026.12.21.0.35.56",
+     "numpy==2.5.5",
+     "packaging==26.4",
+     "pyerfa==2.0.1.5",
+     "python-casacore==3.8.1",
+     "pyyaml==6.0.5",
+     "scipy==1.18.1",
+     "snelkat @ file:///home/gijs/rang-data/outputs/20261230-r0s-080/build/dist/snelkat-0.7.0-cp310-abi3-manylinux_2_35_x86_64.whl"
+    ]
+   },
+   "tmpfs_gb": 0.0,
+   "m": {
+    "wall": 899.97,
+    "cpu": 8974.8,
+    "mem": 23.831
+   },
+   "ok": true
+  },
+  "rWA-3": {
+   "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+   "declared_version": "0.7.0",
+   "name": "rWA-3",
+   "mask": "node1",
+   "env": {},
+   "wall_s": 900.0,
+   "cpu_s": 8974.5,
+   "peak_rss_gb": 23.568,
+   "neighbour_mean": 0.25,
+   "neighbour_p95": 0.41000000000000014,
+   "steps": {
+    "selfcal": 899.2
+   },
+   "rc": 0,
+   "started": "2026-12-30T11:06:27+0200",
+   "valid": true,
+   "fits_sha256": {
+    "selfcal/selfcal/ILTJ153010/final/image-0000-dirty.fits": "c05f9eea2ca79eca67862b188609107603d6a318a1f2ce9c9539771f2b3047f3",
+    "selfcal/selfcal/ILTJ153010/final/image-0000-image.fits": "c159ab814b5490add3b98eccb4d96b3c2514b766a346d2f187a574106edb751b",
+    "selfcal/selfcal/ILTJ153010/final/image-0000-model.fits": "6f449ba5de1ed54e2a52951eb0277c7175b2018357350fc5ce3cd2f8b2c58523",
+    "selfcal/selfcal/ILTJ153010/final/image-0000-psf.fits": "ff587f95eb0a2e1f40727caf2170ab39ff90852218e67351150eedaa7b90400c",
+    "selfcal/selfcal/ILTJ153010/final/image-0000-residual.fits": "6612431a82ce536deb78a96526c6a1efe594f9eed1e101899a2b1bb60f4db3d7",
+    "selfcal/selfcal/ILTJ153010/final/image-0001-dirty.fits": "525d6430faf514122d8a8760ef51be886d169df3f89ef6d4ccadb4a674d18902",
+    "selfcal/selfcal/ILTJ153010/final/image-0001-image.fits": "610a6b7283b9cd53350ae44a6a765f0bcfdff29c70aee78e578420be612a5595",
+    "selfcal/selfcal/ILTJ153010/final/image-0001-model.fits": "ccc37d1c90e79f4647e4c2c87ce5ab1d8d06d9f641c313b2c675bc87b4e54341",
+    "selfcal/selfcal/ILTJ153010/final/image-0001-psf.fits": "53aca6c4b10e37573b01e6ea0d84a8c72131ab5a3f97b1f14f33f6c0cc07dde5",
+    "selfcal/selfcal/ILTJ153010/final/image-0001-residual.fits": "ccbfc86ad7a8c853f0a76e021da67d129b3429ba09ce13d485196d9e1d6c2103",
+    "selfcal/selfcal/ILTJ153010/final/image-0002-dirty.fits": "eb4aea7650b94c052de97271424cfea94f0942a667aca7180cf67cc05457bde8",
+    "selfcal/selfcal/ILTJ153010/final/image-0002-image.fits": "d1d28c579411dd63aaf7fc135268b351a4b9804e16c04a2c91a78a5a5c0a4c87",
+    "selfcal/selfcal/ILTJ153010/final/image-0002-model.fits": "4f7f9263d53ad99d458e119ce8cefd4d379511578f115e81d8c00223992aa67e",
+    "selfcal/selfcal/ILTJ153010/final/image-0002-psf.fits": "c24324d314d5b4321d330d69679d6d48d7aba0a5749e1a42b94dfecb0f81129d",
+    "selfcal/selfcal/ILTJ153010/final/image-0002-residual.fits": "0a8964496d2b7da0224653ae68422ba4c1046523f0025db16bc38fce02faed1a",
+    "selfcal/selfcal/ILTJ153010/final/image-MFS-dirty.fits": "19f4194041df44eb6173ddeb1829fb42486653d2f585c6954a4c0705254d8fe7",
+    "selfcal/selfcal/ILTJ153010/final/image-MFS-image.fits": "607bf67b141ecab507d87025ccf063d29228067d8e7ff7fa02875251da2b173e",
+    "selfcal/selfcal/ILTJ153010/final/image-MFS-model.fits": "a28766fd32959dbcf3fa9f8a53288b067c1a0807222b593dc835d7709ca7af99",
+    "selfcal/selfcal/ILTJ153010/final/image-MFS-psf.fits": "a140c4becc425b5891df761b02f8d5aca0b794ce866290a3c34ed0a07c0aa3ca",
+    "selfcal/selfcal/ILTJ153010/final/image-MFS-residual.fits": "c1902e0a12061429b6503f328bf51ed46d089f1f18e67f920c13b04d3093d003",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0000-dirty.fits": "a6531521709d8601ebb00b29c1ae0f730388768f71764d9ff251776b698db4e0",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0000-image.fits": "f4834cb24a54e6a776fd92d0c890c1b56abda97a8ab7f909ebbabc9e688d3574",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0000-model.fits": "98a2c4f1ef8ce81d2b565dad6976c4e34cb69297c4b3c8b8a3c911299c7ecf09",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0000-psf.fits": "d5e73b307d990353da5b49e7b881470d2120390bda5ab15f57d72d2e07e88030",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0000-residual.fits": "e6fa71d17dcc8bacb66e638eb7b6f185e508e376ad565b8b63f02fb24c25f19a",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0001-dirty.fits": "6b0626cacf8baffd4a84e269c992bcddfd643249751f8eeafa770802b2b307b9",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0001-image.fits": "5efbf486ed6e3312f5fc37faa9dd03ba4962a4459200e652466186a325f75033",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0001-model.fits": "3c07ea94c5a4057408355845b146a2dbf7bdb43175baf3b2d4c7b14ac573edb6",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0001-psf.fits": "8fa40ba293603d494669ee85b09cce74536511b483551aa7691a94e6bcafb38d",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0001-residual.fits": "c66446aa665a260afe8e07cb3ae75604fdd875acdf0f2bd424f2b8c8d9c4a3fd",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0002-dirty.fits": "392c0e664253e75c379a6cd3f81ace3ccbc785b6ca0a50a3a997476d8c1fcda6",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0002-image.fits": "c2e5cc2a46b14bedde48e041de1ee4eaba4eeac7fde3b5c3226cfaaefc71e2c3",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0002-model.fits": "1f1b77aee10f5efa562647a308876e4f9c1115de388cc163b11e9a1e74135e22",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0002-psf.fits": "059d0ad1ea5f03b7631a73c82318627364282c46aae0123c6ca7b05870d716cb",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0002-residual.fits": "22b1421b5951fa21757f4d4ca84a37e7087fea3ce68c522a012fa8b5a6c138dd",
+    "selfcal/selfcal/ILTJ153010/round-1/image-MFS-dirty.fits": "7a91f72af355d51e2da4057b370961a2c2649fd53a3ad4ac40c94c8fcc4dd78a",
+    "selfcal/selfcal/ILTJ153010/round-1/image-MFS-image.fits": "8e7cc585e288693f111d441bbd56e9dd85c8ae6fb20be3c41ffbd266680516a0",
+    "selfcal/selfcal/ILTJ153010/round-1/image-MFS-model.fits": "b76170f736e98e7df0e2c209488028d4f61bf635fe73f9583c6fc8ca50b53575",
+    "selfcal/selfcal/ILTJ153010/round-1/image-MFS-psf.fits": "02380ffaf8528e8ba0e880d70816e6fe1618a17c422e006e0acfa8c54ba1d547",
+    "selfcal/selfcal/ILTJ153010/round-1/image-MFS-residual.fits": "8cf49baa29828d575760f4a435c271c119898fe2438707324e47409ec6c10ea6",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0000-dirty.fits": "ccf82dde4c132537ded4aac957fed77ce90414b0c196e8c28de2b14e5b76a22c",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0000-image.fits": "3594946e281b139d285c583ac568d039a85c24c5fd3a991926f170ef1e399dfc",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0000-model.fits": "6371524fb3ce012875a3e4f6c6dfb4d40938c61c785dfb76dc3d795556d62a3e",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0000-psf.fits": "5256c083cb1770ccefe32db72af51e529602431c315a86c0796f0bb8ea0f6a95",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0000-residual.fits": "2cc9d02e33482f6d0685b79af8837c679189b1dde3598b205fef32a3200192e5",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0001-dirty.fits": "2977d4061098219722252f9488335a368a032abff423e0077d629d39d89ee9d3",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0001-image.fits": "f83d7f138abf86e9d874b0043f40fbf0f685ec8fcc897827f1a9765ffb72876c",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0001-model.fits": "f68ba394791d6079e084f08a1df018380416d9f73c93d5ec7996dda1bf062fc4",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0001-psf.fits": "321fae9f064dd0ed393b168cb3a34516e4a0971f9cf02220a58c58c3fbee494d",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0001-residual.fits": "5198efa13c3f86a6fa2d04e7366370bcb3bb83de819b8a1ff105b21b2d923b9b",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0002-dirty.fits": "f19337416f78851f749eb640e7b8b8a447d610b2862099336cdc17604cdb7e1a",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0002-image.fits": "d8bd3c71e0f3ff489e88ba1a82b53605d6d808bf29245cf8c6ae947c9f2b7fae",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0002-model.fits": "17d97b19a92d3592f067dfda8c81e248a6f0395f422ea805130d9df72bff7eca",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0002-psf.fits": "28ff059013da76bdc6963fbeb18d8bde6b75b32ff4d27d0ca247865e6a09f55f",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0002-residual.fits": "f5822ac21f6bc51404a1c52c23f2520af5df3320c6c572a83881373b29a61129",
+    "selfcal/selfcal/ILTJ153010/round-2/image-MFS-dirty.fits": "fbbd4f70766f9cd9d5d88fe5a54a82ccf566de5637e241b235d48edf6ca135bb",
+    "selfcal/selfcal/ILTJ153010/round-2/image-MFS-image.fits": "7f805a86445cf46bc60e83dd22f224850e9a7fbecd90cee1ce1432eb89a320db",
+    "selfcal/selfcal/ILTJ153010/round-2/image-MFS-model.fits": "ef5dc237f544020ef4602efa495fa0ba1d84906b3058c9a4fa8a16ec17be41a1",
+    "selfcal/selfcal/ILTJ153010/round-2/image-MFS-psf.fits": "9079fa864f2f3d91950254951b64f5acb7024dfb9fdc28bfc3631f8f086986f2",
+    "selfcal/selfcal/ILTJ153010/round-2/image-MFS-residual.fits": "35a7c74ea1d749580f4a0534f2d6eed8d60aa290ec252577afe7bf80b879e0e2"
+   },
+   "arm": "A",
+   "version": "0.7.0",
+   "artifact": {
+    "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+    "declared_version": "0.7.0",
+    "source": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+    "version": "0.7.0",
+    "wheel": "/home/gijs/rang-data/outputs/20261230-r0s-080/build/dist/snelkat-0.7.0-cp310-abi3-manylinux_2_35_x86_64.whl",
+    "wheel_sha256": "eeddb623242a4cb9f4f1dbf73f7992d38e597c4eb9863b4e7da988bc7675247b",
+    "extension_sha256": "899f6fc1c88174c5d664efc860006866f69baac57605f30f110349a3f5fec6d7",
+    "freeze": [
+     "astropy==8.0.3",
+     "astropy-iers-data==0.2026.12.21.0.35.56",
+     "numpy==2.5.5",
+     "packaging==26.4",
+     "pyerfa==2.0.1.5",
+     "python-casacore==3.8.1",
+     "pyyaml==6.0.5",
+     "scipy==1.18.1",
+     "snelkat @ file:///home/gijs/rang-data/outputs/20261230-r0s-080/build/dist/snelkat-0.7.0-cp310-abi3-manylinux_2_35_x86_64.whl"
+    ]
+   },
+   "tmpfs_gb": 0.0,
+   "m": {
+    "wall": 900.0,
+    "cpu": 8974.5,
+    "mem": 23.568
+   },
+   "ok": true
+  },
+  "rWB-1": {
+   "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+   "declared_version": "0.7.0",
+   "name": "rWB-1",
+   "mask": "node1",
+   "env": {},
+   "wall_s": 1514.3,
+   "cpu_s": 15529.1,
+   "peak_rss_gb": 29.66,
+   "neighbour_mean": 0.24,
+   "neighbour_p95": 0.379999999999999,
+   "steps": {
+    "selfcal": 1513.4
+   },
+   "rc": 0,
+   "started": "2026-12-30T09:54:19+0200",
+   "valid": true,
+   "fits_sha256": {
+    "selfcal/selfcal/ILTJ153010/final/image-0000-dirty.fits": "ebe531929a49f90692076b912656e2f315a28e0aeb2bff6f72d50c6e29bc4720",
+    "selfcal/selfcal/ILTJ153010/final/image-0000-image.fits": "8aaeb5846a61fefd999de213a5730a91e58364d64b586988af654ba8a2e7081f",
+    "selfcal/selfcal/ILTJ153010/final/image-0000-model.fits": "7891bd3447342288c717490c1ad87cf7efc83c61f0bdb8ec808d45fbf95fec03",
+    "selfcal/selfcal/ILTJ153010/final/image-0000-psf.fits": "d5551ce0e8b3e71ae4745156e21054e31367b98a4707a0238d0538bd12c79868",
+    "selfcal/selfcal/ILTJ153010/final/image-0000-residual.fits": "3b6e665df77928b54a6f2e4145b7b922bd899bbc4469b7aefa27c551bf395b50",
+    "selfcal/selfcal/ILTJ153010/final/image-0001-dirty.fits": "c8b345b4c20fc67071d8777a337e500809061caf802525d9d8088692e43cab02",
+    "selfcal/selfcal/ILTJ153010/final/image-0001-image.fits": "12f4370318bb5c1797baeb9a9ec3adb0374391c342bb583d7d72518cdace7562",
+    "selfcal/selfcal/ILTJ153010/final/image-0001-model.fits": "c75ed6e941eafdcb172c60c665a87354dfee23881eb0ec0fa8c060a52672484a",
+    "selfcal/selfcal/ILTJ153010/final/image-0001-psf.fits": "92a52549be98077647af4cae940f0a814afe072b99b23dadd91487e536b0787b",
+    "selfcal/selfcal/ILTJ153010/final/image-0001-residual.fits": "7437341ef37706efa24709e46a1a29a52943e0d85d4f4d3086c1292bc0dc37e7",
+    "selfcal/selfcal/ILTJ153010/final/image-0002-dirty.fits": "d5abe61f25d41d9b27fb6b133c37ce4b983ac908deb5b1c107dc14f00088d858",
+    "selfcal/selfcal/ILTJ153010/final/image-0002-image.fits": "4d863e6a62584fc94aa084f3e0c3efb94a56a2c55c2b27d93643eb33c42dfdaa",
+    "selfcal/selfcal/ILTJ153010/final/image-0002-model.fits": "311171be310dddde4df0e151780944026bfd0f0d5245e9a4bb00bc89487e819f",
+    "selfcal/selfcal/ILTJ153010/final/image-0002-psf.fits": "87a5867d2e00c3faaf30c9be1f07ce0b6e3d2025b1d1cd064dd7a2b2cdeb5255",
+    "selfcal/selfcal/ILTJ153010/final/image-0002-residual.fits": "311582d83499954705030660e3e148525e66d97323059c560abdba4608b191aa",
+    "selfcal/selfcal/ILTJ153010/final/image-MFS-dirty.fits": "f49c8d26c05d080ecfbc003dfa4299547256dc8772d776681c2dbe18e850b251",
+    "selfcal/selfcal/ILTJ153010/final/image-MFS-image.fits": "f5f56456dce33d372c737021f56606cabc1d48e64e2d9f21fcb8c8824b1c314a",
+    "selfcal/selfcal/ILTJ153010/final/image-MFS-model.fits": "c0d4bf0a20e7e4cb2d20748c5a32b31ac03a057dd0c75b8ca0e313830bcb557a",
+    "selfcal/selfcal/ILTJ153010/final/image-MFS-psf.fits": "51e81a900c98bd860a8dd8ec906f9361ab424a1114fc3980e1e6394b9252f595",
+    "selfcal/selfcal/ILTJ153010/final/image-MFS-residual.fits": "b586740d98520f3c3ee9656856830efa903e17af5ab12ec109783d22dad85e34",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0000-dirty.fits": "b5eadf05e8083c888ac60ba66290b4f766e8a436f2593c5446601ec35277f069",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0000-image.fits": "813a8ccf868a2e98147496ca60a3b8520d1178e8f10a37f30a2a0d1ab7d78c7e",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0000-model.fits": "b32962da32ab63bf675f2b2021c4237423affe287421c43b7ada3d08ce98c5f5",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0000-psf.fits": "09c00593a0bd058c6f43ec781b101afa7ab69accdfa1af3c0e4463b45b4ac5af",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0000-residual.fits": "d4ff95220a62fdf94655be6c395127681b9a78ae051a1324bc09c377b902dce4",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0001-dirty.fits": "b82288216590d7d136a3a914edf790e03a4def9f0981fab67ad8035351fe322f",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0001-image.fits": "8e25b892006979522283a9480a057c534df65bf833db8fd8d3dd850d9bc51787",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0001-model.fits": "131e95fb07e2559b0e30cdfd080f8c1f537a9e5d0f4b2eb050167274922f6dbe",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0001-psf.fits": "2b5cdae76b48068420aa7ce090e7fea32d5b055ab5ef40cae08e93f82603ba42",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0001-residual.fits": "32e60a2ceb77e6024e290bcca09d5d90f16a5c08478c17c8c314d645adf2b61e",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0002-dirty.fits": "ec79e88339211d664ea57d673eebdd560d6ed7206788055cc7a117bf57b86aa7",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0002-image.fits": "2c8d37bf0b839c121314ed89b7b9cc49ed8d49786882c8eee89b4266c27743e4",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0002-model.fits": "e376c8ebf4f4aa41b462ac2fdf6a82e597806a5146955cb51d1a8a3b014182d1",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0002-psf.fits": "a8b5dabf335fc36f3bbfd9f9f3a23d4ac04c03ce009c5804efa5a545dff7e8b0",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0002-residual.fits": "71554929d4afa514da8640bf95e872e59eeb16e8ddd36106fa32c426ae5b8265",
+    "selfcal/selfcal/ILTJ153010/round-1/image-MFS-dirty.fits": "554d9d395010da7bf13a9f14b61deff9bed281cf6c95669815c208e68f6aa795",
+    "selfcal/selfcal/ILTJ153010/round-1/image-MFS-image.fits": "66072574194b8c7e4bd006052b526c1ebd1d31fe933fa19a50a1f7695961e80f",
+    "selfcal/selfcal/ILTJ153010/round-1/image-MFS-model.fits": "9ac22961b04469b3fa83b2b4ffc65ac6db327311b328edc52bc85fb89ea516ae",
+    "selfcal/selfcal/ILTJ153010/round-1/image-MFS-psf.fits": "163c02118347ff48c0cf3d605310235cf4e91f4b30e1483b7a6178ba6e2ae8c8",
+    "selfcal/selfcal/ILTJ153010/round-1/image-MFS-residual.fits": "ed219cadd5f2aad55454dd4e259d631bc4c1b2563e38410dbe0a74ab2efb7e23",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0000-dirty.fits": "6319e2ae39a5c3b4d729306bf98aa0adbaadae5cb2702b7d933187d87f070c27",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0000-image.fits": "87c5cfd508d270ab2c065cd90b8df1211299204f08c25a7041a9fd2d8abdd63c",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0000-model.fits": "51209b301117f39aa22dfd1ea526e80d03bfdd4f5ccaeb67665fff18e74db038",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0000-psf.fits": "e6e6f74f86d7bf6f4b0d11d0e371e0019b7dfee84cd2a4747a094d73b5a17227",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0000-residual.fits": "1400f2282bdc7519b047eb21fb41159f4a5f1601595e172cf9a9631f35db6b0a",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0001-dirty.fits": "fb8cd19b5a96a831d5b6997813a8acb424f4d50e3df4a3efe8d41513c14b7d2a",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0001-image.fits": "8cb4495cc0425ebd66f0afb2f0f6f9b3241bb879b08c97428224447ea8296ea3",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0001-model.fits": "ec335a1095da5a8bd33cb409864db2fddd802e8fe700c5947142fb5ff22b6f9d",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0001-psf.fits": "c4deb64cf3a54967cc1ab12563558ce314c182561f4f8a26d5ec5b0ef5ec868f",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0001-residual.fits": "a943316e19834c38842435ffeca2da64290efe495b42924a782d0739916048a7",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0002-dirty.fits": "8cd19d5c8a7af4c32067a8538d271416f00b54a1ddf2b7a86f9f106614442807",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0002-image.fits": "c80d50c3ae0025688c49955dcf7a4c860ed68d7b68626fcb179c78dbfe3770bd",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0002-model.fits": "55a908a54dcf4eb7c1123334a7f63ce577882fea77429265155ff356b29c0e59",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0002-psf.fits": "40cb6b8ee2eb49d39c48063ed329d774f48c246c867884606446a3416d182c92",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0002-residual.fits": "d9efe1ac18c6e77b491d20f4d798ade008cf12bb50632f110bdc9bc964492f2d",
+    "selfcal/selfcal/ILTJ153010/round-2/image-MFS-dirty.fits": "34586a8aceb5cc73cf67ea02898730df62169dcd288bcf003942db9c3c4e4243",
+    "selfcal/selfcal/ILTJ153010/round-2/image-MFS-image.fits": "a6e0379e0b6775f14e2303f41163b21c40e81262fa7c362023509b26a42bad97",
+    "selfcal/selfcal/ILTJ153010/round-2/image-MFS-model.fits": "0838213cd3003199dfd8fcff355f4b383ef768374ef773c71d201da33b03f93e",
+    "selfcal/selfcal/ILTJ153010/round-2/image-MFS-psf.fits": "cb6a6d053f7a24dc0fa744d0d2aabae3861259d120c26c72e6f7f1373b219f87",
+    "selfcal/selfcal/ILTJ153010/round-2/image-MFS-residual.fits": "6ef4647d9b93d9ac64f1cee9c86746f91d9f46898ca9c10eda122f36e80ae701"
+   },
+   "arm": "B",
+   "version": "0.7.0",
+   "artifact": {
+    "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+    "declared_version": "0.7.0",
+    "source": "PyPI",
+    "version": "0.7.0",
+    "wheel": "/home/gijs/rang-data/outputs/20261230-r0s-080/snelkat-0.7.0-cp310-abi3-manylinux_2_28_x86_64.whl",
+    "wheel_sha256": "7b007ed75ff296a9bac9068a238e542e9dcc0454eacdc2006ddfc09817f19bc0",
+    "extension_sha256": "9b99f1a9a7559302e98575b2bebb65880ca5ec83cf2b48512a64d70eb2daee36",
+    "freeze": [
+     "astropy==8.0.3",
+     "astropy-iers-data==0.2026.12.21.0.35.56",
+     "numpy==2.5.5",
+     "packaging==26.4",
+     "pyerfa==2.0.1.5",
+     "python-casacore==3.8.1",
+     "pyyaml==6.0.5",
+     "scipy==1.18.1",
+     "snelkat @ file:///home/gijs/rang-data/outputs/20261230-r0s-080/snelkat-0.7.0-cp310-abi3-manylinux_2_28_x86_64.whl"
+    ]
+   },
+   "tmpfs_gb": 0.0,
+   "m": {
+    "wall": 1514.3,
+    "cpu": 15529.1,
+    "mem": 29.66
+   },
+   "ok": true
+  },
+  "rWB-2": {
+   "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+   "declared_version": "0.7.0",
+   "name": "rWB-2",
+   "mask": "node1",
+   "env": {},
+   "wall_s": 1514.44,
+   "cpu_s": 15528.9,
+   "peak_rss_gb": 28.051,
+   "neighbour_mean": 0.24,
+   "neighbour_p95": 0.3799999999999999,
+   "steps": {
+    "selfcal": 1514.3
+   },
+   "rc": 0,
+   "started": "2026-12-30T10:21:46+0200",
+   "valid": true,
+   "fits_sha256": {
+    "selfcal/selfcal/ILTJ153010/final/image-0000-dirty.fits": "ebe531929a49f90692076b912656e2f315a28e0aeb2bff6f72d50c6e29bc4720",
+    "selfcal/selfcal/ILTJ153010/final/image-0000-image.fits": "8aaeb5846a61fefd999de213a5730a91e58364d64b586988af654ba8a2e7081f",
+    "selfcal/selfcal/ILTJ153010/final/image-0000-model.fits": "7891bd3447342288c717490c1ad87cf7efc83c61f0bdb8ec808d45fbf95fec03",
+    "selfcal/selfcal/ILTJ153010/final/image-0000-psf.fits": "d5551ce0e8b3e71ae4745156e21054e31367b98a4707a0238d0538bd12c79868",
+    "selfcal/selfcal/ILTJ153010/final/image-0000-residual.fits": "3b6e665df77928b54a6f2e4145b7b922bd899bbc4469b7aefa27c551bf395b50",
+    "selfcal/selfcal/ILTJ153010/final/image-0001-dirty.fits": "c8b345b4c20fc67071d8777a337e500809061caf802525d9d8088692e43cab02",
+    "selfcal/selfcal/ILTJ153010/final/image-0001-image.fits": "12f4370318bb5c1797baeb9a9ec3adb0374391c342bb583d7d72518cdace7562",
+    "selfcal/selfcal/ILTJ153010/final/image-0001-model.fits": "c75ed6e941eafdcb172c60c665a87354dfee23881eb0ec0fa8c060a52672484a",
+    "selfcal/selfcal/ILTJ153010/final/image-0001-psf.fits": "92a52549be98077647af4cae940f0a814afe072b99b23dadd91487e536b0787b",
+    "selfcal/selfcal/ILTJ153010/final/image-0001-residual.fits": "7437341ef37706efa24709e46a1a29a52943e0d85d4f4d3086c1292bc0dc37e7",
+    "selfcal/selfcal/ILTJ153010/final/image-0002-dirty.fits": "d5abe61f25d41d9b27fb6b133c37ce4b983ac908deb5b1c107dc14f00088d858",
+    "selfcal/selfcal/ILTJ153010/final/image-0002-image.fits": "4d863e6a62584fc94aa084f3e0c3efb94a56a2c55c2b27d93643eb33c42dfdaa",
+    "selfcal/selfcal/ILTJ153010/final/image-0002-model.fits": "311171be310dddde4df0e151780944026bfd0f0d5245e9a4bb00bc89487e819f",
+    "selfcal/selfcal/ILTJ153010/final/image-0002-psf.fits": "87a5867d2e00c3faaf30c9be1f07ce0b6e3d2025b1d1cd064dd7a2b2cdeb5255",
+    "selfcal/selfcal/ILTJ153010/final/image-0002-residual.fits": "311582d83499954705030660e3e148525e66d97323059c560abdba4608b191aa",
+    "selfcal/selfcal/ILTJ153010/final/image-MFS-dirty.fits": "f49c8d26c05d080ecfbc003dfa4299547256dc8772d776681c2dbe18e850b251",
+    "selfcal/selfcal/ILTJ153010/final/image-MFS-image.fits": "f5f56456dce33d372c737021f56606cabc1d48e64e2d9f21fcb8c8824b1c314a",
+    "selfcal/selfcal/ILTJ153010/final/image-MFS-model.fits": "c0d4bf0a20e7e4cb2d20748c5a32b31ac03a057dd0c75b8ca0e313830bcb557a",
+    "selfcal/selfcal/ILTJ153010/final/image-MFS-psf.fits": "51e81a900c98bd860a8dd8ec906f9361ab424a1114fc3980e1e6394b9252f595",
+    "selfcal/selfcal/ILTJ153010/final/image-MFS-residual.fits": "b586740d98520f3c3ee9656856830efa903e17af5ab12ec109783d22dad85e34",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0000-dirty.fits": "b5eadf05e8083c888ac60ba66290b4f766e8a436f2593c5446601ec35277f069",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0000-image.fits": "813a8ccf868a2e98147496ca60a3b8520d1178e8f10a37f30a2a0d1ab7d78c7e",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0000-model.fits": "b32962da32ab63bf675f2b2021c4237423affe287421c43b7ada3d08ce98c5f5",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0000-psf.fits": "09c00593a0bd058c6f43ec781b101afa7ab69accdfa1af3c0e4463b45b4ac5af",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0000-residual.fits": "d4ff95220a62fdf94655be6c395127681b9a78ae051a1324bc09c377b902dce4",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0001-dirty.fits": "b82288216590d7d136a3a914edf790e03a4def9f0981fab67ad8035351fe322f",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0001-image.fits": "8e25b892006979522283a9480a057c534df65bf833db8fd8d3dd850d9bc51787",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0001-model.fits": "131e95fb07e2559b0e30cdfd080f8c1f537a9e5d0f4b2eb050167274922f6dbe",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0001-psf.fits": "2b5cdae76b48068420aa7ce090e7fea32d5b055ab5ef40cae08e93f82603ba42",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0001-residual.fits": "32e60a2ceb77e6024e290bcca09d5d90f16a5c08478c17c8c314d645adf2b61e",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0002-dirty.fits": "ec79e88339211d664ea57d673eebdd560d6ed7206788055cc7a117bf57b86aa7",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0002-image.fits": "2c8d37bf0b839c121314ed89b7b9cc49ed8d49786882c8eee89b4266c27743e4",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0002-model.fits": "e376c8ebf4f4aa41b462ac2fdf6a82e597806a5146955cb51d1a8a3b014182d1",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0002-psf.fits": "a8b5dabf335fc36f3bbfd9f9f3a23d4ac04c03ce009c5804efa5a545dff7e8b0",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0002-residual.fits": "71554929d4afa514da8640bf95e872e59eeb16e8ddd36106fa32c426ae5b8265",
+    "selfcal/selfcal/ILTJ153010/round-1/image-MFS-dirty.fits": "554d9d395010da7bf13a9f14b61deff9bed281cf6c95669815c208e68f6aa795",
+    "selfcal/selfcal/ILTJ153010/round-1/image-MFS-image.fits": "66072574194b8c7e4bd006052b526c1ebd1d31fe933fa19a50a1f7695961e80f",
+    "selfcal/selfcal/ILTJ153010/round-1/image-MFS-model.fits": "9ac22961b04469b3fa83b2b4ffc65ac6db327311b328edc52bc85fb89ea516ae",
+    "selfcal/selfcal/ILTJ153010/round-1/image-MFS-psf.fits": "163c02118347ff48c0cf3d605310235cf4e91f4b30e1483b7a6178ba6e2ae8c8",
+    "selfcal/selfcal/ILTJ153010/round-1/image-MFS-residual.fits": "ed219cadd5f2aad55454dd4e259d631bc4c1b2563e38410dbe0a74ab2efb7e23",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0000-dirty.fits": "6319e2ae39a5c3b4d729306bf98aa0adbaadae5cb2702b7d933187d87f070c27",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0000-image.fits": "87c5cfd508d270ab2c065cd90b8df1211299204f08c25a7041a9fd2d8abdd63c",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0000-model.fits": "51209b301117f39aa22dfd1ea526e80d03bfdd4f5ccaeb67665fff18e74db038",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0000-psf.fits": "e6e6f74f86d7bf6f4b0d11d0e371e0019b7dfee84cd2a4747a094d73b5a17227",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0000-residual.fits": "1400f2282bdc7519b047eb21fb41159f4a5f1601595e172cf9a9631f35db6b0a",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0001-dirty.fits": "fb8cd19b5a96a831d5b6997813a8acb424f4d50e3df4a3efe8d41513c14b7d2a",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0001-image.fits": "8cb4495cc0425ebd66f0afb2f0f6f9b3241bb879b08c97428224447ea8296ea3",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0001-model.fits": "ec335a1095da5a8bd33cb409864db2fddd802e8fe700c5947142fb5ff22b6f9d",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0001-psf.fits": "c4deb64cf3a54967cc1ab12563558ce314c182561f4f8a26d5ec5b0ef5ec868f",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0001-residual.fits": "a943316e19834c38842435ffeca2da64290efe495b42924a782d0739916048a7",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0002-dirty.fits": "8cd19d5c8a7af4c32067a8538d271416f00b54a1ddf2b7a86f9f106614442807",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0002-image.fits": "c80d50c3ae0025688c49955dcf7a4c860ed68d7b68626fcb179c78dbfe3770bd",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0002-model.fits": "55a908a54dcf4eb7c1123334a7f63ce577882fea77429265155ff356b29c0e59",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0002-psf.fits": "40cb6b8ee2eb49d39c48063ed329d774f48c246c867884606446a3416d182c92",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0002-residual.fits": "d9efe1ac18c6e77b491d20f4d798ade008cf12bb50632f110bdc9bc964492f2d",
+    "selfcal/selfcal/ILTJ153010/round-2/image-MFS-dirty.fits": "34586a8aceb5cc73cf67ea02898730df62169dcd288bcf003942db9c3c4e4243",
+    "selfcal/selfcal/ILTJ153010/round-2/image-MFS-image.fits": "a6e0379e0b6775f14e2303f41163b21c40e81262fa7c362023509b26a42bad97",
+    "selfcal/selfcal/ILTJ153010/round-2/image-MFS-model.fits": "0838213cd3003199dfd8fcff355f4b383ef768374ef773c71d201da33b03f93e",
+    "selfcal/selfcal/ILTJ153010/round-2/image-MFS-psf.fits": "cb6a6d053f7a24dc0fa744d0d2aabae3861259d120c26c72e6f7f1373b219f87",
+    "selfcal/selfcal/ILTJ153010/round-2/image-MFS-residual.fits": "6ef4647d9b93d9ac64f1cee9c86746f91d9f46898ca9c10eda122f36e80ae701"
+   },
+   "arm": "B",
+   "version": "0.7.0",
+   "artifact": {
+    "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+    "declared_version": "0.7.0",
+    "source": "PyPI",
+    "version": "0.7.0",
+    "wheel": "/home/gijs/rang-data/outputs/20261230-r0s-080/snelkat-0.7.0-cp310-abi3-manylinux_2_28_x86_64.whl",
+    "wheel_sha256": "7b007ed75ff296a9bac9068a238e542e9dcc0454eacdc2006ddfc09817f19bc0",
+    "extension_sha256": "9b99f1a9a7559302e98575b2bebb65880ca5ec83cf2b48512a64d70eb2daee36",
+    "freeze": [
+     "astropy==8.0.3",
+     "astropy-iers-data==0.2026.12.21.0.35.56",
+     "numpy==2.5.5",
+     "packaging==26.4",
+     "pyerfa==2.0.1.5",
+     "python-casacore==3.8.1",
+     "pyyaml==6.0.5",
+     "scipy==1.18.1",
+     "snelkat @ file:///home/gijs/rang-data/outputs/20261230-r0s-080/snelkat-0.7.0-cp310-abi3-manylinux_2_28_x86_64.whl"
+    ]
+   },
+   "tmpfs_gb": 0.0,
+   "m": {
+    "wall": 1514.44,
+    "cpu": 15528.9,
+    "mem": 28.051
+   },
+   "ok": true
+  },
+  "rWB-3": {
+   "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+   "declared_version": "0.7.0",
+   "name": "rWB-3",
+   "mask": "node1",
+   "env": {},
+   "wall_s": 1516.47,
+   "cpu_s": 15533.5,
+   "peak_rss_gb": 28.54,
+   "neighbour_mean": 0.25,
+   "neighbour_p95": 0.3799999999999999,
+   "steps": {
+    "selfcal": 1516.1
+   },
+   "rc": 0,
+   "started": "2026-12-30T11:22:43+0200",
+   "valid": true,
+   "fits_sha256": {
+    "selfcal/selfcal/ILTJ153010/final/image-0000-dirty.fits": "ebe531929a49f90692076b912656e2f315a28e0aeb2bff6f72d50c6e29bc4720",
+    "selfcal/selfcal/ILTJ153010/final/image-0000-image.fits": "8aaeb5846a61fefd999de213a5730a91e58364d64b586988af654ba8a2e7081f",
+    "selfcal/selfcal/ILTJ153010/final/image-0000-model.fits": "7891bd3447342288c717490c1ad87cf7efc83c61f0bdb8ec808d45fbf95fec03",
+    "selfcal/selfcal/ILTJ153010/final/image-0000-psf.fits": "d5551ce0e8b3e71ae4745156e21054e31367b98a4707a0238d0538bd12c79868",
+    "selfcal/selfcal/ILTJ153010/final/image-0000-residual.fits": "3b6e665df77928b54a6f2e4145b7b922bd899bbc4469b7aefa27c551bf395b50",
+    "selfcal/selfcal/ILTJ153010/final/image-0001-dirty.fits": "c8b345b4c20fc67071d8777a337e500809061caf802525d9d8088692e43cab02",
+    "selfcal/selfcal/ILTJ153010/final/image-0001-image.fits": "12f4370318bb5c1797baeb9a9ec3adb0374391c342bb583d7d72518cdace7562",
+    "selfcal/selfcal/ILTJ153010/final/image-0001-model.fits": "c75ed6e941eafdcb172c60c665a87354dfee23881eb0ec0fa8c060a52672484a",
+    "selfcal/selfcal/ILTJ153010/final/image-0001-psf.fits": "92a52549be98077647af4cae940f0a814afe072b99b23dadd91487e536b0787b",
+    "selfcal/selfcal/ILTJ153010/final/image-0001-residual.fits": "7437341ef37706efa24709e46a1a29a52943e0d85d4f4d3086c1292bc0dc37e7",
+    "selfcal/selfcal/ILTJ153010/final/image-0002-dirty.fits": "d5abe61f25d41d9b27fb6b133c37ce4b983ac908deb5b1c107dc14f00088d858",
+    "selfcal/selfcal/ILTJ153010/final/image-0002-image.fits": "4d863e6a62584fc94aa084f3e0c3efb94a56a2c55c2b27d93643eb33c42dfdaa",
+    "selfcal/selfcal/ILTJ153010/final/image-0002-model.fits": "311171be310dddde4df0e151780944026bfd0f0d5245e9a4bb00bc89487e819f",
+    "selfcal/selfcal/ILTJ153010/final/image-0002-psf.fits": "87a5867d2e00c3faaf30c9be1f07ce0b6e3d2025b1d1cd064dd7a2b2cdeb5255",
+    "selfcal/selfcal/ILTJ153010/final/image-0002-residual.fits": "311582d83499954705030660e3e148525e66d97323059c560abdba4608b191aa",
+    "selfcal/selfcal/ILTJ153010/final/image-MFS-dirty.fits": "f49c8d26c05d080ecfbc003dfa4299547256dc8772d776681c2dbe18e850b251",
+    "selfcal/selfcal/ILTJ153010/final/image-MFS-image.fits": "f5f56456dce33d372c737021f56606cabc1d48e64e2d9f21fcb8c8824b1c314a",
+    "selfcal/selfcal/ILTJ153010/final/image-MFS-model.fits": "c0d4bf0a20e7e4cb2d20748c5a32b31ac03a057dd0c75b8ca0e313830bcb557a",
+    "selfcal/selfcal/ILTJ153010/final/image-MFS-psf.fits": "51e81a900c98bd860a8dd8ec906f9361ab424a1114fc3980e1e6394b9252f595",
+    "selfcal/selfcal/ILTJ153010/final/image-MFS-residual.fits": "b586740d98520f3c3ee9656856830efa903e17af5ab12ec109783d22dad85e34",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0000-dirty.fits": "b5eadf05e8083c888ac60ba66290b4f766e8a436f2593c5446601ec35277f069",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0000-image.fits": "813a8ccf868a2e98147496ca60a3b8520d1178e8f10a37f30a2a0d1ab7d78c7e",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0000-model.fits": "b32962da32ab63bf675f2b2021c4237423affe287421c43b7ada3d08ce98c5f5",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0000-psf.fits": "09c00593a0bd058c6f43ec781b101afa7ab69accdfa1af3c0e4463b45b4ac5af",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0000-residual.fits": "d4ff95220a62fdf94655be6c395127681b9a78ae051a1324bc09c377b902dce4",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0001-dirty.fits": "b82288216590d7d136a3a914edf790e03a4def9f0981fab67ad8035351fe322f",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0001-image.fits": "8e25b892006979522283a9480a057c534df65bf833db8fd8d3dd850d9bc51787",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0001-model.fits": "131e95fb07e2559b0e30cdfd080f8c1f537a9e5d0f4b2eb050167274922f6dbe",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0001-psf.fits": "2b5cdae76b48068420aa7ce090e7fea32d5b055ab5ef40cae08e93f82603ba42",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0001-residual.fits": "32e60a2ceb77e6024e290bcca09d5d90f16a5c08478c17c8c314d645adf2b61e",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0002-dirty.fits": "ec79e88339211d664ea57d673eebdd560d6ed7206788055cc7a117bf57b86aa7",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0002-image.fits": "2c8d37bf0b839c121314ed89b7b9cc49ed8d49786882c8eee89b4266c27743e4",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0002-model.fits": "e376c8ebf4f4aa41b462ac2fdf6a82e597806a5146955cb51d1a8a3b014182d1",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0002-psf.fits": "a8b5dabf335fc36f3bbfd9f9f3a23d4ac04c03ce009c5804efa5a545dff7e8b0",
+    "selfcal/selfcal/ILTJ153010/round-1/image-0002-residual.fits": "71554929d4afa514da8640bf95e872e59eeb16e8ddd36106fa32c426ae5b8265",
+    "selfcal/selfcal/ILTJ153010/round-1/image-MFS-dirty.fits": "554d9d395010da7bf13a9f14b61deff9bed281cf6c95669815c208e68f6aa795",
+    "selfcal/selfcal/ILTJ153010/round-1/image-MFS-image.fits": "66072574194b8c7e4bd006052b526c1ebd1d31fe933fa19a50a1f7695961e80f",
+    "selfcal/selfcal/ILTJ153010/round-1/image-MFS-model.fits": "9ac22961b04469b3fa83b2b4ffc65ac6db327311b328edc52bc85fb89ea516ae",
+    "selfcal/selfcal/ILTJ153010/round-1/image-MFS-psf.fits": "163c02118347ff48c0cf3d605310235cf4e91f4b30e1483b7a6178ba6e2ae8c8",
+    "selfcal/selfcal/ILTJ153010/round-1/image-MFS-residual.fits": "ed219cadd5f2aad55454dd4e259d631bc4c1b2563e38410dbe0a74ab2efb7e23",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0000-dirty.fits": "6319e2ae39a5c3b4d729306bf98aa0adbaadae5cb2702b7d933187d87f070c27",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0000-image.fits": "87c5cfd508d270ab2c065cd90b8df1211299204f08c25a7041a9fd2d8abdd63c",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0000-model.fits": "51209b301117f39aa22dfd1ea526e80d03bfdd4f5ccaeb67665fff18e74db038",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0000-psf.fits": "e6e6f74f86d7bf6f4b0d11d0e371e0019b7dfee84cd2a4747a094d73b5a17227",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0000-residual.fits": "1400f2282bdc7519b047eb21fb41159f4a5f1601595e172cf9a9631f35db6b0a",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0001-dirty.fits": "fb8cd19b5a96a831d5b6997813a8acb424f4d50e3df4a3efe8d41513c14b7d2a",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0001-image.fits": "8cb4495cc0425ebd66f0afb2f0f6f9b3241bb879b08c97428224447ea8296ea3",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0001-model.fits": "ec335a1095da5a8bd33cb409864db2fddd802e8fe700c5947142fb5ff22b6f9d",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0001-psf.fits": "c4deb64cf3a54967cc1ab12563558ce314c182561f4f8a26d5ec5b0ef5ec868f",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0001-residual.fits": "a943316e19834c38842435ffeca2da64290efe495b42924a782d0739916048a7",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0002-dirty.fits": "8cd19d5c8a7af4c32067a8538d271416f00b54a1ddf2b7a86f9f106614442807",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0002-image.fits": "c80d50c3ae0025688c49955dcf7a4c860ed68d7b68626fcb179c78dbfe3770bd",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0002-model.fits": "55a908a54dcf4eb7c1123334a7f63ce577882fea77429265155ff356b29c0e59",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0002-psf.fits": "40cb6b8ee2eb49d39c48063ed329d774f48c246c867884606446a3416d182c92",
+    "selfcal/selfcal/ILTJ153010/round-2/image-0002-residual.fits": "d9efe1ac18c6e77b491d20f4d798ade008cf12bb50632f110bdc9bc964492f2d",
+    "selfcal/selfcal/ILTJ153010/round-2/image-MFS-dirty.fits": "34586a8aceb5cc73cf67ea02898730df62169dcd288bcf003942db9c3c4e4243",
+    "selfcal/selfcal/ILTJ153010/round-2/image-MFS-image.fits": "a6e0379e0b6775f14e2303f41163b21c40e81262fa7c362023509b26a42bad97",
+    "selfcal/selfcal/ILTJ153010/round-2/image-MFS-model.fits": "0838213cd3003199dfd8fcff355f4b383ef768374ef773c71d201da33b03f93e",
+    "selfcal/selfcal/ILTJ153010/round-2/image-MFS-psf.fits": "cb6a6d053f7a24dc0fa744d0d2aabae3861259d120c26c72e6f7f1373b219f87",
+    "selfcal/selfcal/ILTJ153010/round-2/image-MFS-residual.fits": "6ef4647d9b93d9ac64f1cee9c86746f91d9f46898ca9c10eda122f36e80ae701"
+   },
+   "arm": "B",
+   "version": "0.7.0",
+   "artifact": {
+    "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+    "declared_version": "0.7.0",
+    "source": "PyPI",
+    "version": "0.7.0",
+    "wheel": "/home/gijs/rang-data/outputs/20261230-r0s-080/snelkat-0.7.0-cp310-abi3-manylinux_2_28_x86_64.whl",
+    "wheel_sha256": "7b007ed75ff296a9bac9068a238e542e9dcc0454eacdc2006ddfc09817f19bc0",
+    "extension_sha256": "9b99f1a9a7559302e98575b2bebb65880ca5ec83cf2b48512a64d70eb2daee36",
+    "freeze": [
+     "astropy==8.0.3",
+     "astropy-iers-data==0.2026.12.21.0.35.56",
+     "numpy==2.5.5",
+     "packaging==26.4",
+     "pyerfa==2.0.1.5",
+     "python-casacore==3.8.1",
+     "pyyaml==6.0.5",
+     "scipy==1.18.1",
+     "snelkat @ file:///home/gijs/rang-data/outputs/20261230-r0s-080/snelkat-0.7.0-cp310-abi3-manylinux_2_28_x86_64.whl"
+    ]
+   },
+   "tmpfs_gb": 0.0,
+   "m": {
+    "wall": 1516.47,
+    "cpu": 15533.5,
+    "mem": 28.54
+   },
+   "ok": true
+  },
+  "q38-1": {
+   "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+   "declared_version": "0.7.0",
+   "valid": false,
+   "error": "ValueError('cannot sample T4 directory')",
+   "name": "q38-1",
+   "arm": "Q",
+   "version": "3.8",
+   "artifact": "37924c2608873120824c7a7e74403d76ab5caa7608eaea4b19f045182fee7877",
+   "rc": null
+  },
+  "q38-2": {
+   "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+   "declared_version": "0.7.0",
+   "valid": false,
+   "error": "ValueError('cannot sample T4 directory')",
+   "name": "q38-2",
+   "arm": "Q",
+   "version": "3.8",
+   "artifact": "37924c2608873120824c7a7e74403d76ab5caa7608eaea4b19f045182fee7877",
+   "rc": null
+  },
+  "q38-3": {
+   "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+   "declared_version": "0.7.0",
+   "valid": false,
+   "error": "ValueError('cannot sample T4 directory')",
+   "name": "q38-3",
+   "arm": "Q",
+   "version": "3.8",
+   "artifact": "37924c2608873120824c7a7e74403d76ab5caa7608eaea4b19f045182fee7877",
+   "rc": null
+  }
+ },
+ "timings": {
+  "triples": [
+   {
+    "A/B": {
+     "wall": 0.5914019679059631,
+     "cpu": 0.5776123535813408,
+     "mem": 0.8012811867835468
+    }
+   },
+   {
+    "A/B": {
+     "wall": 0.594259264150445,
+     "cpu": 0.5779417730811583,
+     "mem": 0.8495597304908916
+    }
+   },
+   {
+    "A/B": {
+     "wall": 0.5934835506142555,
+     "cpu": 0.5777513116812051,
+     "mem": 0.8257883672039243
+    }
+   }
+  ],
+  "versions": {
+   "A": {
+    "wall": {
+     "median": 899.97,
+     "range": [
+      895.56,
+      900.0
+     ],
+     "n": 3
+    },
+    "cpu": {
+     "median": 8974.5,
+     "range": [
+      8969.8,
+      8974.8
+     ],
+     "n": 3
+    },
+    "mem": {
+     "median": 23.766,
+     "range": [
+      23.568,
+      23.831
+     ],
+     "n": 3
+    },
+    "failed": 0
+   },
+   "B": {
+    "wall": {
+     "median": 1514.44,
+     "range": [
+      1514.3,
+      1516.47
+     ],
+     "n": 3
+    },
+    "cpu": {
+     "median": 15529.1,
+     "range": [
+      15528.9,
+      15533.5
+     ],
+     "n": 3
+    },
+    "mem": {
+     "median": 28.54,
+     "range": [
+      28.051,
+      29.66
+     ],
+     "n": 3
+    },
+    "failed": 0
+   },
+   "Q": {
+    "wall": {
+     "median": null,
+     "range": null,
+     "n": 0
+    },
+    "cpu": {
+     "median": null,
+     "range": null,
+     "n": 0
+    },
+    "mem": {
+     "median": null,
+     "range": null,
+     "n": 0
+    },
+    "failed": 3
+   }
+  },
+  "pairs": {
+   "A/B": {
+    "wall": {
+     "median_of_triples": 0.5934835506142555,
+     "triple_range": [
+      0.5914019679059631,
+      0.594259264150445
+     ],
+     "ratio_of_medians": 0.594259264150445,
+     "s6_range": [
+      0.5905556984312251,
+      0.5943340157168329
+     ]
+    },
+    "cpu": {
+     "median_of_triples": 0.5777513116812051,
+     "triple_range": [
+      0.5776123535813408,
+      0.5779417730811583
+     ],
+     "ratio_of_medians": 0.5779150111725728,
+     "s6_range": [
+      0.5774487398203881,
+      0.5779417730811583
+     ]
+    },
+    "mem": {
+     "median_of_triples": 0.8257883672039243,
+     "triple_range": [
+      0.8012811867835468,
+      0.8495597304908916
+     ],
+     "ratio_of_medians": 0.8327259985984583,
+     "s6_range": [
+      0.7946055293324343,
+      0.8495597304908916
+     ]
+    },
+    "wall_order": "first faster",
+    "matched": true,
+    "wording": "first faster"
+   },
+   "A/Q": {
+    "wall_order": null,
+    "matched": false,
+    "wording": "no claim"
+   },
+   "B/Q": {
+    "wall_order": null,
+    "matched": false,
+    "wording": "no claim"
+   }
+  }
+ },
+ "bounds": {
+  "q1_f": 0.001,
+  "q2": 0.015,
+  "flux_m1": 0.002,
+  "flux_bdsf": 0.002,
+  "imgdiff": 0.1
+ },
+ "pairs": {
+  "rWA-1/rWB-1": {
+   "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+   "declared_version": "0.7.0",
+   "comparison": "A/B",
+   "status": "pass",
+   "measures": {
+    "q1_f": {
+     "value": 1.0004415060461194,
+     "deviation": 0.0004415060461193665,
+     "bound": 0.001,
+     "within": true,
+     "gated": true
+    },
+    "q2": {
+     "value": 1.0010484480621298,
+     "deviation": 0.001048448062129781,
+     "bound": 0.015,
+     "within": true,
+     "gated": true
+    },
+    "flux_m1": {
+     "value": 0.9994106129843752,
+     "deviation": 0.0005893870156248315,
+     "bound": 0.002,
+     "within": true,
+     "gated": true
+    },
+    "flux_bdsf": {
+     "value": 1.0000040396845695,
+     "deviation": 4.039684569523416e-06,
+     "bound": 0.002,
+     "within": true,
+     "gated": true
+    },
+    "imgdiff": {
+     "value": 0.058169664606491596,
+     "deviation": 0.058169664606491596,
+     "bound": 0.1,
+     "within": true,
+     "gated": true
+    }
+   },
+   "missed": [],
+   "comparable": true
+  },
+  "rWA-1/rWB-2": {
+   "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+   "declared_version": "0.7.0",
+   "comparison": "A/B",
+   "status": "pass",
+   "measures": {
+    "q1_f": {
+     "value": 1.0004408414905381,
+     "deviation": 0.00044084149053813526,
+     "bound": 0.001,
+     "within": true,
+     "gated": true
+    },
+    "q2": {
+     "value": 1.0010484480621298,
+     "deviation": 0.001048448062129781,
+     "bound": 0.015,
+     "within": true,
+     "gated": true
+    },
+    "flux_m1": {
+     "value": 0.9994106129843752,
+     "deviation": 0.0005893870156248315,
+     "bound": 0.002,
+     "within": true,
+     "gated": true
+    },
+    "flux_bdsf": {
+     "value": 1.0000040396845695,
+     "deviation": 4.039684569523416e-06,
+     "bound": 0.002,
+     "within": true,
+     "gated": true
+    },
+    "imgdiff": {
+     "value": 0.058169664606491596,
+     "deviation": 0.058169664606491596,
+     "bound": 0.1,
+     "within": true,
+     "gated": true
+    }
+   },
+   "missed": [],
+   "comparable": true
+  },
+  "rWA-1/rWB-3": {
+   "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+   "declared_version": "0.7.0",
+   "comparison": "A/B",
+   "status": "pass",
+   "measures": {
+    "q1_f": {
+     "value": 1.0004404166112026,
+     "deviation": 0.0004404166112026431,
+     "bound": 0.001,
+     "within": true,
+     "gated": true
+    },
+    "q2": {
+     "value": 1.0010484480621298,
+     "deviation": 0.001048448062129781,
+     "bound": 0.015,
+     "within": true,
+     "gated": true
+    },
+    "flux_m1": {
+     "value": 0.9994106129843752,
+     "deviation": 0.0005893870156248315,
+     "bound": 0.002,
+     "within": true,
+     "gated": true
+    },
+    "flux_bdsf": {
+     "value": 1.0000040396845695,
+     "deviation": 4.039684569523416e-06,
+     "bound": 0.002,
+     "within": true,
+     "gated": true
+    },
+    "imgdiff": {
+     "value": 0.058169664606491596,
+     "deviation": 0.058169664606491596,
+     "bound": 0.1,
+     "within": true,
+     "gated": true
+    }
+   },
+   "missed": [],
+   "comparable": true
+  },
+  "rWA-2/rWB-1": {
+   "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+   "declared_version": "0.7.0",
+   "comparison": "A/B",
+   "status": "pass",
+   "measures": {
+    "q1_f": {
+     "value": 1.0004416693894178,
+     "deviation": 0.0004416693894178092,
+     "bound": 0.001,
+     "within": true,
+     "gated": true
+    },
+    "q2": {
+     "value": 1.0010484480621298,
+     "deviation": 0.001048448062129781,
+     "bound": 0.015,
+     "within": true,
+     "gated": true
+    },
+    "flux_m1": {
+     "value": 0.9994106129843752,
+     "deviation": 0.0005893870156248315,
+     "bound": 0.002,
+     "within": true,
+     "gated": true
+    },
+    "flux_bdsf": {
+     "value": 1.0000040396845695,
+     "deviation": 4.039684569523416e-06,
+     "bound": 0.002,
+     "within": true,
+     "gated": true
+    },
+    "imgdiff": {
+     "value": 0.058169664606491596,
+     "deviation": 0.058169664606491596,
+     "bound": 0.1,
+     "within": true,
+     "gated": true
+    }
+   },
+   "missed": [],
+   "comparable": true
+  },
+  "rWA-2/rWB-2": {
+   "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+   "declared_version": "0.7.0",
+   "comparison": "A/B",
+   "status": "pass",
+   "measures": {
+    "q1_f": {
+     "value": 1.000441004833728,
+     "deviation": 0.00044100483372799815,
+     "bound": 0.001,
+     "within": true,
+     "gated": true
+    },
+    "q2": {
+     "value": 1.0010484480621298,
+     "deviation": 0.001048448062129781,
+     "bound": 0.015,
+     "within": true,
+     "gated": true
+    },
+    "flux_m1": {
+     "value": 0.9994106129843752,
+     "deviation": 0.0005893870156248315,
+     "bound": 0.002,
+     "within": true,
+     "gated": true
+    },
+    "flux_bdsf": {
+     "value": 1.0000040396845695,
+     "deviation": 4.039684569523416e-06,
+     "bound": 0.002,
+     "within": true,
+     "gated": true
+    },
+    "imgdiff": {
+     "value": 0.058169664606491596,
+     "deviation": 0.058169664606491596,
+     "bound": 0.1,
+     "within": true,
+     "gated": true
+    }
+   },
+   "missed": [],
+   "comparable": true
+  },
+  "rWA-2/rWB-3": {
+   "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+   "declared_version": "0.7.0",
+   "comparison": "A/B",
+   "status": "pass",
+   "measures": {
+    "q1_f": {
+     "value": 1.000440579954323,
+     "deviation": 0.000440579954323006,
+     "bound": 0.001,
+     "within": true,
+     "gated": true
+    },
+    "q2": {
+     "value": 1.0010484480621298,
+     "deviation": 0.001048448062129781,
+     "bound": 0.015,
+     "within": true,
+     "gated": true
+    },
+    "flux_m1": {
+     "value": 0.9994106129843752,
+     "deviation": 0.0005893870156248315,
+     "bound": 0.002,
+     "within": true,
+     "gated": true
+    },
+    "flux_bdsf": {
+     "value": 1.0000040396845695,
+     "deviation": 4.039684569523416e-06,
+     "bound": 0.002,
+     "within": true,
+     "gated": true
+    },
+    "imgdiff": {
+     "value": 0.058169664606491596,
+     "deviation": 0.058169664606491596,
+     "bound": 0.1,
+     "within": true,
+     "gated": true
+    }
+   },
+   "missed": [],
+   "comparable": true
+  },
+  "rWA-3/rWB-1": {
+   "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+   "declared_version": "0.7.0",
+   "comparison": "A/B",
+   "status": "pass",
+   "measures": {
+    "q1_f": {
+     "value": 1.0004415496043324,
+     "deviation": 0.000441549604332403,
+     "bound": 0.001,
+     "within": true,
+     "gated": true
+    },
+    "q2": {
+     "value": 1.0010484480621298,
+     "deviation": 0.001048448062129781,
+     "bound": 0.015,
+     "within": true,
+     "gated": true
+    },
+    "flux_m1": {
+     "value": 0.9994106129843752,
+     "deviation": 0.0005893870156248315,
+     "bound": 0.002,
+     "within": true,
+     "gated": true
+    },
+    "flux_bdsf": {
+     "value": 1.0000040396845695,
+     "deviation": 4.039684569523416e-06,
+     "bound": 0.002,
+     "within": true,
+     "gated": true
+    },
+    "imgdiff": {
+     "value": 0.058169664606491596,
+     "deviation": 0.058169664606491596,
+     "bound": 0.1,
+     "within": true,
+     "gated": true
+    }
+   },
+   "missed": [],
+   "comparable": true
+  },
+  "rWA-3/rWB-2": {
+   "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+   "declared_version": "0.7.0",
+   "comparison": "A/B",
+   "status": "pass",
+   "measures": {
+    "q1_f": {
+     "value": 1.000440885048722,
+     "deviation": 0.0004408850487220839,
+     "bound": 0.001,
+     "within": true,
+     "gated": true
+    },
+    "q2": {
+     "value": 1.0010484480621298,
+     "deviation": 0.001048448062129781,
+     "bound": 0.015,
+     "within": true,
+     "gated": true
+    },
+    "flux_m1": {
+     "value": 0.9994106129843752,
+     "deviation": 0.0005893870156248315,
+     "bound": 0.002,
+     "within": true,
+     "gated": true
+    },
+    "flux_bdsf": {
+     "value": 1.0000040396845695,
+     "deviation": 4.039684569523416e-06,
+     "bound": 0.002,
+     "within": true,
+     "gated": true
+    },
+    "imgdiff": {
+     "value": 0.058169664606491596,
+     "deviation": 0.058169664606491596,
+     "bound": 0.1,
+     "within": true,
+     "gated": true
+    }
+   },
+   "missed": [],
+   "comparable": true
+  },
+  "rWA-3/rWB-3": {
+   "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+   "declared_version": "0.7.0",
+   "comparison": "A/B",
+   "status": "pass",
+   "measures": {
+    "q1_f": {
+     "value": 1.0004404601693682,
+     "deviation": 0.000440460169368162,
+     "bound": 0.001,
+     "within": true,
+     "gated": true
+    },
+    "q2": {
+     "value": 1.0010484480621298,
+     "deviation": 0.001048448062129781,
+     "bound": 0.015,
+     "within": true,
+     "gated": true
+    },
+    "flux_m1": {
+     "value": 0.9994106129843752,
+     "deviation": 0.0005893870156248315,
+     "bound": 0.002,
+     "within": true,
+     "gated": true
+    },
+    "flux_bdsf": {
+     "value": 1.0000040396845695,
+     "deviation": 4.039684569523416e-06,
+     "bound": 0.002,
+     "within": true,
+     "gated": true
+    },
+    "imgdiff": {
+     "value": 0.058169664606491596,
+     "deviation": 0.058169664606491596,
+     "bound": 0.1,
+     "within": true,
+     "gated": true
+    }
+   },
+   "missed": [],
+   "comparable": true
+  },
+  "rWA-1/q38-1": {
+   "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+   "declared_version": "0.7.0",
+   "comparison": "A/Q",
+   "status": "unavailable"
+  },
+  "rWA-1/q38-2": {
+   "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+   "declared_version": "0.7.0",
+   "comparison": "A/Q",
+   "status": "unavailable"
+  },
+  "rWA-1/q38-3": {
+   "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+   "declared_version": "0.7.0",
+   "comparison": "A/Q",
+   "status": "unavailable"
+  },
+  "rWA-2/q38-1": {
+   "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+   "declared_version": "0.7.0",
+   "comparison": "A/Q",
+   "status": "unavailable"
+  },
+  "rWA-2/q38-2": {
+   "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+   "declared_version": "0.7.0",
+   "comparison": "A/Q",
+   "status": "unavailable"
+  },
+  "rWA-2/q38-3": {
+   "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+   "declared_version": "0.7.0",
+   "comparison": "A/Q",
+   "status": "unavailable"
+  },
+  "rWA-3/q38-1": {
+   "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+   "declared_version": "0.7.0",
+   "comparison": "A/Q",
+   "status": "unavailable"
+  },
+  "rWA-3/q38-2": {
+   "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+   "declared_version": "0.7.0",
+   "comparison": "A/Q",
+   "status": "unavailable"
+  },
+  "rWA-3/q38-3": {
+   "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+   "declared_version": "0.7.0",
+   "comparison": "A/Q",
+   "status": "unavailable"
+  },
+  "rWB-1/q38-1": {
+   "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+   "declared_version": "0.7.0",
+   "comparison": "B/Q",
+   "status": "unavailable"
+  },
+  "rWB-1/q38-2": {
+   "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+   "declared_version": "0.7.0",
+   "comparison": "B/Q",
+   "status": "unavailable"
+  },
+  "rWB-1/q38-3": {
+   "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+   "declared_version": "0.7.0",
+   "comparison": "B/Q",
+   "status": "unavailable"
+  },
+  "rWB-2/q38-1": {
+   "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+   "declared_version": "0.7.0",
+   "comparison": "B/Q",
+   "status": "unavailable"
+  },
+  "rWB-2/q38-2": {
+   "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+   "declared_version": "0.7.0",
+   "comparison": "B/Q",
+   "status": "unavailable"
+  },
+  "rWB-2/q38-3": {
+   "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+   "declared_version": "0.7.0",
+   "comparison": "B/Q",
+   "status": "unavailable"
+  },
+  "rWB-3/q38-1": {
+   "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+   "declared_version": "0.7.0",
+   "comparison": "B/Q",
+   "status": "unavailable"
+  },
+  "rWB-3/q38-2": {
+   "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+   "declared_version": "0.7.0",
+   "comparison": "B/Q",
+   "status": "unavailable"
+  },
+  "rWB-3/q38-3": {
+   "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+   "declared_version": "0.7.0",
+   "comparison": "B/Q",
+   "status": "unavailable"
+  },
+  "rWA-2/rWA-1": {
+   "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+   "declared_version": "0.7.0",
+   "comparison": "A/A",
+   "status": "pass",
+   "measures": {
+    "q1_f": {
+     "value": 1.0000001632712132,
+     "deviation": 1.6327121321602078e-07,
+     "bound": 0.001,
+     "within": true,
+     "gated": true
+    },
+    "q2": {
+     "value": 1.0,
+     "deviation": 0.0,
+     "bound": 0.015,
+     "within": true,
+     "gated": true
+    },
+    "flux_m1": {
+     "value": 1.0,
+     "deviation": 0.0,
+     "bound": 0.002,
+     "within": true,
+     "gated": true
+    },
+    "flux_bdsf": {
+     "value": 1.0,
+     "deviation": 0.0,
+     "bound": 0.002,
+     "within": true,
+     "gated": true
+    },
+    "imgdiff": {
+     "value": 0.0,
+     "deviation": 0.0,
+     "bound": 0.1,
+     "within": true,
+     "gated": true
+    }
+   },
+   "missed": [],
+   "comparable": true
+  },
+  "rWA-3/rWA-1": {
+   "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+   "declared_version": "0.7.0",
+   "comparison": "A/A",
+   "status": "pass",
+   "measures": {
+    "q1_f": {
+     "value": 1.0000000435389902,
+     "deviation": 4.3538990190938875e-08,
+     "bound": 0.001,
+     "within": true,
+     "gated": true
+    },
+    "q2": {
+     "value": 1.0,
+     "deviation": 0.0,
+     "bound": 0.015,
+     "within": true,
+     "gated": true
+    },
+    "flux_m1": {
+     "value": 1.0,
+     "deviation": 0.0,
+     "bound": 0.002,
+     "within": true,
+     "gated": true
+    },
+    "flux_bdsf": {
+     "value": 1.0,
+     "deviation": 0.0,
+     "bound": 0.002,
+     "within": true,
+     "gated": true
+    },
+    "imgdiff": {
+     "value": 0.0,
+     "deviation": 0.0,
+     "bound": 0.1,
+     "within": true,
+     "gated": true
+    }
+   },
+   "missed": [],
+   "comparable": true
+  },
+  "rWA-3/rWA-2": {
+   "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+   "declared_version": "0.7.0",
+   "comparison": "A/A",
+   "status": "pass",
+   "measures": {
+    "q1_f": {
+     "value": 0.9999998802677967,
+     "deviation": 1.1973220326311207e-07,
+     "bound": 0.001,
+     "within": true,
+     "gated": true
+    },
+    "q2": {
+     "value": 1.0,
+     "deviation": 0.0,
+     "bound": 0.015,
+     "within": true,
+     "gated": true
+    },
+    "flux_m1": {
+     "value": 1.0,
+     "deviation": 0.0,
+     "bound": 0.002,
+     "within": true,
+     "gated": true
+    },
+    "flux_bdsf": {
+     "value": 1.0,
+     "deviation": 0.0,
+     "bound": 0.002,
+     "within": true,
+     "gated": true
+    },
+    "imgdiff": {
+     "value": 0.0,
+     "deviation": 0.0,
+     "bound": 0.1,
+     "within": true,
+     "gated": true
+    }
+   },
+   "missed": [],
+   "comparable": true
+  },
+  "rWB-2/rWB-1": {
+   "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+   "declared_version": "0.7.0",
+   "comparison": "B/B",
+   "status": "pass",
+   "measures": {
+    "q1_f": {
+     "value": 1.0000006642627468,
+     "deviation": 6.642627468078643e-07,
+     "bound": 0.001,
+     "within": true,
+     "gated": true
+    },
+    "q2": {
+     "value": 1.0,
+     "deviation": 0.0,
+     "bound": 0.015,
+     "within": true,
+     "gated": true
+    },
+    "flux_m1": {
+     "value": 1.0,
+     "deviation": 0.0,
+     "bound": 0.002,
+     "within": true,
+     "gated": true
+    },
+    "flux_bdsf": {
+     "value": 1.0,
+     "deviation": 0.0,
+     "bound": 0.002,
+     "within": true,
+     "gated": true
+    },
+    "imgdiff": {
+     "value": 0.0,
+     "deviation": 0.0,
+     "bound": 0.1,
+     "within": true,
+     "gated": true
+    }
+   },
+   "missed": [],
+   "comparable": true
+  },
+  "rWB-3/rWB-1": {
+   "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+   "declared_version": "0.7.0",
+   "comparison": "B/B",
+   "status": "pass",
+   "measures": {
+    "q1_f": {
+     "value": 1.0000010889553228,
+     "deviation": 1.0889553228032867e-06,
+     "bound": 0.001,
+     "within": true,
+     "gated": true
+    },
+    "q2": {
+     "value": 1.0,
+     "deviation": 0.0,
+     "bound": 0.015,
+     "within": true,
+     "gated": true
+    },
+    "flux_m1": {
+     "value": 1.0,
+     "deviation": 0.0,
+     "bound": 0.002,
+     "within": true,
+     "gated": true
+    },
+    "flux_bdsf": {
+     "value": 1.0,
+     "deviation": 0.0,
+     "bound": 0.002,
+     "within": true,
+     "gated": true
+    },
+    "imgdiff": {
+     "value": 0.0,
+     "deviation": 0.0,
+     "bound": 0.1,
+     "within": true,
+     "gated": true
+    }
+   },
+   "missed": [],
+   "comparable": true
+  },
+  "rWB-3/rWB-2": {
+   "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+   "declared_version": "0.7.0",
+   "comparison": "B/B",
+   "status": "pass",
+   "measures": {
+    "q1_f": {
+     "value": 1.000000424692294,
+     "deviation": 4.2469229399877406e-07,
+     "bound": 0.001,
+     "within": true,
+     "gated": true
+    },
+    "q2": {
+     "value": 1.0,
+     "deviation": 0.0,
+     "bound": 0.015,
+     "within": true,
+     "gated": true
+    },
+    "flux_m1": {
+     "value": 1.0,
+     "deviation": 0.0,
+     "bound": 0.002,
+     "within": true,
+     "gated": true
+    },
+    "flux_bdsf": {
+     "value": 1.0,
+     "deviation": 0.0,
+     "bound": 0.002,
+     "within": true,
+     "gated": true
+    },
+    "imgdiff": {
+     "value": 0.0,
+     "deviation": 0.0,
+     "bound": 0.1,
+     "within": true,
+     "gated": true
+    }
+   },
+   "missed": [],
+   "comparable": true
+  },
+  "q38-2/q38-1": {
+   "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+   "declared_version": "0.7.0",
+   "comparison": "Q/Q",
+   "status": "unavailable"
+  },
+  "q38-3/q38-1": {
+   "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+   "declared_version": "0.7.0",
+   "comparison": "Q/Q",
+   "status": "unavailable"
+  },
+  "q38-3/q38-2": {
+   "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+   "declared_version": "0.7.0",
+   "comparison": "Q/Q",
+   "status": "unavailable"
+  }
+ },
+ "errors": {
+  "q38-1": "CalledProcessError(1, ['bash', '/home/gijs/Worktrees/rang/r0s-main/research/results/caracal-compare-430/post.sh', 'R0s', '/home/gijs/rang-data/outputs/20261230-r0s-080/post-q38-1', 'kq'])",
+  "q38-2": "CalledProcessError(1, ['bash', '/home/gijs/Worktrees/rang/r0s-main/research/results/caracal-compare-430/post.sh', 'R0s', '/home/gijs/rang-data/outputs/20261230-r0s-080/post-q38-2', 'kq'])",
+  "q38-3": "CalledProcessError(1, ['bash', '/home/gijs/Worktrees/rang/r0s-main/research/results/caracal-compare-430/post.sh', 'R0s', '/home/gijs/rang-data/outputs/20261230-r0s-080/post-q38-3', 'kq'])"
+ }
+}

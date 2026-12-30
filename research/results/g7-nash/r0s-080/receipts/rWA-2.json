@@ -1,0 +1,27 @@
+{
+ "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+ "declared_version": "0.7.0",
+ "name": "rWA-2",
+ "arm": "A",
+ "version": "0.7.0",
+ "artifact": {
+  "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+  "declared_version": "0.7.0",
+  "source": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+  "version": "0.7.0",
+  "wheel": "/home/gijs/rang-data/outputs/20261230-r0s-080/build/dist/snelkat-0.7.0-cp310-abi3-manylinux_2_35_x86_64.whl",
+  "wheel_sha256": "eeddb623242a4cb9f4f1dbf73f7992d38e597c4eb9863b4e7da988bc7675247b",
+  "extension_sha256": "899f6fc1c88174c5d664efc860006866f69baac57605f30f110349a3f5fec6d7",
+  "freeze": [
+   "astropy==8.0.3",
+   "astropy-iers-data==0.2026.12.21.0.35.56",
+   "numpy==2.5.5",
+   "packaging==26.4",
+   "pyerfa==2.0.1.5",
+   "python-casacore==3.8.1",
+   "pyyaml==6.0.5",
+   "scipy==1.18.1",
+   "snelkat @ file:///home/gijs/rang-data/outputs/20261230-r0s-080/build/dist/snelkat-0.7.0-cp310-abi3-manylinux_2_35_x86_64.whl"
+  ]
+ }
+}
