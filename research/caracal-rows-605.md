@@ -444,3 +444,73 @@ directories per arm, round and attempt. Reject stale markers or mixed commits. S
 wheel and extension hashes, freezes, SIF digests, inputs, configuration deltas, argv, mounts,
 binding, step walls, samples, peaks, return codes, scores, failures and rejection reasons.
 Archive compact receipts here and add actual tool timings after the runs.
+
+## Amendment, 2026-12-30, before row T runs (coordinator)
+
+The owner asked for a minimal comparison with current tools. The paper pairs
+QuartiCal with WSClean 3.8 throughout, so **T has just one Q arm**, replacing
+3.7 with the native 3.8 of [G7 §§10.3 and 11 at b89daa279](https://github.com/gijzelaerr/snelkat/blob/b89daa27960c6ff30a4202c0026286dc5a4bdd4f/research/g7-nash.md).
+Use its SIF (SHA-256 `37924c2608873120824c7a7e74403d76ab5caa7608eaea4b19f045182fee7877`),
+QuartiCal 0.2.7 (2 × 8, warm cache) and [Q-conv](results/caracal-compare-430/R0s/fair/q-fair.sh).
+All three images get wgridder, 16 threads, three parallel grids, 100 GB,
+`single` and T4 (a private tmpfs bind passed as `-temp-dir`). Keep auto-mask
+10/6/6 and auto-threshold 0.5. Only image 3 gets `-auto-mask-nmiter 12` and
+`-no-update-model-required`. Record its stopping point. No 3.7 repeat, timing
+claim on T or change to G7's nine slots.
+
+**The bounds still answer the same question.** How far apart are the two
+independent references on this split? Q's models, gains, rejected cells and
+final image can change with the build, gridding and final cleaning depth.
+T4 changes where temporary files live. G7 §10.6 found the two Q-conv
+versions within all five R0s limits on scan 4. That supports keeping the
+precision targets and says nothing yet about the actual differences on scan 7.
+The input split, holdout, K source list, scoring path and rule for the common
+K–Q mask stay fixed. Derive the mask from these runs, including the new Q.
+
+Keep the [frozen floors](results/caracal-compare-430/R0s/post/bounds.json)
+and [amendment 2 exception](results/caracal-compare-430/bounds.py). For Q1 F,
+Q2 and PyBDSF take the larger of |Q/K − 1| and 0.001, 0.015 and 0.002
+respectively. For restored difference rms in units of K residual rms the
+floor is 0.10. M1 stays **0.002** regardless of K–Q, gated for R only
+against Q because model flux depends on the imager. There are no previous
+T values to carry over. Freeze the resulting numbers once and log their
+SHA-256 before R selfcal. Neither U nor R can reset them. Compare U with
+K on all five fixed R0s limits. Keep F descriptive.
+
+**Where the versions come from.** [CARACal 1.2.2 and its images](native-oracles.md#8-caracal-122-and-cubical-as-shipped-task-cubical-oracle-2026-12-09)
+use Stimela 1.8.4, which selects the last tag listed for each cab. The
+WSClean cab (`cab/wsclean`) resolves to `quay.io/stimela/wsclean:1.8.0`,
+installed as `stimela_wsclean_1.8.0.sif`. Its [run log](results/caracal-compare-430/R0s/kt-fair/receipts/r1/phase-D.log.gz)
+reports WSClean 3.6 (2025-02-07). CARACal's
+[`selfcal_schema.yml`](results/caracal-compare-430/caracal-map.md) exposes
+image settings such as `ncpu_img`, `nr_parallel_grid` and `absmem`.
+The cab image selects the binary version. There is no selfcal setting for
+upgrading it to 3.8. U recompiles the same 3.6 for nash. Q calls WSClean
+directly and can choose its own SIF.
+
+**Paper setup.** “We used WSClean 3.6 from the Stimela 1.8.4 cab pinned
+for CARACal 1.2.2 (rebuilt for the host CPU in the tuned arm) and native
+WSClean 3.8 with QuartiCal 0.2.7.”
+
+### For the coordinator
+
+The [runner](results/caracal-rows-605/tuned/) is unmeasured. From this
+checkout on nash, outside a hold, start it once with
+`bash research/results/caracal-rows-605/tuned/chain.sh`. It detaches and
+prints the log path. It checks the live lock capacity (16 slots and 352 GB
+needed), keeps the host's limits and refuses an existing SHA directory.
+The recorded cab hash and version alone cannot establish the exact build
+source. U stops if the stock cab cannot supply a traceable 3.6 revision
+or if the native build changes the runtime libraries or entry point.
+It uses §11's installed A and build manifest. The wait for §11 runs outside
+the lock, every five minutes for at most 24 hours.
+
+Each trial holds the machine exclusively for one CARACal iteration.
+Stimela's job timestamps delimit image 1 through solve 1. CARACal also
+makes a closing image outside that span. If its imaging settings differ
+from U0, the shared check makes the comparison image from U0's recorded
+second command on the trial's corrected MS. The full paper hold follows
+the joint check. See `search/frozen.json`, `r0s/summary.json` and
+`rows605/result.json` under the SHA directory. On a stop, keep `DONE`,
+`failure.json` when present, the hold log and all attempts. Review the
+receipts and the §11.1 tag diff before attributing any numbers to a release.
