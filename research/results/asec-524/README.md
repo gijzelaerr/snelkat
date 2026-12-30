@@ -210,3 +210,11 @@ hash run is needed. Missing evidence fails the check. The original timing
 rule, separate dev_bench gate and first reading stand. No amended reading
 of the six runs yet.
 
+
+#### Amended reading (2026-12-30, nash)
+
+`compare2` (the reviewed check524.py of f1d3dce9f, sha256 5f17e6426eb6…) on the outputs still on nash, `~/rang-data/outputs/20261227-r524`:
+- control, `compare2 main-1 main-2 main-3`: **IDENTICAL**, exit 0;
+- all six, `compare2 main-1 branch-1 branch-2 main-2 main-3 branch-3`: **IDENTICAL**, exit 0.
+
+Outputs: [`nash-20261227/compare2-mains.txt`](nash-20261227/compare2-mains.txt), [`compare2-all.txt`](nash-20261227/compare2-all.txt), and the first reading as [`compare-original.txt`](nash-20261227/compare-original.txt). With the timing rule passing (-3.95 %, ranges apart), the plan's outcome under Amendment 1 is **faster**; the change is already on main (bd71a813). Post hoc: the amendment was written after the first result was seen and reviewed by a non-writer (the coordinator on glacier; its 12 tests pass). Peak RSS rose 4.71 to 4.96 GiB, where the plan expected none; not explained.
