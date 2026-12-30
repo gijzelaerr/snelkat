@@ -79,7 +79,8 @@ The images do not change with the name. The old names below work until 0.10.0, w
 - **`snel line imcontsub`** (#646) leaves channels NaN where the unmasked channels do not determine the continuum. They held an
   arbitrary continuum before.
 - **A plain dirty run (`-niter 0`) makes its PSF at the image's size**, as WSClean does. `-psf` pixels and the fitted beam's
-  keywords in the header of every FITS file of the run change in their last digits; the other images keep their pixels. `-niter 0` is `snelclean`'s own
+  keywords in all five image products (dirty, image, residual, model and PSF) change in their last digits; the other four keep their
+  pixels. `-niter 0` is `snelclean`'s own
   default.
 - **Gains of several fields are not pooled for a polarisation calibrator without a word** (#714). 0.7.0 interpolated in time between, say, two
   primary calibrators. Such a configuration is refused until its polcal terms have a `gainfield`: a field, `nearest`, or
@@ -114,8 +115,8 @@ All are fixed or refused in 0.8.0, except where the entry says otherwise. Updati
 - **CLEAN can return wrong fluxes on short, narrow-band data** (#678, #724). **Not fixed**: 0.8.0 warns, and
   `-repeat-lost-cycles` can reduce the error. See Known limitations.
 - **`snel apply` on its own used the tables of an older calibrate configuration** (#705) after an edit. If 0.8.0
-  made the tables, an edit of the calibrate settings or the calibrators is now refused. Other edits, and tables from an earlier release,
-  give a warning only: run `snel calibrate --force` first if the edit matters.
+  made the tables, an edit of the calibrate settings, the calibrators or the contents of an input file, such as the sky model, is now
+  refused. Other edits, and tables from an earlier release, give a warning only: run `snel calibrate --force` first if the edit matters.
 - **Resuming missed edits of settings that a stage reads from another section** (#707), for calibrate and selfcal. They are now refused
   until `--force`; for a stage that 0.7.0 finished, they give a warning.
 - **Errors were taken for missing data.** An unreadable WEIGHT_SPECTRUM made imaging use WEIGHT (#645); an unwritten or unreadable
@@ -164,8 +165,9 @@ Options are off by default. None is measured on real data at full size.
 - `-fits-mask` takes one plane per output channel (#210), and `snel line image --mask` images masked channels in batches.
 - `line.doppler.changrid: auto-rms` (#539) keeps a regridded line within 0.0005 km/s in simulations, where the default moved it by up to 0.32.
 - `selfcal` Sd terms take `solver_step: least_squares` (#534), which converged in simulations where the default stalls. Use it with
-  `start: phase`. On a cut of one UHF observation the pair passed the quality checks, but took 1.53 times the wall time and twice the memory, so the
-  default stays.
+  `start: phase`. On a cut of one UHF observation the pair met the limits for safety. At a `solint` of 8 integrations held-out channels
+  fitted 0.11 % better, just enough to count as a gain; at 120 they did not reach that limit, and there it took 1.53 times the wall time and
+  1.95-1.98 times the memory. The default stays.
 - Gpol takes `calmode: a` with `solnorm: true`, and KCROSS takes `scan_from` (#97), for CARACal's X/Y amplitudes on the target.
 - `line.imcontsub.blank_noise` (#670) blanks spectra whose continuum is badly determined; a warning is always given.
 - `snel qa` reads VizieR exports with several tables (#394).
@@ -211,8 +213,9 @@ Apart from the fast loops, these changes keep the images byte-identical.
   the sign of Stokes U and V. The solve warns about jumps inside the band but cannot see a reversal of the whole band. `branch: continuous` is opt-in. A warning
   for a wrong delay is being tested on new observations. *To be replaced by the result before the tag.*
 - **CLEAN on short, narrow-band data** can give wrong fluxes, too low or far too high (#678), because the minor loop uses the phase-centre PSF for every
-  source. In 42 images without a mask, of 21 real single-channel snapshots in two modes, at least one of the five brightest sources
-  was always wrong by more than 15 %. Use a mask
+  source. In 42 images made without a mask or `-repeat-lost-cycles`, of 21 real single-channel snapshots in two modes, at least one of
+  the five brightest sources always differed by more than 15 % from the reference, a slower CLEAN with the same floor of 3 times the
+  Stokes Q noise. Use a mask
   (`-mgain 0.8 -auto-mask 5`). SnelClean warns, but silence is not proof. Without a mask, noise makes all sources too faint on
   such data (#724), as in WSClean. Full-band images from 8 s to 8 h were right in simulations.
 - **The default major-iteration mode, `dual`, leaves faint flux in the residual** (#596), as in WSClean 3.7. `-major-iteration-mode single` avoids it.
