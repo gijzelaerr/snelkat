@@ -14,7 +14,7 @@ What main gets after `5bd1022bd` (2026-12-30) is entered here, and is moved into
 
 ## 0.8.0 (not released yet; the date is set at the tag)
 
-Self-calibration with imaging takes about 0.6 of 0.7.0's time on one UHF data set, and the imager has a new name,
+Self-calibration with imaging takes about 0.6 of 0.7.0's time on a cut of one UHF observation, and the imager has a new name,
 **SnelClean** (command `snelclean`). This release also corrects faults of 0.7.0 that could give wrong results
 without an error; check **Faults in 0.7.0** below against your own work. **Not yet a validated replacement for
 CARACal**: see Known limitations.
@@ -61,15 +61,16 @@ The images do not change with the name. The old names below work until 0.10.0, w
   with the earlier limit of 2, 0.983 on a held-out L-band block (nash, three pairs each); the image bounds were met on
   both. `-no-fast-subminor`,
   `image.fast_subminor: false` or `line.cube.extra_args: [-no-fast-subminor]` restore 0.7.0's search and its limit.
-- **3C 286 and 3C 138 follow Perley and Butler (2017)** (#615) in the `nrao` and `pb2013` models. 0.7.0 used CARACal's
-  coefficients with a reference frequency of 1.47 GHz instead of 1 GHz. At 578 MHz 3C 286 is now 6.2 % and 3C 138 4.7 %
-  brighter; at 3.4 GHz both are 4 % fainter. Q and U in Jy scale with I; the polarised fraction and angle are unchanged.
+- **3C 286 and 3C 138 follow Perley and Butler (2017)** (#615) in the `nrao` model, and 3C 286 also in `pb2013`. 0.7.0 used
+  CARACal's coefficients with a reference frequency of 1.47 GHz instead of 1 GHz. In `nrao` at 578 MHz, 3C 286 is now 6.2 %
+  and 3C 138 4.7 % brighter; at 3.4 GHz both are 4 % fainter. `pb2013` covers 3C 286 only, from 1.45 to 3.75 GHz.
+  Q and U in Jy scale with I; the polarised fraction and angle are unchanged.
   MODEL_DATA **no longer equals CARACal's** on these fields. `nrao` refuses channels outside the published range. The effect
   on solves is not measured on real data.
 - **Multiscale CLEAN of separate channels uses each channel's own beam**, as WSClean does; before, every channel took
   the smallest beam of the run. This concerns `-multiscale` with `-channels-out` above 1 and no `-join-channels`, and multiscale
-  line cubes. In a simulation over 0.9-1.6 GHz the model flux of an extended 1 Jy source at 0.9 GHz went from 1.005 to
-  0.959 Jy, WSClean's value.
+  line cubes. In a simulation over 0.9-1.6 GHz the model flux of an extended 1 Jy source at 0.9 GHz went from 1.0052 to
+  0.9595 Jy, WSClean's value.
 - **Bandpass solves with `calibrate.average_time` divide by the model before averaging** (#94), as CASA does. In simulation the
   bandpass error fell to as little as 0.37 of the old and was never higher; not measured on real data.
   `calibrate.bandpass_model_divided: false` restores the old average. `average_time` is off by default.
@@ -78,7 +79,7 @@ The images do not change with the name. The old names below work until 0.10.0, w
 - **`snel line imcontsub`** (#646) leaves channels NaN where the unmasked channels do not determine the continuum. They held an
   arbitrary continuum before.
 - **A plain dirty run (`-niter 0`) makes its PSF at the image's size**, as WSClean does. `-psf` pixels and the fitted beam's
-  keywords in all of the run's files change in their last digits; the other images keep every byte. `-niter 0` is `snelclean`'s own
+  keywords in the header of every FITS file of the run change in their last digits; the other images keep their pixels. `-niter 0` is `snelclean`'s own
   default.
 - **Gains of several fields are not pooled for a polarisation calibrator without a word** (#714). 0.7.0 interpolated in time between, say, two
   primary calibrators. Such a configuration is refused until its polcal terms have a `gainfield`: a field, `nearest`, or
@@ -111,8 +112,10 @@ All are fixed or refused in 0.8.0, except where the entry says otherwise. Updati
 - **Two joined imaging jobs could share temporary files** (#735) with the same file name in `-name` and the same `-temp-dir`. One
   failed; the other could finish with wrong images.
 - **CLEAN can return wrong fluxes on short, narrow-band data** (#678, #724). **Not fixed**: 0.8.0 warns, and
-  `-repeat-lost-cycles` reduces it. See Known limitations.
-- **`snel apply` on its own used the tables of an older calibrate configuration** (#705) after an edit. It is now refused.
+  `-repeat-lost-cycles` can reduce the error. See Known limitations.
+- **`snel apply` on its own used the tables of an older calibrate configuration** (#705) after an edit. If 0.8.0
+  made the tables, an edit of the calibrate settings or the calibrators is now refused. Other edits, and tables from an earlier release,
+  give a warning only: run `snel calibrate --force` first if the edit matters.
 - **Resuming missed edits of settings that a stage reads from another section** (#707), for calibrate and selfcal. They are now refused
   until `--force`; for a stage that 0.7.0 finished, they give a warning.
 - **Errors were taken for missing data.** An unreadable WEIGHT_SPECTRUM made imaging use WEIGHT (#645); an unwritten or unreadable
@@ -147,17 +150,22 @@ Options are off by default. None is measured on real data at full size.
 - **Configuration checks** (#331, #325, #364). `snel config check` and `snel run` refuse numbers that are not finite or out of range, such as
   `image.mgain: 2`. `snel config defaults` lists the ranges. A misspelled key gets a suggestion. A refused resume names the
   keys that changed, with the old and new values. `image.robust` outside -2 to 2 gives a warning.
-- **`snelclean -repeat-lost-cycles`** (#678) repeats a major cycle that lost too much of its predicted gain, half as deep. On 42 real
-  single-channel snapshots without a mask it brought the brightest source within 3 % of a slower CLEAN. Five of 42 masked images missed
-  the limit set before, so it is not the default.
-- **Interrupted model writes are marked** (#682). snelkat refuses to read a model column that a write left unfinished, until the same command
-  completes it. Other columns are not protected yet (#690).
+- **`snelclean -repeat-lost-cycles`** (#678) repeats a major cycle that lost too much of its predicted gain, half as deep. It was
+  tested on 21 real single-channel snapshots from two observations, cleaned in two modes without a mask and in two with one, all with a floor of 3
+  times the noise of a Stokes Q image. In the 42 images without a mask the brightest source came within 3 % of a slower CLEAN. Five of the 42
+  with a mask missed the limit set before, and one of those got worse, so it is not the default. Without such a floor it is tested in
+  simulations only.
+- **Interrupted model writes by SnelClean are marked** (#682): `snelclean -predict`, the model update after imaging, and the Python function
+  `snel.core_model.write_model_data`. snelkat refuses to read a model column that one of these left unfinished, until the same command
+  completes it. Models written by `snel.calmodels` or other Python code, and all other columns, are not protected yet (#690).
 - **`snel apply` checks the flux scale** (#615): it warns when 3C 286 or 3C 138, corrected with another field's scale, is more than 10 % off.
 - `snel ingest --pols HH,VV --applycal l1` (#194): SDP's calibration while reading. Equal to `mvftoms.py` on a synthetic archive; not
   run on a real 32k archive.
 - `-fits-mask` takes one plane per output channel (#210), and `snel line image --mask` images masked channels in batches.
 - `line.doppler.changrid: auto-rms` (#539) keeps a regridded line within 0.0005 km/s in simulations, where the default moved it by up to 0.32.
-- `selfcal` Sd terms take `solver_step: least_squares` (#534), which converged in simulations where the default stalls. Use it with `start: phase`.
+- `selfcal` Sd terms take `solver_step: least_squares` (#534), which converged in simulations where the default stalls. Use it with
+  `start: phase`. On a cut of one UHF observation the pair passed the quality checks, but took 1.53 times the wall time and twice the memory, so the
+  default stays.
 - Gpol takes `calmode: a` with `solnorm: true`, and KCROSS takes `scan_from` (#97), for CARACal's X/Y amplitudes on the target.
 - `line.imcontsub.blank_noise` (#670) blanks spectra whose continuum is badly determined; a warning is always given.
 - `snel qa` reads VizieR exports with several tables (#394).
@@ -169,16 +177,17 @@ Options are off by default. None is measured on real data at full size.
 
 | Data and work | Threads | Pairs | Wall time, s | CPU time | Peak memory, GB |
 | --- | ---: | ---: | --- | ---: | --- |
-| UHF cut: self-calibration and its imaging | 16 | 3 | 1,514 → 900 (**0.594**) | 0.578 | 28.5 → 23.8 (0.826) |
+| UHF cut: self-calibration and its imaging | 16 | 3 | 1,514 → 900 (**0.5935**) | 0.578 | 28.5 → 23.8 (0.826) |
 | L-band block: self-calibration and its imaging | 16 | 1 | 4,219 → 2,865 (0.679) | 0.789 | 67.3 → 66.9 (0.993) |
 | UHF cut `dev-img-3k`: `image` | 36 | 3 | 429 → 391 (0.91) | 0.95 | 19.6 → 18.7 (0.96) |
 | UHF cut `dev-cal`: `calibrate` | 36 | 3 | 219 → 191 (0.87) | 1.11 | 5.4 → 4.8 (0.90) |
 
-Times and memory are medians, 0.7.0 → 0.8.0; ratios are 0.8.0 divided by 0.7.0, so below 1 is faster or smaller. The ratios of the first
+Times and memory are medians of the pairs, 0.7.0 → 0.8.0, except in the L-band row, which is a single pair; ratios
+are 0.8.0 divided by 0.7.0, so below 1 is faster or smaller. The ratios of the first
 row are medians of the three pairs, so its memory ratio is not quite that of the medians shown. 1 GB is 10⁹ bytes. The images are not
-byte-identical, because of the fast loops. On UHF all nine pairs of 0.8.0 and 0.7.0 images agreed within the bounds set for #430; on L band
+byte-identical: the fast loops and other changes listed above alter them. On UHF all nine pairs of 0.8.0 and 0.7.0 images agreed within the bounds set for #430; on L band
 both versions were within those bounds of QuartiCal with WSClean's images. Both rows used `-major-iteration-mode single`. Flagging, the
-first calibration and apply are not in them, and the L-band row is one pair. **The whole pipeline at full size is not timed** (#607).
+first calibration and apply are not in them. **The whole pipeline at full size is not timed** (#607).
 
 - Imaging: fast Högbom loops (above), a shorter joined resync (#632), shared transforms in the multiscale peak search (#155), a model prediction from a
   list of pixels (#620), and work grids cleared on all threads (#654).
@@ -201,8 +210,9 @@ Apart from the fast loops, these changes keep the images byte-identical.
 - **Cross-hand delay and phase at UHF: pending** (#608). Where a calibrator's polarisation is low, the Xf phase can be off by 180°, which flips
   the sign of Stokes U and V. The solve warns about jumps inside the band but cannot see a reversal of the whole band. `branch: continuous` is opt-in. A warning
   for a wrong delay is being tested on new observations. *To be replaced by the result before the tag.*
-- **CLEAN on short, narrow-band data** can give fluxes that are far too low (#678), because the minor loop uses the phase-centre PSF for every
-  source. On 42 real single-channel snapshots without a mask, every image had one of its five brightest sources wrong by more than 15 %. Use a mask
+- **CLEAN on short, narrow-band data** can give wrong fluxes, too low or far too high (#678), because the minor loop uses the phase-centre PSF for every
+  source. In 42 images without a mask, of 21 real single-channel snapshots in two modes, at least one of the five brightest sources
+  was always wrong by more than 15 %. Use a mask
   (`-mgain 0.8 -auto-mask 5`). SnelClean warns, but silence is not proof. Without a mask, noise makes all sources too faint on
   such data (#724), as in WSClean. Full-band images from 8 s to 8 h were right in simulations.
 - **The default major-iteration mode, `dual`, leaves faint flux in the residual** (#596), as in WSClean 3.7. `-major-iteration-mode single` avoids it.
@@ -214,8 +224,10 @@ Apart from the fast loops, these changes keep the images byte-identical.
 - **FLAG_ROW** is not read by apply and the flagger (#715). Only rows flagged there and not in FLAG are concerned.
 - **The gridder and the gain solver hang in a forked child process** whose parent has used them (#660). Use `spawn` in your own Python code.
 - **KCROSS** gives a meaningless delay where channel frequencies repeat (#739).
-- **Sd self-calibration can stall at 50 iterations** at low signal-to-noise (#534). Read `converged_fraction`, or try `solver_step: least_squares`.
-- **Self-calibration absorbs part of the gain error into the model** (#124). SnelClean against WSClean scatters 1.2 % on compact sources (#409).
+- **Sd self-calibration can stall at 50 iterations** at low signal-to-noise (#534). Read `converged_fraction`, or try `start: phase` with
+  `solver_step: least_squares`, which costs time and memory (above).
+- **Self-calibration absorbs part of the gain error into the model** (#124).
+- **SnelClean's compact-source fluxes scatter against WSClean's** (#409): by 1.2 % on one test field (E2-B, with a mask) and 3.6 % on another (E2-A).
 - **A crash on a 10.6 h track** of 3.6e9 visibilities (#57) is not reproduced; the cause is open.
 
 ### Documentation

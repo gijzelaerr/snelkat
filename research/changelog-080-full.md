@@ -1,6 +1,6 @@
 # snelkat 0.8.0: the changelog entries in full
 
-The Unreleased section of `CHANGELOG.md` as it stood on main at `5bd1022bd` (2026-12-30, batch 82), unedited, before it was
+The Unreleased section of `CHANGELOG.md` as it stood on main at `5bd1022bd` (2026-12-30, batch 82), unedited except for one correction marked as such (#534), before it was
 condensed into the 0.8.0 section. It holds the reports, tests and details that the released section leaves out. Not in it, but
 in the released section because they had no entry: #331, #325 and #364 (configuration checks), #642, #644, #645 and #716
 (faults), #524, #623, #631, #632 and the shared transforms of #155 (speed), and the timings against 0.7.0.
@@ -298,7 +298,8 @@ The old names stop working in 0.10.0. Entries for 0.7.0 and earlier, and the res
   default step shrinks with the noise per visibility, so on noisy data the Sd solve stops unconverged at 50 iterations. In
   simulations started from `start: phase` the new step converges in 25 to 42 iterations, with a phase error 0.56 to 0.87
   times the default's. Use it with `start: phase`: from the zero start, large starting phases still end on a wrong delay
-  (#535). Not measured on real data.
+  (#535). Not measured on real data. [Corrected 2026-12-30: measured on a UHF cut on 2026-12-28. It passed the quality checks
+  at 1.53 times the wall time and twice the memory; the default stays (`research/sd-step-real-534.md`).]
 - SnelClean's `-fits-mask` takes a cube with one plane per output channel, with `-channels-out` and separate channels
   (#210). Channel k is cleaned inside plane k, byte-identical to the one-channel run with that plane. `snel line image
   --mask` now images masked channels in batches of `--batch`, as unmasked ones, instead of one process per channel; the
