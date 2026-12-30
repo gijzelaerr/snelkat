@@ -662,3 +662,4 @@ restored at 17:2x to the stimela 1.8.4 wheel's bytes from public PyPI (SHA-256 `
 installed RECORD), receipt in the run area's `restore-cab/`. `build.sh` now requires those stock bytes and replaces
 U's link with a file of its own instead of writing through it. The first real start failed on that check
 (prepare, 17:03) and wrote nothing else; a new smoke follows.
+Checked 17:4x the same day: every RECORD-listed file of the K oracle venv (9,753) and of every tuned run area's U venv (9,754 each) against its RECORD: none differ except smoke 6's own unlinked cab file; receipt `restore-cab/record-check.json`.
