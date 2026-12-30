@@ -15,6 +15,39 @@ echo "$pr" > source-commit.txt
 grep -v '^caracal' "$old/venv.freeze.txt" > constraints.txt
 uv venv --python /usr/bin/python3.12 venv
 uv pip install --python venv/bin/python -r constraints.txt
+# U only. Extend #1717 in the private archive, in both calibrate and restore.
+venv/bin/python - <<'PY'
+import re
+from pathlib import Path
+
+schema = Path("src/caracal/schema/selfcal_schema.yml")
+worker = Path("src/caracal/workers/selfcal_worker.py")
+spec, keys = re.subn(
+    r"""(?m)^( +)['"]?dist_nthread['"]?:""",
+    r"\1dist_pin: {type: str, required: false, example: '0', desc: 'Empty disables CubiCal pinning.'}\n\g<0>",
+    schema.read_text(),
+)
+
+
+def forward(match):
+    # Use CubiCal's explicit None token so the empty value survives the cab.
+    line = match[0].rstrip().removesuffix(",")
+    line = line.replace("dist-nthread", "dist-pin").replace("dist_nthread", "dist_pin")
+    comma = "," if line.lstrip().startswith(("'", '"')) else ""
+    return line + ' or "None"' + comma + "\n" + match[0]
+
+
+code, calls = re.subn(
+    r"""(?m)^ +[^\n#]*['"]dist-nthread['"]\]?\s*[:=]\s*[^\n#]*dist_nthread[^\n#]*""",
+    forward,
+    worker.read_text(),
+)
+if (keys, calls) != (1, 2):
+    raise ValueError(f"unexpected #1717 schema/worker matches: {keys}, {calls}")
+compile(code, str(worker), "exec")
+schema.write_text(spec)
+worker.write_text(code)
+PY
 uv pip install --python venv/bin/python --no-deps ./src
 uv pip freeze --python venv/bin/python > venv.freeze.txt
 diff -u constraints.txt <(grep -v '^caracal' venv.freeze.txt)

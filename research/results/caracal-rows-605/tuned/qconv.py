@@ -124,7 +124,7 @@ def observe(root):
     start = time.monotonic()
     build = prov.verify()
     src = c.real(c.SMOKE_MS if c.SMOKE else c.PRISTINE)
-    c.fair.stage(src, root, "node1")
+    c.fair.stage(src, root, "node0")
     ms = root / "run.ms"
     if not c.SMOKE:
         arms.check_input(src, ms, root / "input-check.json", strict=True)
@@ -137,7 +137,7 @@ def observe(root):
     env = settings(cache)
     steps = scatter.STEPS[:2] if c.SMOKE else scatter.STEPS
     c.receipt(root / "attempt.json", arm="Q", build=build, steps=steps, settings=env)
-    c.fair.preread("node1", ms, c.Q38, c.fair.FMT, cache)
+    c.fair.preread("node0", ms, c.Q38, c.fair.FMT, cache)
     with c.scratch(True) as tmp:
         env.update(TMPD=str(tmp), APPTAINER_BINDPATH=f"{tmp}:{tmp}")
         prep = time.monotonic() - start
@@ -256,6 +256,8 @@ def host_check(records):
         rows.append(
             {
                 "triple": i,
+                "section11_node": 1,
+                "paper_node": 0,
                 "section11_wall_s": old.get("wall_s"),
                 "section11_valid": old["valid"],
                 "paper_wall_s": new["wall_s"],

@@ -43,7 +43,11 @@ SIF_SHA = "37924c2608873120824c7a7e74403d76ab5caa7608eaea4b19f045182fee7877"
 PRISTINE = fair.T / "K/target-flagged.ms"
 PY = os.environ["PY"]
 BPY = os.environ["BPY"]
-CPU = list(range(5, 36, 2))
+CPU = list(range(0, 36, 2))
+# Register this campaign's masks for #430's stage and preread helpers too.
+NODE0 = ["numactl", "--physcpubind=" + ",".join(map(str, CPU))]
+fair.MASK["node0"] = [*NODE0, "--membind=0"]
+fair.MASK["k0"] = [*NODE0, "--preferred=0"]
 PEAK_GB = 352
 PAPER = ROOT / "r0s"
 ROWS = ROOT / "rows605"
@@ -166,7 +170,7 @@ def drop_ms(ms):
 
 
 def binding(arm):
-    return fair.MASK["node1" if arm in ("A", "Q") else "k"]
+    return fair.MASK["node0" if arm in ("A", "Q") else "k0"]
 
 
 def log_step(cmd, env, started, rc, log):
@@ -269,6 +273,36 @@ def node_rows(stream):
         )
 
 
+def cubical_tasks(processes, pid, fields, argv, affinity):
+    """Keep the last cumulative counters and mask changes, including exited threads."""
+    parent = int(fields[1])
+    if (
+        pid not in processes
+        and parent not in processes
+        and not any("gocubical" in a for a in argv[:2])
+    ):
+        return
+    p = processes.setdefault(pid, {"ppid": parent, "argv": argv, "tasks": {}})
+    p.update(affinity=affinity, cpu_ticks=int(fields[11]) + int(fields[12]))
+    try:
+        tasks = list(Path(f"/proc/{pid}/task").iterdir())
+    except OSError:
+        return
+    for task in tasks:
+        try:
+            status = (task / "status").read_text(errors="replace")
+            mask = status.split("Cpus_allowed_list:", 1)[1].split()[0]
+            stat = (task / "stat").read_bytes().rsplit(b")", 1)[1].split()
+            ticks = int(stat[11]) + int(stat[12])
+        except (OSError, IndexError, ValueError):
+            continue  # A disappearing task must not fail the smoke.
+        thread = p["tasks"].setdefault(task.name, {"Cpus_allowed_list": []})
+        thread["cpu_ticks"] = ticks
+        masks = thread["Cpus_allowed_list"]
+        if not masks or masks[-1] != mask:
+            masks.append(mask)
+
+
 def sample(directory, cmd, env, limit, *, arm=None, tmp=None, allow_failure=False):
     """#65 process-group counter, plus live limits, per-node samples and exec evidence."""
     quota(1)
@@ -301,6 +335,8 @@ def sample(directory, cmd, env, limit, *, arm=None, tmp=None, allow_failure=Fals
     }
     seen = {}
     execs = set()
+    if SMOKE and arm in ("K", "U"):
+        rec["cubical"] = {"ticks_per_second": measure.TICK, "processes": {}}
     baseline = scratch_bytes(tmp) if tmp else 0
     peak = tmp_peak = 0
     if not SMOKE:
@@ -352,6 +388,10 @@ def sample(directory, cmd, env, limit, *, arm=None, tmp=None, allow_failure=Fals
                         affinity = sorted(os.sched_getaffinity(pid))
                     except (FileNotFoundError, ProcessLookupError, PermissionError):
                         continue
+                    if "cubical" in rec:
+                        cubical_tasks(
+                            rec["cubical"]["processes"], pid, fields, argv, affinity
+                        )
                     if arm:
                         guard(
                             set(affinity) <= set(CPU),
@@ -409,6 +449,8 @@ def sample(directory, cmd, env, limit, *, arm=None, tmp=None, allow_failure=Fals
             raise
         finally:
             rec["rc"] = rc
+            if "cubical" in rec and (rc or "error" in rec):
+                receipt(directory / "evidence.json", **rec)
             if not SMOKE:
                 wall = time.monotonic() - t0
                 others = sorted(max(0, h - o) for _, _, h, o, _ in rec["samples"])

@@ -51,6 +51,7 @@ def part(root, name, smoke=False):
         "changed R configuration",
     )
     c.run(
+        *c.binding("A"),
         "bash",
         P / "r605.sh",
         name,
@@ -179,6 +180,7 @@ def calibration(smoke=False):
     cut(raw, SMALL if smoke else CAL)
     c.copy(raw, r / "cal.ms")
     c.run(
+        *c.binding("K"),
         "bash",
         c.H / "k.sh",
         row,
@@ -240,6 +242,7 @@ def split(smoke=False):
     raw = msdir / f"{ident}.ms"
     cut(raw, TARGET.replace("7:0", "7:40") if smoke else TARGET)
     c.run(
+        *c.binding("K"),
         "bash",
         c.H / "k.sh",
         row,
@@ -271,7 +274,7 @@ def split(smoke=False):
     for p in msdir.iterdir():
         if p.is_file() and not p.is_symlink():
             c.copy(p, uk / "msdir" / p.name)
-    c.run(c.PY, c.H / "heldout.py", uk / "msdir" / live.name)
+    c.run(*c.binding("U"), c.PY, c.H / "heldout.py", uk / "msdir" / live.name)
     c.require(
         c.fair.tree_sha(live) == c.fair.tree_sha(uk / "msdir" / live.name),
         "T heldout copies differ",
@@ -319,7 +322,7 @@ def transfer(root, raw, smoke=False):
 def quartical():
     q = T / "Q"
     q.mkdir()
-    c.run(c.PY, c.S65 / "prep.py", "arm", BASE, q / "run.ms")
+    c.run(*c.binding("Q"), c.PY, c.S65 / "prep.py", "arm", BASE, q / "run.ms")
     cache = c.ROOT / "numba-cache"
     c.require(
         c.digest(c.fair.tree_sha(cache)) == c.load(c.ROOT / "build.json")["cache"],
@@ -339,6 +342,7 @@ def quartical():
                 ["bash", "-x", qconv.SCRIPT, q, step],
                 settings,
                 160,
+                arm="Q",
                 tmp=tmp,
             )
         qconv.verify_step(q, step, tmp)

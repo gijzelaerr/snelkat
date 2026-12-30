@@ -224,6 +224,7 @@ def schema():
         "cal_timeslots_chunk",
         "dist_max_chunks",
         "dist_nthread",
+        "dist_pin",
     )
     for key in keys:
         c.require(

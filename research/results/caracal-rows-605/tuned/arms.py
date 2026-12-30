@@ -121,6 +121,7 @@ def environment(root, arm, row, settings, trial=False, tmp=None):
             "cal_timeslots_chunk": chunk,
             "cal_cubical.dist_max_chunks": maxc,
             "cal_cubical.dist_nthread": threads,
+            "cal_cubical.dist_pin": "",
             "image.ncpu_img": j,
             "image.nr_parallel_grid": pg,
             "image.absmem": 100.0,
@@ -137,7 +138,9 @@ def environment(root, arm, row, settings, trial=False, tmp=None):
         for key, value in cal.items():
             rows[row]["deviations"]["selfcal." + key] = [
                 value,
-                "frozen tuned CARACal search",
+                "U tuning: disable CubiCal worker pinning"
+                if key == "cal_cubical.dist_pin"
+                else "frozen tuned CARACal search",
             ]
         c.atomic(folder / "rows.json", rows)
     return env
@@ -249,6 +252,8 @@ def evidence(k, rec, settings, n, smoke, tmp):
         )
         if threads != 1:
             verify_argv(argv, {"--dist-nthread": threads})
+            if not c.SMOKE:
+                verify_argv(argv, {"--dist-pin": "None"})
             c.require("Cannot use TBB" not in text + log, "TBB fallback")
         count = 2 if maxc == 2 else 1
         c.require(
@@ -292,7 +297,12 @@ def evidence(k, rec, settings, n, smoke, tmp):
             any((k / "output").rglob("*g-delay-gains-1-*.parmdb")),
             "missing first CubiCal gains",
         )
-        return {"images": images, "solves": solves, "workers": workers}
+        return {
+            "images": images,
+            "solves": solves,
+            "workers": workers,
+            "cubical": rec["cubical"],
+        }
     cabs = {}
     for name, a, b in times:
         s = [v for v in rec["samples"] if a <= rec["start_epoch"] + v[0] <= b]
@@ -335,10 +345,9 @@ def phase_d(
     if not smoke:
         c.require(c.free_shm() >= 37e9, "insufficient CubiCal shared memory")
     c.run("sync", "-f", live)
-    mask = "k"
     imgs = Path(env["CARACAL_IMAGES"])
     c.fair.preread(
-        mask,
+        "k0",
         live,
         Path(env["CARACAL"]) / "venv/lib",
         *(
@@ -504,7 +513,7 @@ def candidate(root):
         c.require(c.sha(cfg) == c.sha(prov.CFG), "changed A YAML")
         check_input(c.PRISTINE, ms, root / "input-check.json", strict=True)
     c.run("sync", "-f", ms)
-    c.fair.preread("node1", ms, c.A / "lib", root / "selfcal.yaml")
+    c.fair.preread("node0", ms, c.A / "lib", root / "selfcal.yaml")
     prep = time.monotonic() - start
     rec = c.sample(
         root,

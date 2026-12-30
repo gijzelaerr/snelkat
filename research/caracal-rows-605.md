@@ -614,3 +614,37 @@ Planning allowances, excluding queues and retries, **unmeasured**.
   the plan totals **25.40–26.40 h exclusive and 30.80–45.30 h shared**
   with disk scratch in CARACal. Add 1.35 exclusive and 0.30 shared if
   CARACal admits T4. Q always uses T4.
+
+## Post hoc amendment, 2026-12-30, before the search
+
+Smoke 3 stopped in K with `escaped CPU allocation <pid> [0]`. On nash,
+the allocation was the 16 odd cores 5–35 on node 1. In the shipped
+`stimela_cubical_1.7.8-dev.sif`, `/opt/venv/lib/python3.8/site-packages/cubical/workers.py`
+(about lines 150–215) uses `dist-pin=0` to start at core 0 and step by
+one. Each solver gets `taskset -pc` on one core even when
+`GOMP_CPU_AFFINITY` lists several. With `pin-io=False` and `pin-main=io`
+neither main nor I/O is pinned. CARACal 1.2.2 cannot pass `dist-pin`.
+K's `1+1 workers, --dist-nthread 1` therefore put its solver on core 0.
+
+Use node 0 for K, U, A and Q throughout smoke, search, the paper hold
+and the shared rows. Bind CPUs to all 18 even cores 0–34. Keep the
+16-thread settings. Use `--preferred=0` for K and U and `--membind=0` for
+A and Q. The A host check compares **G7 §11 on node 1 with this hold on
+node 0**. Keep the holds separate.
+
+K keeps shipped pinning. **U tuning** extends #1717 locally to pass
+`cal_cubical.dist_pin: ''` as [`--dist-pin None`](https://cubical.readthedocs.io/en/latest/parset.html#dist)
+in every U configuration. This leaves solver threads free within the
+allocation. Otherwise N workers would use cores 0 through N−1 across
+both nodes. For K and U, smoke records each observed CubiCal process
+and thread's affinity and cumulative user plus system CPU ticks in
+`K/evidence.json`. The allocation guard is unchanged.
+
+Earlier K runs on nash (fair-430, R0s) used the same image and CARACal, so their solvers were most likely pinned to core 0 too; not checked from their records.
+
+## Amendment, 2026-12-30, the disk cap (owner)
+
+Gijs allowed up to **9,700 G** used on nash for this chain until #605 is done ("Ok", 2026-12-30), against his
+standing 9,500 G. `quota -v` shows soft quota = hard limit = 10,240 G with no grace period, so 540 G stays free.
+`quota.sh` caps at 9,700 G and still checks before every copy and step; read 9,700 for 9,500 in "Disk" above,
+so **C can start at 9,250 G used or less**. After #605 the cap returns to 9,500 G.
