@@ -1,0 +1,51 @@
+{
+ "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+ "declared_version": "0.7.0",
+ "wheels": {
+  "A": {
+   "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+   "declared_version": "0.7.0",
+   "source": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+   "version": "0.7.0",
+   "wheel": "/home/gijs/rang-data/outputs/20261230-r0s-080/build/dist/snelkat-0.7.0-cp310-abi3-manylinux_2_35_x86_64.whl",
+   "wheel_sha256": "eeddb623242a4cb9f4f1dbf73f7992d38e597c4eb9863b4e7da988bc7675247b",
+   "extension_sha256": "899f6fc1c88174c5d664efc860006866f69baac57605f30f110349a3f5fec6d7",
+   "freeze": [
+    "astropy==8.0.3",
+    "astropy-iers-data==0.2026.12.21.0.35.56",
+    "numpy==2.5.5",
+    "packaging==26.4",
+    "pyerfa==2.0.1.5",
+    "python-casacore==3.8.1",
+    "pyyaml==6.0.5",
+    "scipy==1.18.1",
+    "snelkat @ file:///home/gijs/rang-data/outputs/20261230-r0s-080/build/dist/snelkat-0.7.0-cp310-abi3-manylinux_2_35_x86_64.whl"
+   ]
+  },
+  "B": {
+   "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+   "declared_version": "0.7.0",
+   "source": "PyPI",
+   "version": "0.7.0",
+   "wheel": "/home/gijs/rang-data/outputs/20261230-r0s-080/snelkat-0.7.0-cp310-abi3-manylinux_2_28_x86_64.whl",
+   "wheel_sha256": "7b007ed75ff296a9bac9068a238e542e9dcc0454eacdc2006ddfc09817f19bc0",
+   "extension_sha256": "9b99f1a9a7559302e98575b2bebb65880ca5ec83cf2b48512a64d70eb2daee36",
+   "freeze": [
+    "astropy==8.0.3",
+    "astropy-iers-data==0.2026.12.21.0.35.56",
+    "numpy==2.5.5",
+    "packaging==26.4",
+    "pyerfa==2.0.1.5",
+    "python-casacore==3.8.1",
+    "pyyaml==6.0.5",
+    "scipy==1.18.1",
+    "snelkat @ file:///home/gijs/rang-data/outputs/20261230-r0s-080/snelkat-0.7.0-cp310-abi3-manylinux_2_28_x86_64.whl"
+   ]
+  }
+ },
+ "wsclean_sif_sha256": "37924c2608873120824c7a7e74403d76ab5caa7608eaea4b19f045182fee7877",
+ "quartical_sif_sha256": "b8850ceb6082407d9ca0da0ae9b40625d191db2445c4a60fe89e4f66247a4db7",
+ "config_sha256": "a94ddfeabbacc2422594b06098594efa383999a3e4edc1ea497ac5045e22f293",
+ "bounds_sha256": "d70f8520710cf473464188afe67ffd652a68f5cc331a77da39dd48adb8987e26",
+ "input_check_sha256": "86021722efc68e65d83af144644252d7e5b4e17ca54814820ac5073ee1376221"
+}

@@ -1,0 +1,22 @@
+{
+ "name": "i-pg2",
+ "mask": "old",
+ "env": {
+  "SIF": "/home/gijs/rang-data/oracles/wsclean-native-nash/rang-wsclean-native-nash_3.7.sif",
+  "GRIDDER": "wgridder",
+  "PG": "2",
+  "NC": "/home/gijs/rang-data/outputs/20261221-fair-430/numba-cache",
+  "DT": "2",
+  "ST": "8"
+ },
+ "wall_s": 317.42,
+ "cpu_s": 1502.8,
+ "peak_rss_gb": 5.745,
+ "neighbour_mean": 0.31,
+ "neighbour_p95": 0.6699999999999999,
+ "steps": {
+  "image-1": 317.0
+ },
+ "rc": 0,
+ "started": "2026-12-21T12:33:46+0200"
+}
