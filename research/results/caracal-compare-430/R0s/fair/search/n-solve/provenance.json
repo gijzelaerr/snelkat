@@ -1,0 +1,33 @@
+{
+ "name": "n-solve",
+ "mask": "node1",
+ "binding": [
+  "numactl",
+  "--physcpubind=5,7,9,11,13,15,17,19,21,23,25,27,29,31,33,35",
+  "--membind=1"
+ ],
+ "cmd": [
+  "env",
+  "FAIR_MS=/home/gijs/rang-data/outputs/20261221-fair-430/search/run.ms",
+  "bash",
+  "/home/gijs/Worktrees/rang/fairness-430/research/results/caracal-compare-430/R0s/fair/q-fair.sh",
+  "/home/gijs/rang-data/outputs/20261221-fair-430/search/n-solve",
+  "solve-1"
+ ],
+ "env": {
+  "SIF": "/home/gijs/rang-data/oracles/wsclean-native-nash/rang-wsclean-native-nash_3.7.sif",
+  "GRIDDER": "wgridder",
+  "PG": "3",
+  "NC": "/home/gijs/rang-data/outputs/20261221-fair-430/numba-cache",
+  "DT": "2",
+  "ST": "8"
+ },
+ "harness": "e9c9787c0c1b345d3095c0465860abed72014950",
+ "uptime": "13:11:35 up 43 days, 17:06, 10 users,  load average: 6.66, 5.16, 4.95",
+ "numastat_before": "                           node0           node1\nnuma_hit            414407719924    392841285792\nnuma_miss            54385230713     57686104592\nnuma_foreign         57598956428     54332748331\ninterleave_hit               491             493\nlocal_node          411803789816    390885538362\nother_node           54270668959     57568390602\n",
+ "meminfo_before": "available: 2 nodes (0-1)\nnode 0 cpus: 0 2 4 6 8 10 12 14 16 18 20 22 24 26 28 30 32 34\nnode 0 size: 257879 MB\nnode 0 free: 27775 MB\nnode 1 cpus: 1 3 5 7 9 11 13 15 17 19 21 23 25 27 29 31 33 35\nnode 1 size: 257994 MB\nnode 1 free: 47881 MB\nnode distances:\nnode   0   1 \n  0:  10  21 \n  1:  21  10 \n",
+ "governor": "schedutil",
+ "numastat_after": "                           node0           node1\nnuma_hit            414408902624    392893200232\nnuma_miss            54385230813     57686104594\nnuma_foreign         57598956430     54332748431\ninterleave_hit               491             493\nlocal_node          411804972516    390936834996\nother_node           54270669059     57568390616\n",
+ "rc": 0,
+ "meminfo_after": "available: 2 nodes (0-1)\nnode 0 cpus: 0 2 4 6 8 10 12 14 16 18 20 22 24 26 28 30 32 34\nnode 0 size: 257879 MB\nnode 0 free: 27829 MB\nnode 1 cpus: 1 3 5 7 9 11 13 15 17 19 21 23 25 27 29 31 33 35\nnode 1 size: 257994 MB\nnode 1 free: 84258 MB\nnode distances:\nnode   0   1 \n  0:  10  21 \n  1:  21  10 \n"
+}
