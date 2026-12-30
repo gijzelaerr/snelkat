@@ -1144,3 +1144,137 @@ Keep [#430 amendment 12](caracal-compare-430.md)'s labels (a) CARACal as shipped
 (c) “CARACal + #1717, threaded”. The tuned arm (c) may join these triples only through
 a later dated amendment frozen before the exclusive hold starts. Otherwise run §11 as
 written, then give CARACal its own rounds with A repeated alongside it.
+
+## 12. The standalone imager for paper §5.2 (2026-12-30, frozen before any run)
+
+**Frozen by the reviewer, 2026-12-30, before any §12 run. Unmeasured.** The reviewer's changes, all
+operational: the `rounds` hold is booked `--priority critical` (coordinator, 2026-12-30), so rows C, T and F
+of #605 cannot backfill past it; every hold runs under a time limit (prepare 2 h, rounds 6 h, score 3 h)
+so a failed or stuck step releases the lock and the queue moves on. Nothing below changed. Section 10.6 timed 0.7.0.
+Section 11 times selfcal, which includes two solves and uses different imaging
+settings. Neither measures the 0.8.0 candidate's imager alone. On the ESO 137-006
+pilot, does that imager take less wall time than native WSClean 3.8 at comparable
+products? The hypothesis is lower wall at 16 threads and higher wall at one.
+Report both, including a reversal, a tie or a failure.
+
+### 12.1 One setup, two thread counts
+
+Choose **GC/WM** because its single-precision gridder at 1e-4 is the
+[documented SnelClean default](../docs/cli.md) (`-single`, `-wgridder-accuracy`).
+GD/WN requests double precision at 1e-6 and disables WSClean's minimum grid
+resolution. The choice is independent of the ratios in §10.6.
+
+- Rebuild §2's calibrated pilot from cal2-rebuild's store and gains with
+  `gainload` and `calibrate` at `4eea9dff`. Require the complete
+  [§8 file list and hashes](results/g7-nash/receipts/cal.ms.sha256).
+  Both arms read the same 823,500 rows, 512 channels, XX and YY, field 0, DATA.
+- Use [§3's commands](results/g7-nash/g7_nash.py) for one Stokes I Högbom
+  image, 4096² at 3 arcsec, Briggs 0.5, gain 0.1, 3 mJy, up to 1,000,000
+  components and 1,000 major cycles. No CLEAN mask, channel join or model writeback.
+- **gem** is `gemclean` (SnelClean) from §11.1's A at main
+  `5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b`. Keep GC's own major-cycle rule,
+  without `-mgain` or a forced sub-minor option. Build once as A with
+  [wheels.py](results/g7-nash/r0s-080/wheels.py) and its Python 3.12 pins.
+  Keep the source and wheel checks, installed-file checks and freezes for A
+  and the scoring environment B. Both declare 0.7.0. Record SHA and declared
+  version together. Apply **§11.1's entire carry-over rule** to these commands,
+  including the archived diff to v0.8.0 and reasons for any allowed exceptions.
+  Until that review, attribute the result to the measured SHA alone.
+- **38** is §10.3's native SIF, checked by its full SHA-256. Use WM's default
+  wgridder and `-mgain 0.8`. As in §10.6, at 16 threads use T4 (a private
+  `-temp-dir` bound under `/dev/shm`), without `-in-memory`. At one thread use
+  the run directory's disk and `-parallel-reordering 1`. No new search.
+
+### 12.2 Twelve timed runs
+
+One exclusive hold on nash. First `-j 16`, then `-j 1`. At **each** count
+run **gem, 38 / 38, gem / gem, 38**. No scoring between runs. Use §5's node 1
+memory and CPUs (odd 5–35 at 16, CPU 35 at one), thread limits, real writable
+MS copy per run, sync and full pre-read of the copy and program files under
+the same mask. Time only the imager command with [measure.py](results/g7-nash/measure.py)
+and GNU time. Keep argv, binding, NUMA snapshots, logs, samples and FITS hashes.
+Report process-group CPU, wall and peak summed RSS. At 16 threads also give
+38's peak T4 bytes sampled every 2 s and add them to RSS for §9.5's memory
+comparison. The peaks need not coincide.
+
+Require exit 0, complete measures, mean neighbour load ≤ 4 cores and §4's
+settings check. Require a working tmpfs mount, bind and sampler for T4.
+The [§11 failure](results/g7-nash/r0s-080/receipts/README.md) came from
+treating zero bytes on an empty tmpfs as a failed `du`. Check exit status
+and record file presence separately. **Each failed or invalid run
+occupies its place.** Save it, continue and never retry. Stop on loss of
+provenance. Keep all failed and incomplete rounds. Check the 9,500 G quota
+cap before preparation, each run and scoring, allowing 30 G per run.
+
+### 12.3 Image check and the two sentences
+
+Use §10.6's paper §5.2 check once, on **round 1 at 16 threads** (WM38−GC).
+After the timings regenerate §8's GD with B, the pinned PyPI 0.7.0 wheel,
+at 16 threads. This untimed reference supplies the beam, σ and dirty check
+that the GC-only comparison would otherwise lack. Require GD's [archived
+model hash](results/g7-nash/receipts/GD-j16-r1/result.json). Run
+[g7_score.py](results/g7-nash/g7_score.py) and
+[compare38.py](results/g7-nash/wsc38/compare38.py) in B. Require exact dirty
+error ≤ 1e-5 of the peak. Use the common-beam restored difference on the
+central two thirds, rms ≤ 0.1 σ and largest absolute difference ≤ 3 mJy.
+Report ΔQ/Q and the inner peak change beside them. Neither gates the result.
+Keep model hashes for both thread counts. No separate one-thread image test.
+
+For each count use [tab38.py](results/g7-nash/wsc38/tab38.py) on matching
+rounds. Give valid counts, arm medians and ranges, each **gem/38** ratio for
+wall, CPU and memory, then the median and range of the paired ratios.
+Give §6's ratio of medians and extreme range separately. Apply §6 to the
+**wall ranges**. An arm is faster if its maximum is below the other's
+minimum. Touching or overlapping means level.
+
+The paper gets one sentence per count on this field and host, with CPU and
+memory beside wall. Like-for-like wording needs all three valid pairs at
+that count and the shared image check. A miss means “matched settings,
+different products”. Missing models, a failed block check or scorer errors
+mean unavailable. In either case give costs and failures without a like-for-like
+speed claim. No generalisation to other setups, selfcal or other hosts.
+
+### 12.4 For the coordinator
+
+After review and freeze, run [chain.sh](results/g7-nash/s12/chain.sh) from
+clean main at the SHA above, outside any hold. Keep the runner beside
+`r0s-080/` in the separate checkout. Use the same date for both invocations.
+
+```sh
+bash /path/to/g7-nash/s12/chain.sh smoke 20261230
+# After the detached smoke finishes successfully
+bash /path/to/g7-nash/s12/chain.sh run 20261230
+```
+
+Each detaches at nice 19 and ionice -c3 and refuses an existing root.
+Under `~/rang-data/outputs/`, use `<date>-g7s12-smoke` for smoke and
+`<date>-g7s12` for production. Before booking, wait outside the lock for
+the timestamped `ended rounds <rc>` line in
+`20261230-caracal-tuned/5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b/chain.log`
+(`tuned/driver.py` at `6e47a904e`, `book("rounds")`). Record the line and
+exit code. The later score and calibration jobs are separate holds.
+
+Smoke exercises the same shared preparation, exclusive imaging and shared
+scoring bookings (shared jobs use 16 slots and 64 GB), both imagers at
+both counts, GD and both scorers. Use just the first two integrations
+(the minimum for the interval, 3,660 cross-correlation rows), 512² and
+100 iterations. Probe the timing wrappers on `true`. Smoke commands contribute
+no observations. Require the smoke root's successful `DONE` through lock
+release with unchanged scripts. Production rechecks and uses those same
+installations, then rebuilds the full input in its own root. Retain the
+build, input checks, FITS, logs and receipts. Remove only private run
+copies and scratch after saving their results.
+
+**Allow about 4½–4¾ h plus waiting.** §10.6's measured median walls
+(gem 0.7.0, 38) were **175.0, 274.0 s** at 16 and **2,140.6, 1,667.4 s**
+at one. Three rounds give 12,771 s (3 h 33 min) inside the commands.
+The [log](results/g7-nash/wsc38/receipts/chain.log) gives 3 h 37 min for
+those twelve places including staging. Allow **3 h 40 min exclusive** for
+production, 15–20 min for build and smoke ([§11's wheel](results/g7-nash/r0s-080/receipts/chain.log)
+took 410.8 s), 10 min for input and checks ([§8's rebuild](results/g7-nash/receipts/setup.log)
+took 335 s for the two commands),
+5 min for GD (§10.6, 262 s) and 20–30 min for scoring (§10.6's six models
+finished within 23 min 18 s of release). These are estimates. Archive
+`chain.log`, the smoke and build receipts, `failed.txt`, per-run receipts,
+scores, `summary.json` and `tab.md` and add actual times to
+[tool-timings.md](tool-timings.md).
