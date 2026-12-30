@@ -129,3 +129,84 @@ Run root `~/rang-data/outputs/20261227-r524`. All six runs exited 0.
   no rise. Light load (1-minute averages 1.5-2.0 before each stage), 8 threads, exclusive lock.
 - The branch is already on main (bd71a813, #725); this does not undo that.
 
+### Amendment 1 (2026-12-29, written after the first result was seen)
+
+**Post hoc, for review.** The original `compare` still gives the first reading.
+It pairs files by path. Each new save time makes five files disappear and
+five appear against main-1, even for main-2 and main-3. Conversely, once a
+file at a fixed path varies between mains, the old check can miss *any*
+change to that file, including a change to a result in the summary.
+
+`compare2` changes only the identity check on the timing runs. First require
+the three mains to agree, then all six runs. Keep the exit-code, row, column
+and MS file checks. Only for the MS itself can a file present in every run
+vary in bytes when it varies between mains, and its name is still printed.
+All calibration tables and flag versions must agree even between mains.
+As before, `table.lock` records table users and is outside the file hashes.
+
+- **Version order and contents.** On these fresh copies the exact
+  `FLAG_VERSION_LIST` must be `snel_original` followed by
+  `snel_calibrate_YYYYMMDDTHHMMSSZ`. Check its original SHA-256 with the
+  summary's name and the two writer comments. Reject a missing, extra or
+  reordered save. Replace only the UTC suffix of the second name by
+  `<time>` in the directory, list, table description and references below.
+  It records when the backup was made. Compare the saved **FLAG cells by
+  version order** using the original whole-file hashes of the packed tiles
+  (`table.f0_TSM1`), with `table.f0`, `table.f1` (FLAG_ROW) and `table.info`
+  also byte-checked for each version. Keep the original `snel_original`
+  `table.dat` hash. No substitutions in any cell data.
+- **Write-back metadata.** For the second `table.dat` (the name occurs in
+  the description and comment) and `snel-writeback.json`, use the normalised
+  hashes already recorded by `tools/dev_bench.py` in
+  `stages.calibrate.flagversions_sha256`. In this journal, `host` and `pid`
+  identify the writer, `started` and `finished` date its session. These four
+  fields are omitted. The run directory in `ms` becomes `<out>` and the save
+  time in `flag_backup` becomes `<time>`. Keep the MS name, backup kind,
+  `stage`, `state`, `initialising`, `written` and `written_before_put`.
+  Require the two inventories to match after renaming, including agreement
+  with the raw payload hashes and the normalised list. The bench report
+  alone cannot pass the check. This relies on the metadata hashes taken by
+  dev_bench at stage exit. The later raw digests of those two files cannot
+  distinguish a timestamp from another edit between the two snapshots.
+- **`tables/summary.json`.** Verify the original file against `hash.json`
+  before reading it as JSON. Normalise the save time in `flag_version` and
+  `models_written.flag_version` (the names must agree). Replace only the run
+  directory prefix (the parent of `bench.json`'s `config`) by `<out>` in
+  `tables[].path`, `steps[].path`, `steps[].append_table`,
+  `steps[].filled_mask`, `steps[].strategy`, `steps[].applied.ms`,
+  `models_written.receipt.ms` and `models_written.polcal[].receipt.ms`.
+  Each run used its own output directory. Keep the remaining paths and
+  strategy hashes. Omit only `steps[].seconds` and `steps[].io` from the
+  summary. These profile elapsed time and I/O work, which can change with
+  chunk order and splitting. Report Asec's profile as planned. Compare the
+  rest as sorted-key JSON, retaining array order, solution values, flag
+  counts and fractions, with no numerical tolerance.
+
+**Evidence on glacier.** In `D:\rang\tmp\reads-1229\20261227-r524` all
+six `bench.json` files have the SHA-256 of the normalised list above and
+of the sorted journal with `ms` equal to `<out>/dev-cal.ms`, `flag_backup`
+equal to `snel_calibrate_<time>`, `stage` equal to `calibrate`, `state`
+equal to `closed`, `initialising` empty, `written` equal to `["FLAG"]` and
+`written_before_put` true. This copy lacks `rc`, `hash.json` and the raw
+summaries. The three-main control stops at missing `rc`.
+
+#### For the coordinator
+
+Run `python -m pytest -q tests/test_check524.py` for the control and planted
+changes on small saved flag tables. Use the amended script from the reviewed
+checkout. From its root on nash, run the control first and retain both outputs.
+
+```sh
+check="$PWD/research/results/asec-524/check524.py"
+cd ~/rang-data/outputs/20261227-r524
+python3 "$check" compare2 main-1 main-2 main-3
+python3 "$check" compare2 main-1 branch-1 branch-2 main-2 main-3 branch-3
+```
+
+Each command reads only `D/rc`, `D/hash.json`, `D/bench.json` and
+`D/run/calibrate/summary.json` for each named directory `D`. The run log
+`record.txt` reports removal of all six MS copies. No MS, flag table or new
+hash run is needed. Missing evidence fails the check. The original timing
+rule, separate dev_bench gate and first reading stand. No amended reading
+of the six runs yet.
+
