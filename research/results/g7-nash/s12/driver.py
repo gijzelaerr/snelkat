@@ -152,8 +152,8 @@ def chain():
     try:
         scripts = harness()
         save(ROOT / "start.json", root=ROOT, harness=scripts, smoke=SMOKE)
-        if not SMOKE:
-            paper_end()  # the smoke runs now, the real chain after the paper hold
+        # Coordinator 2026-12-31: the tuned chain stopped before its paper hold, so §12
+        # runs first and no longer waits for it (order only; paper_end is kept unused).
         for phase, reservation in BOOKINGS.items():
             if not SMOKE:
                 clearance()

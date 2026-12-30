@@ -1254,6 +1254,11 @@ the timestamped `ended rounds <rc>` line in
 (`tuned/driver.py` at `6e47a904e`, `book("rounds")`). Record the line and
 exit code. The later score and calibration jobs are separate holds.
 
+**Post hoc, 2026-12-31 00:20 SAST, order only (coordinator).** The tuned chain stopped before its paper hold
+(harness fault, [#605 note](caracal-rows-605.md)), so §12 no longer waits for `ended rounds`; `driver.py` no
+longer calls `paper_end`. Nothing else changes. Because the runner changed, §12 runs under date 20261231 with a
+new smoke; the 20261230 roots stopped while waiting, before any booking, and are kept.
+
 Smoke exercises the same shared preparation, exclusive imaging and shared
 scoring bookings (shared jobs use 16 slots and 64 GB), both imagers at
 both counts, GD and both scorers. Use just the first two integrations

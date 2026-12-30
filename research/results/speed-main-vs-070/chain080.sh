@@ -27,10 +27,8 @@ trap 'rc=$?; echo "$(date -Is) $phase rc=$rc" >"$root/DONE"' EXIT
 # critical and queues right behind §12's, so rows C, T and F wait behind both. Each hold has
 # a time limit, so a failed or stuck step releases the lock and the rows still start.
 declare -A limit=([prepare]=7200 [arm]=10800 [score]=10800)
-if [[ $1 == run ]]; then
-    phase=wait
-    $NICE "${driver[@]}" wait
-fi
+# Coordinator 2026-12-31: the tuned chain stopped before its paper hold, so this run no
+# longer waits for it (order only). The arm still queues behind §12's critical hold.
 for phase in prepare arm score; do
     booking=(--slots 16 --mem 64)
     if [[ $phase == arm ]]; then

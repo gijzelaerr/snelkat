@@ -271,7 +271,11 @@ operational: `prepare` runs during the tuned-CARACal paper scores (it waits for 
 `ended rounds` line); the `arm` hold is booked `--priority critical` (coordinator, 2026-12-30) and queues
 right after §12 has queued its critical `rounds` hold, or after §12 has ended, pass or fail; each hold
 runs under a time limit (prepare 2 h, arm 3 h, score 3 h) so a failure releases the lock and #605's rows
-C, T and F still start. The 28 December pair
+C, T and F still start.
+**Post hoc, 2026-12-31 00:20 SAST, order only (coordinator).** The tuned chain stopped before its paper hold
+(harness fault, [#605 note](caracal-rows-605.md)), so `prepare` no longer waits for `ended rounds`: the run starts
+now under date 20261231 with a new smoke, because the runner changed. The 20261230 roots stopped while waiting and
+are kept; their `DONE` reads `wait rc=0` because the EXIT trap ran on SIGTERM, not because the wait ended. The 28 December pair
 tested `72c1b796`. [G7 §11](g7-nash.md) tested the release candidate on UHF.
 Does that candidate also meet every image bound on the held-out R3 L-band
 target against the existing Q(3.8)? This is one selfcal and one reading.
