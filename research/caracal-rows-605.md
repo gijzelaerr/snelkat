@@ -148,3 +148,299 @@ that nobody has read.** That is the evidence for a claim to replace CARACal.
   antenna. R3's pre-check (4 minutes, flags only) must come before any run on it.
 - A UHF block avoids the L-band mask, but none has been chosen.
 - **Recommendation: wait for row C.** If CARACal keeps its antennas on UHF, a UHF block is the better choice.
+
+## Amendment: tuned CARACal (plan, frozen 2026-12-30, before any tuned run)
+
+Can CARACal do the same self-calibration faster on nash? The paper compares **(a) K**, CARACal
+as shipped with #430's recorded data and memory deviations, and **(c) U**, CARACal + #1717,
+threaded, with native WSClean 3.6. Only R0s measures comparative speed. One settings search
+on R0s also supplies U for row T. The runner and all new measurements are still to come.
+
+### Which runs can serve both purposes?
+
+[R0s is a cut of UHF block D itself](selfcal-caracal-65.md), observation **1752418159**.
+Both target scans are ILTJ153010 on this development block ([scan map](uhf-s-fetch.md)).
+Neither tests a new field.
+
+| Run | Input and question | What can be shared |
+|---|---|---|
+| Paper, R0s | `dev-img-3k`, MS scan **4** (katdal 17), already 1GC-corrected by snelkat and channel-averaged 4:1, 439,425 rows, 225 × 7.99 s, 1,024 channels. How much does selfcal including imaging cost on the same input? | Search once here. Carry the settings, pinned builds and recipes to T. |
+| #605 C | D's raw calibrator scans through flagging and crosscal. Do the applied solutions and corrected calibrators agree on common flags? R0s takes the correction as given. | One C for K and U. Crosscal stays at R1 throughout. |
+| #605 T | D's **other** target scan, MS **7** (katdal 33), through CARACal's transfer of C's solutions, split, 4:1 average, flagging and selfcal. Does agreement extend from raw data to an image? | One split and flagging pass, two CARACal selfcals. Run Q and R once each. |
+| #605 F | Repeat with snelkat's own flags, calibration and image. What changes when it chooses the flags? | One F against both T products, report only. |
+
+C, T and F run in **shared holds**. Discard their times for comparisons. No scan 7 product
+can fill a scan 4 slot, and no scan 4 run supplies the calibration or image required by C
+or T. Search and paper timings each need fresh copies in **exclusive holds**.
+
+### Fixed settings and the antenna stop
+
+- **K** uses CARACal 1.2.2 (`3838e747`), Stimela 1.8.4 and the shipped SIFs. Save the installed
+  `meerkat-continuum-defaults.yml` hash and each `run.yml.diff`. Keep the UHF and memory
+  deviations in [R0s and R1](results/caracal-compare-430/rows.json), including 120 integrations per chunk and one chunk per tile
+  ([K diff](results/caracal-compare-430/R0/K/run.yml.diff)). State this beside “as shipped”.
+  Both 120/1 and the distribution's 240/4 give one single-threaded solver on this cut.
+- **U** changes only selfcal. CARACal 1.2.2 forwards neither `dist-nthread` nor `dist-nworker`
+  ([#1716](https://github.com/caracal-pipeline/caracal/issues/1716)). Its CubiCal 1.6.3 image lacks
+  TBB, required by numba's safe threading layer ([CubiCal#485](https://github.com/ratt-ru/CubiCal/issues/485)).
+  Use [#1717](https://github.com/caracal-pipeline/caracal/pull/1717) at `c2e268b3` (1.2.3 base,
+  1.2.2 dependency freeze) to forward `cal_cubical.dist_nthread`, and [rebuild the CubiCal SIF](results/caracal-compare-430/R0s/kt/build.sh)
+  with `tbb==2021.6.0`. Verify the freeze, image hash and numba's `tbb` layer.
+- **Native WSClean is fixed in U**, even if every optional setting loses. As with the paper's
+  QuartiCal arm, use a CPU-native image. Rebuild the 3.6 cab for nash (`-O3 -march=native`,
+  same revision, dependencies and Stimela entry point). Archive source, compiler, flags and
+  both image hashes. Check every invocation. If this build cannot be verified, stop U.
+  K keeps stock 3.6. Neither arm changes imagers or solvers.
+- Keep R1's roles, uniform weights, all 7,830 UHF crystalball sources, `clearcal(addmodel=True)`
+  on all fields before crosscal (otherwise secondary rows lack MODEL_DATA), both solve orders
+  and the 4:1 average. Keep the L-band SPW cuts and calibrator mask off on UHF, reference
+  `obsconf.refant: '0'`, AOFlagger 2.13 `firstpass_QUV.rfis` and both CASA tfcrop steps with growth.
+  On L-band R2 the mask and SPW cuts raised the flag load, AOFlagger took m000's core baselines
+  above 80% flagged at every integration and tfcrop's frequency extension erased the rest.
+  The delay solve lost 42 antennas ([#1718](https://github.com/caracal-pipeline/caracal/issues/1718)).
+  R3's loss is a prediction.
+- **C must retain at least 50 of 63 antennas on each calibrator.** Record the resolved reference,
+  flags by step, delay solutions and counts. Below 50 on either, report C and **stop the chain**.
+  Skip both T arms and F. Changing the reference antenna (including `auto`) is a science decision
+  requiring the owner's approval and a dated amendment. No rescue by changing flags or growth.
+- Keep two whole-band Fslope rounds, 120 integrations per solution, MadMax, three 4,096²
+  images at 2″, three joined channels, shipped gridder, weighting, padding, CLEAN depth,
+  masks, plots and flag saves. Record the stop reasons and MadMax flags, which can change
+  with the chunk boundaries.
+
+### Where the time went
+
+Use the three-run medians on record in [#430, tier 1 and amendments 11, 12 and 15](caracal-compare-430.md).
+Shares below use the wall in the same row. Medians are taken independently.
+
+| Historical nash run | Wall and span | Two CubiCal solves | Three WSClean images |
+|---|---:|---:|---:|
+| [K, tier 1](results/caracal-compare-430/R0s/tier1/seg.json), cores 20–35, 120/1 | 13,354 s including preparation | 11,042 s (82.7%) | 1,912 s (14.3%) |
+| [#1717 + TBB, 15 threads](results/caracal-compare-430/R0s/kt-fair/runs.json), node 1, 240/4 | 7,864 s phase D only | 6,030 s (76.7%) | 1,811 s (23.0%) |
+
+Tier 1's phase D alone took about 13,000 s. Its split is inferred from RSS and includes
+the flag saves with imaging. Phase C took 271 s (2.0% of total). In amendment 11,
+[one tile](results/caracal-compare-430/R0s/k-threaded/tile-extract.txt)
+took 2,184 s with one solver thread and 1,401 s with 15. Amendment 12 specified the threaded
+build and 240/4. Its first run stopped during solve 1. Amendment 15 supplied the completed
+[cab timings](results/caracal-compare-430/R0s/kt-fair/receipts/r1/evidence.json) and used the
+[amendment 12 scorer](results/caracal-compare-430/R0s/kt/post.sh) on round 3. The old totals differ in
+cores, chunks and timed span. They cannot isolate a threading gain.
+
+Even threaded, CubiCal averaged 2.57–2.86 busy cores per solve, reaching 15 at p95.
+Two workers could overlap serial work on the two intervals. Test that first, with a
+serial split to isolate the cost of smaller chunks. WSClean averaged 3.7–3.9 cores on
+three joined channels. Test parallel grids and a lower thread count there. These two
+stages account for nearly the whole timed span.
+
+### One search on scan 4
+
+Use five configurations including the control, six only if T4 is available. In table order,
+change one setting or worker layout at a time from **U0**. Every row uses #1717, TBB
+and native 3.6. At `selfcal.ncpu: 16` the solver columns are `cal_timeslots_chunk` and
+`cal_cubical`'s `dist_max_chunks` and `dist_nthread`. Workers are observed, with one
+additional I/O worker expected. There is no selfcal `dist_nworker` key. Imaging uses
+`selfcal.image`'s `ncpu_img`, `nr_parallel_grid` and `absmem` (100 GB throughout).
+Verify each key against the pinned schema, worker and actual cab command.
+
+| Candidate | Chunk / max chunks | Solvers × threads | WSClean `-j` / `-parallel-gridding` | Scratch |
+|---|---:|---:|---:|---|
+| U0, threaded control | 240 / 4 | 1 × 15 | 16 / 1 | disk |
+| B2, concurrent | 120 / 2 | 2 × 7 | 16 / 1 | disk |
+| B1, serial | 120 / 1 | 1 × 15 | 16 / 1 | disk |
+| W3, one grid per channel | 240 / 4 | 1 × 15 | 16 / 3 | disk |
+| W8, fewer imaging threads | 240 / 4 | 1 × 15 | 8 / 1 | disk |
+| T4, conditional | 240 / 4 | 1 × 15 | 16 / 1 | tmpfs |
+
+**T4 is unavailable on the recorded interface.** The documented selfcal image keys expose no
+`-temp-dir` and the [recorded commands](results/caracal-compare-430/R0s/kt-fair/receipts/r2/evidence.json)
+do not pass it. Budget disk by default. Admit T4 only if the pinned schema, worker and
+Stimela cab already forward it without any further code change. Require the actual
+`-temp-dir` argument, a private empty `/dev/shm` bind and evidence of files there in
+the smoke. Otherwise record the missing link and skip T4. No wrapper, command injection
+or `TMPDIR` substitute. Keep the MS and ordinary scratch on the same quota filesystem.
+
+**Paper setup if the check confirms no pass-through.** “The QuartiCal arm put WSClean's temporary files in
+`/dev/shm` on all three images, while CARACal used disk because its pinned selfcal
+pipeline could not forward `-temp-dir` without a code change.”
+
+**Settings omitted from the search**
+
+X denotes crystalball (CPUs, memory fraction).
+
+| Setting | Reason |
+|---|---|
+| X (0, 0.3) control | Keep R1's setting in C. Crystalball takes zero time in R0s, so there is no separate prediction trial. |
+| X (16, 0.3) | Pinning CPUs would test only the untimed crosscal step. |
+| X (8, 0.3) | Fewer predictor threads cannot affect either solve or any image on the corrected input. |
+| X (16, 0.2) | A smaller predictor chunk budget affects only C. |
+| X (16, 0.5) | More predictor memory would raise C's booking without addressing either timed stage. |
+| Stock 3.6 against native | Native is fixed for U as in the QuartiCal comparison. Stock remains in K. |
+| WSClean 64 GB | The recorded threaded runs peaked near 3 GB in the imaging cabs, far below either limit. |
+| T4 via a patch | The comparison allows no further code changes to CARACal or Stimela. |
+| Combined imaging options | Keep at most one imaging change. Spend the joint check on its interaction with the solver. |
+| Stock CubiCal 120/2, two single-thread solvers | B2 tests concurrency while retaining the solver threads supported by the tile result. |
+
+**Selection and joint check.** Use the exclusive protocol below. For each candidate run
+CARACal's own Stimela jobs on a fresh copy of the same held-out scan 4 input. Keep all
+225 integrations (120 + 105). Measure **image 1 through solve 1** in one pass, including
+prediction into MODEL_DATA, startup, correction, flags, plots and writes. Each solve reads
+that candidate's prediction. Save both cab walls and the elapsed wall across the pair.
+Make image 2 on each corrected MS with U0 imaging settings outside the clock.
+
+1. Require the [#430 §14.4](caracal-compare-430.md) image check against U0 for images 1
+   and 2. On MFS and each channel the restored difference rms must be ≤ 0.10 × control
+   residual rms, summed model flux and restored peak each within 1% of control. Report
+   gain masks, phase, delay and flag differences. Missing or non-finite readings fail.
+2. A single change qualifies if valid, within those bounds and no slower over the
+   pair than U0. Its changed cab must take ≤ 0.98 × U0's corresponding cab wall
+   ([G7 §10.2](g7-nash.md), 2% rule). Rank by elapsed pair wall, breaking ties in
+   table order. Take the fastest qualifying B and
+   fastest qualifying W (including T4), retaining the control setting for an empty group.
+   The fastest qualifying single overall is the fallback, or U0 if none qualifies.
+3. Before any paper round, run the selected settings **together once** from a fresh copy,
+   with the same span and checks, even if only the fallback remains. Keep a combination
+   only if valid, within bounds and **wall ≤ the best single's measured pair wall**.
+   Otherwise record the failure or slowdown and use the already qualified fallback.
+   If the check merely repeats the fallback and that configuration fails validation,
+   stop U. No further combinations or retries. Freeze the configuration and hashes for
+   both T and R0s. Use the chosen W settings on all three images and B settings on both
+   solves. No search time enters the paper rounds.
+
+### #605 after the search
+
+Keep section 6's order and [cuts](results/caracal-rows-605/chain.sh). Run S once on saved
+tables and smoke the new harness before C. No new R2 or R3 pipeline run.
+
+- **C once.** Run raw D calibrators through CARACal 1.2.2 crosscal. Use R1's automatic
+  crystalball CPU count and memory fraction 0.3. Compare snelkat's solutions on CARACal's
+  final calibrator flags and the corrected bins under section 4. Apply the antenna stop.
+- **T once with two selfcals.** Use C's CARACal tables on scan 7, keeping one integration
+  of the other scans for field lookup. Preserve a clean split and its flag versions
+  before phase D. Run K and U on independent copies before releasing the raw cut. Q is
+  section 3's QuartiCal + WSClean 3.7 `single` on that split. R applies its own C tables
+  and adopts CARACal's target flags. Freeze and hash the K–Q bounds **before** R selfcal.
+  Use T's source list and K–Q gain mask throughout. Score U against K on all five R0s
+  limits below. Score R against K and U with T's original limits, gating M1 against Q
+  only. Never widen the bounds with U. Report any miss and withhold equivalence.
+- **F once.** Run snelkat's `firstpass_UHF.yaml` chain. Compare flags cell by cell with
+  the saved CARACal flags before tfcrop on calibrators and after `flag__2` on the target.
+  Compare the image with both T images. The unopened block and #596 stay separate.
+
+### Paper rounds after G7 §11
+
+[G7 §11 at `b89daa279`](https://github.com/gijzelaerr/snelkat/blob/b89daa27960c6ff30a4202c0026286dc5a4bdd4f/research/g7-nash.md#11-amendment-3-2026-12-30-430-r0s-on-wsclean-38-for-the-080-release-plan-written-before-any-run)
+on `claude/r0s-080` is frozen and queued without CARACal. Leave its nine slots, scores
+and gates untouched. Its QuartiCal arm uses native WSClean 3.8 and T4 on all three images.
+**After §11**, take **one new exclusive hold** on nash for seven fresh runs in this order.
+
+| As shipped (a) | Pair 1 | Pair 2 | Pair 3 |
+|---|---|---|---|
+| K once | U A | A U | U A |
+
+**A** is §11's snelkat 0.8.0 candidate at main
+`5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b`. Use that commit for #605 too. Verify A's
+wheel digest, installed files, dependency pins and unedited [R0s YAML](results/caracal-compare-430/rang-selfcal-r0s.yaml)
+against §11. Record `main_sha` and `declared_version` on every receipt and apply §11.1's
+tag rule. None of §11's times substitutes for these three A runs.
+
+- Use the main checkout's `heavy_lock.py run --`, nice 19, ionice -c3, node 1's 16 odd
+  CPUs 5–35 and the same quota filesystem for all seven slots. Use the same protocol
+  for each exclusive search trial. Bind A memory to node 1. Use `--preferred=1` for
+  both CARACal arms because the threaded solve exceeded node 1's 258 GB. Record both
+  nodes every 10 s and mean, p95 and busy-core fractions per cab as in #430 §15.4.
+- For K and U follow [amendment 15](results/caracal-compare-430/R0s/kt-fair/). Stage a
+  real copy of `20261205-selfcal-caracal-65/base.ms`, shape it, run `flag__2` in place
+  for flag versions and snapshot the input. A copies `20261221-fair-430/K/target-flagged.ms`.
+  Check all against [the common input](results/caracal-compare-430/R0s/fair/input-check.json)
+  by hash for UVW, data, weights, sigma and row metadata, by hash or cell for FLAG and
+  FLAG_ROW. Reject input symlinks and mismatches. Flag channels 3–6 mod 8, score 4 and 5.
+- Sync and pre-read the MS, environment and images under the same mask. Use one sampler
+  for all arms. Time only `snel selfcal` or the entire CARACal phase D (second `k.sh`
+  call, including startup, JIT, flag saves and plots). Report preparation separately.
+  Verify all three WSClean and both CubiCal commands and logs, including worker counts.
+  Expect one thread per solver for K. Require the chosen thread count and no TBB fallback
+  for U. Report actual use even if low.
+- Require rc 0, complete evidence and mean neighbour load ≤ 4 cores. Retain every attempt.
+  Reject any silent fallback, wrong allocation or resource overrun.
+  Stop on failed U0, input mismatch or loss of provenance. Only load-invalid A or U slots
+  may repeat, at most twice in place. Keep K a single observation even if invalid.
+  Stop the rounds on other operational failures. No retry for quality and no retuning.
+
+**Read after the hold.** Use [amendment 12's scorer](results/caracal-compare-430/R0s/kt/post.sh),
+frozen sources, K–Q gain mask and [R0s bounds](results/caracal-compare-430/R0s/post/bounds.json).
+Check the saved R0 K reference exists before booking. Score fresh K and every U against
+that reference, and every U directly against fresh K. Require absolute ratio departures
+≤ 0.001 Q1 F, 0.015 Q2, 0.002 each M1 and PyBDSF, and restored difference rms ≤ 0.10
+times reference residual rms. For each paired A–U and each A against fresh K, gate the
+other four and report M1 because the imagers differ (#430 amendment 2). Report Q1 N,
+gains, flags and every miss. Missing scores never pass.
+
+Give wall, CPU (user + system) and peak memory for each slot, median and range for each
+repeated arm, paired U/A and ratio of medians with min U/max A to max U/min A. Call an
+arm faster only with three valid pairs, all applicable product checks passed and disjoint
+wall ranges. Give K's single cost and descriptive ratios separately. It cannot establish
+spread or a repeated speed result. Keep the historical times above out of all new ratios.
+
+### For the coordinator
+
+Planning allowances on nash, including staging. These exclude the already queued §11,
+queueing and load retries. Use at most 16 slots in shared holds. Work serially and check
+live lock capacity before booking. The two columns in the totals allow for the conditional
+T4 trial, even if it loses.
+
+| Work | Hold | Hours | Working disk G | RAM GB |
+|---|---|---:|---:|---:|
+| References, builds and S0-kt smoke | shared | 1.50 | 60 | 64 |
+| S and #605 smoke | shared | 0.20 + 1–3 | 1, 100 | 8, 160 |
+| Prepare R0s search input | exclusive | 0.25 | 160 | 64 |
+| Singles including U0 | exclusive | 5 × 1.35, plus 1.35 if T4 | 180 | 352 |
+| Joint check | exclusive | 1.35 | 180 | 352 |
+| Image 2 and search scores, one MS at a time | shared | (6 or 7) × 0.30 | 180 | 160 |
+| C once | shared | 10–20 | 450 | 160 |
+| T with Q, R and both CARACal selfcals | shared | 7–8 + 3–4 | 420 total | 160 K, 352 U |
+| F once with both comparisons | shared | 4–5.5 | 320 | 140 |
+| Fresh K (a), same hold as U and A | exclusive | **4.00** | 140 | 160 |
+| U and A, three pairs | exclusive | 3 × (2.40 + 0.35) = 8.25 | 140 U, 120 A | 352 U, 48 A |
+| Paper scores, one product at a time | shared | 7 × 0.35 = 2.45 | 80 | 64 |
+
+| Hours for completed plan | Disk scratch only | With T4 trial |
+|---|---:|---:|
+| Search including joint, exclusive | 8.35 | 9.70 |
+| Paper hold, exclusive | 12.25 | 12.25 |
+| **Total exclusive** | **20.60** | **21.95** |
+| C through F, shared | 24–37.5 | 24–37.5 |
+| **Total shared including preparation and scoring** | **30.95–46.45** | **31.25–46.75** |
+
+Amendment 15's first image and solve took about 681 + 3,023 s (1.03 h). Allow 1.35 h
+per trial with copies and margin. Budget U from the historical threaded arm's 8,235 s
+including preparation (2.29 h), without assuming a gain. K uses tier 1's 12,995–13,751 s
+including preparation (3.61–3.82 h).
+A uses [December 27's development timing](speed-main-vs-070.md) of about 908 s. All are
+estimates for scheduling, never time limits.
+
+- **Disk.** Peak working reservation **450 G** at C, **180 G** in the search. Before each
+  copy or step check used plus outstanding space ≤ 9,500 G. Stop on unknown quota.
+  At 8,990 G used that leaves 510 G, just 60 G beyond C. Start C at ≤ 9,050 G used.
+  T starts with 154 G from C and needs 266 G more including the preserved split, replacing
+  the [old 200 G check](results/caracal-rows-605/rows605.py). Release working MS copies
+  after each trial's checks. For the paper hold keep the snapshots and products for later
+  scoring, removing only each slot's disposable MS before the next. Allow 30 G retained
+  per completed slot (amendment 15 kept 27 G for r3), up to 6 × 30 + 140 = **320 G**
+  across the hold and 7 × 30 + 80 = **290 G** while scoring. Count actual retained files,
+  including #605's tables and images, in each new quota reading. Never clear old campaigns.
+- **Memory.** Amendment 15 saw 261.3 GB summed RSS and about 300 GB anonymous plus shared.
+  [CubiCal estimates](results/caracal-compare-430/R0s/k-threaded/extract.txt) 211.61 GiB
+  for one large solver or 2 × 113.07 GiB for two small ones. Allow **352 GB** for U,
+  including I/O and shared arrays. Check room for CubiCal's roughly 37 GB of shared arrays.
+  T4 needs 48 GB free on tmpfs. Cap it there and remove its private files before the solve,
+  so the peaks do not add. Sample scratch use and give peak RSS, tmpfs and their sum
+  alongside node counters. Stop on overrun.
+
+Before scheduling, review the runner for candidate and joint checks, split reuse, quota
+and memory guards and the seven-slot hold. Use
+`~/rang-data/outputs/20261230-caracal-tuned/<SHA>/{search,rows605,r0s}/` with separate
+directories per arm, round and attempt. Reject stale markers or mixed commits. Save harness,
+wheel and extension hashes, freezes, SIF digests, inputs, configuration deltas, argv, mounts,
+binding, step walls, samples, peaks, return codes, scores, failures and rejection reasons.
+Archive compact receipts here and add actual tool timings after the runs.
