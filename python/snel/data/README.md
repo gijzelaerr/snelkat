@@ -39,10 +39,10 @@ E5-11); casacore-data's own licence was not checked.
 # MeerKAT antenna positions
 
 `meerkat.itrf.txt` (SHA256
-`cbca5dbe41867fd29878302c3f79f2e8e90fa2278677a2bc7f72ce791fb9e638`) is a byte
-copy of the repository's `data/meerkat.itrf.txt`: the 64 MeerKAT ITRF
-positions from simms, with their provenance in `data/README.md`. Positions of
-antennas are facts, not code (owner decision E5-11, `docs/licence.md`). It is
+`b303eb2107464499319323f3e9b84652e09a440dc23e2754caa31e1b298e391a`) is a byte
+copy of the repository's `data/meerkat.itrf.txt`. The 64 MeerKAT ITRF
+positions come from block 1752217944's ANTENNA table (see `data/README.md`).
+Antenna positions are facts, not code (owner decision E5-11, `docs/licence.md`). It is
 package data since task V3b (V3's owner decision 4,
 `research/v3-intro-track.md`), so `snel.simtruth` and the A1 generator
 `python -m snel.simtruth_ms` run from a wheel. SnelClean's simulator compiles
