@@ -1,0 +1,27 @@
+{
+ "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+ "declared_version": "0.7.0",
+ "name": "rWB-1",
+ "arm": "B",
+ "version": "0.7.0",
+ "artifact": {
+  "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+  "declared_version": "0.7.0",
+  "source": "PyPI",
+  "version": "0.7.0",
+  "wheel": "/home/gijs/rang-data/outputs/20261230-r0s-080/snelkat-0.7.0-cp310-abi3-manylinux_2_28_x86_64.whl",
+  "wheel_sha256": "7b007ed75ff296a9bac9068a238e542e9dcc0454eacdc2006ddfc09817f19bc0",
+  "extension_sha256": "9b99f1a9a7559302e98575b2bebb65880ca5ec83cf2b48512a64d70eb2daee36",
+  "freeze": [
+   "astropy==8.0.3",
+   "astropy-iers-data==0.2026.12.21.0.35.56",
+   "numpy==2.5.5",
+   "packaging==26.4",
+   "pyerfa==2.0.1.5",
+   "python-casacore==3.8.1",
+   "pyyaml==6.0.5",
+   "scipy==1.18.1",
+   "snelkat @ file:///home/gijs/rang-data/outputs/20261230-r0s-080/snelkat-0.7.0-cp310-abi3-manylinux_2_28_x86_64.whl"
+  ]
+ }
+}

@@ -1,0 +1,26 @@
+{
+ "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+ "declared_version": "0.7.0",
+ "order": [
+  "rWA-1",
+  "rWB-1",
+  "q38-1",
+  "rWB-2",
+  "q38-2",
+  "rWA-2",
+  "q38-3",
+  "rWA-3",
+  "rWB-3"
+ ],
+ "valid": [
+  true,
+  true,
+  false,
+  true,
+  false,
+  true,
+  false,
+  true,
+  true
+ ]
+}
