@@ -222,24 +222,10 @@ Clippy, Rust tests or full check ran here.
 
 ## For an issue
 
-Ruff 0.17.3 would reformat the supplied `dish_table.py` and
-`test_dish_table.py`. Both are left as supplied. The extraction receipt
-identifies the exact bytes of `dish_table.py` by SHA-256.
+`docs/licence.md`'s paragraph on the antenna tables should say plainly which tables ship (filed separately).
 
-## For the coordinator
+## State at merge (2026-12-30)
 
-- The **output-hash gate** in `tools/output_hash_gate.py` regenerates A1 small.
-  Applying its `array_digest` to the in-memory arrays reproduced the
-  `win32-amd64-ucrt10.0.26100` reference for both old columns. The new
-  `generate` inputs differ for **ms:UVW** (`e5a86982…` → `acf97f74…`) and
-  **ms:DATA** (`3f95910e…` → `1d299685…`). ANTENNA/POSITION changes too,
-  outside the hashed MAIN columns. Recheck flag, calibrate, apply, image,
-  selfcal, selfcal-sd and lightcurve on both platforms. Their individual
-  differences were not measured.
-- The **gain-hash gate** in `tools/gain_hash_gate.py` has no identified input change.
-  It uses archived arrays or its own synthetic positions. Its call to
-  `simtruth.rotate` takes angles directly.
-- No reference hashes were edited. Leave the rebuilt checks and gate
-  review to the coordinator. The old Windows output reference will fail
-  on the two measured columns. This is a geometry correction, with no
-  claim about calibration or image quality.
+- The extraction on nash ran the extractor whose SHA-256 is in `provenance-subset.json`; the committed `dish_table.py` and `test_dish_table.py` are the same code reformatted with ruff 0.17.3.
+- **Output-hash references renewed on both platforms** (owner's yes, 2026-12-30). Before recording, the gate passed on the old table with this branch's code on glacier (win32-amd64-ucrt10.0.26100, reference 079b840a) and on nash (linux-x86_64-glibc2.39, reference 6052f6ab). With the new table, 106 of 335 hashes per platform change: ms:UVW and ms:DATA at generate and everything downstream; the cases and keys are unchanged. The gain-hash gate has no input from this table and passes unchanged.
+- **Carry-over rule:** this merge changes only the table that `snel.simtruth`/`simtruth_ms`, SnelClean's compiled-in simulator, the examples and the documentation read, plus the gate's references. Calibration and imaging of real data take positions from the Measurement Set. The 0.8.0 timing runs on nash (§11, §12, L-band, the #605 rows, uhf-d) use their own builds of 5bd1022bd on real data, so nothing they time or score changes.
