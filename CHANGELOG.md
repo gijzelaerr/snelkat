@@ -167,14 +167,15 @@ Options are off by default. None is measured on real data at full size.
 **Against 0.7.0**, on nash (2 × Intel Xeon E5-2695 v4, 36 cores, AVX2, Ubuntu 24.04), exclusive. 0.8.0 is a development commit, main
 `5bd1022bd` or, for L band, `72c1b796`.
 
-| Data and work | Threads | Pairs | Wall time | CPU time | Peak memory |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| UHF cut: self-calibration and its imaging | 16 | 3 | **0.594** | 0.578 | 0.826 |
-| L-band block: self-calibration and its imaging | 16 | 1 | 0.679 | 0.789 | 0.993 |
-| UHF cut `dev-img-3k`: `image` | 36 | 3 | 0.91 | 0.95 | 0.96 |
-| UHF cut `dev-cal`: `calibrate` | 36 | 3 | 0.87 | 1.11 | 0.90 |
+| Data and work | Threads | Pairs | Wall time, s | CPU time | Peak memory, GB |
+| --- | ---: | ---: | --- | ---: | --- |
+| UHF cut: self-calibration and its imaging | 16 | 3 | 1,514 → 900 (**0.594**) | 0.578 | 28.5 → 23.8 (0.826) |
+| L-band block: self-calibration and its imaging | 16 | 1 | 4,219 → 2,865 (0.679) | 0.789 | 67.3 → 66.9 (0.993) |
+| UHF cut `dev-img-3k`: `image` | 36 | 3 | 429 → 391 (0.91) | 0.95 | 19.6 → 18.7 (0.96) |
+| UHF cut `dev-cal`: `calibrate` | 36 | 3 | 219 → 191 (0.87) | 1.11 | 5.4 → 4.8 (0.90) |
 
-Each figure is 0.8.0 divided by 0.7.0, so below 1 is faster or smaller. In the first two rows the images of both versions were within the
+Times and memory are medians, 0.7.0 → 0.8.0; ratios are 0.8.0 divided by 0.7.0, so below 1 is faster or smaller. The ratios of the first row are
+medians of the three pairs, so its memory ratio is not quite that of the medians shown. 1 GB is 10⁹ bytes. In the first two rows the images of both versions were within the
 bounds set for #430. They are the products of `-major-iteration-mode single` and are not byte-identical, because of the fast loops. Flagging, the first
 calibration and apply are not in those rows. The L-band row is one pair. **The whole pipeline at full size is not timed** (#607).
 
@@ -182,7 +183,7 @@ calibration and apply are not in those rows. The L-band row is one pair. **The w
   list of pixels (#620), and work grids cleared on all threads (#654).
 - Self-calibration: predictions are reused between steps (#631).
 - Tables: large writes do not read each tile first, and large reads use up to four threads (#637).
-- Calibration: the A step applies other rows while the flagger works (#524): 270 to 259 s on `dev-cal`, with 0.25 GiB more memory, not explained.
+- Calibration: the A step applies other rows while the flagger works (#524): 270 to 259 s on `dev-cal`, with 0.27 GB more memory, not explained.
 - Flagging: the MAD flagger holds one buffer per baseline (#623). No gain is claimed.
 - Memory: joined CLEAN holds no working maps in the fast loops (#32), and joined Stokes I drops what it no longer needs (#157). On `dev-img-3k` at 3,072²
   with 8 channels these two saved 2 to 3 %. `-reorder` now works for joined Stokes I: 2.6 % less memory there for 16 % more time, so it stays off.

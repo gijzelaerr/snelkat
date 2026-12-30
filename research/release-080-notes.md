@@ -25,13 +25,13 @@ The GitHub release body is the `## 0.8.0` section of `CHANGELOG.md`, which the `
 
 | Figure | Source | On main |
 | --- | --- | --- |
-| UHF self-calibration: 0.594, 0.578, 0.826 | nash, `~/rang-data/outputs/20261230-r0s-080/tab.md`, plan in g7-nash.md section 11. **Relayed by the coordinator; not read for this draft.** Check against the file when the result is committed | no (`claude/r0s-080` holds the plan only) |
+| UHF self-calibration: 1,514 → 900 s, 28.5 → 23.8 GB; 0.594, 0.578, 0.826 | `results/g7-nash/r0s-080/receipts/tab.md`, main `5bd1022bd` against PyPI 0.7.0. Ratios are medians of the three pairs (wall 0.5914-0.5943). All nine image pairs pass. The three QuartiCal and WSClean runs did not start, so **there is no comparison with them for 0.8.0** | no (`claude/r0s-080` at `1a07a13f8`) |
 | L-band self-calibration: 0.679, 0.789, 0.993 | [speed-main-vs-070.md](speed-main-vs-070.md), amendment 1, one pair, main `72c1b796` | yes |
-| `dev-img-3k`, `dev-cal` | `results/release-timing/0.8.0.json` and its README; the CPU and memory ratios are computed from that table | no (`claude/release-timing-080`) |
-| #524: 270 to 259 s, 0.25 GiB | `results/asec-524/README.md`; identical outputs under a comparer amended after the first reading | no (`claude/records-1229`) |
+| `dev-img-3k`, `dev-cal` | `results/release-timing/0.8.0.json` and its README; the ratios for CPU and memory are computed from that table, and its GiB are converted to GB (10⁹ bytes) | no (`claude/release-timing-080`) |
+| #524: 270 to 259 s, 0.27 GB (4.71 to 4.96 GiB) | `results/asec-524/README.md`; identical outputs under a comparer amended after the first reading | no (`claude/records-1229`) |
 | #32 and #157: 2 to 3 %; `-reorder` 16 % | `results/pairs-32-157/README.md` | no (`claude/records-1229`) |
 
-`claude/records-1229` also adds an entry for #524 to the old Unreleased section. The 0.8.0 section has it already, so drop that hunk.
+The 0.7.0 section's timing table says "peak RSS GB", but its figures are GiB (`results/release-timing/README.md`). It is left as released.
 
 ## 3. Choices made in the draft
 
