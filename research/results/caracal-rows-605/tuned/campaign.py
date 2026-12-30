@@ -179,6 +179,10 @@ def log_step(cmd, env, started, rc, log):
 
 
 def run(*cmd, env=None, log=None, allowed=(0,), room=1):
+    # Callers pass counts as ints (scoring.py: 120, 64); Popen takes only str or paths.
+    cmd = tuple(
+        str(x) if isinstance(x, int) and not isinstance(x, bool) else x for x in cmd
+    )
     quota(room)
     start = time.monotonic()
     print(time.strftime("%FT%T%z"), *cmd, flush=True)

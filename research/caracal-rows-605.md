@@ -663,3 +663,15 @@ installed RECORD), receipt in the run area's `restore-cab/`. `build.sh` now requ
 U's link with a file of its own instead of writing through it. The first real start failed on that check
 (prepare, 17:03) and wrote nothing else; a new smoke follows.
 Checked 17:4x the same day: every RECORD-listed file of the K oracle venv (9,753) and of every tuned run area's U venv (9,754 each) against its RECORD: none differ except smoke 6's own unlinked cab file; receipt `restore-cab/record-check.json`.
+
+**Addition, 2026-12-31 00:30 SAST (first real chain, stopped in the search's first check).** The chain passed
+prepare, verify, S0-kt, S and smoke605 (rc 0, 22:30), then trial-U0 (rc 0, 23:52). check-U0 then crashed before it
+read any gain, flag or image: `scoring.gains` passes the count `120` as an int, and `subprocess.Popen` refuses a
+non-string argument (`TypeError`, `failure.json`). The smoke does not run the scoring code, so it never reached that
+line; `scoring.py` passes ints in two more places (`120` for Q/R gains, `64` for the model expansion). This is a
+harness fault, not a U0 result. `campaign.run` now turns int arguments into strings, which covers all three. The
+stopped root is kept unchanged as `20261230-caracal-tuned/failed-start-3/`, smoke 6's as `smoke-6-record/`; neither
+is reused. The changed harness needs a new smoke, then the whole chain starts again in a fresh root. Its trial-U0 is
+the search's U0. The first trial-U0 timing stays in `failed-start-3/` as a record only and enters no ranking.
+Before the restart, `search.validate` was run once on the stopped root's U0 products into a scratch directory as a
+harness test (no reading, no timing); receipt in the run area's `harness-test-1231/`.
