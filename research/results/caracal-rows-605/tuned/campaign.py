@@ -27,7 +27,11 @@ import measure
 SHA = "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b"
 IDENTITY = {"main_sha": SHA, "declared_version": "0.7.0"}
 O = Path.home() / "rang-data/outputs"
-ROOT = O / "20261230-caracal-tuned" / SHA
+CAMPAIGN = O / "20261230-caracal-tuned"
+SMOKE_ROOT = CAMPAIGN / f"smoke-{SHA}"
+SMOKE = os.environ.get("TUNED_MODE") == "smoke"
+ROOT = SMOKE_ROOT if SMOKE else CAMPAIGN / SHA
+SMOKE_MS = SMOKE_ROOT / "S0/K/target-flagged.ms"
 G7 = O / "20261230-r0s-080"
 A = G7 / "venv-A"
 K = O.parent / "oracles/caracal-1.2.2"
@@ -40,6 +44,7 @@ PRISTINE = fair.T / "K/target-flagged.ms"
 PY = os.environ["PY"]
 BPY = os.environ["BPY"]
 CPU = list(range(5, 36, 2))
+PEAK_GB = 352
 PAPER = ROOT / "r0s"
 ROWS = ROOT / "rows605"
 SEARCH = ROOT / "search"
@@ -161,11 +166,12 @@ def drop_ms(ms):
 
 
 def binding(arm):
-    return fair.MASK["node1" if arm == "A" else "k"]
+    return fair.MASK["node1" if arm in ("A", "Q") else "k"]
 
 
 def log_step(cmd, env, started, rc, log):
-    event(argv=cmd, env=env, wall_s=time.monotonic() - started, rc=rc, log=log)
+    cost = {} if SMOKE else {"wall_s": time.monotonic() - started}
+    event(argv=cmd, env=env, rc=rc, log=log, **cost)
 
 
 def run(*cmd, env=None, log=None, allowed=(0,), room=1):
@@ -217,6 +223,14 @@ def scratch(enabled):
         "T4 needs tmpfs",
     )
     require(free_shm() >= 48e9, "T4 needs 48 GB free")
+    if SMOKE:
+        # WSClean owns its temporary files. Never recursively clean outside
+        # the smoke root, including on a failed or interrupted invocation.
+        d = Path(tempfile.mkdtemp(prefix="tuned-smoke-", dir="/dev/shm"))
+        event(smoke_tmpfs=d)
+        require(not any(d.iterdir()), "T4 scratch not empty")
+        yield d
+        return
     with tempfile.TemporaryDirectory(prefix="tuned-", dir="/dev/shm") as name:
         d = Path(name)
         require(not any(d.iterdir()), "T4 scratch not empty")
@@ -226,6 +240,15 @@ def scratch(enabled):
 def free_shm():
     s = os.statvfs("/dev/shm")
     return s.f_bavail * s.f_frsize
+
+
+def scratch_bytes(path):
+    # §11's tune.du maps both failure and a successful empty tmpfs to 0.
+    result = subprocess.run(
+        ["du", "-sb", path], capture_output=True, text=True, check=False
+    )
+    require(result.returncode == 0, f"cannot sample T4 directory: {result.stderr}")
+    return int(result.stdout.split()[0])
 
 
 def node_rows(stream):
@@ -278,8 +301,10 @@ def sample(directory, cmd, env, limit, *, arm=None, tmp=None, allow_failure=Fals
     }
     seen = {}
     execs = set()
+    baseline = scratch_bytes(tmp) if tmp else 0
     peak = tmp_peak = 0
-    last_busy, last_total = measure.host_busy()
+    if not SMOKE:
+        last_busy, last_total = measure.host_busy()
     last_cpu = 0
     t0 = last = time.monotonic()
     rc = None
@@ -307,14 +332,15 @@ def sample(directory, cmd, env, limit, *, arm=None, tmp=None, allow_failure=Fals
                     node_rows(nodes)
                     next_node = now + 10
                 if tmp and now >= next_tmp:
-                    tmp_bytes = int(output("du", "-sb", tmp).split()[0])
+                    tmp_bytes = scratch_bytes(tmp)
                     tmp_peak = max(tmp_peak, tmp_bytes)
                     next_tmp = now + 2
                     guard(tmp_bytes <= 48e9, "T4 exceeded 48 GB")
                 rss, _ = measure.sample(proc.pid)
                 peak = max(peak, rss)
                 for pid, fields in measure.group_pids(proc.pid):
-                    seen[pid] = int(fields[11]) + int(fields[12])
+                    if not SMOKE:
+                        seen[pid] = int(fields[11]) + int(fields[12])
                     try:
                         argv = (
                             Path(f"/proc/{pid}/cmdline")
@@ -366,13 +392,15 @@ def sample(directory, cmd, env, limit, *, arm=None, tmp=None, allow_failure=Fals
                                 "epoch": time.time(),
                             }
                         )
+                guard(rss + tmp_bytes <= limit * 1e9, f"over {limit} GB")
+                if SMOKE:
+                    continue
                 busy, total = measure.host_busy()
                 cpu = sum(seen.values())
                 own = (cpu - last_cpu) / measure.TICK / (now - last)
                 host = (busy - last_busy) * os.cpu_count() / max(1, total - last_total)
                 rec["samples"].append([now - t0, rss, host, own, tmp_bytes])
                 last_busy, last_total, last_cpu, last = busy, total, cpu, now
-                guard(rss + tmp_bytes <= limit * 1e9, f"over {limit} GB")
         except BaseException as exc:
             rec["error"] = repr(exc)
             if proc.poll() is None:
@@ -380,30 +408,42 @@ def sample(directory, cmd, env, limit, *, arm=None, tmp=None, allow_failure=Fals
             rc = proc.wait()
             raise
         finally:
-            wall = time.monotonic() - t0
-            others = sorted(max(0, h - o) for _, _, h, o, _ in rec["samples"])
-            rec.update(
-                wall_s=wall,
-                cpu_s=sum(seen.values()) / measure.TICK,
-                peak_rss_gb=peak / 1e9,
-                tmpfs_gb=tmp_peak / 1e9,
-                peak_gb=(peak + tmp_peak) / 1e9,
-                rc=rc,
-                neighbour_mean=sum(others) / len(others) if others else None,
-                neighbour_p95=others[int(0.95 * (len(others) - 1))] if others else None,
-            )
-            receipt(directory / "measure.json", **rec)
+            rec["rc"] = rc
+            if not SMOKE:
+                wall = time.monotonic() - t0
+                others = sorted(max(0, h - o) for _, _, h, o, _ in rec["samples"])
+                rec.update(
+                    wall_s=wall,
+                    cpu_s=sum(seen.values()) / measure.TICK,
+                    peak_rss_gb=peak / 1e9,
+                    tmpfs_gb=tmp_peak / 1e9,
+                    peak_gb=(peak + tmp_peak) / 1e9,
+                    neighbour_mean=sum(others) / len(others) if others else None,
+                    neighbour_p95=others[int(0.95 * (len(others) - 1))]
+                    if others
+                    else None,
+                )
+                receipt(directory / "measure.json", **rec)
+            if tmp:
+                receipt(
+                    directory / "tmpfs.json",
+                    directory=tmp,
+                    baseline_bytes=baseline,
+                    peak_bytes=tmp_peak,
+                    interval_s=2,
+                )
             log_step(cmd, env, t0, rc, log.name)
     guard(not (ROOT / "quota-stop").exists(), "copy rejected by quota")
     require(rc == 0 or allow_failure, f"{directory} rc={rc}")
     if not rc:
         require(
-            all(
+            SMOKE
+            or all(
                 math.isfinite(rec[k]) and rec[k] > 0
                 for k in ("wall_s", "peak_gb", "cpu_s")
             ),
             "missing measurement",
         )
         require(not arm or rec.get("affinity") == CPU, "missing affinity")
-        require(not tmp or tmp_peak > 4096, "no T4 files observed")
+        require(not tmp or tmp_peak > baseline, "no T4 files observed")
     return rec

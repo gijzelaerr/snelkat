@@ -2,12 +2,12 @@
 """#605, with one C and one split. Keep the split and versions clean through both phase Ds."""
 
 import re
-import shlex
 from pathlib import Path
 
 import arms
 import campaign as c
 import provenance as prov
+import qconv
 import scoring
 import search
 from casacore.tables import table
@@ -295,7 +295,7 @@ def phase(arm):
     with c.scratch(settings[-1]) as tmp:
         env = arms.environment(root, arm, "R1", settings, tmp=tmp)
         result = arms.phase_d(
-            root, arm, "R1", settings, env, live, tmp, exclusive=False
+            root, arm, "R1", settings, env, live, tmp, compare_times=False
         )
     c.receipt(root / "K/result.json", **result)
     c.drop_ms(live)
@@ -320,22 +320,13 @@ def quartical():
     q = T / "Q"
     q.mkdir()
     c.run(c.PY, c.S65 / "prep.py", "arm", BASE, q / "run.ms")
-    c.require(c.sha(c.Q38) == c.SIF_SHA, "wrong 3.8 build")
     cache = c.ROOT / "numba-cache"
     c.require(
         c.digest(c.fair.tree_sha(cache)) == c.load(c.ROOT / "build.json")["cache"],
         "cache changed",
     )
-    env = {
-        "SIF": str(c.Q38),
-        "GRIDDER": "wgridder",
-        "PG": "3",
-        "DT": "2",
-        "ST": "8",
-        "AMN": "12",
-        "NC": str(cache),
-    }
-    for step in ("image-1", "solve-1", "image-2", "solve-2", "image-3"):
+    env = qconv.settings(cache)
+    for step in qconv.scatter.STEPS:
         image = step.startswith("image")
         with c.scratch(image) as tmp:
             settings = (
@@ -345,67 +336,12 @@ def quartical():
             )
             c.sample(
                 q / step,
-                ["bash", "-x", c.FAIR / "q-fair.sh", q, step],
+                ["bash", "-x", qconv.SCRIPT, q, step],
                 settings,
                 160,
                 tmp=tmp,
             )
-        text = (q / f"out/{step}.log").read_text(errors="replace")
-        (line,) = [
-            line
-            for line in text.splitlines()
-            if line.startswith("+") and " apptainer exec " in line
-        ]
-        argv = shlex.split(line)
-        if image:
-            final = step == "image-3"
-            arms.verify_argv(
-                argv,
-                {
-                    "-temp-dir": tmp,
-                    "-gridder": "wgridder",
-                    "-j": 16,
-                    "-parallel-gridding": 3,
-                    "-abs-mem": 100,
-                    "-major-iteration-mode": "single",
-                    "-auto-threshold": "0.5",
-                    "-auto-mask": 10 if step == "image-1" else 6,
-                },
-            )
-            c.require(
-                "WSClean version 3.8" in text
-                and str(c.Q38) in argv
-                and ("-auto-mask-nmiter" in argv) == final
-                and ("-no-update-model-required" in argv) == final,
-                "Q build or depth",
-            )
-            if final:
-                arms.verify_argv(argv, {"-auto-mask-nmiter": 12})
-            stops = re.findall(
-                r"(?im)^.*(?:stopped on|stopping|iteration limit|maximum number).*",
-                text,
-            )
-            c.require(stops, "missing Q stop reason")
-            c.receipt(
-                q / step / "image.json",
-                stop=stops[-1],
-                major=re.findall(r"(?im)^.*major iteration.*$", text)[-3:],
-                argv=argv,
-            )
-        else:
-            c.require(
-                {
-                    str(c.fair.FMT),
-                    "dask.threads=2",
-                    "solver.threads=8",
-                    "G.time_interval=120",
-                    "G.freq_interval=0",
-                    "mad_flags.enable=true",
-                }
-                <= set(argv),
-                "Q solve settings",
-            )
-            c.receipt(q / step / "solve.json", argv=argv)
+        qconv.verify_step(q, step, tmp)
     c.drop_ms(q / "run.ms")
 
 

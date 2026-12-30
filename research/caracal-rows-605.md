@@ -329,6 +329,9 @@ tables and smoke the new harness before C. No new R2 or R3 pipeline run.
 
 ### Paper rounds after G7 §11
 
+The [post hoc amendment below](#post-hoc-amendment-2026-12-30-before-the-paper-hold)
+supersedes this order and budget after the three Q failures.
+
 [G7 §11 at `b89daa279`](https://github.com/gijzelaerr/snelkat/blob/b89daa27960c6ff30a4202c0026286dc5a4bdd4f/research/g7-nash.md#11-amendment-3-2026-12-30-430-r0s-on-wsclean-38-for-the-080-release-plan-written-before-any-run)
 on `claude/r0s-080` is frozen and queued without CARACal. Leave its nine slots, scores
 and gates untouched. Its QuartiCal arm uses native WSClean 3.8 and T4 on all three images.
@@ -494,11 +497,17 @@ WSClean 3.8 with QuartiCal 0.2.7.”
 
 ### For the coordinator
 
-The [runner](results/caracal-rows-605/tuned/) is unmeasured. From this
-checkout on nash, outside a hold, start it once with
-`bash research/results/caracal-rows-605/tuned/chain.sh`. It detaches and
-prints the log path. It checks the live lock capacity (16 slots and 352 GB
-needed), keeps the host's limits and refuses an existing SHA directory.
+The [runner](results/caracal-rows-605/tuned/) is unmeasured. Use the smoke
+and launch sequence in the amendment below. Each invocation detaches and
+prints the log path. It refuses an existing SHA directory, checks for 16
+slots and checks each shared booking against the live lock limit. At startup
+and before each exclusive hold it verifies and records that `MemTotal`
+covers the 352 GB peak.
+
+**Post hoc operational change (2026-12-30, before any run)** — Because
+nash limits shared bookings to 320 GB, row T's 352 GB U selfcal runs in
+its own exclusive hold and its times remain excluded from comparisons.
+
 The recorded cab hash and version alone cannot establish the exact build
 source. U stops if the stock cab cannot supply a traceable 3.6 revision
 or if the native build changes the runtime libraries or entry point.
@@ -514,3 +523,94 @@ the joint check. See `search/frozen.json`, `r0s/summary.json` and
 `rows605/result.json` under the SHA directory. On a stop, keep `DONE`,
 `failure.json` when present, the hold log and all attempts. Review the
 receipts and the §11.1 tag diff before attributing any numbers to a release.
+
+## Post hoc amendment, 2026-12-30, before the paper hold
+
+**G7 §11 lost all three Q places.** On `claude/r0s-080`, [r0s.py:155](https://github.com/gijzelaerr/snelkat/blob/b89daa27960c6ff30a4202c0026286dc5a4bdd4f/research/results/g7-nash/r0s-080/r0s.py#L155)
+raised `ValueError: cannot sample T4 directory` in `q38-1`, `q38-2` and
+`q38-3`. On this tmpfs, `du -sb` on the newly created empty directory
+under `/dev/shm` reports zero bytes and exits 0. The check rejected zero,
+so it could never pass. Neither WSClean nor QuartiCal started. Keep all
+three failures in `~/rang-data/outputs/20261230-r0s-080/`. No §11 repeat.
+The tuned runner checks the exit status, accepts zero as the baseline
+and still requires evidence of files during imaging.
+
+**Replace the seven paper places with ten in one exclusive hold.** Keep
+one fresh as-shipped K with the stated UHF and memory deviations, then
+rotate the order as follows.
+
+| Triple | First | Second | Third |
+|---|---|---|---|
+| 1 | A | Q | U |
+| 2 | Q | U | A |
+| 3 | U | A | Q |
+
+Keep the frozen U and A at `5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b`
+(0.8.0 candidate, declares 0.7.0, §11.1 tag rule). The 0.8.0 against
+PyPI 0.7.0 comparison remains §11's alone. Show the three A times from
+each hold side by side as a host check. Never pool holds. Keep the
+CARACal comparisons, masks, stops and load-only retry rule for A and U.
+Q has one attempt per place, including a load miss. Keep failed attempts.
+
+Use §11's [Q-conv command](results/caracal-compare-430/R0s/fair/q-fair.sh),
+winner, native WSClean 3.8 SIF and settings specified in the row T amendment
+above. Use A's input, cores and memory binding, fresh MS and private warm
+cache copy, T4 for all three images. Include all five steps in one clock.
+Report peak RSS, peak tmpfs sampled every two seconds and their sum.
+
+**Read Q under [§11.3](https://github.com/gijzelaerr/snelkat/blob/b89daa27960c6ff30a4202c0026286dc5a4bdd4f/research/g7-nash.md#113-images-and-reading).**
+First reproduce amendment 14's five R–Q measures within 1e-9. Use
+`post.sh` for each A and Q, with R0s's sources and K catalogue. For Q1
+mask invalid K gains plus that run's Q gains for Q, or amendment 14's
+r1-Q for the other arms. Keep these readings separate from the original
+K–Q mask used for the CARACal pairs. Give each Q image 3 major count
+and threshold or limit stop. Only threshold evidence establishes convergence.
+Read all nine A/Q and nine U/Q products separately against all five frozen
+R0s bounds including M1. Give later/earlier pairs within each arm as
+scatter only. For each comparison independently give per-triple wall, CPU
+and memory ratios, median and range of those ratios, ratio of medians and
+min/max to max/min. Require three valid timing pairs and nine product
+passes before calling disjoint wall ranges faster or touching/overlapping
+ranges level. Missing evidence is unavailable. No change to scan 7.
+
+### For the coordinator
+
+From this checkout on nash outside a hold, use
+`bash research/results/caracal-rows-605/tuned/chain.sh smoke`, then
+`bash research/results/caracal-rows-605/tuned/chain.sh`. The first uses
+`~/rang-data/outputs/20261230-caracal-tuned/smoke-<SHA>/`, the second the
+sibling `<SHA>/`. Both refuse an existing root. Retain logs and failures.
+Smoke uses #430's smallest exercised selfcal cut, S0 (300 s, 74,214 rows).
+Run one CubiCal iteration each on S0 and S0-kt, including the first
+WSClean image and CARACal's closing image. Use the clean input snapshot
+for one A selfcal round (1,024², 16 integrations) and Q's first image
+and solve through T4 (unchanged §11 commands on the short MS).
+No timing comparison, selection, scoring or reuse of smoke products.
+Only discard working MS copies within the root. Record the private
+`/dev/shm/tuned-smoke-*` path in `events.jsonl` and leave it in place.
+
+Smoke books and releases each real request, including the conditional
+trial, through the main checkout's lock. K uses the shared K booking,
+U the shared S0-kt booking, A the exclusive rounds booking and Q the
+shared target booking last. Only its atomic `DONE` supplies
+clearance. With K, U and the search bookings passed, preparation and the
+singles may start while smoke finishes. Require full clearance for the
+joint check, paper and #605. Reject failure, stale or mismatched evidence.
+
+Planning allowances, excluding queues and retries, **unmeasured**.
+
+- Smoke **2–2.5 h, 100 G** including its own build, serial working
+  copies and probes. [S0](results/caracal-compare-430/README.md) took
+  2,284 s for K, 369 s for Q and 177 s for R over two solves each.
+  [S0-kt](results/caracal-compare-430/R0s/kt-fair/receipts/smoke/evidence.json)
+  took 746 s for solve 1. Allow 48 GB free on tmpfs separately.
+- §10.6's Q took 1,611 s median before staging. Allow 0.60 h per Q
+  including copies and checks. Paper **4 + 3 × (0.35 + 0.60 + 2.40)
+  = 14.05 h exclusive**, then **5.30 h shared** (10 × 0.35 plus
+  6 × 0.30 for the additional A and U mask passes). Allow 140 G per
+  active place, up to 9 × 30 + 140 = **410 G** in the hold and
+  10 × 30 + 80 = **380 G** when scoring. Count retained smoke files.
+- Including row T's 3–4 h exclusive U above, excluding smoke and §11,
+  the plan totals **25.40–26.40 h exclusive and 30.80–45.30 h shared**
+  with disk scratch in CARACal. Add 1.35 exclusive and 0.30 shared if
+  CARACal admits T4. Q always uses T4.

@@ -9,6 +9,7 @@ from pathlib import Path
 import campaign as c
 import numpy as np
 import provenance as prov
+import yaml
 from casacore.tables import table
 
 # chunk, maximum chunks, solver threads, image threads, parallel grids, tmpfs
@@ -108,7 +109,7 @@ def environment(root, arm, row, settings, trial=False, tmp=None):
         "CLEARCAL": "1",
         "H": str(c.H),
     }
-    if arm == "U":
+    if arm == "U" or c.SMOKE:
         folder = root / "recipe"
         folder.mkdir()
         for f in ("row.py", "kconfig.py", "heldout.py", "fixms.sh", "fixms.py"):
@@ -124,7 +125,10 @@ def environment(root, arm, row, settings, trial=False, tmp=None):
             "image.nr_parallel_grid": pg,
             "image.absmem": 100.0,
         }
-        if trial:
+        if arm == "K":
+            # S0 already specifies the stock chunking. 1.2.2 has no dist_nthread.
+            cal = {}
+        if trial or c.SMOKE:
             cal["cal_niter"] = 1
         if t4:
             key = c.load(c.ROOT / "build.json")["installation"]["schema"]["key"]
@@ -283,6 +287,12 @@ def evidence(k, rec, settings, n, smoke, tmp):
         and "_selfcal_after" in times[-1][0],
         "missing or reordered jobs",
     )
+    if c.SMOKE:
+        c.require(
+            any((k / "output").rglob("*g-delay-gains-1-*.parmdb")),
+            "missing first CubiCal gains",
+        )
+        return {"images": images, "solves": solves, "workers": workers}
     cabs = {}
     for name, a, b in times:
         s = [v for v in rec["samples"] if a <= rec["start_epoch"] + v[0] <= b]
@@ -317,9 +327,11 @@ def evidence(k, rec, settings, n, smoke, tmp):
     }
 
 
-def phase_d(root, arm, row, settings, env, live, tmp, *, trial=False, exclusive=True):
+def phase_d(
+    root, arm, row, settings, env, live, tmp, *, trial=False, compare_times=True
+):
     k = root / "K"
-    smoke = row == "S0-kt"
+    smoke = row in ("S0", "S0-kt")
     if not smoke:
         c.require(c.free_shm() >= 37e9, "insufficient CubiCal shared memory")
     c.run("sync", "-f", live)
@@ -341,7 +353,7 @@ def phase_d(root, arm, row, settings, env, live, tmp, *, trial=False, exclusive=
         k,
         cmd,
         env,
-        64 if smoke else (160 if arm == "K" else 352),
+        64 if smoke else (160 if arm == "K" else c.PEAK_GB),
         arm=arm,
         tmp=tmp,
         allow_failure=trial,
@@ -351,7 +363,7 @@ def phase_d(root, arm, row, settings, env, live, tmp, *, trial=False, exclusive=
     config = k / "out/kconfig.json"
     c.receipt(config, **c.read(config))
     try:
-        ev = evidence(k, rec, settings, 1 if trial else 2, smoke, tmp)
+        ev = evidence(k, rec, settings, 1 if trial or c.SMOKE else 2, smoke, tmp)
     except (ValueError, IndexError, FileNotFoundError) as exc:
         if not trial:
             raise
@@ -360,10 +372,13 @@ def phase_d(root, arm, row, settings, env, live, tmp, *, trial=False, exclusive=
     c.require(
         (k / "out/config.sha256").read_text().split()[0] == prov.SAMPLE, "stock config"
     )
+    if c.SMOKE:
+        return {"ready": ready, "arm": arm, "passed": True}
     return dict(
         **ev,
         ready=ready,
-        valid=not exclusive
+        compare_times=compare_times,
+        valid=not compare_times
         or (ev["pair_neighbour_mean"] if trial else rec["neighbour_mean"]) <= 4,
         config=c.sha(k / "run.yml"),
         delta=c.sha(k / "run.yml.diff"),
@@ -390,11 +405,17 @@ def observation(root, arm, settings, *, trial=False, smoke=False):
     start = time.monotonic()
     root.mkdir(parents=True)
     k = root / "K"
-    row = "S0-kt" if smoke else "R0s"
+    row = ("S0" if arm == "K" else "S0-kt") if smoke else "R0s"
     c.receipt(root / "attempt.json", arm=arm, settings=settings, build=prov.verify())
     with c.scratch(settings[-1]) as tmp:
         env = environment(root, arm, row, settings, trial, tmp)
         src = c.real(Path(c.read(c.H / "rows.json")[row]["source_ms"]))
+        if smoke:
+            with table(str(src), ack=False) as cut:
+                c.require(
+                    cut.nrows() == 74214 and cut.getcell("FLAG", 0).shape == (1024, 4),
+                    "wrong S0 smoke input",
+                )
         if not smoke:
             # #65's manifest predates FLAG_CATEGORY. Check the frozen managers
             # and the whole copy against the live source before shaping it.
@@ -428,8 +449,22 @@ def observation(root, arm, settings, *, trial=False, smoke=False):
         if not smoke:
             check_input(base, live, k / "input-check.json")
         result = phase_d(
-            root, arm, row, settings, env, live, tmp, trial=trial, exclusive=not smoke
+            root,
+            arm,
+            row,
+            settings,
+            env,
+            live,
+            tmp,
+            trial=trial,
+            compare_times=not smoke,
         )
+    if c.SMOKE:
+        c.require(result["passed"], arm)
+        c.drop_ms(live)
+        if arm != "K":
+            c.drop_ms(base)
+        return
     result.update(
         prep_s=result.pop("ready") - start,
         arm=arm,
@@ -448,17 +483,26 @@ def candidate(root):
     root.mkdir(parents=True)
     c.receipt(root / "attempt.json", arm="A", build=prov.verify())
     ms = root / "run.ms"
-    c.real(c.PRISTINE)
-    c.run(*c.binding("A"), "cp", "-a", c.PRISTINE, ms)
+    source = c.real(c.SMOKE_MS if c.SMOKE else c.PRISTINE)
+    c.run(*c.binding("A"), "cp", "-a", source, ms)
     c.run("chmod", "-R", "u+w", ms)
-    c.require(
-        c.fair.tree_sha(c.real(ms)) == c.read(c.FAIR / "input-check.json")["sha256"],
-        "A copy",
-    )
+    if not c.SMOKE:
+        c.require(
+            c.fair.tree_sha(c.real(ms))
+            == c.read(c.FAIR / "input-check.json")["sha256"],
+            "A copy",
+        )
     c.run(*c.binding("A"), c.PY, c.H / "heldout.py", ms)
-    c.copy(prov.CFG, root / "selfcal.yaml")
-    c.require(c.sha(root / "selfcal.yaml") == c.sha(prov.CFG), "changed A YAML")
-    check_input(c.PRISTINE, ms, root / "input-check.json", strict=True)
+    cfg = root / "selfcal.yaml"
+    if c.SMOKE:
+        recipe = yaml.safe_load(prov.CFG.read_text())
+        recipe["image"].update(size=[1024, 1024], scale="6asec")
+        recipe["selfcal"].update(rounds=1, terms=[{"type": "Sd", "solint": 16}])
+        cfg.write_text(yaml.safe_dump(recipe, sort_keys=False))
+    else:
+        c.copy(prov.CFG, cfg)
+        c.require(c.sha(cfg) == c.sha(prov.CFG), "changed A YAML")
+        check_input(c.PRISTINE, ms, root / "input-check.json", strict=True)
     c.run("sync", "-f", ms)
     c.fair.preread("node1", ms, c.A / "lib", root / "selfcal.yaml")
     prep = time.monotonic() - start
@@ -476,6 +520,11 @@ def candidate(root):
         48,
         arm="A",
     )
+    if c.SMOKE:
+        (gains,) = (root / "selfcal/selfcal").glob("*/round-1/gains.qc")
+        c.require(gains.is_dir() and any(gains.iterdir()), "A skipped round 1")
+        c.drop_ms(ms)
+        return
     result = dict(
         arm="A",
         valid=rec["neighbour_mean"] <= 4,

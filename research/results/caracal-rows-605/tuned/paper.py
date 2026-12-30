@@ -1,15 +1,16 @@
 # SPDX-License-Identifier: MIT
-"""One seven-place hold. Never score or select a setting inside it."""
+"""One fresh K and three rotating triples. Score only after the hold."""
 
 import statistics
 
 import arms
 import campaign as c
 import provenance as prov
+import qconv
 import scoring
 import search
 
-ORDER = ("K", "U1", "A1", "A2", "U2", "U3", "A3")
+ORDER = ("K", "A1", "Q1", "U1", "Q2", "U2", "A2", "U3", "A3", "Q3")
 
 
 def rounds():
@@ -21,11 +22,13 @@ def rounds():
     attempts = {}
     for slot in ORDER:
         arm = slot[0]
-        for i in range(1, 2 if arm == "K" else 4):
+        for i in range(1, 2 if arm in ("K", "Q") else 4):
             c.budget(c.PAPER, 120 if arm == "A" else 140)
             root = c.PAPER / slot / str(i)
             if arm == "A":
                 rec = arms.candidate(root)
+            elif arm == "Q":
+                rec = qconv.observe(root)
             else:
                 rec = arms.observation(
                     root, arm, arms.STOCK if arm == "K" else settings
@@ -45,7 +48,7 @@ def ratios(x, y):
 
 def summary(records, scores):
     arms_data = {}
-    for arm in ("U", "A"):
+    for arm in ("U", "A", "Q"):
         values = [
             records[arm + str(i)] for i in range(1, 4) if records[arm + str(i)]["valid"]
         ]
@@ -100,8 +103,14 @@ def score():
         prov.references() == c.load(c.ROOT / "references.json")["files"],
         "reference drift",
     )
+    runs = c.load(c.PAPER / "rounds.json")["attempts"]
+    c.require(tuple(runs) == ORDER, "missing paper slots")
+    records = {name: attempts[-1] for name, attempts in runs.items()}
+    host = qconv.host_check(records)
+    c.receipt(c.PAPER / "host-check.json", rows=host)
     post = c.PAPER / "post"
     c.budget(post, 80)
+    qpost = qconv.check()
     old = prov.REF / "post"
     mask = post / "mask"
     for n in ("K.npz", "Q.npz"):
@@ -119,21 +128,40 @@ def score():
     c.copy(mask / "K.npz", post / "old.npz")
     c.receipt(post / "product-old.json", prefix=prov.last_k(prov.REF / "K"), source=old)
     floor = c.read(prov.FLOOR)["bounds"]
-    runs = c.load(c.PAPER / "rounds.json")["attempts"]
-    c.require(tuple(runs) == ORDER, "missing paper slots")
-    records = {}
+    q_errors = {}
     flags = {}
     scores = {}
     for slot, attempts in runs.items():
-        for i, rec in enumerate(attempts, 1):
+        for i in range(1, len(attempts) + 1):
             name = slot if i == len(attempts) else f"{slot}try{i}"
             arm = slot[0]
             root = c.PAPER / slot / str(i)
-            run = root if arm == "A" else root / "K"
+            run = root if arm in ("A", "Q") else root / "K"
+            if arm in ("A", "Q"):
+                c.budget(qpost, 80)
+                try:
+                    qconv.product(qpost, name, arm, run)
+                except qconv.SCORE_ERRORS as exc:
+                    q_errors[name] = repr(exc)
+                    c.receipt(qpost / name / "error.json", error=repr(exc))
+            if arm == "Q":
+                continue
             flags[name] = run / "flags.npz"
             base = c.PRISTINE if arm == "A" else run / "target-flagged.ms"
             c.budget(post, 80)
-            scoring.product(post, name, arm, run, base)
+            if arm == "A" and name not in q_errors:
+                qconv.copy_product(qpost, post, name)
+            else:
+                scoring.product(post, name, arm, run, base)
+            if arm == "U":
+                qconv.copy_product(post, qpost, name)
+                c.budget(qpost, 80)
+                try:
+                    scoring.q1(qpost, name, qpost / "mask")
+                except qconv.SCORE_ERRORS as exc:
+                    q_errors[name] = repr(exc)
+                    c.receipt(qpost / name / "error.json", error=repr(exc))
+                c.budget(post, 80)
             scoring.q1(post, name, mask)
             if arm != "A":
                 scores[f"{name}/old"] = scoring.pair(post, name, "old", floor)
@@ -145,8 +173,6 @@ def score():
                     post, name, "K", floor, report_m1=True
                 )
                 scores[f"{name}/K"]["flags"] = arms.flag_diff(flags[name], flags["K"])
-            if name == slot:
-                records[slot] = rec
     for i in range(1, 4):
         a, u = f"A{i}", f"U{i}"
         scores[f"{a}/{u}"] = scoring.pair(post, a, u, floor, report_m1=True)
@@ -155,5 +181,7 @@ def score():
         c.PAPER / "summary.json",
         scores=scores,
         slots=records,
+        host_check=host,
+        against_Q=qconv.readings(qpost, records, floor, q_errors),
         **summary(records, scores),
     )

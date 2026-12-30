@@ -121,6 +121,10 @@ def harness():
             c.H / "rows.json",
             c.FAIR / "BUILD-W.json",
             c.FAIR / "input-check.json",
+            c.FAIR / "search.json",
+            c.FAIR / "post/read-Q.json",
+            c.RES / "g7-nash/wsc38/q38.py",
+            c.RES / "g7-nash/wsc38/tab38.py",
             FLOOR,
             c.H / "R0s/kt-fair/receipts/r1/evidence.json",
         ]
@@ -130,6 +134,7 @@ def harness():
         "helpers differ from pinned main",
     )
     files.extend(p for p in c.HERE.iterdir() if p.suffix in {".sh", ".py"})
+    files.append(Path.home() / "Github/rang/tools/heavy_lock.py")
     return {str(p): c.sha(p) for p in sorted(files)}
 
 
@@ -156,6 +161,19 @@ def references():
         Path(f"{last_k(REF / 'K')}-MFS-{k}.fits")
         for k in ("image", "model", "residual")
     )
+    # §11.3's amendment 14 replay and r1-Q mask for comparisons against Q.
+    prior = c.fair.T / "post-W/post"
+    files.append(prior / "Q.npz")
+    for tag in ("R", "Q"):
+        files.extend(prior / f"{key}-{tag}.json" for key in ("F", "N", "cat"))
+    (image,) = (c.fair.T / "r1-W/selfcal/selfcal").glob("*/final/*-MFS-image.fits")
+    for prefix in (
+        str(image).removesuffix("-MFS-image.fits"),
+        c.fair.T / "r1-Q/out/img-3",
+    ):
+        files.extend(
+            Path(f"{prefix}-MFS-{kind}.fits") for kind in ("image", "model", "residual")
+        )
     c.require(
         c.sha(FLOOR)
         == "d70f8520710cf473464188afe67ffd652a68f5cc331a77da39dd48adb8987e26"
