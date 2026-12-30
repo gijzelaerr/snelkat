@@ -117,7 +117,7 @@ runs again, along with all later stages. The CHANGELOG lists these changes.
 | 0.5.0 | calibrate, image, selfcal |
 | 0.6.0 | image, selfcal |
 | 0.7.0 | calibrate, apply, image, selfcal |
-| 0.8.0 | calibrate, apply with a `nearest` gainfield, line with `line.imcontsub`, and image, selfcal or line cubes using fast Högbom loops explicitly or by default. Image and selfcal also rerun for an automatic mask without an automatic threshold, including options in `extra_args`. |
+| 0.8.0 | calibrate, apply with a `nearest` gainfield, line with `line.imcontsub`, and image, selfcal or line cubes using fast Högbom loops explicitly or by default. Image and selfcal also rerun for an automatic mask without an automatic threshold, including options in `extra_args`. Image, selfcal and line cubes also rerun for multiscale on channels that are not joined, and line cubes for `-mf-weighting`. |
 
 `--keep-stale-code` keeps stages made by older code. Changes to configuration
 or input files still require `--force`. Releases up to 0.6.0 recorded no version. A stage without
