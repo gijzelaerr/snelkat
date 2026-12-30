@@ -159,10 +159,10 @@ def test_ported_files_name_the_upstream_licence_too():
         "core/src/blosc.rs": "MIT AND BSD-3-Clause",
         "python/snel/core_flag.py": "MIT AND BSD-3-Clause",
         # B-02 (research/v030-review.md): radler 76fe4474 is LGPL-3.0-only.
-        "core/src/gemclean/mask.rs": "GPL-3.0-or-later AND LGPL-3.0-only",
-        "core/src/gemclean/joined.rs": "GPL-3.0-or-later AND LGPL-3.0-only",
-        "core/src/gemclean/multiscale.rs": "GPL-3.0-or-later AND LGPL-3.0-only",
-        "core/src/gemclean/stokes.rs": "GPL-3.0-or-later AND LGPL-3.0-only",
+        "core/src/snelclean/mask.rs": "GPL-3.0-or-later AND LGPL-3.0-only",
+        "core/src/snelclean/joined.rs": "GPL-3.0-or-later AND LGPL-3.0-only",
+        "core/src/snelclean/multiscale.rs": "GPL-3.0-or-later AND LGPL-3.0-only",
+        "core/src/snelclean/stokes.rs": "GPL-3.0-or-later AND LGPL-3.0-only",
         # research/mit-relicense-audit.md section 3.2.
         "python/snel/formats/sky.py": "GPL-3.0-or-later AND BSD-3-Clause",
         "core/src/gpu/shader.rs": "GPL-3.0-or-later AND SunPro",

@@ -99,9 +99,9 @@ def test_meerkat_defaults_and_refusals_by_name():
     }
 
 
-def test_gemclean_args():
+def test_snelclean_args():
     cube = _config(cube={"taper": 10, "multiscale": True})["line"]["cube"]
-    args = line_stage.gemclean_args(cube, 0)
+    args = line_stage.snelclean_args(cube, 0)
     assert args[:3] == ["-size", "900", "900"]
     assert "-taper-gaussian" in args and "10.0asec" in args
     assert "-multiscale" in args and "-no-update-model-required" in args

@@ -1,63 +1,27 @@
 # SPDX-License-Identifier: MIT
-"""The `gemclean` command of the wheel (task G8, research/g8-wheel.md).
+"""The old name of `snel.snelclean`: the command `gemclean` and
+`python -m snel.gemclean` run SnelClean, after one line on stderr. Options,
+output and exit codes are those of `snelclean`. Without `-name` the files are
+`gemclean-*`, as they were, for reading (`-predict`) and for writing."""
 
-    gemclean [options] <ms>         the console script
-    python -m snel.gemclean ...     the same
-
-GeMClean's command line (`snelkat_core::gemclean::cli`, the code of the source
-build's `gemclean` binary) runs inside the extension `snel._core`: the same
-options, output, files and exit codes (0, 2 on an error, 101 on a panic).
-SIGINT (and SIGBREAK on Windows) take their default action first, so Ctrl-C
-ends the run at once, as it ends the binary; Python would otherwise hold the
-signal until the imager returns.
-
-When the input is an MSv4 store (`snel.msv4.is_store`; research/msv4-image.md)
-GeMClean reads it through `snel.msv4.ImageSource`: the store's rows in the
-store's order, through the same Stokes and weight code as an MS. The store
-is read, never written (`-predict` and the model update are refused). A
-last line gives the time spent reading the store.
-"""
-
-import signal
 import sys
 
-
-def _store_source(args):
-    """The `ImageSource` of the store the last argument names, or None when
-    it is not a store; exits 2, as gemclean does, when the store is refused."""
-    if not args:
-        return None
-    from snel import msv4
-
-    if not msv4.is_store(args[-1]):
-        return None
-    try:
-        return msv4.ImageSource(args[-1])
-    except (ValueError, KeyError, OSError, ImportError) as exc:
-        print(f"gemclean: {args[-1]}: {exc}", file=sys.stderr)
-        raise SystemExit(2) from None
+from snel import _core, legacy, snelclean
 
 
 def main(argv=None):
-    """Run gemclean with `argv` (default `sys.argv[1:]`); returns its exit code."""
-    for name in ("SIGINT", "SIGBREAK"):
-        if hasattr(signal, name):
-            signal.signal(getattr(signal, name), signal.SIG_DFL)
-    from snel import _core
-
-    args = sys.argv[1:] if argv is None else [str(a) for a in argv]
-    source = _store_source(args)
-    sys.stdout.flush()
-    sys.stderr.flush()
-    if source is None:
-        return _core.gemclean_main(args)
-    code = _core.gemclean_main_source(args, source)
+    """`snel.snelclean.main`, after the notice."""
     print(
-        f"store reads: {source.calls} calls, {source.decoded} chunks decoded, "
-        f"{source.seconds:.3f} s",
+        f"{legacy.OLD_IMAGER} is now {legacy.IMAGER}; the old name stops working "
+        f"in {legacy.IMAGER_UNTIL}",
+        file=sys.stderr,
         flush=True,
     )
-    return code
+    args = sys.argv[1:] if argv is None else [str(a) for a in argv]
+    # None: SnelClean prints its usage or refuses the options, whatever the name.
+    if _core.snelclean_gives_name(args) is False:
+        args = ["-name", legacy.OLD_IMAGER, *args]
+    return snelclean.main(args)
 
 
 if __name__ == "__main__":

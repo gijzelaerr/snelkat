@@ -25,13 +25,13 @@
 //! negative pixels, as CLEAN does. Times are CPU and wall of this process.
 
 use snelkat_core::clean_certified::{Complex, Measurement, WgridMeasurement};
-use snelkat_core::gemclean::fits::{self, Card};
 use snelkat_core::gridder_gram::{GramMeasurement, GramOperator, WExpansion};
 use snelkat_core::prox_solver::{
     self, ActiveSet, Admm, Counted, L1Prior, OuterRecord, OuterSchedule, Prior, Problem, Record,
     Settings,
 };
 use snelkat_core::sara::Sara;
+use snelkat_core::snelclean::fits::{self, Card};
 use snelkat_core::wgridder::{Options, Real};
 use std::collections::HashMap;
 use std::io::Write;

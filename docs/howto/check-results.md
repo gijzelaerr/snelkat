@@ -11,7 +11,7 @@ already trust.
   wrote.
 - `<run>/<stage>/summary.json`: what the stage did, with the hashes of the
   flags, solutions and images written and the tables and settings behind
-  each written column; the image stage's holds the exact `gemclean` command.
+  each written column; the image stage's holds the exact `snelclean` command.
 - `<run>/receipts/*.snel-receipt.json` (schema `snel.receipt`, version 7): the
   command, inputs, environment with every `SNEL_*` variable, the commit
   (null outside a source checkout), and the MS identified by its file sizes
@@ -24,7 +24,7 @@ already trust.
   MS's root directory (`ms_fingerprint`, issue #276). If the MS changed before the next stage runs,
   for example through CASA flagging or a model written by another imager, snelkat warns and names
   the files. With `--strict-inputs` it refuses instead.
-- `<run>/image/<field>/image-report.json` and `gemclean.log`: GeMClean's own
+- `<run>/image/<field>/image-report.json` and `snelclean.log`: SnelClean's own
   record: its argv, the column and field imaged, and per channel and
   polarisation the weight sum, visibilities and rows gridded, components and
   major cycles.
@@ -34,7 +34,7 @@ are what makes the run reproducible.
 
 ## Why CLEAN stopped
 
-Read `stop` in the GeMClean report's `run` record. For separate channels,
+Read `stop` in the SnelClean report's `run` record. For separate channels,
 check each channel's run. The image and selfcal summaries keep the first
 diverged channel group's summary in `clean`, or the last summary if none diverged.
 
@@ -46,10 +46,10 @@ diverged channel group's summary in `clean`, or the last summary if none diverge
 | `MajorCycles` | The major iteration limit (`-nmiter`). |
 | `CycleBudget` | The limit after mask construction (`-auto-mask-nmiter`) or the multiscale sub-minor loop countdown in the final cycle. |
 
-For each diverged group, GeMClean warns on stderr with the report cycle,
+For each diverged group, SnelClean warns on stderr with the report cycle,
 channel group and misfit Q before and after the cycle. Both indices start
 at zero. Joined channels form one group. The progress lines count cycles
-from one. GeMClean still writes the model and images and can exit successfully.
+from one. SnelClean still writes the model and images and can exit successfully.
 Check `ascending` on each cycle separately. Q can rise without triggering
 the peak-growth limit.
 
@@ -186,7 +186,7 @@ The FITS files carry WSClean's names, axes and beam cards (`BMAJ`, `BMIN`,
     sources can differ by a factor of two. The source count can be far higher than PyBDSF's (3.2 times on one
     image), so do not read it as a number of real sources; `--sources` takes a PyBDSF list instead.
 - **Against WSClean.** Image the same MS and column with WSClean 3.7 and the
-  same options (`gemclean` takes WSClean's spelling). Dirty images and PSFs
+  same options (`snelclean` takes WSClean's spelling). Dirty images and PSFs
   agree within 4e-7 of the peak on the gating sets
   ({gh}`research/g9-stokes.md`, {gh}`research/g4-masks.md`); the restoring
   beam follows WSClean 3.7's fit ({gh}`research/g7-defaults.md`).

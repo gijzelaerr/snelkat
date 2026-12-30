@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use crate::aipsio::{Record, Value, tp};
+use crate::legacy::{present, same_operation};
 use crate::ms::{ColumnData, Cursor, DataType, MsError, Result, Table};
 use crate::ms_desc::TableDat;
 
@@ -186,7 +187,7 @@ impl Attempt {
         let (what, hint) = if let Some(command) = self.model_command() {
             (
                 "model write",
-                format!("rerun `{command}` with the original inputs"),
+                format!("rerun `{}` with the original inputs", present(command)),
             )
         } else if self.operation == "apply" {
             ("apply", "run `snel apply … --run-dir run` to restore the flags and weights and apply again from DATA".into())
@@ -339,12 +340,13 @@ impl ModelMarks {
             .position(|a| a.columns.iter().any(|c| c.name == name))
         {
             let a = &mark.attempts[i];
+            let is = |operation: &str| same_operation(&a.operation, operation);
             if a.columns.as_slice() != std::slice::from_ref(&column)
-                || !(a.operation == init || (!added && a.operation == update))
+                || !(is(&init) || (!added && is(&update)))
             {
                 return Err(a.interrupted(&table.path, name));
             }
-            initialize = a.operation == init;
+            initialize = is(&init);
             mark.attempts.remove(i);
         }
         let finish = (!mark.attempts.is_empty())

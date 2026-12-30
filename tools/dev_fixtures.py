@@ -423,7 +423,7 @@ def build(name, source, out, rows_per_chunk=ROWS_PER_CHUNK):
 def replay_images(round_dir, out):
     """Copy round 1's dirty and PSF images (the n x n ones the run wrote) and
     its log and report into `<out>/dev-img-replay`, with their SHA-256. The
-    2n PSFs come from `gemclean -dump-psf-2n` (a later piece)."""
+    2n PSFs come from `snelclean -dump-psf-2n` (a later piece)."""
     round_dir = Path(round_dir)
     fdir = Path(out) / "dev-img-replay"
     fdir.mkdir(parents=True, exist_ok=False)
@@ -431,11 +431,9 @@ def replay_images(round_dir, out):
     files = sorted(round_dir.glob("image-*-dirty.fits")) + sorted(
         round_dir.glob("image-*-psf.fits")
     )
-    files += [
-        p
-        for p in (round_dir / "gemclean.log", round_dir / "image-report.json")
-        if p.exists()
-    ]
+    # A round of before 2026-12-28 has its log under the imager's old name.
+    logs = ("snelclean.log", "gemclean.log", "image-report.json")
+    files += [round_dir / name for name in logs if (round_dir / name).exists()]
     rec = {}
     for p in files:
         shutil.copy2(p, fdir / p.name)
@@ -449,7 +447,7 @@ def replay_images(round_dir, out):
             "run": "UHF gate run D selfcal round 1, read only",
         },
         "files": rec,
-        "missing": "the 2n x 2n PSFs (gemclean dump, a later piece)",
+        "missing": "the 2n x 2n PSFs (snelclean dump, a later piece)",
         "made": {
             "by": "tools/dev_fixtures.py replay-images",
             "commit": git_head(),

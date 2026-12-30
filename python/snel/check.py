@@ -243,7 +243,7 @@ def steps(python=None, pytest_paths=None):
         pytest += list(pytest_paths)
     # The cheap steps (fmt, ruff, `git diff --check`) run first, so a lint
     # failure shows within seconds (and ends a `--fail-fast` run); pytest and
-    # the gate stay after the builds they need (core-build's gemclean binary,
+    # the gate stay after the builds they need (core-build's snelclean binary,
     # ext-build's extension; research/check-speed.md).
     return [
         ("root-fmt", "rust", "plain", fmt, {}, " ".join(fmt)),
@@ -500,7 +500,7 @@ EXT_INPUTS = (
     "rust-toolchain.toml",
     "README.md",
     "LICENSE",
-    "data",  # include_str! of data/meerkat.itrf.txt (core/src/gemclean/sim.rs)
+    "data",  # include_str! of data/meerkat.itrf.txt (core/src/snelclean/sim.rs)
 )
 EXT_ENV = re.compile(r"^(CARGO|RUST|PYO3_|MATURIN)")
 # cargo's dep-info of the extension: every file the compiler read.

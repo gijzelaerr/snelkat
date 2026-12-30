@@ -1,16 +1,16 @@
 # SPDX-License-Identifier: MIT
-"""Step L10 (#171): one FITS cube from GeMClean's per-channel images
+"""Step L10 (#171): one FITS cube from SnelClean's per-channel images
 (research/spectral-line-scope.md section 3; gate note
 research/l1-line-gate.md).
 
-`gemclean -channels-out n` without `-join-channels` writes one file per
+`snelclean -channels-out n` without `-join-channels` writes one file per
 channel (`<name>-0000-image.fits`, ...), as WSClean does. Cube tools (CARTA,
 SoFiA-2, spectral-cube) want one file with NAXIS3 = n. `assemble` stacks
 the planes unchanged (each plane's bytes are the per-channel file's) and
 writes
 
 - the spectral axis from the planes' CRVAL3 (evenly spaced, or refused);
-- SPECSYS from `specsys` or the Measurement Set's MEAS_FREQ_REF (GeMClean
+- SPECSYS from `specsys` or the Measurement Set's MEAS_FREQ_REF (SnelClean
   writes TOPOCENT whatever the frame, issue #525), and RESTFRQ;
 - per-plane restoring beams as CASA's BEAMS binary table (CASAMBM = T)
   when they differ, else BMAJ, BMIN and BPA in the primary header;
@@ -46,7 +46,7 @@ class CubeError(Exception):
 
 
 def channel_files(name, kind="image"):
-    """GeMClean's per-channel files of `kind` for `-name name`, in channel
+    """SnelClean's per-channel files of `kind` for `-name name`, in channel
     order: `<name>-NNNN-<kind>.fits`."""
     name = Path(name)
     pattern = re.compile(rf"{re.escape(name.name)}-(\d{{4}})-{re.escape(kind)}\.fits")

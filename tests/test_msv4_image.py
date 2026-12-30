@@ -3,7 +3,7 @@
 store written here with xarray (two partitions, one field each, four
 antennas, autocorrelations, a phase centre per field). The gate itself
 (against the MSv2 stage on converted MSs) is the note's harness; these
-tests check the wiring: GeMClean's input from a store is the store's rows
+tests check the wiring: SnelClean's input from a store is the store's rows
 formed by the MS path's Stokes rule, the image stage runs and writes
 nothing into the store, and what a store cannot take is refused. Everything
 skips without the `[msv4]` extra or the extension."""
@@ -28,7 +28,7 @@ def _core():
         from snel import _core
     except ImportError:
         pytest.skip("the extension is not built")
-    if not hasattr(_core, "gemclean_main_source"):
+    if not hasattr(_core, "snelclean_main_source"):
         pytest.skip("the extension predates research/msv4-image.md")
     return _core
 
@@ -129,7 +129,7 @@ def store(tmp_path_factory):
 
 def test_flag_row_is_read_from_msv2_flag_row_where_the_store_has_it(tmp_path):
     # Issue #193: one partition keeps the MSv2 FLAG_ROW (as snelkat's converter
-    # writes it), the other has none: GeMClean's reader gives the first's
+    # writes it), the other has none: SnelClean's reader gives the first's
     # row flags and false for the second, as StoreSource does.
     import xarray as xr
 
@@ -206,7 +206,7 @@ def test_inputs_are_the_store_rows_by_the_ms_rule(store):
     field = src.rows["FIELD_ID"]
     cross = src.rows["ANTENNA1"] != src.rows["ANTENNA2"]
     for f in (0, 1):
-        got = core.gemclean_inputs(
+        got = core.snelclean_inputs(
             str(store), "DATA", f, source=msv4.ImageSource(store)
         )
         keep = rows[(field == f) & cross]
@@ -246,7 +246,7 @@ def test_image_stage_on_a_store_writes_nothing_into_it(store, tmp_path):
     for name in ("CAL", "TGT"):
         files = sorted(p.name for p in (out / name).glob("*.fits"))
         assert "image-dirty.fits" in files and "image-image.fits" in files
-        log = (out / name / "gemclean.log").read_text(encoding="utf-8")
+        log = (out / name / "snelclean.log").read_text(encoding="utf-8")
         assert "store reads:" in log
 
 
@@ -254,7 +254,7 @@ def test_image_stage_on_a_store_writes_nothing_into_it(store, tmp_path):
     "extra, run, message",
     [
         ("  write_model: true\n", "[image]", "write_model"),
-        ("  gemclean: /no/such/gemclean\n", "[image]", "gemclean"),
+        ("  snelclean: /no/such/snelclean\n", "[image]", "snelclean"),
         ("  column: MODEL_DATA\n", "[image]", "MODEL_DATA"),
         ("", "[image, selfcal]", "selfcal"),
     ],
@@ -272,13 +272,13 @@ def test_refused_before_anything_is_written(
     assert _files(s) == before
 
 
-def test_gemclean_refuses_to_write_a_store(store, tmp_path, capfd):
+def test_snelclean_refuses_to_write_a_store(store, tmp_path, capfd):
     _core()
-    from snel import gemclean
+    from snel import snelclean
 
     s = _copy(store, tmp_path)
     before = _files(s)
-    code = gemclean.main(
+    code = snelclean.main(
         ["-size", "64", "64", "-scale", "60asec", "-name", str(tmp_path / "x"), str(s)]
     )
     assert code == 2

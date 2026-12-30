@@ -18,7 +18,9 @@ pytestmark = pytest.mark.skipif(
     not core_ms_write.has_creator(), reason="extension built without the table writer"
 )
 ROOT = Path(__file__).resolve().parents[1]
-_spec = importlib.util.spec_from_file_location("g8", ROOT / "tests/test_g8_gemclean.py")
+_spec = importlib.util.spec_from_file_location(
+    "g8", ROOT / "tests/test_g8_snelclean.py"
+)
 g8 = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(g8)
 
@@ -58,10 +60,10 @@ def test_all_zero_mask_plane_cleans_zero_components_without_failing(tmp_path):
     model1 = fits.getdata(tmp_path / "cube" / "c-0001-model.fits")
     assert np.any(model1 != 0.0)
 
-    # Also test direct gemclean with -threshold 0 (no -auto-threshold) on an all-zero mask.
+    # Also test direct snelclean with -threshold 0 (no -auto-threshold) on an all-zero mask.
     zero_plane = tmp_path / "zero_plane.fits"
     line_image._write_planes(h, mask[:1], zero_plane)
-    line_image._gemclean(
+    line_image._snelclean(
         [
             "-name",
             tmp_path / "z",

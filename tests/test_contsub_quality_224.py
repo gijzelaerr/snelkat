@@ -11,7 +11,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from snel import core_ms, core_ms_write, gemclean, line, line_fit
+from snel import core_ms, core_ms_write, line, line_fit, snelclean
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -116,7 +116,7 @@ def test_real_arm_is_snel_line(narrow, tmp_path):
     assert flag[:, 60:70].all() and np.array_equal(flag[:, :60], before[:, :60])
     argv = "-size 256 256 -scale 6asec -weight briggs 0.5 -niter 100 -mgain 0.8"
     argv += " -channels-out 2 -data-column CORRECTED_DATA -field 3 -name"
-    assert not gemclean.main([*argv.split(), str(tmp_path / "m"), str(blind)])
+    assert not snelclean.main([*argv.split(), str(tmp_path / "m"), str(blind)])
     c = tmp_path / "c"
     model = ["--model", str(tmp_path / "m"), "--channels-out", "2"]
     assert recipes.main(["real", str(ms), *field, *model, "--out", str(c)]) == 0

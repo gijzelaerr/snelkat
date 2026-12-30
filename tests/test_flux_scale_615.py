@@ -334,7 +334,7 @@ def ideal(path, offset=0.0, band=None, source="3C286"):
         rng = np.random.default_rng(3)
         uvw[:] = rng.uniform(-4600, 4600, uvw.shape)
         on = t.getcol("FIELD_ID") == 1
-        # the repository's own predictor, which gemclean's convention follows
+        # the repository's own predictor, which snelclean's convention follows
         vis = core.predict_components(
             uvw[on], freq, np.full((1, 2), -step), np.zeros(1, np.int64), np.ones(1),
             np.zeros((1, 1)), np.zeros(1, bool), np.array([1e9]), np.zeros((1, 3)),

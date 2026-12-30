@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 """C5 (research/c5-selfcal.md): self-calibration terms Sp, Sa and Sd, their
 solution intervals, the apply, the configuration and the `selfcal` stage
-with a stand-in gemclean, on Measurement Sets written inside each test.
+with a stand-in snelclean, on Measurement Sets written inside each test.
 The simulated truth and the QuartiCal oracle are `examples/check_c5.py`."""
 
 import importlib.util
@@ -293,14 +293,14 @@ def test_selfcal_configuration_errors_and_refusals():
 # --- the stage -------------------------------------------------------------------------
 
 
-def fake_gemclean(tmp_path):
-    """A stand-in gemclean: writes `<name>-model.fits` (a FLUX Jy point at
+def fake_snelclean(tmp_path):
+    """A stand-in snelclean: writes `<name>-model.fits` (a FLUX Jy point at
     the phase centre) and `<name>-image.fits` after `-name`."""
     template = tmp_path / "template-model.fits"
     image = np.zeros((32, 32))
     image[16, 16] = FLUX
     g6.write_fits(template, image, 2.0 / 3600, CENTRE)
-    path = tmp_path / "fake-gemclean"
+    path = tmp_path / "fake-snelclean"
     path.write_text(
         "#!/bin/sh\n"
         'while [ $# -gt 0 ]; do [ "$1" = -name ] && name=$2; shift; done\n'
@@ -317,7 +317,7 @@ def write_config(tmp_path, extra=""):
         f"""\
         version: 1
         fields: {{target: [TGT]}}
-        image: {{gemclean: {fake_gemclean(tmp_path)}, size: 32, scale: 2asec}}
+        image: {{snelclean: {fake_snelclean(tmp_path)}, size: 32, scale: 2asec}}
         selfcal:
           rounds: 2
           terms: [{{type: Sp, solint: 3}}, {{type: Sa, solint: 3}}]

@@ -16,9 +16,9 @@ c5pa-held, c5delay-held, c5pa-held2 or c5delay-held2 (generated once by
 or p (p on the delay loop only), or a post-hoc variant registered in
 `VARIANTS`. LOOP is pa or delay. The stage runs under the main checkout's
 `tools/heavy_lock.py` with shared slots (`SNEL_ARMS_SLOTS`, default 4; memory
-`SNEL_ARMS_MEM`, default 4 GB); gemclean is `SNEL_ARMS_GEMCLEAN` or `auto`
+`SNEL_ARMS_MEM`, default 4 GB); snelclean is `SNEL_ARMS_SNELCLEAN` or `auto`
 (the extension's); the image's `threads` is
-`SNEL_ARMS_THREADS` (default 4; `default` for gemclean's own). Each result
+`SNEL_ARMS_THREADS` (default 4; `default` for snelclean's own). Each result
 is RUN/loop-<ARM>-<LOOP>-<CASE>.json. Exit status 0 when every gated row
 passes.
 """
@@ -39,18 +39,22 @@ sys.path.insert(0, str(HERE))
 
 import check_c5 as c5
 import check_c5b as c5b
-from snel import cal_selfcal, core_config, core_model, core_ms
+from snel import cal_selfcal, core_config, core_model, core_ms, legacy
 from snel import core_pipeline as pipe
 
 EXE = ".exe" if os.name == "nt" else ""
-# `auto`: the extension's gemclean (task G8), recorded by snel._core's sha256.
-GEMCLEAN = os.environ.get("SNEL_ARMS_GEMCLEAN", "auto")
+# `auto`: the extension's snelclean (task G8), recorded by snel._core's sha256.
+SNELCLEAN = legacy.imager_setting("SNEL_ARMS_SNELCLEAN", "auto")
 SNEL_CORE = Path(sys.executable).parent / f"snelkat{EXE}"
 # The main checkout's lock (AGENTS.md), shared slots at normal priority.
 MAIN_LOCK = Path(r"C:\Users\gijsm\Github\rang\tools\heavy_lock.py")
 SLOTS = os.environ.get("SNEL_ARMS_SLOTS", "4")
 MEM = os.environ.get("SNEL_ARMS_MEM", "4")
 THREADS = os.environ.get("SNEL_ARMS_THREADS", "4")
+
+
+def __getattr__(name):
+    return legacy.attribute(__name__, name)
 
 
 def lock(slots=SLOTS, mem=MEM):
@@ -101,20 +105,22 @@ def schedule(arm, loop):
     return table[(arm, loop)]
 
 
-def image_text(gemclean):
+@legacy.old_keyword
+def image_text(snelclean):
     image = c5.IMAGE[:-1]
     if THREADS != "default":
         image += f", threads: {int(THREADS)}"
-    if gemclean != "auto":
-        gemclean = Path(gemclean).as_posix()
-    return image + f", gemclean: '{gemclean}'}}"
+    if snelclean != "auto":
+        snelclean = Path(snelclean).as_posix()
+    return image + f", snelclean: '{snelclean}'}}"
 
 
-def config_text(arm, loop, gemclean=GEMCLEAN):
+@legacy.old_keyword
+def config_text(arm, loop, snelclean=SNELCLEAN):
     rounds, terms = schedule(arm, loop)
     return (
         "schema: snel-config\nversion: 1\nfields: {target: [SIM-TARGET]}\n"
-        f"image: {image_text(gemclean)}\nselfcal:\n  rounds: {rounds}\n"
+        f"image: {image_text(snelclean)}\nselfcal:\n  rounds: {rounds}\n"
         f"  terms: {terms}\n  input_column: DATA\n  refant: 0\n"
         "run: {stages: [selfcal]}\n"
     )
@@ -186,7 +192,9 @@ def stage_seconds(summary_field):
 
 def score(run, case, arm, loop_name):
     d, ms, run_dir = paths(run, case, arm, loop_name)
-    summary = json.loads((run_dir / "selfcal" / "summary.json").read_text())
+    summary = legacy.modern(
+        json.loads((run_dir / "selfcal" / "summary.json").read_text())
+    )
     (field,) = summary["fields"]
     timing = json.loads((d / "stage-timing.json").read_text())
     rounds = len(field["rounds"])
@@ -197,8 +205,8 @@ def score(run, case, arm, loop_name):
         "post_hoc": arm not in FROZEN_ARMS,
         "held_out": case in HELD_OUT[loop_name],
         "schedule": schedule(arm, loop_name)[1],
-        "gemclean": summary["gemclean"],
-        "gemclean_sha256": summary["gemclean_sha256"],
+        "snelclean": summary["snelclean"],
+        "snelclean_sha256": summary["snelclean_sha256"],
         "stage_wall_s_with_lock_wait": timing["wall_s_with_lock_wait"],
         "stage_wall_s": stage_seconds(field),
         "rounds": [],

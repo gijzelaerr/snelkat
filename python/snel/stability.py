@@ -2,11 +2,11 @@
 """`snel stability`: how far a clean moves when its input moves far
 below the noise (issue #383, research/clean-stability-383.md).
 
-    snel stability K --out DIR [--amplitude A] -- <gemclean arguments>
+    snel stability K --out DIR [--amplitude A] -- <snelclean arguments>
 
-Runs the gemclean command once as given and K times with every visibility
+Runs the snelclean command once as given and K times with every visibility
 multiplied by 1 + A u (u uniform in the complex unit square, seeds 1..K,
-gemclean's `SNEL_GEMCLEAN_PERTURB`), each as `DIR/run-N`, and writes
+snelclean's `SNEL_CLEAN_PERTURB`), each as `DIR/run-N`, and writes
 `DIR/stability.json` and `DIR/stability-std.fits` (the per-pixel standard
 deviation of the restored MFS images). `-no-update-model-required` is added,
 so no Measurement Set is written. A research tool: no stage calls it.
@@ -21,8 +21,10 @@ from pathlib import Path
 
 import numpy as np
 
+from . import legacy
+
 DEFAULT_AMPLITUDE = 7.6e-7  # #68's V perturbation (selfcal-sensitivity.md)
-ENV = "SNEL_GEMCLEAN_PERTURB"
+ENV = "SNEL_CLEAN_PERTURB"
 
 
 class StabilityError(ValueError):
@@ -90,14 +92,15 @@ def summarise(prefixes):
     }, std
 
 
-def run(k, out, amplitude, gemclean_args, python=sys.executable):
+@legacy.old_keyword
+def run(k, out, amplitude, snelclean_args, python=sys.executable):
     if k < 1:
         raise StabilityError("K must be at least 1")
     if not (np.isfinite(amplitude) and amplitude >= 0):
         raise StabilityError("--amplitude must be finite and at least 0")
-    if "-name" in gemclean_args:
+    if "-name" in snelclean_args:
         raise StabilityError("leave out -name: each run gets DIR/run-N")
-    args = list(gemclean_args)
+    args = list(snelclean_args)
     if "-no-update-model-required" not in args:
         args = ["-no-update-model-required", *args]
     out = Path(out)
@@ -106,10 +109,11 @@ def run(k, out, amplitude, gemclean_args, python=sys.executable):
     for n in range(k + 1):
         prefix = out / f"run-{n}"
         env = dict(os.environ)
-        env.pop(ENV, None)
+        for name in (ENV, *legacy.old_variables(ENV)):  # or the child takes it over
+            env.pop(name, None)
         if n:
             env[ENV] = f"{n},{amplitude!r}"
-        argv = [python, "-m", "snel.gemclean", "-name", str(prefix), *args]
+        argv = [python, "-m", "snel.snelclean", "-name", str(prefix), *args]
         with open(out / f"run-{n}.log", "w", encoding="utf-8", newline="\n") as log:
             code = subprocess.run(
                 argv, check=False, env=env, stdout=log, stderr=subprocess.STDOUT
@@ -118,7 +122,9 @@ def run(k, out, amplitude, gemclean_args, python=sys.executable):
             raise StabilityError(f"run {n} exited {code.returncode}: {out}/run-{n}.log")
         prefixes.append(prefix)
     report, std = summarise(prefixes)
-    report.update({"k": k, "amplitude": amplitude, "gemclean_args": args, "issue": 383})
+    report.update(
+        {"k": k, "amplitude": amplitude, "snelclean_args": args, "issue": 383}
+    )
     from astropy.io import fits
 
     image = products(prefixes[0])["image"]

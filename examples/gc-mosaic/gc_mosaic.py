@@ -9,7 +9,7 @@ the same functions (`snel.mosaic`); this script runs them and the rendering:
     python gc_mosaic.py mosaic OUT.fits IMAGE.fits [IMAGE.fits ...] [--frame galactic] [--band L|UHF]
     python gc_mosaic.py render MOSAIC.fits OUT.png [--faint-max JY] [--bright-max JY]
 
-Inputs are gemclean's (or WSClean's) restored images, not corrected for the
+Inputs are snelclean's (or WSClean's) restored images, not corrected for the
 primary beam. The beam is the Stokes I power beam at the image's frequency,
 azimuthally averaged, as Heywood et al. (2022, ApJ 925, 165) did with eidos:
 

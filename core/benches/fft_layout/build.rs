@@ -38,10 +38,10 @@ fn main() -> io::Result<()> {
             r#"include!(concat!(env!("CARGO_MANIFEST_DIR"), "/grid.rs"));"#,
         ),
         (
-            "gemclean/convolver_body.rs",
+            "snelclean/convolver_body.rs",
             r#"include!(concat!(env!("CARGO_MANIFEST_DIR"), "/convolver.rs"));"#,
         ),
-        ("gemclean.rs", "pub(crate) use conv64::bench_convolver;"),
+        ("snelclean.rs", "pub(crate) use conv64::bench_convolver;"),
     ] {
         writeln!(
             OpenOptions::new().append(true).open(src.join(file))?,

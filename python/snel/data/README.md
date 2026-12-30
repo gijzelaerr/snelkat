@@ -45,7 +45,7 @@ positions from simms, with their provenance in `data/README.md`. Positions of
 antennas are facts, not code (owner decision E5-11, `docs/licence.md`). It is
 package data since task V3b (V3's owner decision 4,
 `research/v3-intro-track.md`), so `snel.simtruth` and the A1 generator
-`python -m snel.simtruth_ms` run from a wheel. GeMClean's simulator compiles
+`python -m snel.simtruth_ms` run from a wheel. SnelClean's simulator compiles
 in the copy under `data/`; `tests/test_v3_intro.py` keeps the two identical.
 
 # Worked examples

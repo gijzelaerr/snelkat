@@ -3,10 +3,10 @@
 major cycles back, for Stokes I and IQUV.
 
 The tests compare `-reorder` with `-no-reorder`. To compare two builds of
-gemclean on the same cases (FITS files and masks byte for byte, and the kept
+snelclean on the same cases (FITS files and masks byte for byte, and the kept
 and rejected cycles of the report):
 
-    python tests/test_lost_cycles_joined_32.py OLD_GEMCLEAN NEW_GEMCLEAN DIR
+    python tests/test_lost_cycles_joined_32.py OLD_SNELCLEAN NEW_SNELCLEAN DIR
 
 DIR must not exist. The simulation is `write_case`; the exact command of each
 run is printed. It takes under a minute."""
@@ -22,7 +22,7 @@ import pytest
 from snel import core_ms_write
 
 HERE = Path(__file__).resolve().parent
-_spec = importlib.util.spec_from_file_location("g8", HERE / "test_g8_gemclean.py")
+_spec = importlib.util.spec_from_file_location("g8", HERE / "test_g8_snelclean.py")
 g8 = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(g8)
 
@@ -65,11 +65,11 @@ def write_case(ms):
     return ms
 
 
-def argv(gemclean, out, ms, pols, mask, extra=""):
+def argv(snelclean, out, ms, pols, mask, extra=""):
     save = "-save-masks" if pols == "I" and MASKS[mask] else ""
     words = [COMMON, POLS[pols], MASKS[mask], save, extra]
     options = [w for x in words for w in x.split()]
-    return [str(gemclean), "-name", str(out / "g"), *options, str(ms)]
+    return [str(snelclean), "-name", str(out / "g"), *options, str(ms)]
 
 
 def result(command, out):

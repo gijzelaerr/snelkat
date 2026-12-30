@@ -171,7 +171,7 @@ clears ``RANG_HEAVY_LOCK_HELD``) replaces them with its own figure. From
 Windows the lock-set names and the marker also go into ``WSLENV``, so a
 ``wsl.exe`` command is capped too. What then follows them by default: every
 rayon pool the core builds without an explicit size (the solves, applies,
-predicts, flaggers and gridders at ``threads`` 0), GeMClean without ``-j``,
+predicts, flaggers and gridders at ``threads`` 0), SnelClean without ``-j``,
 ``image.threads`` and ``data.threads`` left null, and pytest-xdist workers in
 ``snel.check`` (at most the hold's slots, with the rayon threads shared
 between them). An explicit figure (``-j 16``, ``image.threads: 16``) still

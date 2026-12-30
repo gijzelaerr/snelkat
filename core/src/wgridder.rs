@@ -47,7 +47,7 @@
 //! so the result does not depend on the thread count. No BDA, no facets, no
 //! tiling or locking.
 
-use crate::gemclean::scratch::{Home, Plain, TempFile};
+use crate::snelclean::scratch::{Home, Plain, TempFile};
 use rayon::prelude::*;
 use rustfft::num_complex::Complex;
 use rustfft::num_traits::Float;
@@ -1865,10 +1865,10 @@ fn zeroed_grid<T: Real>(setup: &Setup) -> Vec<Complex<T>> {
         .collect()
 }
 
-/// `SNEL_GEMCLEAN_TRACE`: the start of a gridder stage and its plan.
+/// `SNEL_CLEAN_TRACE`: the start of a gridder stage and its plan.
 fn trace_plan(stage: &str, setup: &Setup) {
-    if crate::gemclean::memory::tracing() {
-        crate::gemclean::memory::trace(&format!(
+    if crate::snelclean::memory::tracing() {
+        crate::snelclean::memory::trace(&format!(
             "wgridder {stage}: {} x {} image, grid {} x {}, support {}, {} planes, {} visibilities",
             setup.nx, setup.ny, setup.nu, setup.nv, setup.supp, setup.nplanes, setup.plan.nvis
         ));
@@ -2363,13 +2363,13 @@ macro_rules! with_supp {
 pub const PLANE_GROUP: usize = 4;
 
 /// Planes taken together when `SNEL_WGRIDDER_PLANE_GROUP` is unset. One in the
-/// library; the `gemclean` binary asks for [`PLANE_GROUP`], the only caller on
+/// library; the `snelclean` binary asks for [`PLANE_GROUP`], the only caller on
 /// which the larger group has been measured (`research/gemclean.md`).
 static DEFAULT_PLANE_GROUP: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(1);
 
 /// Sets the plane group this process uses when `SNEL_WGRIDDER_PLANE_GROUP` is
 /// unset. Meant to change only memory and speed, but measured not bit-neutral
-/// in the `gemclean` binary (research/g2-memory.md: group 1 on the 512-channel
+/// in the `snelclean` binary (research/g2-memory.md: group 1 on the 512-channel
 /// pilot and group 2 on H3 change the residual's bits; research/g7-defaults.md).
 pub fn set_default_plane_group(group: usize) {
     DEFAULT_PLANE_GROUP.store(group, std::sync::atomic::Ordering::Relaxed);
@@ -2580,7 +2580,7 @@ pub fn vis2dirty_multi<T: Real>(
 /// time (0: the plane group's). The planes are still gridded in the plane
 /// group's tasks, so every bit is [`vis2dirty_multi`]'s, at the cost of the
 /// u and v taps once per plane instead of once per group (issue #498: the
-/// 2n PSF's grids set gemclean's peak heap).
+/// 2n PSF's grids set snelclean's peak heap).
 #[allow(clippy::too_many_arguments)]
 pub fn vis2dirty_multi_held<T: Real>(
     opts: &Options,
@@ -4019,7 +4019,7 @@ impl<T: Real> Prepared<T> {
                         *o = data.get::<T>(at(c * CHUNK + j, r)) - *o;
                     }
                 });
-            crate::gemclean::memory::mark("residual: predict");
+            crate::snelclean::memory::mark("residual: predict");
         } else {
             stored
                 .par_chunks_mut(CHUNK)
@@ -4269,7 +4269,7 @@ pub fn plan<T: Real>(
 /// The plan a gridding pass (`vis2dirty`, the PSF's or a residual's) would
 /// choose on the weights `wgt` (a cell is active where its weight is
 /// nonzero), and the bytes of its work grids for `nout` images, without
-/// gridding: GeMClean's memory estimate (research/gemclean-memlimit.md).
+/// gridding: SnelClean's memory estimate (research/gemclean-memlimit.md).
 pub fn gridding_footprint<T: Real>(
     opts: &Options,
     uvw: &[f64],
@@ -5916,7 +5916,7 @@ mod tests {
     #[test]
     #[ignore = "set MODEL_FITS to the apparent model and run in release mode"]
     fn sparse_prediction_timing() {
-        use crate::gemclean::fits;
+        use crate::snelclean::fits;
         let path = std::env::var_os("MODEL_FITS").expect("MODEL_FITS");
         let (cards, pixels) = fits::read(std::path::Path::new(&path)).unwrap();
         let card = |key: &str| &cards.iter().find(|(k, _)| k == key).unwrap().1;

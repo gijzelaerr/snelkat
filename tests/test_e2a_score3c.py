@@ -101,7 +101,7 @@ def make(tmp_path, rang_dirty_extra=None, oracle="wsclean3c-a", clean=True):
     )
     (base / "image" / "summary.json").write_text(json.dumps({"images": [{
         "field": "ESO137-001", "field_id": 1,
-        "argv": ["py", "-m", "rang.gemclean", "-name",
+        "argv": ["py", "-m", "rang.snelclean", "-name",
                  "D:\\rang\\outputs\\e2a\\e2a.ms.rang-run\\image\\ESO137-001\\image", "ms"]}]}))  # fmt: skip
     write_arm(base / "image" / "ESO137-001", lambda kind, c, what: f"image-{c}-{what}.fits",
               "rang", 1, rang_dirty_extra)  # fmt: skip

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""Issue #541 (research/major-single-541.md): GeMClean's
+"""Issue #541 (research/major-single-541.md): SnelClean's
 `-major-iteration-mode single`, radler's `kNormal`. Every major iteration
 ends after its first minor loop (no continued loop inside the automatic
 mask); `dual` stays the default, byte for byte; `full` is refused."""
@@ -15,7 +15,7 @@ from snel import core_cli, core_ms_write
 
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location(
-    "sm", ROOT / "tests/test_gemclean_start_model.py"
+    "sm", ROOT / "tests/test_snelclean_start_model.py"
 )
 sm = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(sm)
@@ -43,7 +43,7 @@ def _hashes(prefix):
 
 @pytest.fixture(scope="module")
 def ms(tmp_path_factory):
-    sm.det._gemclean()
+    sm.det._snelclean()
     return sm.det.make_ms(tmp_path_factory.mktemp("major-541") / "x.ms")
 
 

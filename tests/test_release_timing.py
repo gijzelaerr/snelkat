@@ -53,7 +53,7 @@ def test_stage_details_read_the_run_directory(tmp_path):
     _write(run / "image" / "f" / "img-report.json", {"seconds": {"read": 1.5}})
     _write(run / "image" / "f" / "other.json", {"seconds": {"read": 9}})
     got = rt.stage_details(run, "image")
-    assert got == {"gemclean_seconds": {"image/f/img-report.json": {"read": 1.5}}}
+    assert got == {"snelclean_seconds": {"image/f/img-report.json": {"read": 1.5}}}
     # An older release: no state entry, no profile.
     assert rt.stage_details(run, "flag") == {}
 

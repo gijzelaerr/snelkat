@@ -6,14 +6,14 @@ The agent calls typed tools and gets JSON back instead of parsing the command
 line's output. Scope and design: {gh}`research/mcp-server.md`. The server adds
 no numerics of its own: every tool calls a path the command line already uses
 and that is already gated (`listobs` against CASA, `run` and the flag backups
-by W1 and W2, `gemclean` by G2-G9).
+by W1 and W2, `snelclean` by G2-G9).
 
 ## Install and start
 
 ```sh
 pip install 'snelkat[mcp]'      # the official MCP Python SDK, 2.x, from PyPI
 snel mcp                     # read-only tools
-snel mcp --allow-write       # also run and gemclean, each confirmed
+snel mcp --allow-write       # also run and snelclean, each confirmed
 snel mcp --root /data/ms     # refuse any path argument outside /data/ms
 ```
 
@@ -48,7 +48,7 @@ annotation `readOnlyHint`.
 | `job_log` | `job`, `lines` | the end of a job's log and its state |
 | `fits_header` | `path`, `hdu` | the header cards (at most 2,000) |
 | `fits_stats` | `path`, `hdu`, `plane` | shape, min, max, mean, std, RMS, median, NaN count, the peak, its pixel and sky position |
-| `gemclean_options` | | the gemclean options the `gemclean` tool accepts, each with its number of values, and gemclean's usage text |
+| `snelclean_options` | | the snelclean options the `snelclean` tool accepts, each with its number of values, and snelclean's usage text |
 | `qa` | `image`, `catalogues`, `residual`, `sources`, `radius_arcsec`, `alpha`, `freq_hz`, `matches` | `snel qa` without its JSON file: rms, peak, dynamic range, source count, and per catalogue (RACS, NVSS, SUMSS files) the matched count, offsets and flux ratio |
 
 Write tools exist only with `--allow-write` and carry `destructiveHint`:
@@ -56,9 +56,12 @@ Write tools exist only with `--allow-write` and carry `destructiveHint`:
 | Tool | Arguments | Runs |
 | --- | --- | --- |
 | `run` | `config`, `ms`, `run_dir`, `force`, `confirm`, `wait_seconds` | `snel run CONFIG MS` |
-| `gemclean` | `ms`, `name`, `options`, `confirm`, `wait_seconds` | `gemclean OPTIONS -name NAME MS`; options from an allowlist of gemclean's own |
+| `snelclean` | `ms`, `name`, `options`, `confirm`, `wait_seconds` | `snelclean OPTIONS -name NAME MS`; options from an allowlist of snelclean's own |
 
-The `gemclean` tool accepts both `-fast-subminor` and `-no-fast-subminor`.
+The tools `gemclean` and `gemclean_options` are the old names of `snelclean` and
+`snelclean_options`; they stop working in 0.10.0.
+
+The `snelclean` tool accepts both `-fast-subminor` and `-no-fast-subminor`.
 It follows the same [Högbom defaults](howto/image-your-ms.md) as the CLI.
 Use `-auto-mask-nmiter` to set the masked cycle limit independently.
 
@@ -68,11 +71,11 @@ Wherever a tool takes `ms`, an MSv4 store (a zarr directory, `snel.msv4.is_store
 is taken exactly where the command line takes one (issue 472):
 `config_check`, `run_status` and `run` (flag, calibrate, apply and image only,
 as `snel run` refuses the rest; flags saved by `snel.msv4_flags`, in
-`<store>.flagversions/`), and `gemclean`, which reads a store but writes
+`<store>.flagversions/`), and `snelclean`, which reads a store but writes
 nothing into it: it needs `-no-update-model-required`, and `-predict` is
 refused. `listobs` refuses a store (snelkat's listobs reads Measurement Sets
 only). An image prefix inside a store is refused, as one inside a table is.
-`run` and `gemclean` on a store need the extra `snelkat[msv4]`.
+`run` and `snelclean` on a store need the extra `snelkat[msv4]`.
 
 ## Confirmation
 
@@ -91,9 +94,9 @@ either between the two calls refuses it. Tokens die with the server process.
 No tool writes an MS without a flag-version backup. Before `run` starts, the
 server saves `snel_original` (if the MS has none), and the pipeline saves
 `snel_<stage>_<UTC time>` before each stage writes FLAG, as the command does.
-`gemclean` writes MODEL_DATA after imaging by default (or with `-predict`);
-then the server saves `snel_original` and `snel_mcp_gemclean_<UTC time>`
-first. With `-no-update-model-required` gemclean leaves the MS alone and no
+`snelclean` writes MODEL_DATA after imaging by default (or with `-predict`);
+then the server saves `snel_original` and `snel_mcp_snelclean_<UTC time>`
+first. With `-no-update-model-required` snelclean leaves the MS alone and no
 version is saved. Visibility columns are not backed up: work on a copy of the
 MS unless you mean to change it. Restore flags with
 `snel.formats.flagversions.restore` or CASA's `flagmanager` ({doc}`howto/flag`).
@@ -103,7 +106,7 @@ MS unless you mean to change it. Restore flags with
 A run can take hours, longer than a client waits for one call. A confirmed
 write returns at once (or after `wait_seconds`, at most 600) with a job file:
 `<run-dir>/mcp/jobs/<id>.json` for `run`, `<name>.mcp-jobs/<id>.json` for
-`gemclean`, with the log beside it. The job runs detached from the server, so
+`snelclean`, with the log beside it. The job runs detached from the server, so
 it finishes even if the client disconnects. `run_status` lists the run
 directory's jobs (`starting`, `running`, `done`, `failed`, or `lost` when the
 runner died without an exit code); `job_log` reads the log. The command line's
@@ -116,7 +119,7 @@ receipts are written as usual.
   names (outside the roots: `run_status` leaves out the flag versions and
   says why) and the log a job file names; a configuration can still name a
   strategy or mask file outside the roots.
-- `gemclean` refuses an image prefix inside a Measurement Set., and a
+- `snelclean` refuses an image prefix inside a Measurement Set., and a
   `-model-column` whose name does not start with `MODEL` (visibility
   columns are not backed up).
 - No tools for `flag`, `calibrate`, `apply` or `selfcal` alone: `run` with

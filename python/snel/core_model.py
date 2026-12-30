@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""MODEL_DATA from gemclean's model images through W1's write-back (task G6).
+"""MODEL_DATA from snelclean's model images through W1's write-back (task G6).
 
-`snel image` with `image.write_model: true` runs gemclean with
+`snel image` with `image.write_model: true` runs snelclean with
 `-no-update-model-required` (so the binary does not write the MS) and then
-calls `write_model_data`, which predicts the model images gemclean wrote
-with the same Rust predictor the binary uses (`snel._core.GemcleanPredictor`,
-`snelkat_core::gemclean::predict`) and writes the column through
+calls `write_model_data`, which predicts the model images snelclean wrote
+with the same Rust predictor the binary uses (`snel._core.SnelcleanPredictor`,
+`snelkat_core::snelclean::predict`) and writes the column through
 `core_writeback.WriteBack` (its lock, journal and flag backup;
 research/w1-writeback.md). The rows, blocks and cells are the binary's, so
 both paths write the same bits (research/g6-predict.md):
@@ -56,7 +56,7 @@ def band(ms, field, data_desc=0):
 
 def selected_rows(ms, field, data_desc=0, scans=None):
     """Rows of `field` on `data_desc` that are cross-correlations (and in
-    `scans` when given), in row order: gemclean's selection."""
+    `scans` when given), in row order: snelclean's selection."""
     out = []
     with core_ms.open_table(ms) as t:
         for start in range(0, t.nrows, SELECT_CHUNK):
@@ -106,7 +106,7 @@ def check_blocks(ms, natives, blocks):
 
 
 def model_paths(name, channels_out=1):
-    """The model images the predictor reads (`snelkat_core::gemclean::predict::
+    """The model images the predictor reads (`snelkat_core::snelclean::predict::
     model_paths`): `<name>-model.fits`, or `<name>-000k-model.fits` for
     each of `channels_out` > 1 output channels."""
     name = str(name)
@@ -117,7 +117,7 @@ def model_paths(name, channels_out=1):
 
 def empty_model(name, channels_out=1):
     """Whether every model image of `name` that exists (`model_paths`) is
-    all zero (issue #502: gemclean found no clean component), so a predict
+    all zero (issue #502: snelclean found no clean component), so a predict
     gives zero visibilities. False when none exists (the predictor then
     refuses) or any pixel is non-zero (NaN counts as non-zero). Read one
     plane at a time through a memory map."""
@@ -152,7 +152,7 @@ def _predictor(
     nchan, ncorr = len(freq), len(corr)
     rng = None if channel_range is None else tuple(int(v) for v in channel_range)
     # Read and check the images once, before opening any write-back session.
-    native = _core.GemcleanPredictor(
+    native = _core.SnelcleanPredictor(
         str(name), int(channels_out), rng, int(average_channels),
         float(epsilon), bool(wgridding), bool(single), phase_dir, freq,
     )  # fmt: skip
@@ -219,7 +219,7 @@ def write_model_data(
 ):
     """Predict `name`'s model images (`<name>-model.fits`, or
     `<name>-000k-model.fits` with `channels_out` > 1) into `column` of `ms`
-    for gemclean's selection, through `WriteBack`. Returns a summary.
+    for snelclean's selection, through `WriteBack`. Returns a summary.
 
     In a chunk of an existing column whose selected rows are consecutive,
     when every channel has a model image, only those rows are written and
@@ -235,7 +235,7 @@ def write_model_data(
     )  # fmt: skip
     rows = selected_rows(ms, field, data_desc, scans)
     nchan = p["nchan"]
-    size = int(_core.gemclean_block_rows(nchan))
+    size = int(_core.snelclean_block_rows(nchan))
     check_blocks(
         ms, [p["native"]], (rows[i : i + size] for i in range(0, len(rows), size))
     )
@@ -275,7 +275,7 @@ class ModelRows:
     rows are predicted in `write_model_data`'s blocks (a block's values
     depend on the rows gridded with it). Keep the last block and, during a
     budgeted replay, the blocks needed again. Rows outside
-    gemclean's selection (autocorrelations) get 0. `uvw` is the UVW of
+    snelclean's selection (autocorrelations) get 0. `uvw` is the UVW of
     `rows` (None: read here). Every channel must have a model image
     (`complete`): a channel without one keeps the column's old value, which
     is not known here. Same arguments as `write_model_data`."""
@@ -309,7 +309,7 @@ class ModelRows:
         # The selected rows that are not among `rows` would sit in a block
         # without their UVW: refuse (the solve's rows are the field's rows).
         if int(hit.sum()) != len(self.selected):
-            raise ValueError("ModelRows: the rows do not cover gemclean's selection")
+            raise ValueError("ModelRows: the rows do not cover snelclean's selection")
         self.where = np.empty(len(self.selected), np.int64)
         self.where[self.index[hit]] = np.flatnonzero(hit)
         p = _predictor(
@@ -321,7 +321,7 @@ class ModelRows:
         self.nchan, self.ncorr = p["nchan"], p["ncorr"]
         self.mapped, self.predict = p["mapped"], p["predict"]
         self.complete = len(self.mapped) == self.nchan
-        self.size = int(_core.gemclean_block_rows(self.nchan))
+        self.size = int(_core.snelclean_block_rows(self.nchan))
         self.block, self.vis = -1, None
         self.blocks_predicted = 0
         self.predict_seconds = 0.0

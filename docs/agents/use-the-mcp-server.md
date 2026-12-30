@@ -24,7 +24,7 @@ Write tools exist only if the user started the server with `--allow-write`.
 If they are missing, say so; do not fall back to a shell to run the same
 command unless the user asks.
 
-1. Call `run` (or `gemclean`) without `confirm`. Nothing is written.
+1. Call `run` (or `snelclean`) without `confirm`. Nothing is written.
 2. Show the user the plan in full: the command, the stages, `writes_ms`, the
    MS columns, `flag_versions_saved_first`. Say that visibility columns are
    not backed up and suggest a copy of the MS if they have none.
@@ -37,7 +37,7 @@ command unless the user asks.
 ## 3. Follow the job
 
 - The confirmed call returns a job file. Poll `run_status` (or `job_log` for
-  `gemclean`) at a pace suited to the run, not in a tight loop; report the
+  `snelclean`) at a pace suited to the run, not in a tight loop; report the
   stage that is running.
 - On `failed`, read `job_log` and the stage's `error` in `run_status`; report
   the cause with the log lines. A re-run restores the stage's input flags

@@ -3,7 +3,7 @@
 frozen schedules validate with C5's keys, their round-to-term and gate
 mapping is the note's, the defaults and E2-A are unchanged, and every
 schedule runs end to end on the public fixture with the extension's
-gemclean (skipped without the fixture)."""
+snelclean (skipped without the fixture)."""
 
 import importlib.util
 import json
@@ -34,7 +34,7 @@ def resolved(text):
 @pytest.mark.parametrize("key", sorted(arms.SCHEDULES))
 def test_every_frozen_schedule_validates_with_c5s_keys(key):
     arm, loop = key
-    config, errors = resolved(arms.config_text(arm, loop, gemclean="auto"))
+    config, errors = resolved(arms.config_text(arm, loop, snelclean="auto"))
     assert errors == []
     assert [r for r in core_config.refusals(config, ["selfcal"])] == []
     rounds, _ = arms.SCHEDULES[key]
@@ -44,7 +44,7 @@ def test_every_frozen_schedule_validates_with_c5s_keys(key):
 
 def test_round_terms_follow_the_frozen_schedules():
     def kinds(arm, loop):
-        config, _ = resolved(arms.config_text(arm, loop, gemclean="auto"))
+        config, _ = resolved(arms.config_text(arm, loop, snelclean="auto"))
         n = config["selfcal"]["rounds"]
         return [
             (t["type"], t["solint"], t.get("freqint", "inf"))
@@ -111,7 +111,7 @@ def fixture_copy(tmp_path_factory):
 
 
 SMALL_IMAGE = (
-    "{fields: [target], gemclean: auto, size: 128, scale: 30asec, niter: 200, auto_threshold: 3.0, "
+    "{fields: [target], snelclean: auto, size: 128, scale: 30asec, niter: 200, auto_threshold: 3.0, "
     "threads: 2}"
 )
 

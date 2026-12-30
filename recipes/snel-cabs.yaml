@@ -47,7 +47,7 @@ cabs:
     policies: {prefix: "--"}
     inputs: *snel-command-inputs
   snel-image:
-    info: "snel image CONFIG MS: image with gemclean into <run>/image/."
+    info: "snel image CONFIG MS: image with snelclean into <run>/image/."
     command: snel image
     policies: {prefix: "--"}
     inputs: *snel-command-inputs

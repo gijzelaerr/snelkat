@@ -3,13 +3,13 @@
 # W6 criterion 5 (research/w6-imaging-inputs.md): G2's identity set with the final
 # binary and -no-update-model-required, against G2's runs/c34 *.sha256. Heavy:
 # one run at a time under ~/.rang-heavy.lock. The FITS files are deleted after hashing.
-#   bash identity.sh OUTDIR GEMCLEAN
+#   bash identity.sh OUTDIR SNELCLEAN
 set -u
 O=$1; GEM=$2
 D=/mnt/d/rang/outputs
 REF=$D/20261106-g2-memory/runs/c34/img
 mkdir -p "$O/id"
-sha256sum "$GEM" > "$O/id/gemclean.sha256"
+sha256sum "$GEM" > "$O/id/snelclean.sha256"
 data() {
   case $1 in
     s1|s2|s3) echo "$D/20261102-gemclean/bench/data/$1.ms" ;;

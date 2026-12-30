@@ -1,4 +1,4 @@
-//! Issue #57: which phase of gemclean's channel set-up needs a stack that
+//! Issue #57: which phase of snelclean's channel set-up needs a stack that
 //! grows with the thread count (research/gemclean-57.md).
 //!
 //! Copyright (C) 2026 Gijs Molenaar. Licensed under the MIT License;
@@ -15,8 +15,8 @@
 //! aborts after the last step printed.
 
 use rustfft::num_complex::Complex;
-use snelkat_core::gemclean::measure::GridMeasurement;
-use snelkat_core::gemclean::{self, Beam, multiscale, sim};
+use snelkat_core::snelclean::measure::GridMeasurement;
+use snelkat_core::snelclean::{self, Beam, multiscale, sim};
 use std::f64::consts::PI;
 use std::time::Instant;
 
@@ -97,8 +97,8 @@ fn main() {
         step("prepare");
         let b = Beam::from_double_band(n, &psf2n, 64, n + 1).expect("beam");
         step("Beam::from_double_band");
-        let est = gemclean::beam_fit_estimate(beam, cell, 0.0);
-        let _ = gemclean::fit_restoring_beam(n, &psf2n, est);
+        let est = snelclean::beam_fit_estimate(beam, cell, 0.0);
+        let _ = snelclean::fit_restoring_beam(n, &psf2n, est);
         step("fit_restoring_beam");
         let m = m.compacted().expect("compacted");
         step("compacted");

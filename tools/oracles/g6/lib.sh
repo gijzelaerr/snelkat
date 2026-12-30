@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Shared helpers of the G6 runs (research/g6-predict.md); source with O and GEM set.
-# O: the run directory under /mnt/d/rang/outputs; GEM: the gemclean binary.
+# O: the run directory under /mnt/d/rang/outputs; GEM: the snelclean binary.
 HERE=${HERE:-$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")}
 WT=${WT:-$HOME/Worktrees/rang/fp-g6-predict}
 D=/mnt/d/rang/outputs
@@ -22,10 +22,10 @@ wsc() {
     /usr/bin/time -v -o "$O/time-wsclean-$1.txt" wsclean "${@:2}"
 }
 
-# gemclean, with GNU time; $1 a label.
+# snelclean, with GNU time; $1 a label.
 gem() {
   local label=$1; shift
-  /usr/bin/time -v -o "$O/time-gemclean-$label.txt" "$GEM" "$@"
+  /usr/bin/time -v -o "$O/time-snelclean-$label.txt" "$GEM" "$@"
 }
 
 # Snapshot of the code into $O/.code.
@@ -35,5 +35,5 @@ snapshot() {
   git -C "$WT" rev-parse HEAD > "$O/.code/commit.txt"
   git -C "$WT" status --porcelain > "$O/.code/status.txt"
   git -C "$WT" diff > "$O/.code/diff.patch"
-  sha256sum "$GEM" > "$O/.code/gemclean.sha256"
+  sha256sum "$GEM" > "$O/.code/snelclean.sha256"
 }

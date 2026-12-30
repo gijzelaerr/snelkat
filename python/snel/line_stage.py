@@ -14,9 +14,9 @@ In order, on the run's MS and then on the regridded one:
    (skipped when already recorded);
 4. `doppler` (L6): a new MS `<run>/line/<ms name>.mst` in the frame, on
    CARACal's common grid (`changrid: auto`) or an explicit one;
-5. `cube` (L8, L9, L10): gemclean channel by channel in batches into
+5. `cube` (L8, L9, L10): snelclean channel by channel in batches into
    `<run>/line/cube_<j>/`, assembled into `<line_name>_<j>.image.fits`;
-   the first run with gemclean's auto-mask, each later one with a
+   the first run with snelclean's auto-mask, each later one with a
    smooth+clip mask of the previous cube, until the cube's rms fell by
    `mask_converge` or less (CARACal's wscl_sofia loop);
 6. `imcontsub` (L12) and `qa` (L13) on the last cube.
@@ -31,14 +31,16 @@ from pathlib import Path
 
 import numpy as np
 
+from . import legacy
+
 
 class LineStageError(Exception):
     pass
 
 
 def _image_data_column(ms):
-    """`CORRECTED_DATA` when `ms` has it, else `DATA`, matching `gemclean`'s
-    own default (`core/src/gemclean/cli.rs`) and CARACal 1.2.2's line worker."""
+    """`CORRECTED_DATA` when `ms` has it, else `DATA`, matching `snelclean`'s
+    own default (`core/src/snelclean/cli.rs`) and CARACal 1.2.2's line worker."""
     from . import core_ms
 
     with core_ms.open_table(ms) as t:
@@ -47,8 +49,12 @@ def _image_data_column(ms):
         return "CORRECTED_DATA" if "CORRECTED_DATA" in t.columns else "DATA"
 
 
-def gemclean_args(cube, field_id, data_column=None):
-    """The gemclean options of `line.cube` (everything but the channels,
+def __getattr__(name):
+    return legacy.attribute(__name__, name)
+
+
+def snelclean_args(cube, field_id, data_column=None):
+    """The snelclean options of `line.cube` (everything but the channels,
     name and mask, which `line_image.run` sets)."""
     nx, ny = cube["npix"]
     args = [
@@ -341,7 +347,7 @@ def _check_mf_weighting(ms, field, cfg, line_image, line_regrid, folder, log):
         column = (
             None if "-data-column" in cube["extra_args"] else _image_data_column(ms)
         )
-        args = gemclean_args(cube, field, data_column=column)
+        args = snelclean_args(cube, field, data_column=column)
         log("snel: line: a dirty cube to find empty channels (-mf-weighting)")
         line_image.check_empty(ms, args, channels, folder)
 
@@ -562,7 +568,7 @@ def _cube_loop(ms, field, cfg, rest_hz, out_dir, log, line_cube, line_image, lin
     data_column = (
         None if "-data-column" in cube["extra_args"] else _image_data_column(ms)
     )
-    args = gemclean_args(cube, field, data_column=data_column)
+    args = snelclean_args(cube, field, data_column=data_column)
     runs, rms, mask = [], [], None
     iterations = max(1, int(cube["mask_iterations"]))
     specsys = line_cube.specsys_of_ms(ms)
@@ -689,7 +695,7 @@ FIXED = {
     "flag_mst_errors.enable": ((False,), "issue #196: flag.line_safe"),
     "flag_u_zeros.enable": ((False,), "issue #198"),
     "sunblocker.enable": ((False,), "not ported (L18)"),
-    "make_cube.image_with": (("wsclean",), "gemclean, WSClean's options"),
+    "make_cube.image_with": (("wsclean",), "snelclean, WSClean's options"),
     "make_cube.use_mstransform": ((True,), "the regridded MS when doppler is on"),
     "make_cube.stokes": (("I",), "Stokes I"),
     "make_cube.spwid": ((0,), "one spectral window"),

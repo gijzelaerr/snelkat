@@ -121,12 +121,12 @@ def last_line(path, limit=MAX_LINE):
     return None
 
 
-# GeMClean's per-major-cycle progress line (issue #56).
-_CYCLE_MARK = "gemclean cycle "
+# SnelClean's per-major-cycle progress line (issue #56).
+_CYCLE_MARK = legacy.IMAGER_CYCLES
 
 
 def last_cycle_line(path, limit=MAX_LINE):
-    """The last GeMClean progress line in the end of a log (issue #56), or None."""
+    """The last SnelClean progress line in the end of a log (issue #56), or None."""
     try:
         with open(path, "rb") as fh:
             fh.seek(0, os.SEEK_END)
@@ -255,7 +255,7 @@ def snapshot(path, now=None):
             "file": _relative(name, path),
             "age_s": round(now - mtime, 1),
             "last_line": last_line(name),
-            "gemclean_cycle": last_cycle_line(name),
+            "snelclean_cycle": last_cycle_line(name),
         }
     state_path = path / "state.json"
     # Not a plain is_file(): the run replaces state.json while it is watched.
@@ -340,7 +340,7 @@ def render(snap):
         lines.append(
             f"  {log['file']} ({duration(log['age_s'])} ago): {log['last_line']}"
         )
-        cycle = log.get("gemclean_cycle")
+        cycle = log.get("snelclean_cycle")
         if cycle and cycle != log["last_line"]:
             lines.append(f"  last cycle: {cycle}")
     return lines

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 """Issue #551 (research/shallow-mask-551.md): `selfcal.cleanmask_shallow`, a
-shallow clean without the breizorro mask (gemclean `-auto-mask s
+shallow clean without the breizorro mask (snelclean `-auto-mask s
 -fits-mask-after-auto`) before the deep clean inside it; off by default.
 """
 
@@ -75,14 +75,14 @@ def test_refusals():
 
 def test_the_stage_passes_the_shallow_stop(tmp_path):
     ms, _, _ = c5b.c5.make_ms(tmp_path / "x.ms", "pa")
-    gem = tm._real_image_gemclean(tmp_path)
+    gem = tm._real_image_snelclean(tmp_path)
     config = tmp_path / "config.yaml"
     config.write_text(
         textwrap.dedent(
             f"""\
             version: 1
             fields: {{target: [TGT]}}
-            image: {{gemclean: '{gem.as_posix()}', size: 32, scale: 2asec, mgain: 0.9}}
+            image: {{snelclean: '{gem.as_posix()}', size: 32, scale: 2asec, mgain: 0.9}}
             selfcal:
               rounds: 2
               terms: [{{type: Sp, solint: 3}}, {{type: Sa, solint: 3}}]

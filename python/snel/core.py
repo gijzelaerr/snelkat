@@ -223,12 +223,12 @@ ENVIRONMENT = (
         "core/src/lightcurve.rs",
     ),
     _v(
-        "SNEL_GEMCLEAN_SIMD",
+        "SNEL_CLEAN_SIMD",
         "unset (the best the CPU has)",
         "speed",
-        "`scalar`, `avx2` or `avx512` caps gemclean's kernels; the gather sum agrees to rounding only",
+        "`scalar`, `avx2` or `avx512` caps snelclean's kernels; the gather sum agrees to rounding only",
         "gemclean",
-        "core/src/gemclean/kernels.rs",
+        "core/src/snelclean/kernels.rs",
     ),
     _v(
         "SNEL_WGRIDDER_SIMD",
@@ -240,29 +240,29 @@ ENVIRONMENT = (
     ),
     _v(
         "SNEL_WGRIDDER_PLANE_GROUP",
-        "1; 4 within 2 GiB of grids in gemclean",
+        "1; 4 within 2 GiB of grids in snelclean",
         "speed",
         "w-planes gridded together; 1 takes the least memory",
         "gemclean",
         "core/src/wgridder.rs",
     ),
     _v(
-        "SNEL_GEMCLEAN_PERTURB",
+        "SNEL_CLEAN_PERTURB",
         "unset",
         "result",
-        "SEED,A: every visibility gemclean reads times 1 + A u (u uniform in the "
+        "SEED,A: every visibility snelclean reads times 1 + A u (u uniform in the "
         "complex unit square), for `snel stability`; unset, nothing changes",
         "clean-stability-383",
-        "core/src/gemclean/input.rs",
+        "core/src/snelclean/input.rs",
     ),
     _v(
-        "SNEL_GEMCLEAN_TRACE",
+        "SNEL_CLEAN_TRACE",
         "unset",
         "output",
-        "one line on stderr as each gemclean and w-gridder stage starts (seconds, "
+        "one line on stderr as each snelclean and w-gridder stage starts (seconds, "
         "stage, threads, resident set), to locate a crash",
         "gemclean-57",
-        "core/src/gemclean/memory.rs",
+        "core/src/snelclean/memory.rs",
     ),
     _v(
         "SNEL_PROFILE",

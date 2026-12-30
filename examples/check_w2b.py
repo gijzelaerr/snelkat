@@ -4,7 +4,7 @@ copies of A1's small MS: `snel calibrate` with a setjy model against
 complex term against a float64 NumPy reference, and `snel run` through
 flag, calibrate, apply and image.
 
-    python examples/check_w2b.py <run> [--gemclean PATH] [--strategy PATH]
+    python examples/check_w2b.py <run> [--snelclean PATH] [--strategy PATH]
 
 No CASA. Writes `<run>/w2b.json`; the MS copies are removed at the end.
 """
@@ -17,7 +17,7 @@ import time
 from pathlib import Path
 
 import numpy as np
-from snel import cal_apply, calmodels, core, core_ms, core_pipeline
+from snel import cal_apply, calmodels, core, core_ms, core_pipeline, legacy
 from snel.formats import flagversions, quartical_store
 
 A1_SMALL = Path("/mnt/d/rang/outputs/fp-a1-20261106-simtruth/small/a1-small.ms")
@@ -26,13 +26,18 @@ STRATEGY = (
     / "Github/rang/outputs/caracal-strategy-inputs-8f7bb363"
     / "mk_rfi_flagging_calibrator_fields_firstpass.yaml"
 )
-GEMCLEAN = Path.home() / "Github/rang/core/target/release/gemclean"
+SNELCLEAN = Path.home() / "Github/rang/core/target/release/snelclean"
 SEED = 20261109
 FCAL = "J1939-6342"
 FREQINT = [16]  # --freqint N changes it (reported runs)
 
 
-def config_text(gemclean, stages, column="auto", fields=(FCAL,)):
+def __getattr__(name):
+    return legacy.attribute(__name__, name)
+
+
+@legacy.old_keyword
+def config_text(snelclean, stages, column="auto", fields=(FCAL,)):
     return (
         "schema: snel-config\nversion: 1\n"
         f"fields: {{fcal: [{FCAL}], target: [SIM-TARGET]}}\n"
@@ -41,7 +46,7 @@ def config_text(gemclean, stages, column="auto", fields=(FCAL,)):
         "  model: {source: setjy, standard: Stevens-Reynolds 2016}\n"
         f"  primary:\n    terms: [{{type: complex, solint: int, freqint: {FREQINT[0]}}}]\n"
         "image:\n"
-        f"  gemclean: {gemclean}\n  fields: [{', '.join(fields)}]\n"
+        f"  snelclean: {snelclean}\n  fields: [{', '.join(fields)}]\n"
         f"  column: {column}\n"
         "  size: [512, 512]\n  scale: 2asec\n  niter: 2000\n  threads: 2\n"
         f"run: {{stages: [{', '.join(stages)}]}}\n"
@@ -149,17 +154,39 @@ def partitions_check(ms, store, flag_in):
     return results, others
 
 
+OPTIONS = ("--snelclean", "--gemclean", "--freqint", "--strategy")
+
+
+def option(args, *names):
+    """The value of the first of the options `names` in `args`, or None:
+    `--option VALUE` or `--option=VALUE`. Only a string is an option. The second
+    form counts neither as `args[0]`, the run, nor as the value of an option."""
+    found = [(args.index(name), name) for name in names if name in args]
+    at = 2 if args[0] in OPTIONS else 1
+    while at < len(args):
+        name, equals, value = str(args[at]).partition("=")
+        if isinstance(args[at], str) and name in OPTIONS:
+            if equals and name in names:
+                found.append((at, name, value))
+            at += not equals  # the next one is its value
+        at += 1
+    if not found:
+        return None
+    at, name, *value = min(found)
+    legacy.imager_options([name])  # the notice, for the old name
+    return value[0] if value else args[at + 1]
+
+
 def main(argv):
     args = argv[1:]
-    if "--freqint" in args:
-        FREQINT[0] = int(args[args.index("--freqint") + 1])
+    freqint = option(args, "--freqint")
+    if freqint is not None:
+        FREQINT[0] = int(freqint)
     run = Path(args[0]).resolve()
-    gemclean = (
-        Path(args[args.index("--gemclean") + 1]) if "--gemclean" in args else GEMCLEAN
-    )
-    strategy = (
-        Path(args[args.index("--strategy") + 1]) if "--strategy" in args else STRATEGY
-    )
+    snelclean = option(args, "--snelclean", "--gemclean")
+    snelclean = SNELCLEAN if snelclean is None else Path(snelclean)
+    strategy = option(args, "--strategy")
+    strategy = STRATEGY if strategy is None else Path(strategy)
     run.mkdir(parents=True, exist_ok=False)
     started = time.perf_counter()
     shutil.copy(strategy, run / "strategy.yaml")
@@ -169,13 +196,13 @@ def main(argv):
         "inputs": {
             "ms": str(A1_SMALL),
             "strategy": str(strategy),
-            "gemclean": str(gemclean),
+            "snelclean": str(snelclean),
         }
     }
 
     # Criterion 12: the model and the solve against it.
     (run / "calibrate.yaml").write_text(
-        config_text(gemclean, ["calibrate"]), encoding="utf-8"
+        config_text(snelclean, ["calibrate"]), encoding="utf-8"
     )
     out["12_calibrate"] = cli(
         run, "calibrate", "calibrate", run / "calibrate.yaml", run / "model.ms"
@@ -260,7 +287,7 @@ def main(argv):
 
     # Criteria 11 and 14: run through flag, calibrate, apply, image.
     stages = ["flag", "calibrate", "apply", "image"]
-    (run / "e2e.yaml").write_text(config_text(gemclean, stages), encoding="utf-8")
+    (run / "e2e.yaml").write_text(config_text(snelclean, stages), encoding="utf-8")
     out["14_run"] = cli(run, "run", "run", run / "e2e.yaml", run / "e2e.ms")
     rdir = run / "e2e.ms.snel-run"
     state = json.loads((rdir / "state.json").read_text(encoding="utf-8"))
@@ -326,7 +353,7 @@ def main(argv):
 
     # Reported: the image peaks of CORRECTED_DATA and of DATA.
     (run / "data.yaml").write_text(
-        config_text(gemclean, ["image"], column="DATA"), encoding="utf-8"
+        config_text(snelclean, ["image"], column="DATA"), encoding="utf-8"
     )
     out["14_image_data"] = cli(
         run,

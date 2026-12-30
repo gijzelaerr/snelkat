@@ -26,10 +26,11 @@ def test_distribution_is_snelkat():
     scripts = {
         e.name: e.value for e in dist.entry_points if e.group == "console_scripts"
     }
-    # gemclean joined the wheel as a console script in task G8 (research/g8-wheel.md).
+    # snelclean joined the wheel as a console script in task G8 (research/g8-wheel.md).
     assert scripts == {
         "snel": "snel.core_cli:main",
-        "gemclean": "snel.gemclean:main",
+        "snelclean": "snel.snelclean:main",
+        "gemclean": "snel.gemclean:main",  # the old name of snelclean
     }
 
 

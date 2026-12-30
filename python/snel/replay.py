@@ -464,7 +464,8 @@ def replay(receipt_path, into=None, given=None, cwd=None, check_only=False, log=
     ).items():
         if value is None:
             env.pop(name, None)
-            env.pop(legacy.old_variable(name), None)  # or the child takes it over
+            for old in legacy.old_variables(name):  # or the child takes it over
+                env.pop(old, None)
         else:
             env[name] = value
     # The rerun imports this snelkat (a relative PYTHONPATH would not resolve

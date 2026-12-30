@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 """G8 (research/g8-wheel.md): the console script against the source build.
 
-Checkout only (not in the wheel's subset): needs core/target/release/gemclean,
+Checkout only (not in the wheel's subset): needs core/target/release/snelclean,
 which `snel.check` builds (step core-build) beside the extension (ext-build).
 Both are built from the same commit with the same flags, so the FITS files
 must be byte-identical, the exit codes equal and the output equal line by
@@ -13,11 +13,11 @@ import sys
 from pathlib import Path
 
 import pytest
-from test_g8_gemclean import FILES, SMALL, run, script, tiny_ms
+from test_g8_snelclean import FILES, SMALL, run, script, tiny_ms
 
 ROOT = Path(__file__).resolve().parents[1]
 BINARY = (
-    ROOT / "core/target/release" / ("gemclean.exe" if os.name == "nt" else "gemclean")
+    ROOT / "core/target/release" / ("snelclean.exe" if os.name == "nt" else "snelclean")
 )
 
 pytestmark = pytest.mark.skipif(not BINARY.is_file(), reason=f"no {BINARY}")
@@ -43,5 +43,8 @@ def test_the_files_and_output_equal_the_source_builds(tmp_path):
     assert lines(a.stdout) == lines(b.stdout)
     assert a.stderr == b.stderr
     for argv in (["-version"], [], ["-nope", "x.ms"]):
-        x, y = run([BINARY, *argv]), run([sys.executable, "-m", "snel.gemclean", *argv])
+        x, y = (
+            run([BINARY, *argv]),
+            run([sys.executable, "-m", "snel.snelclean", *argv]),
+        )
         assert (x.returncode, x.stdout, x.stderr) == (y.returncode, y.stdout, y.stderr)

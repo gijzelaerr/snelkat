@@ -39,7 +39,7 @@ the same noise.
 No primary beam, no time or bandwidth smearing (point evaluation at the
 channel and integration centres), no autocorrelations. UVW are computed in
 the ICRS (GCRS axes, astropy), uvw = uvw(ANTENNA1) - uvw(ANTENNA2), and the
-visibility phase is positive, as the gemclean simulator and snelkat's imaging.
+visibility phase is positive, as the snelclean simulator and snelkat's imaging.
 """
 
 import hashlib
@@ -56,7 +56,7 @@ DEG = math.pi / 180.0
 ARCSEC = DEG / 3600.0
 # The 64 MeerKAT ITRF positions, package data since V3b (owner decision 4 of
 # research/v3-intro-track.md; facts, not code: E5-11, docs/licence.md), so A1
-# generates from a wheel. A byte copy of data/meerkat.itrf.txt, which GeMClean's
+# generates from a wheel. A byte copy of data/meerkat.itrf.txt, which SnelClean's
 # simulator compiles in; tests/test_v3_intro.py keeps the two identical.
 ITRF = Path(__file__).resolve().parent / "data" / "meerkat.itrf.txt"
 RECEPTOR_ANGLE = -math.pi / 2

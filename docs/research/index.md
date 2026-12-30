@@ -152,9 +152,9 @@ first; none changed `snel flag`.
 - **F8:** outcome F for both classes on validation; no held-out set was read
   ({gh}`research/f8-flagger.md`).
 
-## 8. GeMClean and the user chain
+## 8. SnelClean and the user chain
 
-GeMClean is the reference imager: WSClean-style options, Högbom minor cycles
+SnelClean is the reference imager: WSClean-style options, Högbom minor cycles
 with the exact image-domain value at each step, multiscale, masks, Stokes
 IQUV, model writing ({gh}`research/gemclean.md`, {gh}`research/g5-multiscale.md`,
 {gh}`research/g9-stokes.md`, {gh}`research/g6-predict.md`). With G7's defaults
