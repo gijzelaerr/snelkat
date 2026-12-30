@@ -49,6 +49,26 @@ schema.write_text(spec)
 worker.write_text(code)
 PY
 uv pip install --python venv/bin/python --no-deps ./src
+# U only. Stimela 1.8.4's cubical cab types dist-pin as int, which cannot carry CubiCal's
+# "None" (no pinning; cubical/tools/parsets.py maps the string "None" to None). Allow str too.
+venv/bin/python - <<'PY'
+import hashlib
+import json
+from pathlib import Path
+
+import stimela
+
+cab = Path(stimela.__file__).parent / "cargo/cab/cubical/parameters.json"
+before = hashlib.sha256(cab.read_bytes()).hexdigest()
+spec = json.loads(cab.read_text())
+hits = [p for p in spec["parameters"] if p["name"] == "dist-pin"]
+if len(hits) != 1 or hits[0]["dtype"] != "int":
+    raise ValueError(f"unexpected dist-pin entry: {hits}")
+hits[0]["dtype"] = ["int", "str"]
+cab.write_text(json.dumps(spec, indent=4) + "\n")
+after = hashlib.sha256(cab.read_bytes()).hexdigest()
+Path("cab-dist-pin.json").write_text(json.dumps({"cab": str(cab), "before": before, "after": after}) + "\n")
+PY
 uv pip freeze --python venv/bin/python > venv.freeze.txt
 diff -u constraints.txt <(grep -v '^caracal' venv.freeze.txt)
 for img in "$old"/images/*.sif; do

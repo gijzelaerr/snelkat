@@ -648,3 +648,8 @@ Gijs allowed up to **9,700 G** used on nash for this chain until #605 is done ("
 standing 9,500 G. `quota -v` shows soft quota = hard limit = 10,240 G with no grace period, so 540 G stays free.
 `quota.sh` caps at 9,700 G and still checks before every copy and step; read 9,700 for 9,500 in "Disk" above,
 so **C can start at 9,250 G used or less**. After #605 the cap returns to 9,500 G.
+
+**Addition, 2026-12-30 16:10 SAST (smoke 4, before any timed run).** K passed the smoke on node 0. U stopped at its
+first CubiCal step: Stimela 1.8.4's cubical cab types `dist-pin` as `int`, so U's `"None"` was refused before CubiCal
+ran. `build.sh` now lets that one cab parameter take `int` or `str` in U's own environment only, records the file's
+SHA-256 before and after (`cab-dist-pin.json`), and changes nothing for K.
