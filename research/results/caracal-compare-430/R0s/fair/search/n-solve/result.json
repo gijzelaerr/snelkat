@@ -1,0 +1,22 @@
+{
+ "name": "n-solve",
+ "mask": "node1",
+ "env": {
+  "SIF": "/home/gijs/rang-data/oracles/wsclean-native-nash/rang-wsclean-native-nash_3.7.sif",
+  "GRIDDER": "wgridder",
+  "PG": "3",
+  "NC": "/home/gijs/rang-data/outputs/20261221-fair-430/numba-cache",
+  "DT": "2",
+  "ST": "8"
+ },
+ "wall_s": 347.41,
+ "cpu_s": 1583.4,
+ "peak_rss_gb": 88.097,
+ "neighbour_mean": 0.31,
+ "neighbour_p95": 0.6500000000000004,
+ "steps": {
+  "solve-1": 346.9
+ },
+ "rc": 0,
+ "started": "2026-12-21T13:11:35+0200"
+}
