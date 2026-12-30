@@ -140,6 +140,14 @@ Estimated from the kernel's speed in the cloud container (0.6e9 samples a second
   images, fluxes and timings. The self-calibrated copies were deleted, so the chain has to run again first, and only if
   the development data show a gain.
 
+**Note (2026-12-30, a metadata read of the held-out block).** For #752's new dish table, glacier checked on nash that
+all 64 rows of block 1752217944's ANTENNA subtable are real dishes. Besides the ANTENNA and OBSERVATION subtables, it ran
+one TaQL `select distinct` on the main table's **ANTENNA1 and ANTENNA2** columns over every row, so the rows of held-out
+scans 7 and 9 were included. Result: all 64 antenna indices occur. Only those two index columns were read; no
+visibilities, flags, weights, UVW, times or results, and nothing from them enters this plan. Which antennas appear says
+nothing about the light curves, residual offsets or backgrounds the scans are held out for. Later checks for #752 read
+the subtables only.
+
 **A2 (2026-12-27, after the simulations, before any reading of real data).** S3 missed its expected range at 10 r½ (0.83, expected
 0.85 to 1.20). Section 9 has the cause: the expectation was wrong, not the script. No rule, ring or limit changes. What
 does change is the reading of a gain: it does not say that flux is missing from the model, because constant gain errors
