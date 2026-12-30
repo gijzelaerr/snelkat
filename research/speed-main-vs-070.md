@@ -263,3 +263,129 @@ Both arms are within all five #430 bounds against Q (M: flux_bdsf 1.0000036, flu
 q2 0.99986; V: 1.00010, 1.00015, 0.0418, 0.99956, 0.99966), and every T2 check passes for both (peak, model flux and sigma
 within 1 %, major cycles within one, the same mask iteration). It is a single pair, as the amendment says: no interval, and
 no speed claim beyond this one measurement on nash. Receipt: `results/speed-main-vs-070/receipts-72/l-score.json`.
+
+## Amendment 2 (2026-12-30) — one L-band quality check for the 0.8.0 candidate
+
+**Frozen by the reviewer, 2026-12-30, before any run. Unmeasured.** The reviewer's changes, all
+operational: `prepare` runs during the tuned-CARACal paper scores (it waits for the paper hold's
+`ended rounds` line); the `arm` hold is booked `--priority critical` (coordinator, 2026-12-30) and queues
+right after §12 has queued its critical `rounds` hold, or after §12 has ended, pass or fail; each hold
+runs under a time limit (prepare 2 h, arm 3 h, score 3 h) so a failure releases the lock and #605's rows
+C, T and F still start. The 28 December pair
+tested `72c1b796`. [G7 §11](g7-nash.md) tested the release candidate on UHF.
+Does that candidate also meet every image bound on the held-out R3 L-band
+target against the existing Q(3.8)? This is one selfcal and one reading.
+There is no V arm, new Q run, spread, median or speed claim.
+
+### Candidate and command
+
+Run **M only**, main `5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b`.
+Reuse [§11 A](results/g7-nash/r0s-080/receipts/build.json), built on nash
+with `tools/wheel/build.py --target-cpu x86-64` and run-time dispatch.
+Under `~/rang-data/outputs/20261230-r0s-080/` the wheel is
+`build/dist/snelkat-0.7.0-cp310-abi3-manylinux_2_35_x86_64.whl`,
+SHA-256 `eeddb623242a4cb9f4f1dbf73f7992d38e597c4eb9863b4e7da988bc7675247b`.
+Use its verified `venv-A` (Python 3.12). The declared version is still
+0.7.0. Record the source SHA and wheel digest. Apply **all of G7 §11.1's
+carry-over rule** to this command, its settings and the reference. Archive
+the diff to v0.8.0 and the required per-file reasons before attributing the
+result to the tag. Otherwise report the measured SHA alone.
+
+Follow [amendment 1's L run](results/speed-main-vs-070/rerun72.py) and
+[R3 amendment 1](fast-subminor-r3.md). Use block **1752217944**, ACJ0343M3917.
+Hard-link the data files of `20261224-r3rf/R/target.ms` into the new root
+with private lock files. Check the file hashes against the [24 December
+archive](results/fast-subminor-r3/receipts/run-20261224-receipts.tar.gz).
+Check the fingerprint before and after M, including on command failure,
+and after scoring. Expect 2,268,000 rows and 5,822,865,568 flagged cells
+of 9,289,728,000. Stop on a difference.
+
+Use [r3rf.py](results/fast-subminor-r3/r3rf.py)'s staging and node 1
+mask. Make a real `R/run.ms` with `prep.py arm` (hold out channel indices
+modulo 8 in 3–6), sync and pre-read it and the environment on CPUs
+5, 7, …, 35 with memory bound to node 1. Run [arm-r.sh](results/fast-subminor-r3/arm-r.sh)
+once at 16 threads, with `SNEL_GEMCLEAN_TRACE=1` and `SNEL_WGRIDDER_TIMING=1`.
+From `R/` the command amounts to
+
+```sh
+snel selfcal --run-dir selfcal selfcal.yaml run.ms
+```
+
+Keep [rang-selfcal-r3.yaml](results/caracal-compare-430/rang-selfcal-r3.yaml)
+unchanged. Two Sd rounds of 240 integrations each, three 4096² joined
+Högbom images, `single`, candidate defaults. The [cpu-430 sampler](results/cpu-430/sampler.py)
+on core 0 follows `snelclean.log`, the candidate's name for `gemclean.log`.
+Record command wall, process-group user + system CPU, peak summed RSS
+(GB = 10⁹ bytes) and neighbour load for information only. None gates quality
+or triggers a repeat.
+
+### Scoring and decision
+
+Use the existing QuartiCal + WSClean **3.8 (2026-11-10)** products under
+`20261224-r3rf/score-q/Q/out`, checking the three image logs. Compare M's
+final image with Q image 3. Use [post.sh](results/caracal-compare-430/post.sh)
+`R3 … rq` with Q's saved catalogue, sources, Q1 F and gain mask, scoring
+channels modulo 8 in 4–5. Keep December's CASA SIF for Q1 prediction.
+
+- [bounds.py](results/caracal-compare-430/bounds.py) reads the [frozen
+  #430 bounds](results/caracal-compare-430/R0s/post/bounds.json), SHA-256
+  `d70f8520710cf473464188afe67ffd652a68f5cc331a77da39dd48adb8987e26`.
+  Maximum absolute deviations from unity are 0.001 for Q1 F, 0.015 for
+  Q2, 0.002 for M1 flux and 0.002 for PyBDSF flux. Restored difference
+  rms must be at most 0.10 of Q's residual rms.
+- [R3's six T2 checks](results/fast-subminor-r3/r3rf.py) require the same
+  mask-finishing iteration, major counts within one, total model flux,
+  residual rms and restored peak each within 1%, and restored difference
+  rms ≤ 0.10 σ_Q within 0.95°. Read both forms of the mask log line.
+
+**Pass** only if all eleven pass. Report every reading and miss. A missed
+bound, failed command or non-finite quality result is a **failure**.
+Missing evidence, changed inputs or a scorer error leave the comparison
+**undecided**. A failed attempt occupies the one place. Never retry it.
+
+### For the coordinator
+
+After review and freeze, keep [chain080.sh](results/speed-main-vs-070/chain080.sh)
+and [l080.py](results/speed-main-vs-070/l080.py) together outside the clean
+candidate checkout. From that checkout on nash, outside any hold, use
+the date of G7 §12's production root for both calls.
+
+```sh
+bash /path/to/chain080.sh smoke 20261230
+# Only after smoke finishes successfully
+bash /path/to/chain080.sh run 20261230
+```
+
+Each call claims a fresh root under `~/rang-data/outputs/`, respectively
+`<date>-l080-smoke` and `<date>-l080`. Smoke is untimed. It checks the
+inputs, archived hashes, §11 source, wheel, installed files and dependencies,
+YAML, binding, scorer tools and all three lock bookings without selfcal.
+For inputs without an archived digest (including the Q FITS and Q.npz),
+record SHA-256 at smoke and require it again in production. Production
+requires a successful matching smoke and waits **outside the lock** for
+[§12](results/g7-nash/s12/driver.py)'s `<date>-g7s12/DONE`. Record its
+exit code even on failure. Its imager result does not gate R3.
+
+Use the main checkout's `heavy_lock.py`, nice 19 and ionice -c3. Shared
+preparation and scoring each book 16 slots and 64 GB. M has one exclusive
+hold. Allow **about 1 h exclusive and 1 h shared** plus preflight and
+queueing. On 28 December M occupied 11:36–12:33 (2,864.68 s in the command)
+and scoring both arms took 12:33–14:31, about 59 min per arm on average.
+The [December receipt](results/speed-main-vs-070/receipts-72/l-score.json)
+records 25,695.6 CPU s and 66.854 GB peak RSS for M. It gives no measured
+disk peak. Budget **535 G** conservatively. December's 275 G allowance
+assumed early removal. Keeping M's copy through scoring adds the scorer's
+260 G allowance. Check quota before each large step against **9,700 G**
+(owner, 2026-12-30, until #605 ends). Allow 535 G before staging, 390 G
+after the estimated 145 G stage and 260 G at scoring.
+
+[test_l080.py](results/speed-main-vs-070/test_l080.py) replays the two sets
+of bounds from the 28 December M receipt. It recomputes the four image
+ratios from their recorded components. The catalogue and held-out measures
+are available only as recorded scalars in this receipt.
+
+Only after saving `score.json`, remove this root's private `R/run.ms` and
+`post/score-R.ms`. Keep the target links, images, gains, samples, logs
+and checks. Archive `DONE`, `chain.log`, `g7-end.json`, smoke and input
+receipts, fingerprints, command, result, measurement and scores with any
+failed step. Add actual times to [tool-timings.md](tool-timings.md).

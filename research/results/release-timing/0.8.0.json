@@ -1,0 +1,1459 @@
+{
+ "issue": 407,
+ "release": "0.8.0",
+ "previous": "0.7.0",
+ "host": "nash",
+ "host_node": "nash",
+ "hold": "exclusive",
+ "shared_host": false,
+ "nice": 19,
+ "cpus": 36,
+ "pinned_cpus": "0-35",
+ "threads": 36,
+ "date": "2026-12-30T07:39:44+0200",
+ "input": {
+  "fixtures": [
+   "dev-img-3k",
+   "dev-cal"
+  ],
+  "set": "cuts"
+ },
+ "builds": {
+  "0.7.0": {
+   "snel_cli": "/home/gijs/rang-data/outputs/20261230-release-timing-0.8.0/venv-0.7.0/bin/snel",
+   "python": "/home/gijs/rang-data/outputs/20261230-release-timing-0.8.0/venv-0.7.0/bin/python",
+   "version": "0.7.0",
+   "commit": null
+  },
+  "0.8.0": {
+   "snel_cli": "/home/gijs/rang-data/outputs/20261230-release-timing-0.8.0/venv-0.8.0/bin/snel",
+   "python": "/home/gijs/rang-data/outputs/20261230-release-timing-0.8.0/venv-0.8.0/bin/python",
+   "version": "0.7.0",
+   "commit": null
+  }
+ },
+ "runs": {
+  "0.7.0-1": {
+   "version": "0.7.0",
+   "result": {
+    "dev-img-3k": {
+     "rc": 0,
+     "bench": "/home/gijs/rang-data/outputs/20261230-release-timing-0.8.0/run/0.7.0-1/dev-img-3k/bench.json",
+     "stages": {
+      "image": {
+       "rc": 0,
+       "seconds": 429.2,
+       "cpu_seconds": 9523.1,
+       "max_rss_gb": 18.21,
+       "io_wait_seconds": 0.0,
+       "state_status": "done",
+       "state_seconds": 422.94671648927033,
+       "state_code": {
+        "extension_sha256": "9b99f1a9a7559302e98575b2bebb65880ca5ec83cf2b48512a64d70eb2daee36",
+        "git": null,
+        "snelkat": "0.7.0"
+       },
+       "profile": {
+        "cpu": {
+         "children": {
+          "system_seconds": 796.835,
+          "user_seconds": 8714.454
+         },
+         "self": {
+          "system_seconds": 0.331,
+          "user_seconds": 5.194
+         }
+        },
+        "memory": {
+         "children_major_faults": 0,
+         "children_peak_rss_bytes": 19549356032,
+         "major_faults": 0,
+         "minor_faults": 462,
+         "peak_rss_bytes": 67170304,
+         "rss_end_bytes": 66207744,
+         "rss_start_bytes": 64319488
+        },
+        "io": {
+         "cancelled_write_bytes": 0,
+         "rchar": 16557771122,
+         "read_bytes": 0,
+         "syscr": 227166,
+         "syscw": 73,
+         "wchar": 1699102026,
+         "write_bytes": 1699139584
+        }
+       },
+       "snelclean_seconds": {
+        "image/ILTJ153010/image-report.json": {
+         "read": 5.148830721,
+         "weights": 6.467988178,
+         "psf_and_beams": 71.961975199,
+         "write": 17.180736968,
+         "wall": 416.932591781
+        }
+       }
+      }
+     }
+    },
+    "dev-cal": {
+     "rc": 0,
+     "bench": "/home/gijs/rang-data/outputs/20261230-release-timing-0.8.0/run/0.7.0-1/dev-cal/bench.json",
+     "stages": {
+      "calibrate": {
+       "rc": 0,
+       "seconds": 219.0,
+       "cpu_seconds": 1610.6,
+       "max_rss_gb": 5.01,
+       "io_wait_seconds": 11.1,
+       "state_status": "done",
+       "state_seconds": 215.8200800092891,
+       "state_code": {
+        "extension_sha256": "9b99f1a9a7559302e98575b2bebb65880ca5ec83cf2b48512a64d70eb2daee36",
+        "git": null,
+        "snelkat": "0.7.0"
+       },
+       "profile": {
+        "cpu": {
+         "children": {
+          "system_seconds": 64.632,
+          "user_seconds": 779.612
+         },
+         "self": {
+          "system_seconds": 121.748,
+          "user_seconds": 641.458
+         }
+        },
+        "memory": {
+         "children_major_faults": 0,
+         "children_peak_rss_bytes": 4912472064,
+         "major_faults": 0,
+         "minor_faults": 19908697,
+         "peak_rss_bytes": 5378285568,
+         "rss_end_bytes": 251359232,
+         "rss_start_bytes": 69541888
+        },
+        "io": {
+         "cancelled_write_bytes": 482258944,
+         "rchar": 81710445529,
+         "read_bytes": 0,
+         "syscr": 3695032,
+         "syscw": 121312,
+         "wchar": 67572483358,
+         "write_bytes": 64848728064
+        }
+       },
+       "terms": [
+        {
+         "type": "K",
+         "name": "K",
+         "seconds": {
+          "prepare": 4.415,
+          "read": 33.662,
+          "solve": 1.625,
+          "total": 39.734,
+          "write": 0.032
+         }
+        },
+        {
+         "type": "G",
+         "name": "G",
+         "seconds": {
+          "prepare": 6.63,
+          "read": 2.232,
+          "solve": 0.006,
+          "total": 8.898,
+          "write": 0.031
+         }
+        },
+        {
+         "type": "B",
+         "name": "B",
+         "seconds": {
+          "prepare": 5.646,
+          "read": 0.795,
+          "solve": 0.858,
+          "total": 7.338,
+          "write": 0.039
+         }
+        },
+        {
+         "type": "G",
+         "name": "Gsec",
+         "seconds": {
+          "prepare": 7.853,
+          "read": 7.879,
+          "solve": 0.01,
+          "total": 17.269,
+          "write": 1.528
+         }
+        },
+        {
+         "type": "A",
+         "name": "Asec",
+         "seconds": {
+          "prepare": 14.097,
+          "read": 14.91,
+          "solve": 18.878,
+          "total": 82.61,
+          "write": 34.726
+         }
+        },
+        {
+         "type": "F",
+         "name": "F",
+         "seconds": {
+          "prepare": 7.058,
+          "read": 0.386,
+          "solve": 0.01,
+          "total": 7.597,
+          "write": 0.143
+         }
+        },
+        {
+         "type": "extend",
+         "name": "extendflags",
+         "seconds": {
+          "prepare": 14.085,
+          "read": 5.235,
+          "solve": 0.0,
+          "total": 21.182,
+          "write": 1.863
+         }
+        },
+        {
+         "type": "Gpol",
+         "name": "Gpol",
+         "seconds": {
+          "prepare": 15.472,
+          "read": 18.049,
+          "solve": 0.053,
+          "total": 33.833,
+          "write": 0.259
+         }
+        },
+        {
+         "type": "KCROSS",
+         "name": "Kcross",
+         "seconds": {
+          "prepare": 4.474,
+          "read": 0.411,
+          "solve": 0.031,
+          "total": 4.946,
+          "write": 0.03
+         }
+        },
+        {
+         "type": "Xf",
+         "name": "Xf",
+         "seconds": {
+          "prepare": 6.539,
+          "read": 0.413,
+          "solve": 0.042,
+          "total": 7.024,
+          "write": 0.028
+         }
+        },
+        {
+         "type": "Df",
+         "name": "Df",
+         "seconds": {
+          "prepare": 16.171,
+          "read": 0.807,
+          "solve": 0.083,
+          "total": 17.089,
+          "write": 0.028
+         }
+        }
+       ]
+      }
+     }
+    }
+   }
+  },
+  "0.8.0-1": {
+   "version": "0.8.0",
+   "result": {
+    "dev-img-3k": {
+     "rc": 0,
+     "bench": "/home/gijs/rang-data/outputs/20261230-release-timing-0.8.0/run/0.8.0-1/dev-img-3k/bench.json",
+     "stages": {
+      "image": {
+       "rc": 0,
+       "seconds": 391.0,
+       "cpu_seconds": 8982.9,
+       "max_rss_gb": 17.42,
+       "io_wait_seconds": 2.0,
+       "state_status": "done",
+       "state_seconds": 382.5909081697464,
+       "state_code": {
+        "extension_sha256": "ee2af193a100c63b0d07a674c93275532ac44ac32a5389a87c8d8ecb84a45432",
+        "git": null,
+        "snelkat": "0.7.0"
+       },
+       "profile": {
+        "cpu": {
+         "children": {
+          "system_seconds": 691.474,
+          "user_seconds": 8279.63
+         },
+         "self": {
+          "system_seconds": 0.358,
+          "user_seconds": 5.192
+         }
+        },
+        "memory": {
+         "children_major_faults": 0,
+         "children_peak_rss_bytes": 18701455360,
+         "major_faults": 0,
+         "minor_faults": 464,
+         "peak_rss_bytes": 68464640,
+         "rss_end_bytes": 67383296,
+         "rss_start_bytes": 65486848
+        },
+        "io": {
+         "cancelled_write_bytes": 0,
+         "rchar": 16558858529,
+         "read_bytes": 0,
+         "syscr": 227170,
+         "syscw": 73,
+         "wchar": 1699102672,
+         "write_bytes": 1699139584
+        }
+       },
+       "snelclean_seconds": {
+        "image/ILTJ153010/image-report.json": {
+         "read": 4.336583217,
+         "weights": 6.585854047,
+         "psf_and_beams": 62.006596613,
+         "write": 11.757298943,
+         "wall": 376.62600043
+        }
+       }
+      }
+     }
+    },
+    "dev-cal": {
+     "rc": 0,
+     "bench": "/home/gijs/rang-data/outputs/20261230-release-timing-0.8.0/run/0.8.0-1/dev-cal/bench.json",
+     "stages": {
+      "calibrate": {
+       "rc": 0,
+       "seconds": 191.1,
+       "cpu_seconds": 1772.8,
+       "max_rss_gb": 4.41,
+       "io_wait_seconds": 4.8,
+       "state_status": "done",
+       "state_seconds": 186.342841620557,
+       "state_code": {
+        "extension_sha256": "ee2af193a100c63b0d07a674c93275532ac44ac32a5389a87c8d8ecb84a45432",
+        "git": null,
+        "snelkat": "0.7.0"
+       },
+       "profile": {
+        "cpu": {
+         "children": {
+          "system_seconds": 72.381,
+          "user_seconds": 776.231
+         },
+         "self": {
+          "system_seconds": 261.734,
+          "user_seconds": 659.247
+         }
+        },
+        "memory": {
+         "children_major_faults": 0,
+         "children_peak_rss_bytes": 4733276160,
+         "major_faults": 0,
+         "minor_faults": 23415473,
+         "peak_rss_bytes": 4672172032,
+         "rss_end_bytes": 271908864,
+         "rss_start_bytes": 70639616
+        },
+        "io": {
+         "cancelled_write_bytes": 482254848,
+         "rchar": 55600711384,
+         "read_bytes": 4096,
+         "syscr": 3563470,
+         "syscw": 121429,
+         "wchar": 67537657554,
+         "write_bytes": 64741974016
+        }
+       },
+       "terms": [
+        {
+         "type": "K",
+         "name": "K",
+         "seconds": {
+          "prepare": 4.27,
+          "read": 26.685,
+          "solve": 1.464,
+          "total": 32.451,
+          "write": 0.032
+         }
+        },
+        {
+         "type": "G",
+         "name": "G",
+         "seconds": {
+          "prepare": 6.335,
+          "read": 2.174,
+          "solve": 0.006,
+          "total": 8.545,
+          "write": 0.03
+         }
+        },
+        {
+         "type": "B",
+         "name": "B",
+         "seconds": {
+          "prepare": 9.568,
+          "read": 0.698,
+          "solve": 0.872,
+          "total": 11.181,
+          "write": 0.043
+         }
+        },
+        {
+         "type": "G",
+         "name": "Gsec",
+         "seconds": {
+          "prepare": 7.645,
+          "read": 6.318,
+          "solve": 0.011,
+          "total": 17.148,
+          "write": 3.174
+         }
+        },
+        {
+         "type": "A",
+         "name": "Asec",
+         "seconds": {
+          "prepare": 13.393,
+          "read": 14.269,
+          "solve": 0.0,
+          "total": 61.07,
+          "write": 33.409
+         }
+        },
+        {
+         "type": "F",
+         "name": "F",
+         "seconds": {
+          "prepare": 7.517,
+          "read": 0.388,
+          "solve": 0.009,
+          "total": 8.052,
+          "write": 0.137
+         }
+        },
+        {
+         "type": "extend",
+         "name": "extendflags",
+         "seconds": {
+          "prepare": 14.708,
+          "read": 4.651,
+          "solve": 0.0,
+          "total": 21.17,
+          "write": 1.811
+         }
+        },
+        {
+         "type": "Gpol",
+         "name": "Gpol",
+         "seconds": {
+          "prepare": 19.695,
+          "read": 14.987,
+          "solve": 0.452,
+          "total": 35.325,
+          "write": 0.191
+         }
+        },
+        {
+         "type": "KCROSS",
+         "name": "Kcross",
+         "seconds": {
+          "prepare": 6.792,
+          "read": 0.547,
+          "solve": 0.028,
+          "total": 7.475,
+          "write": 0.107
+         }
+        },
+        {
+         "type": "Xf",
+         "name": "Xf",
+         "seconds": {
+          "prepare": 7.413,
+          "read": 0.446,
+          "solve": 0.099,
+          "total": 7.988,
+          "write": 0.031
+         }
+        },
+        {
+         "type": "Df",
+         "name": "Df",
+         "seconds": {
+          "prepare": 11.323,
+          "read": 0.797,
+          "solve": 0.207,
+          "total": 12.361,
+          "write": 0.034
+         }
+        }
+       ]
+      }
+     }
+    }
+   }
+  },
+  "0.7.0-2": {
+   "version": "0.7.0",
+   "result": {
+    "dev-img-3k": {
+     "rc": 0,
+     "bench": "/home/gijs/rang-data/outputs/20261230-release-timing-0.8.0/run/0.7.0-2/dev-img-3k/bench.json",
+     "stages": {
+      "image": {
+       "rc": 0,
+       "seconds": 426.1,
+       "cpu_seconds": 9490.8,
+       "max_rss_gb": 18.21,
+       "io_wait_seconds": 1.1,
+       "state_status": "done",
+       "state_seconds": 417.61517808772624,
+       "state_code": {
+        "extension_sha256": "9b99f1a9a7559302e98575b2bebb65880ca5ec83cf2b48512a64d70eb2daee36",
+        "git": null,
+        "snelkat": "0.7.0"
+       },
+       "profile": {
+        "cpu": {
+         "children": {
+          "system_seconds": 775.449,
+          "user_seconds": 8703.476
+         },
+         "self": {
+          "system_seconds": 0.385,
+          "user_seconds": 5.2
+         }
+        },
+        "memory": {
+         "children_major_faults": 0,
+         "children_peak_rss_bytes": 19551277056,
+         "major_faults": 0,
+         "minor_faults": 461,
+         "peak_rss_bytes": 67465216,
+         "rss_end_bytes": 66252800,
+         "rss_start_bytes": 64368640
+        },
+        "io": {
+         "cancelled_write_bytes": 0,
+         "rchar": 16557771107,
+         "read_bytes": 0,
+         "syscr": 227166,
+         "syscw": 73,
+         "wchar": 1699102001,
+         "write_bytes": 1699139584
+        }
+       },
+       "snelclean_seconds": {
+        "image/ILTJ153010/image-report.json": {
+         "read": 5.1318656,
+         "weights": 6.797865735,
+         "psf_and_beams": 68.298384129,
+         "write": 16.81128323,
+         "wall": 411.542651342
+        }
+       }
+      }
+     }
+    },
+    "dev-cal": {
+     "rc": 0,
+     "bench": "/home/gijs/rang-data/outputs/20261230-release-timing-0.8.0/run/0.7.0-2/dev-cal/bench.json",
+     "stages": {
+      "calibrate": {
+       "rc": 0,
+       "seconds": 216.3,
+       "cpu_seconds": 1596.0,
+       "max_rss_gb": 4.81,
+       "io_wait_seconds": 11.4,
+       "state_status": "done",
+       "state_seconds": 211.22135677654296,
+       "state_code": {
+        "extension_sha256": "9b99f1a9a7559302e98575b2bebb65880ca5ec83cf2b48512a64d70eb2daee36",
+        "git": null,
+        "snelkat": "0.7.0"
+       },
+       "profile": {
+        "cpu": {
+         "children": {
+          "system_seconds": 62.236,
+          "user_seconds": 780.748
+         },
+         "self": {
+          "system_seconds": 125.308,
+          "user_seconds": 624.448
+         }
+        },
+        "memory": {
+         "children_major_faults": 0,
+         "children_peak_rss_bytes": 4919590912,
+         "major_faults": 0,
+         "minor_faults": 21221714,
+         "peak_rss_bytes": 5168422912,
+         "rss_end_bytes": 275521536,
+         "rss_start_bytes": 69525504
+        },
+        "io": {
+         "cancelled_write_bytes": 2289664,
+         "rchar": 81710438856,
+         "read_bytes": 0,
+         "syscr": 3690199,
+         "syscw": 121312,
+         "wchar": 67572483359,
+         "write_bytes": 64933212160
+        }
+       },
+       "terms": [
+        {
+         "type": "K",
+         "name": "K",
+         "seconds": {
+          "prepare": 4.201,
+          "read": 32.739,
+          "solve": 1.517,
+          "total": 38.488,
+          "write": 0.031
+         }
+        },
+        {
+         "type": "G",
+         "name": "G",
+         "seconds": {
+          "prepare": 6.208,
+          "read": 2.186,
+          "solve": 0.005,
+          "total": 8.429,
+          "write": 0.03
+         }
+        },
+        {
+         "type": "B",
+         "name": "B",
+         "seconds": {
+          "prepare": 5.041,
+          "read": 0.723,
+          "solve": 0.855,
+          "total": 6.657,
+          "write": 0.037
+         }
+        },
+        {
+         "type": "G",
+         "name": "Gsec",
+         "seconds": {
+          "prepare": 7.858,
+          "read": 7.916,
+          "solve": 0.01,
+          "total": 18.51,
+          "write": 2.725
+         }
+        },
+        {
+         "type": "A",
+         "name": "Asec",
+         "seconds": {
+          "prepare": 13.432,
+          "read": 15.684,
+          "solve": 19.157,
+          "total": 80.266,
+          "write": 31.993
+         }
+        },
+        {
+         "type": "F",
+         "name": "F",
+         "seconds": {
+          "prepare": 7.524,
+          "read": 0.383,
+          "solve": 0.009,
+          "total": 8.053,
+          "write": 0.137
+         }
+        },
+        {
+         "type": "extend",
+         "name": "extendflags",
+         "seconds": {
+          "prepare": 14.306,
+          "read": 4.898,
+          "solve": 0.0,
+          "total": 21.076,
+          "write": 1.873
+         }
+        },
+        {
+         "type": "Gpol",
+         "name": "Gpol",
+         "seconds": {
+          "prepare": 16.893,
+          "read": 18.26,
+          "solve": 0.055,
+          "total": 35.307,
+          "write": 0.098
+         }
+        },
+        {
+         "type": "KCROSS",
+         "name": "Kcross",
+         "seconds": {
+          "prepare": 4.278,
+          "read": 0.417,
+          "solve": 0.031,
+          "total": 5.227,
+          "write": 0.501
+         }
+        },
+        {
+         "type": "Xf",
+         "name": "Xf",
+         "seconds": {
+          "prepare": 8.993,
+          "read": 0.428,
+          "solve": 0.04,
+          "total": 9.485,
+          "write": 0.025
+         }
+        },
+        {
+         "type": "Df",
+         "name": "Df",
+         "seconds": {
+          "prepare": 14.952,
+          "read": 0.759,
+          "solve": 0.273,
+          "total": 16.028,
+          "write": 0.045
+         }
+        }
+       ]
+      }
+     }
+    }
+   }
+  },
+  "0.8.0-2": {
+   "version": "0.8.0",
+   "result": {
+    "dev-img-3k": {
+     "rc": 0,
+     "bench": "/home/gijs/rang-data/outputs/20261230-release-timing-0.8.0/run/0.8.0-2/dev-img-3k/bench.json",
+     "stages": {
+      "image": {
+       "rc": 0,
+       "seconds": 392.2,
+       "cpu_seconds": 9044.9,
+       "max_rss_gb": 17.42,
+       "io_wait_seconds": 1.0,
+       "state_status": "done",
+       "state_seconds": 383.8254203014076,
+       "state_code": {
+        "extension_sha256": "ee2af193a100c63b0d07a674c93275532ac44ac32a5389a87c8d8ecb84a45432",
+        "git": null,
+        "snelkat": "0.7.0"
+       },
+       "profile": {
+        "cpu": {
+         "children": {
+          "system_seconds": 670.312,
+          "user_seconds": 8362.622
+         },
+         "self": {
+          "system_seconds": 0.416,
+          "user_seconds": 5.191
+         }
+        },
+        "memory": {
+         "children_major_faults": 0,
+         "children_peak_rss_bytes": 18700488704,
+         "major_faults": 0,
+         "minor_faults": 464,
+         "peak_rss_bytes": 68468736,
+         "rss_end_bytes": 67350528,
+         "rss_start_bytes": 65454080
+        },
+        "io": {
+         "cancelled_write_bytes": 0,
+         "rchar": 16558858501,
+         "read_bytes": 0,
+         "syscr": 227170,
+         "syscw": 73,
+         "wchar": 1699102644,
+         "write_bytes": 1699139584
+        }
+       },
+       "snelclean_seconds": {
+        "image/ILTJ153010/image-report.json": {
+         "read": 4.2841322139999995,
+         "weights": 7.098954399,
+         "psf_and_beams": 62.58983905,
+         "write": 11.466066380000001,
+         "wall": 377.790475522
+        }
+       }
+      }
+     }
+    },
+    "dev-cal": {
+     "rc": 0,
+     "bench": "/home/gijs/rang-data/outputs/20261230-release-timing-0.8.0/run/0.8.0-2/dev-cal/bench.json",
+     "stages": {
+      "calibrate": {
+       "rc": 0,
+       "seconds": 191.7,
+       "cpu_seconds": 1780.4,
+       "max_rss_gb": 4.5,
+       "io_wait_seconds": 5.8,
+       "state_status": "done",
+       "state_seconds": 186.47236995305866,
+       "state_code": {
+        "extension_sha256": "ee2af193a100c63b0d07a674c93275532ac44ac32a5389a87c8d8ecb84a45432",
+        "git": null,
+        "snelkat": "0.7.0"
+       },
+       "profile": {
+        "cpu": {
+         "children": {
+          "system_seconds": 71.959,
+          "user_seconds": 776.605
+         },
+         "self": {
+          "system_seconds": 264.314,
+          "user_seconds": 664.317
+         }
+        },
+        "memory": {
+         "children_major_faults": 0,
+         "children_peak_rss_bytes": 4733816832,
+         "major_faults": 0,
+         "minor_faults": 22850422,
+         "peak_rss_bytes": 4829388800,
+         "rss_end_bytes": 272523264,
+         "rss_start_bytes": 70750208
+        },
+        "io": {
+         "cancelled_write_bytes": 482250752,
+         "rchar": 55600715693,
+         "read_bytes": 0,
+         "syscr": 3565433,
+         "syscw": 121429,
+         "wchar": 67537657552,
+         "write_bytes": 64727298048
+        }
+       },
+       "terms": [
+        {
+         "type": "K",
+         "name": "K",
+         "seconds": {
+          "prepare": 3.826,
+          "read": 25.921,
+          "solve": 1.552,
+          "total": 31.334,
+          "write": 0.034
+         }
+        },
+        {
+         "type": "G",
+         "name": "G",
+         "seconds": {
+          "prepare": 6.239,
+          "read": 2.177,
+          "solve": 0.006,
+          "total": 8.453,
+          "write": 0.031
+         }
+        },
+        {
+         "type": "B",
+         "name": "B",
+         "seconds": {
+          "prepare": 9.888,
+          "read": 0.692,
+          "solve": 0.955,
+          "total": 11.578,
+          "write": 0.043
+         }
+        },
+        {
+         "type": "G",
+         "name": "Gsec",
+         "seconds": {
+          "prepare": 7.624,
+          "read": 6.675,
+          "solve": 0.01,
+          "total": 17.725,
+          "write": 3.416
+         }
+        },
+        {
+         "type": "A",
+         "name": "Asec",
+         "seconds": {
+          "prepare": 13.904,
+          "read": 16.503,
+          "solve": 0.0,
+          "total": 61.525,
+          "write": 31.117
+         }
+        },
+        {
+         "type": "F",
+         "name": "F",
+         "seconds": {
+          "prepare": 8.211,
+          "read": 0.386,
+          "solve": 0.01,
+          "total": 8.745,
+          "write": 0.138
+         }
+        },
+        {
+         "type": "extend",
+         "name": "extendflags",
+         "seconds": {
+          "prepare": 14.267,
+          "read": 4.659,
+          "solve": 0.0,
+          "total": 20.75,
+          "write": 1.823
+         }
+        },
+        {
+         "type": "Gpol",
+         "name": "Gpol",
+         "seconds": {
+          "prepare": 18.205,
+          "read": 15.716,
+          "solve": 0.129,
+          "total": 34.15,
+          "write": 0.101
+         }
+        },
+        {
+         "type": "KCROSS",
+         "name": "Kcross",
+         "seconds": {
+          "prepare": 8.354,
+          "read": 0.459,
+          "solve": 0.043,
+          "total": 9.115,
+          "write": 0.26
+         }
+        },
+        {
+         "type": "Xf",
+         "name": "Xf",
+         "seconds": {
+          "prepare": 5.649,
+          "read": 0.421,
+          "solve": 0.064,
+          "total": 6.162,
+          "write": 0.028
+         }
+        },
+        {
+         "type": "Df",
+         "name": "Df",
+         "seconds": {
+          "prepare": 13.955,
+          "read": 0.736,
+          "solve": 0.206,
+          "total": 14.927,
+          "write": 0.03
+         }
+        }
+       ]
+      }
+     }
+    }
+   }
+  },
+  "0.7.0-3": {
+   "version": "0.7.0",
+   "result": {
+    "dev-img-3k": {
+     "rc": 0,
+     "bench": "/home/gijs/rang-data/outputs/20261230-release-timing-0.8.0/run/0.7.0-3/dev-img-3k/bench.json",
+     "stages": {
+      "image": {
+       "rc": 0,
+       "seconds": 428.9,
+       "cpu_seconds": 9545.9,
+       "max_rss_gb": 18.21,
+       "io_wait_seconds": 0.1,
+       "state_status": "done",
+       "state_seconds": 422.27321975305676,
+       "state_code": {
+        "extension_sha256": "9b99f1a9a7559302e98575b2bebb65880ca5ec83cf2b48512a64d70eb2daee36",
+        "git": null,
+        "snelkat": "0.7.0"
+       },
+       "profile": {
+        "cpu": {
+         "children": {
+          "system_seconds": 802.706,
+          "user_seconds": 8731.386
+         },
+         "self": {
+          "system_seconds": 0.339,
+          "user_seconds": 5.254
+         }
+        },
+        "memory": {
+         "children_major_faults": 0,
+         "children_peak_rss_bytes": 19551260672,
+         "major_faults": 0,
+         "minor_faults": 462,
+         "peak_rss_bytes": 67469312,
+         "rss_end_bytes": 66281472,
+         "rss_start_bytes": 64393216
+        },
+        "io": {
+         "cancelled_write_bytes": 0,
+         "rchar": 16557771210,
+         "read_bytes": 0,
+         "syscr": 227167,
+         "syscw": 73,
+         "wchar": 1699102060,
+         "write_bytes": 1699143680
+        }
+       },
+       "snelclean_seconds": {
+        "image/ILTJ153010/image-report.json": {
+         "read": 5.203349375,
+         "weights": 6.526955997,
+         "psf_and_beams": 70.827480831,
+         "write": 17.01979517,
+         "wall": 416.205691901
+        }
+       }
+      }
+     }
+    },
+    "dev-cal": {
+     "rc": 0,
+     "bench": "/home/gijs/rang-data/outputs/20261230-release-timing-0.8.0/run/0.7.0-3/dev-cal/bench.json",
+     "stages": {
+      "calibrate": {
+       "rc": 0,
+       "seconds": 219.1,
+       "cpu_seconds": 1602.4,
+       "max_rss_gb": 5.05,
+       "io_wait_seconds": 11.7,
+       "state_status": "done",
+       "state_seconds": 215.6830639699474,
+       "state_code": {
+        "extension_sha256": "9b99f1a9a7559302e98575b2bebb65880ca5ec83cf2b48512a64d70eb2daee36",
+        "git": null,
+        "snelkat": "0.7.0"
+       },
+       "profile": {
+        "cpu": {
+         "children": {
+          "system_seconds": 67.838,
+          "user_seconds": 776.93
+         },
+         "self": {
+          "system_seconds": 126.938,
+          "user_seconds": 627.388
+         }
+        },
+        "memory": {
+         "children_major_faults": 0,
+         "children_peak_rss_bytes": 4905865216,
+         "major_faults": 0,
+         "minor_faults": 21903620,
+         "peak_rss_bytes": 5425250304,
+         "rss_end_bytes": 274178048,
+         "rss_start_bytes": 69529600
+        },
+        "io": {
+         "cancelled_write_bytes": 482254848,
+         "rchar": 81710444149,
+         "read_bytes": 0,
+         "syscr": 3695591,
+         "syscw": 121312,
+         "wchar": 67572483355,
+         "write_bytes": 64850833408
+        }
+       },
+       "terms": [
+        {
+         "type": "K",
+         "name": "K",
+         "seconds": {
+          "prepare": 4.321,
+          "read": 33.504,
+          "solve": 1.478,
+          "total": 39.335,
+          "write": 0.033
+         }
+        },
+        {
+         "type": "G",
+         "name": "G",
+         "seconds": {
+          "prepare": 6.226,
+          "read": 2.227,
+          "solve": 0.014,
+          "total": 8.501,
+          "write": 0.034
+         }
+        },
+        {
+         "type": "B",
+         "name": "B",
+         "seconds": {
+          "prepare": 5.432,
+          "read": 0.716,
+          "solve": 0.811,
+          "total": 7.006,
+          "write": 0.046
+         }
+        },
+        {
+         "type": "G",
+         "name": "Gsec",
+         "seconds": {
+          "prepare": 7.856,
+          "read": 7.928,
+          "solve": 0.01,
+          "total": 19.824,
+          "write": 4.03
+         }
+        },
+        {
+         "type": "A",
+         "name": "Asec",
+         "seconds": {
+          "prepare": 13.613,
+          "read": 14.309,
+          "solve": 19.055,
+          "total": 80.348,
+          "write": 33.37
+         }
+        },
+        {
+         "type": "F",
+         "name": "F",
+         "seconds": {
+          "prepare": 7.935,
+          "read": 0.384,
+          "solve": 0.009,
+          "total": 8.463,
+          "write": 0.135
+         }
+        },
+        {
+         "type": "extend",
+         "name": "extendflags",
+         "seconds": {
+          "prepare": 14.33,
+          "read": 5.327,
+          "solve": 0.0,
+          "total": 21.606,
+          "write": 1.949
+         }
+        },
+        {
+         "type": "Gpol",
+         "name": "Gpol",
+         "seconds": {
+          "prepare": 16.826,
+          "read": 18.175,
+          "solve": 0.056,
+          "total": 35.16,
+          "write": 0.103
+         }
+        },
+        {
+         "type": "KCROSS",
+         "name": "Kcross",
+         "seconds": {
+          "prepare": 4.38,
+          "read": 0.449,
+          "solve": 0.03,
+          "total": 4.892,
+          "write": 0.032
+         }
+        },
+        {
+         "type": "Xf",
+         "name": "Xf",
+         "seconds": {
+          "prepare": 6.35,
+          "read": 0.425,
+          "solve": 0.045,
+          "total": 6.846,
+          "write": 0.026
+         }
+        },
+        {
+         "type": "Df",
+         "name": "Df",
+         "seconds": {
+          "prepare": 15.89,
+          "read": 0.791,
+          "solve": 0.088,
+          "total": 16.804,
+          "write": 0.036
+         }
+        }
+       ]
+      }
+     }
+    }
+   }
+  },
+  "0.8.0-3": {
+   "version": "0.8.0",
+   "result": {
+    "dev-img-3k": {
+     "rc": 0,
+     "bench": "/home/gijs/rang-data/outputs/20261230-release-timing-0.8.0/run/0.8.0-3/dev-img-3k/bench.json",
+     "stages": {
+      "image": {
+       "rc": 0,
+       "seconds": 391.1,
+       "cpu_seconds": 9068.3,
+       "max_rss_gb": 17.41,
+       "io_wait_seconds": 3.4,
+       "state_status": "done",
+       "state_seconds": 381.3745279982686,
+       "state_code": {
+        "extension_sha256": "ee2af193a100c63b0d07a674c93275532ac44ac32a5389a87c8d8ecb84a45432",
+        "git": null,
+        "snelkat": "0.7.0"
+       },
+       "profile": {
+        "cpu": {
+         "children": {
+          "system_seconds": 673.446,
+          "user_seconds": 8382.986
+         },
+         "self": {
+          "system_seconds": 0.373,
+          "user_seconds": 5.177
+         }
+        },
+        "memory": {
+         "children_major_faults": 0,
+         "children_peak_rss_bytes": 18698153984,
+         "major_faults": 0,
+         "minor_faults": 1642,
+         "peak_rss_bytes": 68620288,
+         "rss_end_bytes": 67477504,
+         "rss_start_bytes": 65581056
+        },
+        "io": {
+         "cancelled_write_bytes": 0,
+         "rchar": 16558858463,
+         "read_bytes": 0,
+         "syscr": 227170,
+         "syscw": 73,
+         "wchar": 1699102627,
+         "write_bytes": 1699139584
+        }
+       },
+       "snelclean_seconds": {
+        "image/ILTJ153010/image-report.json": {
+         "read": 4.403185016,
+         "weights": 6.485011837,
+         "psf_and_beams": 61.022121041,
+         "write": 11.508055422,
+         "wall": 375.434346588
+        }
+       }
+      }
+     }
+    },
+    "dev-cal": {
+     "rc": 0,
+     "bench": "/home/gijs/rang-data/outputs/20261230-release-timing-0.8.0/run/0.8.0-3/dev-cal/bench.json",
+     "stages": {
+      "calibrate": {
+       "rc": 0,
+       "seconds": 191.4,
+       "cpu_seconds": 1769.0,
+       "max_rss_gb": 4.49,
+       "io_wait_seconds": 6.9,
+       "state_status": "done",
+       "state_seconds": 186.29978437628597,
+       "state_code": {
+        "extension_sha256": "ee2af193a100c63b0d07a674c93275532ac44ac32a5389a87c8d8ecb84a45432",
+        "git": null,
+        "snelkat": "0.7.0"
+       },
+       "profile": {
+        "cpu": {
+         "children": {
+          "system_seconds": 67.07,
+          "user_seconds": 781.666
+         },
+         "self": {
+          "system_seconds": 261.053,
+          "user_seconds": 655.972
+         }
+        },
+        "memory": {
+         "children_major_faults": 0,
+         "children_peak_rss_bytes": 4734279680,
+         "major_faults": 0,
+         "minor_faults": 23140807,
+         "peak_rss_bytes": 4823711744,
+         "rss_end_bytes": 255725568,
+         "rss_start_bytes": 70545408
+        },
+        "io": {
+         "cancelled_write_bytes": 2285568,
+         "rchar": 55600714559,
+         "read_bytes": 0,
+         "syscr": 3565551,
+         "syscw": 121429,
+         "wchar": 67537657552,
+         "write_bytes": 65009709056
+        }
+       },
+       "terms": [
+        {
+         "type": "K",
+         "name": "K",
+         "seconds": {
+          "prepare": 3.916,
+          "read": 25.391,
+          "solve": 1.469,
+          "total": 30.807,
+          "write": 0.03
+         }
+        },
+        {
+         "type": "G",
+         "name": "G",
+         "seconds": {
+          "prepare": 6.836,
+          "read": 2.201,
+          "solve": 0.006,
+          "total": 9.073,
+          "write": 0.031
+         }
+        },
+        {
+         "type": "B",
+         "name": "B",
+         "seconds": {
+          "prepare": 9.871,
+          "read": 0.693,
+          "solve": 0.81,
+          "total": 11.413,
+          "write": 0.039
+         }
+        },
+        {
+         "type": "G",
+         "name": "Gsec",
+         "seconds": {
+          "prepare": 7.783,
+          "read": 6.188,
+          "solve": 0.01,
+          "total": 17.532,
+          "write": 3.552
+         }
+        },
+        {
+         "type": "A",
+         "name": "Asec",
+         "seconds": {
+          "prepare": 14.626,
+          "read": 14.819,
+          "solve": 0.0,
+          "total": 61.861,
+          "write": 32.416
+         }
+        },
+        {
+         "type": "F",
+         "name": "F",
+         "seconds": {
+          "prepare": 7.968,
+          "read": 0.388,
+          "solve": 0.01,
+          "total": 8.496,
+          "write": 0.13
+         }
+        },
+        {
+         "type": "extend",
+         "name": "extendflags",
+         "seconds": {
+          "prepare": 14.084,
+          "read": 4.577,
+          "solve": 0.0,
+          "total": 20.494,
+          "write": 1.834
+         }
+        },
+        {
+         "type": "Gpol",
+         "name": "Gpol",
+         "seconds": {
+          "prepare": 19.242,
+          "read": 15.197,
+          "solve": 0.084,
+          "total": 34.618,
+          "write": 0.095
+         }
+        },
+        {
+         "type": "KCROSS",
+         "name": "Kcross",
+         "seconds": {
+          "prepare": 8.122,
+          "read": 0.46,
+          "solve": 0.028,
+          "total": 9.056,
+          "write": 0.447
+         }
+        },
+        {
+         "type": "Xf",
+         "name": "Xf",
+         "seconds": {
+          "prepare": 5.768,
+          "read": 0.428,
+          "solve": 0.038,
+          "total": 6.262,
+          "write": 0.027
+         }
+        },
+        {
+         "type": "Df",
+         "name": "Df",
+         "seconds": {
+          "prepare": 14.243,
+          "read": 0.777,
+          "solve": 0.232,
+          "total": 15.282,
+          "write": 0.029
+         }
+        }
+       ]
+      }
+     }
+    }
+   }
+  }
+ }
+}

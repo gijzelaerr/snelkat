@@ -1,0 +1,249 @@
+/home/gijs/rang-data/outputs/20261229-pairs32/venv-main/bin/gemclean:4: FutureWarning: RANG_ARCHIVE_OUTPUTS, RANG_FIXTURE: rang is now snelkat; set SNEL_* instead of RANG_* (the old names stop working in 0.9.0)
+  from snel.gemclean import main
+gemclean trace 0.000 s: read (16 threads, rss 5.46 GB)
+gemclean trace 7.552 s: weights (16 threads, rss 7.29 GB)
+gemclean trace 8.230 s: theoretic beams done (16 threads, rss 7.29 GB)
+gemclean trace 8.230 s: channel 0: measurement and 2n PSF (16 threads, rss 7.29 GB)
+gemclean trace 8.731 s: wgridder layout: 6144 x 6144 image, grid 9240 x 9240, support 7, 47 planes, 26667592 visibilities (16 threads, rss 7.23 GB)
+gemclean trace 9.420 s: wgridder grid: 6144 x 6144 image, grid 9240 x 9240, support 7, 47 planes, 26667592 visibilities (16 threads, rss 7.63 GB)
+wgridder vis2dirty: total 5.7913 s: scan 0.1240, layout 0.5500, values 0.3757, setup 0.0823, grid 1.4433, screen 0.5009, fft 2.5483, zero 0.1587, corrections 0.0082
+gemclean trace 14.658 s: wgridder layout: 3072 x 3072 image, grid 5082 x 5082, support 6, 17 planes, 26667592 visibilities (16 threads, rss 7.42 GB)
+gemclean trace 16.086 s: channel 0: psf and beam (16 threads, rss 7.81 GB)
+gemclean trace 16.118 s: channel 1: measurement and 2n PSF (16 threads, rss 7.51 GB)
+gemclean trace 16.604 s: wgridder layout: 6144 x 6144 image, grid 9240 x 9240, support 7, 52 planes, 55617897 visibilities (16 threads, rss 7.45 GB)
+gemclean trace 17.825 s: wgridder grid: 6144 x 6144 image, grid 9240 x 9240, support 7, 52 planes, 55617897 visibilities (16 threads, rss 8.05 GB)
+wgridder vis2dirty: total 8.5121 s: scan 0.1443, layout 1.0777, values 0.6090, setup 0.0920, grid 2.9209, screen 0.5474, fft 2.9152, zero 0.1974, corrections 0.0082
+gemclean trace 25.257 s: wgridder layout: 3072 x 3072 image, grid 5082 x 5082, support 6, 18 planes, 55617897 visibilities (16 threads, rss 7.64 GB)
+gemclean trace 27.375 s: channel 1: psf and beam (16 threads, rss 8.61 GB)
+gemclean trace 27.405 s: channel 2: measurement and 2n PSF (16 threads, rss 8.31 GB)
+gemclean trace 28.117 s: wgridder layout: 6144 x 6144 image, grid 9240 x 9240, support 7, 56 planes, 55648859 visibilities (16 threads, rss 8.25 GB)
+gemclean trace 29.306 s: wgridder grid: 6144 x 6144 image, grid 9240 x 9240, support 7, 56 planes, 55648859 visibilities (16 threads, rss 8.85 GB)
+wgridder vis2dirty: total 8.8228 s: scan 0.1388, layout 1.0479, values 0.6036, setup 0.0840, grid 2.9252, screen 0.5871, fft 3.1889, zero 0.2391, corrections 0.0082
+gemclean trace 37.051 s: wgridder layout: 3072 x 3072 image, grid 5082 x 5082, support 6, 19 planes, 55648859 visibilities (16 threads, rss 8.41 GB)
+gemclean trace 39.120 s: channel 2: psf and beam (16 threads, rss 9.38 GB)
+gemclean trace 39.145 s: channel 3: measurement and 2n PSF (16 threads, rss 9.07 GB)
+gemclean trace 40.031 s: wgridder layout: 6144 x 6144 image, grid 9240 x 9240, support 7, 61 planes, 55340097 visibilities (16 threads, rss 9.01 GB)
+gemclean trace 41.200 s: wgridder grid: 6144 x 6144 image, grid 9240 x 9240, support 7, 61 planes, 55340097 visibilities (16 threads, rss 9.61 GB)
+wgridder vis2dirty: total 9.1086 s: scan 0.1365, layout 1.0281, values 0.5979, setup 0.0842, grid 2.8953, screen 0.6306, fft 3.4750, zero 0.2528, corrections 0.0082
+gemclean trace 49.278 s: wgridder layout: 3072 x 3072 image, grid 5082 x 5082, support 6, 20 planes, 55340097 visibilities (16 threads, rss 9.18 GB)
+gemclean trace 51.372 s: channel 3: psf and beam (16 threads, rss 10.13 GB)
+gemclean trace 51.398 s: channel 4: measurement and 2n PSF (16 threads, rss 9.83 GB)
+gemclean trace 52.049 s: wgridder layout: 6144 x 6144 image, grid 9240 x 9240, support 7, 65 planes, 55648893 visibilities (16 threads, rss 9.77 GB)
+gemclean trace 53.209 s: wgridder grid: 6144 x 6144 image, grid 9240 x 9240, support 7, 65 planes, 55648893 visibilities (16 threads, rss 10.37 GB)
+wgridder vis2dirty: total 9.4130 s: scan 0.1346, layout 1.0223, values 0.6004, setup 0.0862, grid 2.8938, screen 0.6723, fft 3.7140, zero 0.2811, corrections 0.0084
+gemclean trace 61.601 s: wgridder layout: 3072 x 3072 image, grid 5082 x 5082, support 6, 22 planes, 55648893 visibilities (16 threads, rss 9.93 GB)
+gemclean trace 63.666 s: channel 4: psf and beam (16 threads, rss 10.89 GB)
+gemclean trace 63.694 s: channel 5: measurement and 2n PSF (16 threads, rss 10.59 GB)
+gemclean trace 64.519 s: wgridder layout: 6144 x 6144 image, grid 9240 x 9240, support 7, 68 planes, 25229982 visibilities (16 threads, rss 10.53 GB)
+gemclean trace 65.192 s: wgridder grid: 6144 x 6144 image, grid 9240 x 9240, support 7, 68 planes, 25229982 visibilities (16 threads, rss 10.88 GB)
+wgridder vis2dirty: total 7.3645 s: scan 0.1320, layout 0.5363, values 0.3628, setup 0.0880, grid 1.3570, screen 0.7001, fft 3.8943, zero 0.2858, corrections 0.0083
+gemclean trace 71.986 s: wgridder layout: 3072 x 3072 image, grid 5082 x 5082, support 6, 22 planes, 25229982 visibilities (16 threads, rss 10.68 GB)
+gemclean trace 73.360 s: channel 5: psf and beam (16 threads, rss 11.04 GB)
+gemclean trace 73.387 s: channel 6: measurement and 2n PSF (16 threads, rss 10.73 GB)
+gemclean trace 74.222 s: wgridder layout: 6144 x 6144 image, grid 9240 x 9240, support 7, 75 planes, 41259687 visibilities (16 threads, rss 10.67 GB)
+gemclean trace 75.127 s: wgridder grid: 6144 x 6144 image, grid 9240 x 9240, support 7, 75 planes, 41259687 visibilities (16 threads, rss 11.16 GB)
+wgridder vis2dirty: total 9.1128 s: scan 0.1405, layout 0.7700, values 0.4900, setup 0.0889, grid 2.1700, screen 0.7624, fft 4.3413, zero 0.3414, corrections 0.0083
+gemclean trace 83.434 s: wgridder layout: 3072 x 3072 image, grid 5082 x 5082, support 6, 24 planes, 41259687 visibilities (16 threads, rss 10.83 GB)
+gemclean trace 85.129 s: channel 6: psf and beam (16 threads, rss 11.51 GB)
+gemclean trace 85.155 s: channel 7: measurement and 2n PSF (16 threads, rss 11.20 GB)
+gemclean trace 85.995 s: wgridder layout: 6144 x 6144 image, grid 9240 x 9240, support 7, 77 planes, 25102993 visibilities (16 threads, rss 11.14 GB)
+gemclean trace 86.631 s: wgridder grid: 6144 x 6144 image, grid 9240 x 9240, support 7, 77 planes, 25102993 visibilities (16 threads, rss 11.50 GB)
+wgridder vis2dirty: total 8.0850 s: scan 0.1330, layout 0.5013, values 0.3592, setup 0.0838, grid 1.3606, screen 0.7871, fft 4.4644, zero 0.3872, corrections 0.0083
+gemclean trace 94.188 s: wgridder layout: 3072 x 3072 image, grid 5082 x 5082, support 6, 25 planes, 25102993 visibilities (16 threads, rss 11.30 GB)
+gemclean trace 95.549 s: channel 7: psf and beam (16 threads, rss 11.65 GB)
+gemclean trace 96.526 s: wgridder grid (residual): 3072 x 3072 image, grid 5082 x 5082, support 6, 17 planes, 26667592 visibilities (16 threads, rss 11.74 GB)
+wgridder vis2dirty: total 1.4253 s: values 0.0003, setup 0.0275, grid 1.0039, screen 0.0612, fft 0.3062, zero 0.0231, corrections 0.0031
+gemclean trace 97.956 s: residual: grid (16 threads, rss 12.16 GB)
+gemclean trace 99.937 s: wgridder grid (residual): 3072 x 3072 image, grid 5082 x 5082, support 6, 18 planes, 55617897 visibilities (16 threads, rss 12.24 GB)
+wgridder vis2dirty: total 2.4837 s: values 0.0003, setup 0.0297, grid 2.0230, screen 0.0632, fft 0.3388, zero 0.0262, corrections 0.0025
+gemclean trace 102.429 s: residual: grid (16 threads, rss 12.71 GB)
+gemclean trace 104.225 s: wgridder grid (residual): 3072 x 3072 image, grid 5082 x 5082, support 6, 19 planes, 55648859 visibilities (16 threads, rss 12.56 GB)
+wgridder vis2dirty: total 2.4906 s: values 0.0002, setup 0.0282, grid 1.9918, screen 0.0666, fft 0.3646, zero 0.0366, corrections 0.0026
+gemclean trace 106.724 s: residual: grid (16 threads, rss 12.98 GB)
+gemclean trace 108.574 s: wgridder grid (residual): 3072 x 3072 image, grid 5082 x 5082, support 6, 20 planes, 55340097 visibilities (16 threads, rss 12.82 GB)
+wgridder vis2dirty: total 2.4858 s: values 0.0002, setup 0.0293, grid 1.9608, screen 0.0703, fft 0.3868, zero 0.0361, corrections 0.0024
+gemclean trace 111.068 s: residual: grid (16 threads, rss 13.24 GB)
+gemclean trace 112.891 s: wgridder grid (residual): 3072 x 3072 image, grid 5082 x 5082, support 6, 22 planes, 55648893 visibilities (16 threads, rss 13.09 GB)
+wgridder vis2dirty: total 2.5883 s: values 0.0002, setup 0.0266, grid 2.0152, screen 0.0753, fft 0.4277, zero 0.0408, corrections 0.0026
+gemclean trace 115.487 s: residual: grid (16 threads, rss 13.51 GB)
+gemclean trace 116.455 s: wgridder grid (residual): 3072 x 3072 image, grid 5082 x 5082, support 6, 22 planes, 25229982 visibilities (16 threads, rss 12.99 GB)
+wgridder vis2dirty: total 1.4619 s: values 0.0002, setup 0.0296, grid 0.8811, screen 0.0741, fft 0.4323, zero 0.0429, corrections 0.0017
+gemclean trace 117.922 s: residual: grid (16 threads, rss 13.40 GB)
+gemclean trace 119.161 s: wgridder grid (residual): 3072 x 3072 image, grid 5082 x 5082, support 6, 24 planes, 41259687 visibilities (16 threads, rss 13.32 GB)
+wgridder vis2dirty: total 2.0984 s: values 0.0003, setup 0.0270, grid 1.4493, screen 0.0789, fft 0.4847, zero 0.0564, corrections 0.0019
+gemclean trace 121.266 s: residual: grid (16 threads, rss 13.74 GB)
+gemclean trace 122.120 s: wgridder grid (residual): 3072 x 3072 image, grid 5082 x 5082, support 6, 25 planes, 25102993 visibilities (16 threads, rss 13.33 GB)
+wgridder vis2dirty: total 1.5654 s: values 0.0003, setup 0.0279, grid 0.8973, screen 0.0812, fft 0.4996, zero 0.0573, corrections 0.0019
+gemclean trace 123.690 s: residual: grid (16 threads, rss 13.74 GB)
+gemclean trace 126.154 s: cycle 1: minor (16 threads, rss 13.91 GB)
+gemclean trace 126.363 s: wgridder degrid: 3072 x 3072 image, grid 5082 x 5082, support 6, 17 planes, 26667592 visibilities (16 threads, rss 14.19 GB)
+wgridder dirty2vis: total 1.0722 s: setup 0.0470, screen 0.0020, fft 0.0974, degrid 0.8611, zero 0.0042, phases 0.0604
+gemclean trace 127.451 s: residual: predict (16 threads, rss 14.61 GB)
+gemclean trace 127.657 s: wgridder grid (residual): 3072 x 3072 image, grid 5082 x 5082, support 6, 17 planes, 26667592 visibilities (16 threads, rss 14.61 GB)
+wgridder vis2dirty: total 1.4212 s: values 0.0002, setup 0.0000, grid 1.0095, screen 0.0595, fft 0.3250, zero 0.0247, corrections 0.0024
+gemclean trace 129.089 s: residual: grid (16 threads, rss 14.57 GB)
+gemclean trace 129.535 s: wgridder degrid: 3072 x 3072 image, grid 5082 x 5082, support 6, 18 planes, 55617897 visibilities (16 threads, rss 14.43 GB)
+wgridder dirty2vis: total 2.1084 s: setup 0.0516, screen 0.0025, fft 0.1323, degrid 1.7920, zero 0.0053, phases 0.1247
+gemclean trace 131.661 s: residual: predict (16 threads, rss 14.84 GB)
+gemclean trace 132.210 s: wgridder grid (residual): 3072 x 3072 image, grid 5082 x 5082, support 6, 18 planes, 55617897 visibilities (16 threads, rss 14.84 GB)
+wgridder vis2dirty: total 2.5155 s: values 0.0002, setup 0.0000, grid 2.0676, screen 0.0625, fft 0.3519, zero 0.0309, corrections 0.0024
+gemclean trace 134.760 s: residual: grid (16 threads, rss 14.82 GB)
+gemclean trace 135.205 s: wgridder degrid: 3072 x 3072 image, grid 5082 x 5082, support 6, 19 planes, 55648859 visibilities (16 threads, rss 14.45 GB)
+wgridder dirty2vis: total 2.0817 s: setup 0.0491, screen 0.0029, fft 0.1342, degrid 1.7651, zero 0.0058, phases 0.1247
+gemclean trace 137.316 s: residual: predict (16 threads, rss 14.86 GB)
+gemclean trace 137.711 s: wgridder grid (residual): 3072 x 3072 image, grid 5082 x 5082, support 6, 19 planes, 55648859 visibilities (16 threads, rss 14.86 GB)
+wgridder vis2dirty: total 2.4828 s: values 0.0002, setup 0.0000, grid 2.0174, screen 0.0599, fft 0.3673, zero 0.0355, corrections 0.0025
+gemclean trace 140.208 s: residual: grid (16 threads, rss 14.83 GB)
+gemclean trace 140.658 s: wgridder degrid: 3072 x 3072 image, grid 5082 x 5082, support 6, 20 planes, 55340097 visibilities (16 threads, rss 14.45 GB)
+wgridder dirty2vis: total 2.0871 s: setup 0.0515, screen 0.0032, fft 0.1504, degrid 1.7502, zero 0.0061, phases 0.1257
+gemclean trace 142.775 s: residual: predict (16 threads, rss 14.87 GB)
+gemclean trace 143.169 s: wgridder grid (residual): 3072 x 3072 image, grid 5082 x 5082, support 6, 20 planes, 55340097 visibilities (16 threads, rss 14.87 GB)
+wgridder vis2dirty: total 2.4514 s: values 0.0002, setup 0.0000, grid 1.9574, screen 0.0656, fft 0.3844, zero 0.0413, corrections 0.0025
+gemclean trace 145.634 s: residual: grid (16 threads, rss 14.83 GB)
+gemclean trace 146.085 s: wgridder degrid: 3072 x 3072 image, grid 5082 x 5082, support 6, 22 planes, 55648893 visibilities (16 threads, rss 14.46 GB)
+wgridder dirty2vis: total 2.1380 s: setup 0.0505, screen 0.0036, fft 0.1641, degrid 1.7874, zero 0.0062, phases 0.1262
+gemclean trace 148.255 s: residual: predict (16 threads, rss 14.87 GB)
+gemclean trace 148.648 s: wgridder grid (residual): 3072 x 3072 image, grid 5082 x 5082, support 6, 22 planes, 55648893 visibilities (16 threads, rss 14.87 GB)
+wgridder vis2dirty: total 2.5682 s: values 0.0002, setup 0.0000, grid 2.0203, screen 0.0711, fft 0.4306, zero 0.0437, corrections 0.0023
+gemclean trace 151.231 s: residual: grid (16 threads, rss 14.84 GB)
+gemclean trace 151.513 s: wgridder degrid: 3072 x 3072 image, grid 5082 x 5082, support 6, 22 planes, 25229982 visibilities (16 threads, rss 14.22 GB)
+wgridder dirty2vis: total 1.1022 s: setup 0.0480, screen 0.0036, fft 0.1597, degrid 0.8266, zero 0.0050, phases 0.0594
+gemclean trace 152.632 s: residual: predict (16 threads, rss 14.63 GB)
+gemclean trace 152.870 s: wgridder grid (residual): 3072 x 3072 image, grid 5082 x 5082, support 6, 22 planes, 25229982 visibilities (16 threads, rss 14.63 GB)
+wgridder vis2dirty: total 1.4261 s: values 0.0002, setup 0.0000, grid 0.8833, screen 0.0700, fft 0.4324, zero 0.0379, corrections 0.0023
+gemclean trace 154.306 s: residual: grid (16 threads, rss 14.59 GB)
+gemclean trace 154.665 s: wgridder degrid: 3072 x 3072 image, grid 5082 x 5082, support 6, 24 planes, 41259687 visibilities (16 threads, rss 14.35 GB)
+wgridder dirty2vis: total 1.6813 s: setup 0.0503, screen 0.0044, fft 0.1923, degrid 1.3324, zero 0.0058, phases 0.0960
+gemclean trace 156.370 s: residual: predict (16 threads, rss 14.76 GB)
+gemclean trace 156.797 s: wgridder grid (residual): 3072 x 3072 image, grid 5082 x 5082, support 6, 24 planes, 41259687 visibilities (16 threads, rss 14.76 GB)
+wgridder vis2dirty: total 2.0563 s: values 0.0002, setup 0.0000, grid 1.4505, screen 0.0747, fft 0.4820, zero 0.0465, corrections 0.0024
+gemclean trace 158.866 s: residual: grid (16 threads, rss 14.72 GB)
+gemclean trace 159.150 s: wgridder degrid: 3072 x 3072 image, grid 5082 x 5082, support 6, 25 planes, 25102993 visibilities (16 threads, rss 14.22 GB)
+wgridder dirty2vis: total 1.1445 s: setup 0.0488, screen 0.0045, fft 0.1926, degrid 0.8344, zero 0.0054, phases 0.0588
+gemclean trace 160.309 s: residual: predict (16 threads, rss 14.63 GB)
+gemclean trace 160.579 s: wgridder grid (residual): 3072 x 3072 image, grid 5082 x 5082, support 6, 25 planes, 25102993 visibilities (16 threads, rss 14.63 GB)
+wgridder vis2dirty: total 1.5171 s: values 0.0002, setup 0.0000, grid 0.8929, screen 0.0773, fft 0.4983, zero 0.0461, corrections 0.0024
+gemclean trace 162.107 s: residual: grid (16 threads, rss 14.59 GB)
+gemclean trace 168.170 s: cycle 2: minor (16 threads, rss 13.94 GB)
+gemclean trace 168.380 s: wgridder degrid: 3072 x 3072 image, grid 5082 x 5082, support 6, 17 planes, 26667592 visibilities (16 threads, rss 14.23 GB)
+wgridder dirty2vis: total 1.0956 s: setup 0.0476, screen 0.0020, fft 0.1260, degrid 0.8564, zero 0.0033, phases 0.0604
+gemclean trace 169.491 s: residual: predict (16 threads, rss 14.65 GB)
+gemclean trace 169.735 s: wgridder grid (residual): 3072 x 3072 image, grid 5082 x 5082, support 6, 17 planes, 26667592 visibilities (16 threads, rss 14.65 GB)
+wgridder vis2dirty: total 1.4130 s: values 0.0003, setup 0.0000, grid 1.0138, screen 0.0597, fft 0.3128, zero 0.0239, corrections 0.0025
+gemclean trace 171.160 s: residual: grid (16 threads, rss 14.61 GB)
+gemclean trace 171.596 s: wgridder degrid: 3072 x 3072 image, grid 5082 x 5082, support 6, 18 planes, 55617897 visibilities (16 threads, rss 14.46 GB)
+wgridder dirty2vis: total 2.1222 s: setup 0.0536, screen 0.0025, fft 0.1504, degrid 1.7865, zero 0.0050, phases 0.1242
+gemclean trace 173.741 s: residual: predict (16 threads, rss 14.88 GB)
+gemclean trace 174.158 s: wgridder grid (residual): 3072 x 3072 image, grid 5082 x 5082, support 6, 18 planes, 55617897 visibilities (16 threads, rss 14.88 GB)
+wgridder vis2dirty: total 2.4781 s: values 0.0003, setup 0.0000, grid 2.0294, screen 0.0613, fft 0.3544, zero 0.0304, corrections 0.0023
+gemclean trace 176.650 s: residual: grid (16 threads, rss 14.84 GB)
+gemclean trace 177.103 s: wgridder degrid: 3072 x 3072 image, grid 5082 x 5082, support 6, 19 planes, 55648859 visibilities (16 threads, rss 14.46 GB)
+wgridder dirty2vis: total 2.1095 s: setup 0.0542, screen 0.0029, fft 0.1647, degrid 1.7584, zero 0.0048, phases 0.1245
+gemclean trace 179.243 s: residual: predict (16 threads, rss 14.88 GB)
+gemclean trace 179.710 s: wgridder grid (residual): 3072 x 3072 image, grid 5082 x 5082, support 6, 19 planes, 55648859 visibilities (16 threads, rss 14.88 GB)
+wgridder vis2dirty: total 2.4655 s: values 0.0003, setup 0.0000, grid 2.0020, screen 0.0629, fft 0.3654, zero 0.0325, corrections 0.0024
+gemclean trace 182.189 s: residual: grid (16 threads, rss 14.84 GB)
+gemclean trace 182.642 s: wgridder degrid: 3072 x 3072 image, grid 5082 x 5082, support 6, 20 planes, 55340097 visibilities (16 threads, rss 14.46 GB)
+wgridder dirty2vis: total 2.1113 s: setup 0.0516, screen 0.0033, fft 0.1786, degrid 1.7484, zero 0.0045, phases 0.1248
+gemclean trace 184.784 s: residual: predict (16 threads, rss 14.88 GB)
+gemclean trace 185.247 s: wgridder grid (residual): 3072 x 3072 image, grid 5082 x 5082, support 6, 20 planes, 55340097 visibilities (16 threads, rss 14.88 GB)
+wgridder vis2dirty: total 2.4465 s: values 0.0002, setup 0.0000, grid 1.9548, screen 0.0722, fft 0.3829, zero 0.0341, corrections 0.0023
+gemclean trace 187.708 s: residual: grid (16 threads, rss 14.84 GB)
+gemclean trace 188.164 s: wgridder degrid: 3072 x 3072 image, grid 5082 x 5082, support 6, 22 planes, 55648893 visibilities (16 threads, rss 14.47 GB)
+wgridder dirty2vis: total 2.1742 s: setup 0.0516, screen 0.0036, fft 0.2033, degrid 1.7847, zero 0.0051, phases 0.1259
+gemclean trace 190.370 s: residual: predict (16 threads, rss 14.88 GB)
+gemclean trace 190.838 s: wgridder grid (residual): 3072 x 3072 image, grid 5082 x 5082, support 6, 22 planes, 55648893 visibilities (16 threads, rss 14.88 GB)
+wgridder vis2dirty: total 2.5627 s: values 0.0002, setup 0.0000, grid 2.0181, screen 0.0705, fft 0.4335, zero 0.0379, corrections 0.0024
+gemclean trace 193.415 s: residual: grid (16 threads, rss 14.84 GB)
+gemclean trace 193.702 s: wgridder degrid: 3072 x 3072 image, grid 5082 x 5082, support 6, 22 planes, 25229982 visibilities (16 threads, rss 14.22 GB)
+wgridder dirty2vis: total 1.1474 s: setup 0.0507, screen 0.0036, fft 0.2018, degrid 0.8275, zero 0.0051, phases 0.0588
+gemclean trace 194.867 s: residual: predict (16 threads, rss 14.64 GB)
+gemclean trace 195.103 s: wgridder grid (residual): 3072 x 3072 image, grid 5082 x 5082, support 6, 22 planes, 25229982 visibilities (16 threads, rss 14.64 GB)
+wgridder vis2dirty: total 1.4232 s: values 0.0002, setup 0.0000, grid 0.8792, screen 0.0718, fft 0.4307, zero 0.0385, corrections 0.0027
+gemclean trace 196.537 s: residual: grid (16 threads, rss 14.60 GB)
+gemclean trace 196.898 s: wgridder degrid: 3072 x 3072 image, grid 5082 x 5082, support 6, 24 planes, 41259687 visibilities (16 threads, rss 14.35 GB)
+wgridder dirty2vis: total 1.7284 s: setup 0.0490, screen 0.0045, fft 0.2383, degrid 1.3353, zero 0.0058, phases 0.0956
+gemclean trace 198.650 s: residual: predict (16 threads, rss 14.77 GB)
+gemclean trace 198.958 s: wgridder grid (residual): 3072 x 3072 image, grid 5082 x 5082, support 6, 24 planes, 41259687 visibilities (16 threads, rss 14.77 GB)
+wgridder vis2dirty: total 2.0611 s: values 0.0002, setup 0.0000, grid 1.4490, screen 0.0770, fft 0.4866, zero 0.0459, corrections 0.0025
+gemclean trace 201.032 s: residual: grid (16 threads, rss 14.73 GB)
+gemclean trace 201.316 s: wgridder degrid: 3072 x 3072 image, grid 5082 x 5082, support 6, 25 planes, 25102993 visibilities (16 threads, rss 14.22 GB)
+wgridder dirty2vis: total 1.2003 s: setup 0.0523, screen 0.0044, fft 0.2435, degrid 0.8358, zero 0.0055, phases 0.0589
+gemclean trace 202.532 s: residual: predict (16 threads, rss 14.64 GB)
+gemclean trace 202.742 s: wgridder grid (residual): 3072 x 3072 image, grid 5082 x 5082, support 6, 25 planes, 25102993 visibilities (16 threads, rss 14.64 GB)
+wgridder vis2dirty: total 1.5154 s: values 0.0003, setup 0.0001, grid 0.8941, screen 0.0745, fft 0.4979, zero 0.0460, corrections 0.0024
+gemclean trace 204.269 s: residual: grid (16 threads, rss 14.60 GB)
+gemclean trace 248.874 s: cycle 3: minor (16 threads, rss 13.94 GB)
+gemclean trace 249.093 s: wgridder degrid: 3072 x 3072 image, grid 5082 x 5082, support 6, 17 planes, 26667592 visibilities (16 threads, rss 14.23 GB)
+wgridder dirty2vis: total 1.1508 s: setup 0.0590, screen 0.0020, fft 0.1671, degrid 0.8592, zero 0.0033, phases 0.0602
+gemclean trace 250.260 s: residual: predict (16 threads, rss 14.65 GB)
+gemclean trace 250.465 s: wgridder grid (residual): 3072 x 3072 image, grid 5082 x 5082, support 6, 17 planes, 26667592 visibilities (16 threads, rss 14.65 GB)
+wgridder vis2dirty: total 1.4200 s: values 0.0002, setup 0.0000, grid 1.0229, screen 0.0609, fft 0.3102, zero 0.0237, corrections 0.0022
+gemclean trace 251.896 s: residual: grid (16 threads, rss 14.61 GB)
+gemclean trace 252.351 s: wgridder degrid: 3072 x 3072 image, grid 5082 x 5082, support 6, 18 planes, 55617897 visibilities (16 threads, rss 14.47 GB)
+wgridder dirty2vis: total 2.1540 s: setup 0.0578, screen 0.0025, fft 0.1876, degrid 1.7783, zero 0.0036, phases 0.1241
+gemclean trace 254.528 s: residual: predict (16 threads, rss 14.88 GB)
+gemclean trace 254.914 s: wgridder grid (residual): 3072 x 3072 image, grid 5082 x 5082, support 6, 18 planes, 55617897 visibilities (16 threads, rss 14.88 GB)
+wgridder vis2dirty: total 2.4816 s: values 0.0002, setup 0.0000, grid 2.0497, screen 0.0623, fft 0.3404, zero 0.0269, corrections 0.0021
+gemclean trace 257.409 s: residual: grid (16 threads, rss 14.85 GB)
+gemclean trace 257.887 s: wgridder degrid: 3072 x 3072 image, grid 5082 x 5082, support 6, 19 planes, 55648859 visibilities (16 threads, rss 14.47 GB)
+wgridder dirty2vis: total 2.1550 s: setup 0.0601, screen 0.0029, fft 0.2071, degrid 1.7558, zero 0.0044, phases 0.1246
+gemclean trace 260.070 s: residual: predict (16 threads, rss 14.89 GB)
+gemclean trace 260.463 s: wgridder grid (residual): 3072 x 3072 image, grid 5082 x 5082, support 6, 19 planes, 55648859 visibilities (16 threads, rss 14.89 GB)
+wgridder vis2dirty: total 2.4623 s: values 0.0003, setup 0.0000, grid 1.9966, screen 0.0645, fft 0.3599, zero 0.0389, corrections 0.0021
+gemclean trace 262.941 s: residual: grid (16 threads, rss 14.85 GB)
+gemclean trace 263.413 s: wgridder degrid: 3072 x 3072 image, grid 5082 x 5082, support 6, 20 planes, 55340097 visibilities (16 threads, rss 14.48 GB)
+wgridder dirty2vis: total 2.1676 s: setup 0.0599, screen 0.0034, fft 0.2237, degrid 1.7512, zero 0.0043, phases 0.1252
+gemclean trace 265.611 s: residual: predict (16 threads, rss 14.89 GB)
+gemclean trace 266.001 s: wgridder grid (residual): 3072 x 3072 image, grid 5082 x 5082, support 6, 20 planes, 55340097 visibilities (16 threads, rss 14.89 GB)
+wgridder vis2dirty: total 2.4514 s: values 0.0003, setup 0.0000, grid 1.9611, screen 0.0657, fft 0.3892, zero 0.0331, corrections 0.0021
+gemclean trace 268.466 s: residual: grid (16 threads, rss 14.85 GB)
+gemclean trace 268.930 s: wgridder degrid: 3072 x 3072 image, grid 5082 x 5082, support 6, 22 planes, 55648893 visibilities (16 threads, rss 14.48 GB)
+wgridder dirty2vis: total 2.2270 s: setup 0.0566, screen 0.0039, fft 0.2511, degrid 1.7848, zero 0.0048, phases 0.1258
+gemclean trace 271.188 s: residual: predict (16 threads, rss 14.89 GB)
+gemclean trace 271.583 s: wgridder grid (residual): 3072 x 3072 image, grid 5082 x 5082, support 6, 22 planes, 55648893 visibilities (16 threads, rss 14.89 GB)
+wgridder vis2dirty: total 2.5523 s: values 0.0003, setup 0.0000, grid 2.0051, screen 0.0713, fft 0.4293, zero 0.0386, corrections 0.0078
+gemclean trace 274.148 s: residual: grid (16 threads, rss 14.86 GB)
+gemclean trace 274.446 s: wgridder degrid: 3072 x 3072 image, grid 5082 x 5082, support 6, 22 planes, 25229982 visibilities (16 threads, rss 14.24 GB)
+wgridder dirty2vis: total 1.2047 s: setup 0.0568, screen 0.0039, fft 0.2539, degrid 0.8264, zero 0.0047, phases 0.0589
+gemclean trace 275.667 s: residual: predict (16 threads, rss 14.65 GB)
+gemclean trace 275.877 s: wgridder grid (residual): 3072 x 3072 image, grid 5082 x 5082, support 6, 22 planes, 25229982 visibilities (16 threads, rss 14.65 GB)
+wgridder vis2dirty: total 1.4308 s: values 0.0002, setup 0.0000, grid 0.8778, screen 0.0713, fft 0.4416, zero 0.0377, corrections 0.0021
+gemclean trace 277.319 s: residual: grid (16 threads, rss 14.61 GB)
+gemclean trace 277.693 s: wgridder degrid: 3072 x 3072 image, grid 5082 x 5082, support 6, 24 planes, 41259687 visibilities (16 threads, rss 14.37 GB)
+wgridder dirty2vis: total 1.7843 s: setup 0.0562, screen 0.0046, fft 0.2914, degrid 1.3318, zero 0.0055, phases 0.0947
+gemclean trace 279.500 s: residual: predict (16 threads, rss 14.78 GB)
+gemclean trace 279.820 s: wgridder grid (residual): 3072 x 3072 image, grid 5082 x 5082, support 6, 24 planes, 41259687 visibilities (16 threads, rss 14.78 GB)
+wgridder vis2dirty: total 2.0609 s: values 0.0003, setup 0.0000, grid 1.4502, screen 0.0760, fft 0.4867, zero 0.0456, corrections 0.0021
+gemclean trace 281.895 s: residual: grid (16 threads, rss 14.74 GB)
+gemclean trace 282.194 s: wgridder degrid: 3072 x 3072 image, grid 5082 x 5082, support 6, 25 planes, 25102993 visibilities (16 threads, rss 14.24 GB)
+wgridder dirty2vis: total 1.2515 s: setup 0.0559, screen 0.0046, fft 0.2980, degrid 0.8286, zero 0.0054, phases 0.0590
+gemclean trace 283.459 s: residual: predict (16 threads, rss 14.65 GB)
+gemclean trace 283.662 s: wgridder grid (residual): 3072 x 3072 image, grid 5082 x 5082, support 6, 25 planes, 25102993 visibilities (16 threads, rss 14.65 GB)
+wgridder vis2dirty: total 1.5148 s: values 0.0002, setup 0.0000, grid 0.8929, screen 0.0780, fft 0.4950, zero 0.0466, corrections 0.0021
+gemclean trace 285.187 s: residual: grid (16 threads, rss 14.61 GB)
+gemclean trace 285.397 s: clean: end (16 threads, rss 13.61 GB)
+gemclean trace 299.462 s: write (16 threads, rss 1.62 GB)
+	Command being timed: "nice -n 19 ionice -c3 /home/gijs/rang-data/outputs/20261229-pairs32/venv-main/bin/gemclean -size 3072 3072 -scale 3asec -field 3 -data-column CORRECTED_DATA -no-update-model-required -channels-out 8 -join-channels -mgain 0.9 -auto-mask 5 -auto-threshold 3 -niter 20000 -j 16 -pol I -temp-dir /home/gijs/rang-data/outputs/20261230-prof157/plain/tmp -name /home/gijs/rang-data/outputs/20261230-prof157/plain/g /home/gijs/rang-data/dev-fixtures/dev-img-3k/dev-img-3k.ms"
+	User time (seconds): 3319.16
+	System time (seconds): 200.36
+	Percent of CPU this job got: 1140%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 5:08.59
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 14574820
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 43668024
+	Voluntary context switches: 1118879
+	Involuntary context switches: 8257
+	Swaps: 0
+	File system inputs: 5430672
+	File system outputs: 3318936
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

@@ -45,13 +45,58 @@ section 1), and the cut-based estimate for 0.7.0 is 15-20 h, so one pair of
 builds is one to three days of exclusive host, not one night; `--set cuts` is
 the night-sized alternative.
 
+## 0.8.0 candidate against 0.7.0 (2026-12-30, `--set cuts`)
+
+Cut timings, not full size: the dev-img-3k and dev-cal fixtures (cuts of UHF gate run D).
+The run used an exclusive hold on nash, nice 19, 36 threads on 36 CPUs and three interleaved
+pairs. The table gives medians. The run root is
+`nash:~/rang-data/outputs/20261230-release-timing-0.8.0/` (`chain.sh` there).
+
+Both wheels declare 0.7.0 because the version bump comes with the tag. Both `builds` entries
+in [`0.8.0.json`](0.8.0.json) have `commit: null`. The run root's `build.json` (not archived
+here) identifies the 0.8.0 candidate as main `5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b`
+(after batch 82), built on nash with `tools/wheel/build.py`. The 0.7.0 baseline is the PyPI wheel.
+
+The stage receipts in `0.8.0.json` distinguish the builds by `state_code.extension_sha256`.
+Wheel hashes are not archived here.
+
+| Build | Installed extension SHA-256 |
+| --- | --- |
+| 0.7.0 (PyPI) | `9b99f1a9a7559302e98575b2bebb65880ca5ec83cf2b48512a64d70eb2daee36` |
+| 0.8.0 candidate (`5bd1022bd`) | `ee2af193a100c63b0d07a674c93275532ac44ac32a5389a87c8d8ecb84a45432` |
+
+| input | stage | 0.7.0 wall s | 0.8.0 wall s | 0.8.0 / 0.7.0 | CPU s 0.7.0 → 0.8.0 | peak RSS GiB 0.7.0 → 0.8.0 |
+| --- | --- | ---: | ---: | ---: | --- | --- |
+| dev-img-3k | image | 428.9 | 391.1 | 0.91 | 9,523 → 9,045 | 18.21 → 17.42 |
+| dev-cal | calibrate | 219.0 | 191.4 | 0.87 | 1,602 → 1,773 | 5.01 → 4.49 |
+
+- Ranges over the three runs: image 426.1-429.2 (0.7.0) and 391.0-392.2 s (0.8.0); calibrate
+  216.3-219.1 and 191.1-191.7 s. The ranges do not overlap in either stage. All twelve runs rc 0.
+- Calibrate uses 11 % more CPU for 13 % less wall: more of it runs in parallel.
+
+### When the candidate timings apply to the tag
+
+Before quoting v0.8.0, archive `git diff 5bd1022bd v0.8.0`. Apply
+[the carry-over rule in g7-nash.md §11.1](https://github.com/gijzelaerr/snelkat/blob/b89daa27960c6ff30a4202c0026286dc5a4bdd4f/research/g7-nash.md#111-what-runs)
+separately to `snel image` and `snel calibrate`. A stage's figures carry over only if its
+command and settings are unchanged and the entire diff is limited to the following changes.
+
+- Version lines only in `pyproject.toml`, the three `Cargo.toml` files and the source of
+  `snel.__version__`, plus own-package version entries only in `Cargo.lock`.
+- Changes to `CHANGELOG.md`, `docs/`, `research/`, `notebooks/`, `examples/` and `tests/`.
+- The #752 MeerKAT dish-position table change and the #608 delay-warning commit, only
+  where the diff shows that the timed stage executes none of the changed code.
+  Record a one-line reason per file with the archived diff.
+
+If a stage fails any condition, quote its figures only for `5bd1022bd`.
+
 ## 0.7.0 against 0.6.0 (2026-12-21, `--set cuts`)
 
 Cut timings, not full size: the dev-img-3k and dev-cal fixtures (cuts of UHF gate run D).
 nash, exclusive hold, nice 19, 36 threads on 36 CPUs, three interleaved pairs, medians;
 run root `nash:~/rang-data/outputs/20261221-release-timing-0.7.0/`.
 
-| input | stage | 0.6.0 wall s | 0.7.0 wall s | 0.7.0 / 0.6.0 | CPU s 0.6.0 → 0.7.0 | peak RSS GB 0.6.0 → 0.7.0 |
+| input | stage | 0.6.0 wall s | 0.7.0 wall s | 0.7.0 / 0.6.0 | CPU s 0.6.0 → 0.7.0 | peak RSS GiB 0.6.0 → 0.7.0 |
 | --- | --- | ---: | ---: | ---: | --- | --- |
 | dev-img-3k | image | 530.2 | 430.5 | 0.81 | 9,242 → 9,673 | 18.39 → 18.21 |
 | dev-cal | calibrate | 1,268.8 | 217.2 | 0.17 | 3,558 → 1,575 | 5.47 → 4.58 |

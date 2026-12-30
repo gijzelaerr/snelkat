@@ -1,0 +1,69 @@
+differs between main's own runs: flagversions/FLAG_VERSION_LIST
+differs between main's own runs: flagversions/flags.snel_calibrate_20261227T212600Z/table.dat
+differs between main's own runs: flagversions/flags.snel_calibrate_20261227T212600Z/table.f0
+differs between main's own runs: flagversions/flags.snel_calibrate_20261227T212600Z/table.f0_TSM1
+differs between main's own runs: flagversions/flags.snel_calibrate_20261227T212600Z/table.f1
+differs between main's own runs: flagversions/flags.snel_calibrate_20261227T212600Z/table.info
+differs between main's own runs: flagversions/flags.snel_calibrate_20261227T223223Z/table.dat
+differs between main's own runs: flagversions/flags.snel_calibrate_20261227T223223Z/table.f0
+differs between main's own runs: flagversions/flags.snel_calibrate_20261227T223223Z/table.f0_TSM1
+differs between main's own runs: flagversions/flags.snel_calibrate_20261227T223223Z/table.f1
+differs between main's own runs: flagversions/flags.snel_calibrate_20261227T223223Z/table.info
+differs between main's own runs: flagversions/flags.snel_calibrate_20261227T225432Z/table.dat
+differs between main's own runs: flagversions/flags.snel_calibrate_20261227T225432Z/table.f0
+differs between main's own runs: flagversions/flags.snel_calibrate_20261227T225432Z/table.f0_TSM1
+differs between main's own runs: flagversions/flags.snel_calibrate_20261227T225432Z/table.f1
+differs between main's own runs: flagversions/flags.snel_calibrate_20261227T225432Z/table.info
+differs between main's own runs: flagversions/snel-writeback.json
+differs between main's own runs: tables/summary.json
+DIFFERENT
+branch-1: flagversions/flags.snel_calibrate_20261227T212600Z/table.dat
+branch-1: flagversions/flags.snel_calibrate_20261227T212600Z/table.f0
+branch-1: flagversions/flags.snel_calibrate_20261227T212600Z/table.f0_TSM1
+branch-1: flagversions/flags.snel_calibrate_20261227T212600Z/table.f1
+branch-1: flagversions/flags.snel_calibrate_20261227T212600Z/table.info
+branch-1: flagversions/flags.snel_calibrate_20261227T214820Z/table.dat
+branch-1: flagversions/flags.snel_calibrate_20261227T214820Z/table.f0
+branch-1: flagversions/flags.snel_calibrate_20261227T214820Z/table.f0_TSM1
+branch-1: flagversions/flags.snel_calibrate_20261227T214820Z/table.f1
+branch-1: flagversions/flags.snel_calibrate_20261227T214820Z/table.info
+branch-2: flagversions/flags.snel_calibrate_20261227T212600Z/table.dat
+branch-2: flagversions/flags.snel_calibrate_20261227T212600Z/table.f0
+branch-2: flagversions/flags.snel_calibrate_20261227T212600Z/table.f0_TSM1
+branch-2: flagversions/flags.snel_calibrate_20261227T212600Z/table.f1
+branch-2: flagversions/flags.snel_calibrate_20261227T212600Z/table.info
+branch-2: flagversions/flags.snel_calibrate_20261227T221019Z/table.dat
+branch-2: flagversions/flags.snel_calibrate_20261227T221019Z/table.f0
+branch-2: flagversions/flags.snel_calibrate_20261227T221019Z/table.f0_TSM1
+branch-2: flagversions/flags.snel_calibrate_20261227T221019Z/table.f1
+branch-2: flagversions/flags.snel_calibrate_20261227T221019Z/table.info
+main-2: flagversions/flags.snel_calibrate_20261227T212600Z/table.dat
+main-2: flagversions/flags.snel_calibrate_20261227T212600Z/table.f0
+main-2: flagversions/flags.snel_calibrate_20261227T212600Z/table.f0_TSM1
+main-2: flagversions/flags.snel_calibrate_20261227T212600Z/table.f1
+main-2: flagversions/flags.snel_calibrate_20261227T212600Z/table.info
+main-2: flagversions/flags.snel_calibrate_20261227T223223Z/table.dat
+main-2: flagversions/flags.snel_calibrate_20261227T223223Z/table.f0
+main-2: flagversions/flags.snel_calibrate_20261227T223223Z/table.f0_TSM1
+main-2: flagversions/flags.snel_calibrate_20261227T223223Z/table.f1
+main-2: flagversions/flags.snel_calibrate_20261227T223223Z/table.info
+main-3: flagversions/flags.snel_calibrate_20261227T212600Z/table.dat
+main-3: flagversions/flags.snel_calibrate_20261227T212600Z/table.f0
+main-3: flagversions/flags.snel_calibrate_20261227T212600Z/table.f0_TSM1
+main-3: flagversions/flags.snel_calibrate_20261227T212600Z/table.f1
+main-3: flagversions/flags.snel_calibrate_20261227T212600Z/table.info
+main-3: flagversions/flags.snel_calibrate_20261227T225432Z/table.dat
+main-3: flagversions/flags.snel_calibrate_20261227T225432Z/table.f0
+main-3: flagversions/flags.snel_calibrate_20261227T225432Z/table.f0_TSM1
+main-3: flagversions/flags.snel_calibrate_20261227T225432Z/table.f1
+main-3: flagversions/flags.snel_calibrate_20261227T225432Z/table.info
+branch-3: flagversions/flags.snel_calibrate_20261227T212600Z/table.dat
+branch-3: flagversions/flags.snel_calibrate_20261227T212600Z/table.f0
+branch-3: flagversions/flags.snel_calibrate_20261227T212600Z/table.f0_TSM1
+branch-3: flagversions/flags.snel_calibrate_20261227T212600Z/table.f1
+branch-3: flagversions/flags.snel_calibrate_20261227T212600Z/table.info
+branch-3: flagversions/flags.snel_calibrate_20261227T231635Z/table.dat
+branch-3: flagversions/flags.snel_calibrate_20261227T231635Z/table.f0
+branch-3: flagversions/flags.snel_calibrate_20261227T231635Z/table.f0_TSM1
+branch-3: flagversions/flags.snel_calibrate_20261227T231635Z/table.f1
+branch-3: flagversions/flags.snel_calibrate_20261227T231635Z/table.info
