@@ -23,21 +23,21 @@ No telescope observations, measured holography beams or external datasets are bu
 
 ## MeerKAT 64-antenna ITRF positions (`meerkat.itrf.txt`)
 
-Added 2026-10-30 for the CLEAN theory measurements
-(`research/clean-theory.md`, `core/examples/clean_theory.rs`). Copied
-verbatim from the simms repository (radio-astro/simms, GPL-2.0),
+Since 2026-12-30 the positions and diameters come from the ANTENNA table of
+MeerKAT block 1752217944. Four other blocks agree on every dish they include.
+The blocks likely share one catalogue, so this checks what the data carries
+without establishing independent survey accuracy. The columns are ITRF X, Y,
+Z in metres (rounded to 0.0001 m), dish diameter in metres, name and mount.
+`research/results/dish-table-752/write_itrf.py` regenerates this file,
+the wheel's copy in `python/snel/data/` and the interactive interferometer's
+coordinates. SnelClean compiles in this file. See `research/dish-table-752.md`
+for the change to simulations, including the M022/M023 swap.
+
+The original table, added 2026-10-30 for the CLEAN theory measurements,
+is archived as `research/results/dish-table-752/meerkat.itrf.old.txt`.
+It came from radio-astro/simms (GPL-2.0),
 `simms/observatories/meerkat.itrf.txt`, last changed in commit
-`ad6d0a4acfd4f4622be22f9f88e42f3a21a86a73` of 2018-01-02; columns are ITRF
-X, Y, Z in metres, dish diameter, name, mount. A 2018 mailing-list note calls
-these positions out of date, and they are not checked against a MeerKAT
-observation's ANTENNA table. They give a realistic uv coverage and PSF for
-algorithm studies, not survey-grade geometry. Notebook I3
-(`notebooks/intro/i3-meerkat-array.ipynb`, 2026-11-11) compares m000-m003 with
-the ANTENNA table of the public SKA fixture (1672727931, scan 9): every
-antenna is offset by 35.27-35.29 m, and the positions relative to m000 agree
-within 4 cm, so baselines are unaffected. A byte copy ships as package data,
-`python/snel/data/meerkat.itrf.txt` (task V3b), so the A1 simulation runs
-from a wheel; SnelClean's simulator compiles in this one.
+`ad6d0a4acfd4f4622be22f9f88e42f3a21a86a73` of 2018-01-02.
 
 ## VLA (C configuration), WSRT and KAT-7 ITRF positions
 
@@ -71,6 +71,6 @@ geometry**.
 ## Licence
 
 The ITRF tables hold antenna positions, which are facts and not covered by
-copyright; they are recorded with their simms source here and ship under
+copyright. Their sources are recorded here and they ship under
 snelkat's licence (owner decision E5-11, `docs/licence.md`). Only
 `meerkat.itrf.txt` is in the sdist.

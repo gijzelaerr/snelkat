@@ -13,6 +13,7 @@ Each entry is one report and its verdict, newest first within a section.
 - **Handoff of 2026-12-14:** [handoff-2026-12-14.md](handoff-2026-12-14.md): the day's merges, #131 still running on nash, the next issues in order and the owner decisions open; start the next coordinator session there.
 ## Start here
 
+- [MeerKAT dish positions (#752)](dish-table-752.md) (2026-12-30, glacier). The simulation table now comes from block 1752217944. The old layout had a 35.268 m shift and exchanged M022 and M023. A1 small omits both dishes but its UVW still changes by up to 0.0931 m and its visibilities change.
 - [Standalone imaging for paper §5.2](g7-nash.md#12-the-standalone-imager-for-paper-52-2026-12-30-frozen-before-any-run) (2026-12-30, frozen, unmeasured). Compare the 0.8.0 candidate with native WSClean 3.8 on the ESO 137-006 pilot at the default gridder accuracy, at 16 threads and one. [Runner](results/g7-nash/s12/).
 - [Release selfcal timings on #430 R0s](g7-nash.md#11-amendment-3-2026-12-30-430-r0s-on-wsclean-38-for-the-080-release-plan-written-before-any-run) (2026-12-30, frozen plan, unmeasured). Three rotating triples on nash compare the 0.8.0 candidate at main `5bd1022b`, PyPI 0.7.0 and QuartiCal with WSClean 3.8 at T4. [Runner](results/g7-nash/r0s-080/) and R0s's five image bounds.
 - [snelkat 0.8.0 release notes (draft)](release-080-notes.md) (2026-12-30, not released): what is pending before the tag, where each figure comes from and which records must be merged first. The notes themselves are the 0.8.0 section of `CHANGELOG.md`.

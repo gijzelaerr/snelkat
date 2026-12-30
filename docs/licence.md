@@ -67,7 +67,7 @@ WGS84 definition (NGA TR8350.2) and checked against the same refant tests.
 | radler `76fe4474` (WSClean 3.7's submodule): the automatic mask, the joined-polarisation and joined-channel peak finding, multiscale CLEAN, the polarisation normalisation (`core/src/snelclean/mask.rs`, `joined.rs`, `multiscale.rs`, `stokes.rs`) | **LGPL-3.0-only** (`// SPDX-License-Identifier: LGPL-3.0-only` in each file read; README "released under the LGPL version 3"); no copyright line in the files. LGPL-3.0 section 2(b) lets a modified copy be conveyed under the GPL, version 3, so these files are `GPL-3.0-or-later AND LGPL-3.0-only` and the parts derived from radler are GPL version 3 only (checked 2026-11-17, B-02) |
 | WSClean 3.7 (`4f395b28`) and master `53e25d59` (!1068): beam fitting, visibility count and weight sum, `-pol`, channel grouping, prediction, the theoretic beam (`core/src/snelclean.rs`, `core/src/snelclean/`) | The source files carry no notice; README "released under the GPL license version 3"; `debian/copyright` of wsclean 3.7-3 says GPL-3.0+ with A. R. Offringa's, ASTRON's and Gijs Molenaar's lines (in {gh}`THIRD-PARTY-NOTICES.txt`) |
 | aocommon `aa4d6a47` (`polarization.h`, `image.h`) and schaapcommon `b553fd25` (`gaussianfitter.cc`, `spectralfitter.cc`, `reordering.cc`), both WSClean 3.7 submodules | aocommon: no notice in those files, `LICENSE` the GPL version 3; schaapcommon: GPL-3.0-or-later, ASTRON, verbatim in {gh}`THIRD-PARTY-NOTICES.txt` |
-| MeerKAT ITRF positions from simms | Facts, not code: see below ({gh}`data/README.md`) |
+| MeerKAT ITRF positions from block 1752217944 | Facts, not code (see {gh}`data/README.md`) |
 
 Crystalball is GPL-2.0-only and is not ported.
 
@@ -101,8 +101,9 @@ The observatory positions in `python/snel/data/casacore_observatories.json`
 come from casacore-data 20250826 ({ghdir}`python/snel/data`); like the
 antenna tables below they are positions, not code.
 
-The antenna coordinate tables in `data/*.itrf.txt` are copied from simms
-(GPL-2.0-only). They hold measured antenna positions (ITRF X, Y, Z, dish
+The MeerKAT table in `data/` comes from an observation's ANTENNA subtable.
+The VLA, WSRT and KAT-7 tables come from simms (GPL-2.0-only).
+They hold antenna positions (ITRF X, Y, Z, dish
 diameter, name, mount) and no code; positions of physical antennas are facts,
 which copyright does not cover, so they carry no simms licence obligation and
 ship in the package (GPL-3.0-only) with their source recorded in
