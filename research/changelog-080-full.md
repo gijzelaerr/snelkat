@@ -298,8 +298,9 @@ The old names stop working in 0.10.0. Entries for 0.7.0 and earlier, and the res
   default step shrinks with the noise per visibility, so on noisy data the Sd solve stops unconverged at 50 iterations. In
   simulations started from `start: phase` the new step converges in 25 to 42 iterations, with a phase error 0.56 to 0.87
   times the default's. Use it with `start: phase`: from the zero start, large starting phases still end on a wrong delay
-  (#535). Not measured on real data. [Corrected 2026-12-30: measured on a UHF cut on 2026-12-28. It passed the quality checks
-  at 1.53 times the wall time and twice the memory; the default stays (`research/sd-step-real-534.md`).]
+  (#535). Not measured on real data. [Corrected 2026-12-30: measured on a UHF cut on 2026-12-28. It was safe in
+  both schedules, with a quality gain by the rule at 8 integrations only. At 120 it took 1.53 times the wall time and 1.95-1.98 times
+  the memory. The default stays (`research/sd-step-real-534.md`).]
 - SnelClean's `-fits-mask` takes a cube with one plane per output channel, with `-channels-out` and separate channels
   (#210). Channel k is cleaned inside plane k, byte-identical to the one-channel run with that plane. `snel line image
   --mask` now images masked channels in batches of `--batch`, as unmasked ones, instead of one process per channel; the
