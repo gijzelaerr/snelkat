@@ -74,7 +74,8 @@ if dpkg-query -S "$exe" | grep '^wsclean:'; then
   sha256sum ./*.dsc ./*.tar.* > source.sha256
 else
   # Only accept an unpackaged binary with a retained, clean release checkout.
-  src=$(find /opt /usr/local/src /src /build -type d -iname wsclean -print 2>/dev/null | while read -r p; do
+  # The stock cab keeps its v3.6 checkout (5fdad9bf) in /wscleandir, checked 2026-12-30.
+  src=$(find /wscleandir /opt /usr/local/src /src /build -maxdepth 0 -type d -print 2>/dev/null | while read -r p; do
     if [[ -d $p/.git ]]; then echo "$p"; fi
   done || true)
   [[ -d $src/.git && -z $(git -C "$src" status --porcelain) ]]
