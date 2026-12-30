@@ -1,13 +1,15 @@
 # SPDX-License-Identifier: MIT
 """Self-checks of the A1 simulated truth (research/a1-simtruth.md)."""
 
+import itertools
 import math
+from fractions import Fraction
 
 import numpy as np
 import pytest
 
 pytest.importorskip("astropy")
-from snel import core
+from snel import core, exact
 from snel import simtruth as st
 
 pytestmark = pytest.mark.skipif(
@@ -222,6 +224,72 @@ def test_small_ms_is_written_and_reproducible(small_ms):
     assert np.array_equal(rec, data)
     mask = np.load(small_ms / "a1-small.rfi_mask.npz")
     assert mask["any"].shape == (12480, 8)
+
+
+def test_fma_rounds_once():
+    """Also where the correction itself needs rounding: 2.0 came out here."""
+
+    def fused(a, b, c):
+        return float(Fraction(a) * Fraction(b) + Fraction(c))
+
+    a, c = 1 - 2.0**-53, 1 + 2.0**-51
+    assert exact.fma(a, a, c) == fused(a, a, c) == 2.0 + 2.0**-51
+    assert exact.fma(-a, a, -c) == -2.0 - 2.0**-51
+    rng = np.random.default_rng(757)
+    for bits in (2, 20, 52):  # few bits of mantissa give ties
+        a, b, c = np.ldexp(
+            1 + rng.integers(0, 2**bits, (3, 3000)) * 2.0 ** -rng.choice([bits, 52]),
+            rng.integers(-3, 4, (3, 3000)),
+        ) * rng.choice([-1, 1], (3, 3000))
+        c *= 2.0 ** rng.choice([-107, -54, -53, -52, -1, 0, 1, 52, 53, 54], 3000)
+        for third in (c, -a * b, np.nextafter(-a * b, 0)):
+            want = [fused(*x) for x in zip(a, b, third, strict=True)]
+            assert np.array_equal(exact.fma(a, b, third), want)
+
+
+def test_fma_within_its_limits():
+    """The limits its docstring states, and no floating-point warning in them."""
+
+    def fused(a, b, c):
+        return float(Fraction(a) * Fraction(b) + Fraction(c))
+
+    big, small = 0.99e300, 1.01e-290
+    factors = [(1.0, 1.0), (big, 1.0), (-1.0, big), (small, 1.0), (1e5, small / 1e5)]
+    factors += [(1e-300, 1e299), (0.99e150, 1.0000000000000002e150), (0.0, big)]
+    others = [0.0, 1.0, big, -big, 1e-300, -5e-324, small, 2.0**-53, -1.0]
+    with np.errstate(all="raise"):
+        for (a, b), c in itertools.product(factors, others):
+            for x in (c, math.nextafter(-a * b, 0)):
+                assert exact.fma(a, b, x) == fused(a, b, x), (a, b, x)
+        zeros = [exact.fma(x, 1.0, c) for x in (0.0, -0.0) for c in (0.0, -0.0)]
+    assert zeros == [0.0] * 4 and not np.signbit(zeros).any()
+
+
+def test_along_rounds_the_same_on_every_machine():
+    """Issue #756: `b @ s` is rounded by the kernel OpenBLAS picks for the CPU.
+    The recorded data has fused multiply-adds in one fixed order; exact
+    fractions, rounded once per step, say what those must give."""
+
+    def fused(a, b, c):
+        return float(Fraction(a) * Fraction(b) + Fraction(c))
+
+    rng = np.random.default_rng(756)
+    b = rng.uniform(-8000, 8000, (500, 3))
+    for el in (0.0, 0.4):
+        az = 1.1
+        s = np.array(
+            [
+                math.sin(az) * math.cos(el),
+                math.cos(az) * math.cos(el),
+                math.sin(el),
+            ]
+        )
+        want = [
+            fused(z, s[2], fused(x, s[0], float(y * s[1]))) for x, y, z in b.tolist()
+        ]
+        assert np.array_equal(exact.along(b, s), want)
+        # the plain sum rounds differently, so the case can tell them apart
+        assert np.any(b[:, 0] * s[0] + b[:, 1] * s[1] + b[:, 2] * s[2] != want)
 
 
 def test_rfi_mask_matches_events(case):

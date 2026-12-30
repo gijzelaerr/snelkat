@@ -568,6 +568,15 @@ def hashes(work: Path, threads: int = THREADS, processes: int = 1):
 
 
 def cpu_model() -> str:
+    if sys.platform == "win32":  # platform.processor() has no model name there
+        import winreg
+
+        path = r"HARDWARE\DESCRIPTION\System\CentralProcessor\0"
+        try:
+            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, path) as key:
+                return winreg.QueryValueEx(key, "ProcessorNameString")[0].strip()
+        except OSError:
+            pass
     try:
         for line in Path("/proc/cpuinfo").read_text().splitlines():
             if line.startswith("model name"):
@@ -575,6 +584,31 @@ def cpu_model() -> str:
     except OSError:
         pass
     return platform.processor() or platform.machine()
+
+
+def machine() -> dict:
+    """What the outputs may depend on besides the code: the CPU, NumPy and the
+    SIMD levels it uses here (issue #756). Of the stages, only those of `SIMD`
+    are pinned."""
+    try:
+        from numpy._core import _multiarray_umath as umath
+    except ImportError:  # NumPy 1.26
+        from numpy.core import _multiarray_umath as umath
+    baseline, dispatch = umath.__cpu_baseline__, umath.__cpu_dispatch__
+    have = umath.__cpu_features__
+
+    return {
+        "cpu": cpu_model(),
+        "numpy": np.__version__,
+        "numpy_simd": [*baseline, *(f for f in dispatch if have[f])],
+        "numpy_simd_unused": [f for f in dispatch if not have[f]],
+    }
+
+
+def machine_line(m: dict) -> str:
+    line = f"{m['cpu']}; NumPy {m['numpy']}, SIMD {' '.join(m['numpy_simd'])}"
+    unused = " ".join(m["numpy_simd_unused"])
+    return line + (f" (built in, not used: {unused})" if unused else "")
 
 
 def provenance(seconds: dict) -> dict:
@@ -783,6 +817,7 @@ def main(argv=None) -> int:
     diffs = compare(got, entry["hashes"])
     report = {
         "platform": name,
+        "machine": machine(),
         "reference": entry["provenance"],
         "seconds": seconds,
         "total_seconds": total,
@@ -792,6 +827,7 @@ def main(argv=None) -> int:
     if a.json:
         print(json.dumps(report, indent=1))
     else:
+        print(f"  machine: {machine_line(report['machine'])}")
         for stage in CASES:
             bad = [d for d in diffs if d.split(" ", 1)[0] == stage]
             n = len(got.get(stage, {}))

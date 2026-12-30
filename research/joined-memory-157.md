@@ -150,3 +150,7 @@ Peak heap in MB, glacier, 200 iterations at size 512, before → after:
 
 The full table is in the review's hand-back. No nash memory figures yet. A separate, older bug turned up in the
 same review (`convolver_body.rs:95` panics on a parked spectrum that can't be read back): issue #745.
+
+## Measured on nash, main 3e3cedac3 against 72c1b796 (2026-12-29)
+
+Exclusive, -j 16, 3 rounds on dev-img-3k (research/results/pairs-32-157/README.md): Stokes I wall 0.985, RSS 0.980; IQUV wall 0.982, RSS 0.971; `-reorder` RSS 0.954 at wall 1.147. A cut, not a full-size claim.

@@ -50,6 +50,8 @@ from pathlib import Path
 
 import numpy as np
 
+from . import exact
+
 C = 299_792_458.0
 MJD_S = 86400.0
 DEG = math.pi / 180.0
@@ -1139,7 +1141,7 @@ def rfi_chunk(events, d, rows, enu):
         s = np.array(
             [math.sin(az) * math.cos(el), math.cos(az) * math.cos(el), math.sin(el)]
         )
-        delay = (b[sel] @ s) / C
+        delay = exact.along(b[sel], s) / C
         ch = np.asarray(e["chans"])
         phase = 2 * math.pi * delay[:, None] * nu[ch][None] + e["phase0"]
         ex = e["pol"][0]

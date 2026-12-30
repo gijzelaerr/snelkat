@@ -110,3 +110,7 @@ are the frozen gate, not a check of V1's saving, which case I gives (0.944 ×).
 - nash keeps `~/rang-data/outputs/gemclean-mem-32b/` (binaries, logs) and the worktree
   `~/Worktrees/rang/gemclean-mem-32b`. Phase 4's `i.ms` and `q.ms` (82 GB) stay too, for the
   multiscale-cache follow-up; the coordinator may drop them if none is planned.
+
+## Measured on nash, main 3e3cedac3 against 72c1b796 (2026-12-29)
+
+Exclusive, -j 16, 3 rounds on dev-img-3k (research/results/pairs-32-157/README.md): Stokes I wall 0.985, RSS 0.980; IQUV wall 0.982, RSS 0.971; `-reorder` RSS 0.954 at wall 1.147. A cut, not a full-size claim.

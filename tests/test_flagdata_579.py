@@ -13,7 +13,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from snel import core_ms_write, core_writeback, flagdata, tasks
+from snel import core_ms_write, core_writeback, exact, flagdata, tasks
 
 ROOT = Path(__file__).resolve().parents[1]
 _spec = importlib.util.spec_from_file_location(
@@ -63,7 +63,7 @@ def _reference_shadow_rows(meta, rows, tolerance=0.0):
         at = order[lo:hi]
         at = at[a1[at] != a2[at]]
         bvec = pos[iu] - pos[ju]
-        wv = bvec @ src[t]
+        wv = exact.along(bvec, src[t])  # `@` before issue #756
         dist = np.sqrt(np.maximum((bvec * bvec).sum(axis=1) - wv * wv, 0.0))
         key = {(int(a), int(b)): k for k, a, b in zip(at, a1[at], a2[at], strict=True)}
         for p, (i, j) in enumerate(zip(iu, ju, strict=True)):
@@ -229,3 +229,47 @@ def test_shadow_rows_on_shared_times_uses_each_fields_own_rows():
     assert np.array_equal(
         flagdata.shadow_rows(meta, np.ones(meta.nrows, bool), 1.5), union
     )
+
+
+def test_a_shadow_at_the_limit_is_the_same_on_every_machine(monkeypatch):
+    """Issue #756: the separation of a pair without a row came from `b @ s`, which
+    OpenBLAS rounds by the CPU, so a pair at the limit was flagged on some
+    machines only."""
+    rng = np.random.default_rng(756)
+    base, tried = _synthetic_meta(shared=False), 0
+    for _ in range(2000):
+        if tried == 20:
+            break
+        b = rng.uniform(-40.0, 40.0, 3)
+        s = rng.normal(size=3)
+        s /= np.linalg.norm(s)
+        w = exact.along(b[None], s)[0]
+        plain = b[0] * s[0] + b[1] * s[1] + b[2] * s[2]
+        square = (b * b).sum()
+        dist, other = (math.sqrt(max(square - x * x, 0.0)) for x in (w, plain))
+        tolerance = 100.0 - max(dist, other)
+        if dist == other or 100.0 - tolerance != max(dist, other):
+            continue  # both ways of rounding agree here
+        tried += 1
+        far = np.array([1e6, 0.0, 0.0])
+        meta = dataclasses.replace(
+            base,
+            main={
+                "TIME": np.array([5.1e9]),
+                "FIELD_ID": np.array([0], np.int32),
+                "ANTENNA1": np.array([0], np.int32),
+                "ANTENNA2": np.array([2], np.int32),
+                "UVW": np.array([[1e6, 0.0, 0.0]]),
+            },
+            ant_names=["A", "B", "C"],
+            ant_pos=np.array([b, np.zeros(3), far]),
+            ant_diam=np.array([100.0, 100.0, 100.0]),
+            extra={},
+        )
+        monkeypatch.setattr(flagdata, "_source_itrs", lambda ts, *_, s=s: s[None])
+        got = flagdata.shadow_rows(meta, np.ones(1, bool), tolerance)
+        shadowed = dist < max(dist, other)
+        # the antenna farther from the source is flagged: A, in the row, when w <= 0
+        assert got[0] == (shadowed and w <= 0)
+        assert meta.extra["shadow_margin_m"] == max(dist, other) - dist
+    assert tried == 20  # else `along` rounds as the plain sum does

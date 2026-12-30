@@ -24,8 +24,10 @@ use CARACal's first pass, `mk_rfi_flagging_calibrator_fields_firstpass.yaml`.
 `sum_threshold` takes one kwarg Tricolour does not have: `input_flags: missing`
 leaves already-flagged samples out of the SumThreshold windows (AOFlagger's
 masked kernel), so flagged cells, which enter as zero, are not detected again
-and grown. The default `values` is Tricolour's rule. Experimental: it is
-measured on simulation only (`research/input-flags-missing-181.md`, issue #181).
+and grown. The default `values` is Tricolour's rule. Experimental, and it costs: on ten real
+calibrator scans (MeerKAT UHF and L band) it flags 14.5 points less in the median, but finds less
+injected RFI (recall -0.13 pooled, -0.35 for narrowband) and moved one scan's calibrator amplitude by
+1.02 % (`research/real-data-checks.md` part A, issue #181).
 
 `uvcontsub_flagger` takes `transform_precision`. The default `float64` fits
 the smooth spectrum with an exact DFT. `complex64` repeats Tricolour's NumPy

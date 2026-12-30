@@ -1,0 +1,41 @@
+{
+ "D-j16": {
+  "same": true,
+  "empty": [
+   40
+  ],
+  "dirty": 1.6027982820582627e-07,
+  "psf": 1.862645149230957e-07
+ },
+ "C-j16": {
+  "same": false,
+  "empty": [
+   40
+  ],
+  "rms_ratio_min": 0.6391102190950553,
+  "rms_ratio_max": 0.8692571196149557,
+  "rms_ratio_median": 0.7525963666150676,
+  "image_difference_over_rms_median": 0.6649978054932204,
+  "image_difference_over_rms_max": 0.7776456823388045
+ },
+ "D-j1": {
+  "same": true,
+  "empty": [
+   40
+  ],
+  "dirty": 1.5074893275785564e-07,
+  "psf": 1.6763806343078613e-07
+ },
+ "C-j1": {
+  "same": false,
+  "empty": [
+   40
+  ],
+  "rms_ratio_min": 0.6391102165593247,
+  "rms_ratio_max": 0.8692533544936015,
+  "rms_ratio_median": 0.7526004371864166,
+  "image_difference_over_rms_median": 0.6650383867799105,
+  "image_difference_over_rms_max": 0.7776456831423256
+ },
+ "input_unchanged": true
+}

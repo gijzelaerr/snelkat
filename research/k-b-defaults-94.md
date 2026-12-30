@@ -197,3 +197,18 @@ can show the cost and that nothing else moves, not a gain.
 **Cost on nash:** about 1.5 h alone on the machine (eight runs of about 10 minutes, copies and hashes
 included; 2.3 h with both third pairs), 0.3 h to build in a shared hold, 60 GB of temporary disk,
 about 5 GB of memory averaged and up to about 64 GB unaveraged (from the estimate, not measured). Script: `results/k-b-defaults-94/timing94.sh`.
+
+## Result of the timing plan (2026-12-28, nash, measured)
+
+Run root `~/rang-data/outputs/20261228-kzero94` (`timing94.sh`, exclusive, node 1, 16 threads), build main `864b3b1a`
+(wheel `9b0319f4`). Reading by the frozen rule: **undecided: the pairs disagree.** `k_zero_start: true` over the default,
+per pair:
+
+| chain | wall | CPU | peak RSS |
+| --- | --- | --- | --- |
+| avg (`memory_limit_gb=8`) | 1.025, 1.011 | 1.013, 1.015 | 0.989, 1.020 |
+| full (`average_time=false`, 64 GB) | 1.337, 1.364, 1.380 | 1.398, 1.391, 1.401 | 0.997, 0.999, 1.000 |
+
+The averaged chain costs about 2 % more, the full chain 34-38 % more. Every on-run's checks pass (only `summary.json` differs,
+one K solve uses the key, no non-finite value). Owner decision recorded by the coordinator (2026-12-29): the default stays as it
+is; no code change. Receipt: `results/k-b-defaults-94/receipts/result.json`.

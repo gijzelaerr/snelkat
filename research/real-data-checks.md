@@ -110,6 +110,16 @@ is reused:
 
 ## Measured result
 
+**A, #181 (2026-12-27, nash, read 2026-12-29): null. F2 and F4 fail; the option stays as it is, off by default.**
+Ten scans (D scans 1, 2, 3, 5, 10 of `cal-native.ms`; E2-N scans 1, 2, 3, 4, 14 of `e2n-native.ms`), `values` against `missing`, all runs rc 0;
+run root `~/rang-data/outputs/20261227-r701` (`a-score.json`, `d-*.json`, `e-*.json`, `record.txt`), candidate `b8be5cdd`.
+- F1 passes: the flagged fraction falls by 14.5 points in the median (limit at least 5); the smallest fall is 6.8.
+- F2 fails: injected-RFI recall minus chance changes by -0.129 pooled (limit -0.05); narrowband -0.351, antenna-local -0.106 and
+  single-baseline -0.209 (limit -0.10 each); time-burst +0.092.
+- F3 passes: no scan has more failing antennas.
+- F4 fails: D scan 3's median calibrator amplitude moves by +1.019 % (limit 1 %).
+Read by Codex (read only) and checked by the coordinator against the copied JSON. The howto now says what the option costs.
+
 **B, #395 (2026-12-27, nash): P1 passes.** Block 1752418159, 15 scan times of run D's MS, SDP's
 K, B and G; `results/sdp-cal-real-395/b395.json`. 419,603,676 cells compared with katdal's own
 correction: relative error 1.2e-7 in the median, 4.7e-7 at 99.9 %, 9.5e-7 at most.
