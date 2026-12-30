@@ -36,15 +36,24 @@ Same cut, flags and host as above, `-pol I -reorder` in both arms, exclusive und
 
 One exclusive pair, main 3e3cedac3, the same joined Stokes I command at `-j 16`, with `SNEL_GEMCLEAN_TRACE=1` and `SNEL_WGRIDDER_TIMING=1` ([`prof157/`](prof157/): script, chain log, both stderr files). One round only, so the numbers are a diagnosis, not a timing.
 
+Each “after” row sums the time from each occurrence of the named marker to the next
+`gemclean trace` line. The `residual: grid` and `cycle N: minor` markers record the
+end of the grid and the minor cycle, respectively. The w-gridder times come from
+its own timers and can overlap these intervals.
+
 | | without | with `-reorder` | difference |
 | --- | ---: | ---: | ---: |
 | wall | 308.6 s | 354.6 s | +46.0 s (1.149) |
 | CPU | 1140 % | 1021 % | |
 | peak RSS | 13.9 GiB | 13.5 GiB | -0.4 |
-| trace stage "residual: grid" | 72.1 s | 103.8 s | +31.7 |
-| trace stage "wgridder layout" | 21.8 s | 32.1 s | +10.3 |
-| minor cycles 1-3 | 0.6 s | 2.4 s | +1.8 |
+| after `residual: grid` | 72.1 s | 103.8 s | +31.7 |
+| after `wgridder layout` | 21.8 s | 32.1 s | +10.3 |
+| after `cycle N: minor` (cycles 1-3) | 0.6 s | 2.4 s | +1.8 |
 | w-gridder vis2dirty, its own phases | 132.0 s | 135.2 s | +3.2 |
 | w-gridder dirty2vis | 41.2 s | 40.9 s | -0.3 |
 
-**Where the time goes:** about 42 of the 46 s are in the residual's gridding stage and the layout step before it, outside the w-gridder's own timed phases (grid, FFT and degrid add only about 3 s). So `-reorder` costs time in preparing the reordered visibilities for each residual grid, not in gridding them; CPU use falls at the same time (1140 to 1021 %), which points to a less parallel step there. Which code path that is has not been read, so fault or price is still undecided; the next step is to read the residual path under `-reorder` (an issue for #157).
+The intervals after `residual: grid` and `wgridder layout` account for about
+42 s of the 46 s increase in wall time. The w-gridder's own totals rose by about
+3 s and CPU use fell from 1140 to 1021 %. **We withdraw the attribution to
+visibility preparation**, which was not separately measured. The cause remains unknown.
+The next step for #157 is to time visibility preparation directly in both arms.

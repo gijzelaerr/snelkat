@@ -148,7 +148,7 @@ visibilities, flags, weights, UVW, times or results, and nothing from them enter
 nothing about the light curves, residual offsets or backgrounds the scans are held out for. Later checks for #752 read
 the subtables only.
 
-**A2 (2026-12-27, after the simulations, before any reading of real data).** S3 missed its expected range at 10 r½ (0.83, expected
+**A2 (2026-12-27, post hoc, after the simulations, before any reading of real data).** S3 missed its expected range at 10 r½ (0.83, expected
 0.85 to 1.20). Section 9 has the cause: the expectation was wrong, not the script. No rule, ring or limit changes. What
 does change is the reading of a gain: it does not say that flux is missing from the model, because constant gain errors
 give one as well.
