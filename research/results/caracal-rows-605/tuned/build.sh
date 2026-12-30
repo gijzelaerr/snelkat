@@ -44,7 +44,7 @@ assert f(100)==4950 and version("tbb")=="2021.6.0" and threading_layer()=="tbb"
 print("threading layer", threading_layer())'
 # Demand a traceable upstream source revision, not just a matching banner.
 stock="$old/images/$wsc"
-[[ $(sha256sum "$stock") == 845225ca*27deccb0\ * ]]
+[[ $(sha256sum "$stock") == "845225caaa685b50f9f72fffbbe10b77d4f8c66574f775239f7b55fd47f4a72a  $stock" ]]  # full digest from caracal-1.2.2/pull.log (2026-12-09)
 need
 apptainer build --fakeroot --sandbox compiler "$stock"
 mkdir native

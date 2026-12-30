@@ -258,7 +258,7 @@ venv/bin/stimela pull -s -pf images -im stimela/cubical:1.7.8-dev \
 | --- | --- | --- |
 | `stimela_cubical_1.7.8-dev.sif` | CubiCal 1.6.3 at git `ff219d07` (2023-04-13; one commit behind tag v1.6.4, solver files identical to master), Python 3.8.10, numba 0.55.2, numpy 1.19.5, python-casacore 3.4.0, SharedArray 3.2.1, DDFacet | in `pull.log` |
 | `stimela_aoflagger_1.2.0.sif` | AOFlagger 2.13.0 (2018-11-07) | in `pull.log` |
-| `stimela_wsclean_1.8.0.sif` | WSClean 3.6 | `845225ca…27deccb0` |
+| `stimela_wsclean_1.8.0.sif` | WSClean 3.6 | `845225ca…47f4a72a` (corrected 2026-12-30: the tail was mistyped; full digest in pull.log) |
 | `stimela_casa_1.7.1.sif`, `owlcat_1.2.5-1`, `msutils_1.4.6`, `pybdsf_1.6.9` | flag versions, flag summaries, listobs, source finding | in `pull.log` |
 
 CubiCal in this image prints "Cannot use TBB threading ... dropping to 1
