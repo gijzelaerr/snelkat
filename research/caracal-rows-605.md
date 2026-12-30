@@ -653,3 +653,12 @@ so **C can start at 9,250 G used or less**. After #605 the cap returns to 9,500 
 first CubiCal step: Stimela 1.8.4's cubical cab types `dist-pin` as `int`, so U's `"None"` was refused before CubiCal
 ran. `build.sh` now lets that one cab parameter take `int` or `str` in U's own environment only, records the file's
 SHA-256 before and after (`cab-dist-pin.json`), and changes nothing for K.
+
+**Addition, 2026-12-30 17:35 SAST (after smoke 5, before any timed run).** The `dist-pin` change of 16:10 wrote
+through a hardlink: uv links site-packages files to its cache and across venvs, so the write at 15:59:32 also changed
+the K oracle's `stimela/cargo/cab/cubical/parameters.json` (nine links, one inode). Smoke 5's K ran with that file
+(K passes no `dist-pin`, so its CubiCal commands were unchanged; smoke 4's K at 15:50 ran before it). The file was
+restored at 17:2x to the stimela 1.8.4 wheel's bytes from public PyPI (SHA-256 `07daf143…9ffa6`, equal to the
+installed RECORD), receipt in the run area's `restore-cab/`. `build.sh` now requires those stock bytes and replaces
+U's link with a file of its own instead of writing through it. The first real start failed on that check
+(prepare, 17:03) and wrote nothing else; a new smoke follows.

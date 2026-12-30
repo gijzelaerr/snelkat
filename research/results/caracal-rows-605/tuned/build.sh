@@ -60,12 +60,18 @@ import stimela
 
 cab = Path(stimela.__file__).parent / "cargo/cab/cubical/parameters.json"
 before = hashlib.sha256(cab.read_bytes()).hexdigest()
+# uv hardlinks site-packages to its cache and to every other venv, the K oracle's included:
+# require the stock bytes, then replace this venv's link with its own file, never write through it.
+if before != "07daf143e4d743631dfb767888ef69453a314c0b0aba063a6cb50603f029ffa6":
+    raise ValueError(f"cubical cab is not stimela 1.8.4's: {before}")
 spec = json.loads(cab.read_text())
 hits = [p for p in spec["parameters"] if p["name"] == "dist-pin"]
 if len(hits) != 1 or hits[0]["dtype"] != "int":
     raise ValueError(f"unexpected dist-pin entry: {hits}")
 hits[0]["dtype"] = ["int", "str"]
-cab.write_text(json.dumps(spec, indent=4) + "\n")
+tmp = cab.with_name(cab.name + ".u")
+tmp.write_text(json.dumps(spec, indent=4) + "\n")
+tmp.replace(cab)  # a new inode for U only
 after = hashlib.sha256(cab.read_bytes()).hexdigest()
 Path("cab-dist-pin.json").write_text(json.dumps({"cab": str(cab), "before": before, "after": after}) + "\n")
 PY
