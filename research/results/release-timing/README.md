@@ -45,6 +45,25 @@ section 1), and the cut-based estimate for 0.7.0 is 15-20 h, so one pair of
 builds is one to three days of exclusive host, not one night; `--set cuts` is
 the night-sized alternative.
 
+## 0.8.0 candidate against 0.7.0 (2026-12-30, `--set cuts`)
+
+Cut timings, not full size: the dev-img-3k and dev-cal fixtures (cuts of UHF gate run D).
+"0.8.0" is main `5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b` (after batch 82), built on nash with
+`tools/wheel/build.py`; it still declares version 0.7.0, as the bump comes with the tag. 0.7.0 is
+the PyPI wheel. nash, exclusive hold, nice 19, 36 threads on 36 CPUs, three interleaved pairs,
+medians; run root `nash:~/rang-data/outputs/20261230-release-timing-0.8.0/` (`chain.sh` there).
+
+| input | stage | 0.7.0 wall s | 0.8.0 wall s | 0.8.0 / 0.7.0 | CPU s 0.7.0 → 0.8.0 | peak RSS GB 0.7.0 → 0.8.0 |
+| --- | --- | ---: | ---: | ---: | --- | --- |
+| dev-img-3k | image | 428.9 | 391.1 | 0.91 | 9,523 → 9,045 | 18.21 → 17.42 |
+| dev-cal | calibrate | 219.0 | 191.4 | 0.87 | 1,602 → 1,773 | 5.01 → 4.49 |
+
+- Ranges over the three runs: image 426.1-429.2 (0.7.0) and 391.0-392.2 s (0.8.0); calibrate
+  216.3-219.1 and 191.1-191.7 s. The ranges do not overlap in either stage. All twelve runs rc 0.
+- Calibrate uses 11 % more CPU for 13 % less wall: more of it runs in parallel.
+- Before the tag, `git diff 5bd1022bd v0.8.0` decides whether these figures carry over (the rule of
+  research/g7-nash.md section 11.1).
+
 ## 0.7.0 against 0.6.0 (2026-12-21, `--set cuts`)
 
 Cut timings, not full size: the dev-img-3k and dev-cal fixtures (cuts of UHF gate run D).
