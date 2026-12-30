@@ -174,10 +174,11 @@ Options are off by default. None is measured on real data at full size.
 | UHF cut `dev-img-3k`: `image` | 36 | 3 | 429 → 391 (0.91) | 0.95 | 19.6 → 18.7 (0.96) |
 | UHF cut `dev-cal`: `calibrate` | 36 | 3 | 219 → 191 (0.87) | 1.11 | 5.4 → 4.8 (0.90) |
 
-Times and memory are medians, 0.7.0 → 0.8.0; ratios are 0.8.0 divided by 0.7.0, so below 1 is faster or smaller. The ratios of the first row are
-medians of the three pairs, so its memory ratio is not quite that of the medians shown. 1 GB is 10⁹ bytes. In the first two rows the images of both versions were within the
-bounds set for #430. They are the products of `-major-iteration-mode single` and are not byte-identical, because of the fast loops. Flagging, the first
-calibration and apply are not in those rows. The L-band row is one pair. **The whole pipeline at full size is not timed** (#607).
+Times and memory are medians, 0.7.0 → 0.8.0; ratios are 0.8.0 divided by 0.7.0, so below 1 is faster or smaller. The ratios of the first
+row are medians of the three pairs, so its memory ratio is not quite that of the medians shown. 1 GB is 10⁹ bytes. The images are not
+byte-identical, because of the fast loops. On UHF all nine pairs of 0.8.0 and 0.7.0 images agreed within the bounds set for #430; on L band
+both versions were within those bounds of QuartiCal with WSClean's images. Both rows used `-major-iteration-mode single`. Flagging, the
+first calibration and apply are not in them, and the L-band row is one pair. **The whole pipeline at full size is not timed** (#607).
 
 - Imaging: fast Högbom loops (above), a shorter joined resync (#632), shared transforms in the multiscale peak search (#155), a model prediction from a
   list of pixels (#620), and work grids cleared on all threads (#654).
