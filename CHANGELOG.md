@@ -338,7 +338,6 @@ the release notes are the section of this file for that version.
 
 ### Speed
 
-- **Calibration applies its chunks behind the A step's flagger: 3.95 % faster on the dev fixture** (#524; nash, 270.02 to 259.36 s, ranges apart). Outputs are identical under the amended comparer (post hoc: written after the first reading, `research/results/asec-524/README.md`). Peak resident memory rose from 4.71 to 4.96 GiB, which the plan did not expect and which is not explained.
 - **A plain dirty run makes its PSF at the image's size.** With `-niter 0`, gemclean, `snel image` and `snel line image` now write
   `-psf` pixels that differ from before in their last digits, and so do the fitted beam's keywords (BMAJ, BMIN, BPA) in **all** of
   the run's files. The dirty, residual, model and image pixels are byte-identical. Until now every run gridded the PSF on twice the
