@@ -977,3 +977,170 @@ cannot decide it. `tab38.py`'s "faster" wording on that row is not a section 6 v
   memory are compared.
 - **What R is.** R and RF run the 0.7.0 code through the `4846ab73` CI wheel, not the PyPI wheel
   file (10.4).
+
+## 11. Amendment 3, 2026-12-30: #430 R0s on WSClean 3.8 for the 0.8.0 release (plan, written before any run)
+
+How much wall time, CPU time and memory does the 0.8.0 candidate use on R0s compared with
+the released 0.7.0 and with QuartiCal plus WSClean 3.8? Do the final products still agree
+within [#430's frozen bounds](results/caracal-compare-430/R0s/post/bounds.json)?
+The hypothesis is lower wall time for the candidate against each comparator at comparable products.
+Read the two comparisons separately. Report all three ratios whatever they show.
+
+Repeat **only step 2 of 10.2**. Section 10.6 settled the WSClean version for the paper.
+Its old R was a CI wheel, and its RF missed the model-flux bound. We need new runs for
+the PyPI wheel and the release candidate. Keep the old results on record. No settings
+search, 3.7 arm, separate RF arm, K run, paper 5.2 job or one-thread run here.
+
+### 11.1 What runs
+
+Arm A is **the 0.8.0 candidate at main `5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b`**
+(batch 82). That commit predates the [runner](results/g7-nash/r0s-080/). Keep its three
+files together outside the candidate checkout. On nash, from the root of that clean
+checkout and outside a hold, the host coordinator runs [chain.sh](results/g7-nash/r0s-080/chain.sh).
+
+```sh
+bash /path/to/r0s-080/chain.sh 5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b
+```
+
+First require the full SHA to match clean HEAD and local main, and room for 90 G under
+the 9,500 G quota cap. Only then create `~/rang-data/outputs/20261230-r0s-080`, refusing
+an existing root. Make the input copies and both environments in a shared hold
+(16 slots, 64 GB). Use the candidate checkout for the build and the existing helpers.
+
+| Name | Arm | Build and settings |
+| --- | --- | --- |
+| A (`rWA`) | R, `snel selfcal` | 0.8.0 candidate at the main SHA above, built on nash with `tools/wheel/build.py`, baseline x86-64 with run-time dispatch |
+| B (`rWB`) | R, `snel selfcal` | snelkat 0.7.0 from public PyPI, section 3's manylinux x86-64 wheel (SHA-256 `7b007ed7…9bc0`) |
+| Q (`q38`) | Q-conv, three images and two solves | [#430 amendments 14 and 16](caracal-compare-430.md), QuartiCal 0.2.7 (2 Dask × 8 solver threads, warm Numba cache), section 10.3's WSClean 3.8 SIF (SHA-256 checked), T4 |
+
+Both R arms use Python 3.12, [amendment 14's dependency pins](results/caracal-compare-430/R0s/fair/BUILD-W.json)
+and the same unedited [R0s YAML](results/caracal-compare-430/rang-selfcal-r0s.yaml).
+That means two Sd rounds at 120 integrations, three 4,096² joined Högbom images, `single`,
+and each arm's own defaults. A defaults to fast sub-minor loops and up to 12 masked
+cycles here, B to full search and two. Do not force either setting.
+This measures the combined release changes. It cannot attribute a difference to one change.
+
+Q uses [q-fair.sh](results/caracal-compare-430/R0s/fair/q-fair.sh) with the saved
+amendment 14 winner (`wgridder`, `-parallel-gridding 3`, `-j 16`, `-abs-mem 100`),
+`single`, auto-mask 10/6/6, auto-threshold 0.5. Only image 3 gets
+`-auto-mask-nmiter 12 -no-update-model-required`. **T4 here applies to all three images**.
+Bind a private directory under `/dev/shm` into Apptainer and pass it as `-temp-dir`.
+The [10.6 receipts](results/g7-nash/wsc38/receipts/runs/runs.json) show that the R0s
+runner left `TMPD` unset. The T4 search was on 5.2. Do not pool the old and new Q times
+or call T4 optimal on R0s.
+
+**Provenance.** The version bump happens at the tag. Both wheels are expected to
+declare `0.7.0`. Identify each by source (A's commit or B's public PyPI release) and
+SHA-256, never by version. Build A once. Check the builder's `source-commit.txt`,
+empty `source-status.txt` and wheel digest, and B's pinned digest. Check each wheel's
+metadata against its source and each installation (`venv-A`, `venv-B`) against its
+wheel, including the installed version and package files. Refuse a mismatch before timing.
+
+Record `main_sha` and `declared_version` (A's `pyproject.toml`) together in every receipt,
+including B, Q, failures, image readings and `summary.json`. Archive the runner, build
+manifest, environment freezes and SHA with the results. Before quoting the tag, archive
+`git diff <recorded-sha> v0.8.0`. Carry a figure over to v0.8.0 only if the command and
+settings are unchanged and every file in `git diff --name-only <recorded-sha> v0.8.0` is one of:
+(i) the version lines of `pyproject.toml`, the three `Cargo.toml` files, `Cargo.lock`'s own-package
+version entries and the source of `snel.__version__`; (ii) `CHANGELOG.md`, `docs/`, `research/`,
+`notebooks/`, `examples/` and `tests/`; (iii) the MeerKAT dish-position table change of #752 and the
+#608 delay-warning commit, each only if its diff shows that it touches no code the timed
+`snel selfcal` run or the Q arm executes, recorded with the archived diff and a one-line reason per
+file. Any other file, or a version file changed beyond its version line, labels the figure with the
+measured SHA alone. (This list is the coordinator's, 2026-12-30, pasted by the reviewer.)
+
+### 11.2 One exclusive hold
+
+Use #430's development cut of UHF block D (1752418159, ILTJ153010, one scan, 225 × 8 s,
+439,425 rows, 1,024 channels). Copy `20261221-fair-430/K/target-flagged.ms` into this
+root's `K/`. Check the full file list and every SHA-256 except `table.lock` against the
+[committed input-check.json](results/caracal-compare-430/R0s/fair/input-check.json).
+Reject links or differences. Use this root's copies of the configuration, warm cache and
+scoring masks. Leave the old runs untouched. Check quota before copying and before
+each run and score. Cap 9,500 G, allowing 90 G for preparation, 60 G before each arm
+or single-run score and 2 G per pair. Remove only this run's temporary MS copies, flag
+backups and T4 directories. Keep images, gains, logs and receipts.
+
+Under `~/Github/rang/tools/heavy_lock.py run --`, nice 19, ionice -c3, take one exclusive
+hold for these nine runs. Use node 1's odd CPUs 5–35 and memory node 1 throughout.
+
+| Triple | First | Second | Third |
+| --- | --- | --- | --- |
+| 1 | A | B | Q |
+| 2 | B | Q | A |
+| 3 | Q | A | B |
+
+For each place, [fair.py](results/caracal-compare-430/R0s/fair/fair.py) stages a real
+`run.ms`, flags the 512 held-out channels (indices modulo 8 in 3–6), syncs and pre-reads
+the MS and program files under the same mask. Time only `r-fair.sh`'s selfcal or
+`q-fair.sh`'s five steps, as in 10.2. No scoring between runs. Keep step walls, binding,
+NUMA snapshots and neighbour load. Use [measure.py](results/selfcal-caracal-65/measure.py)'s
+monotonic wall, sampled process-group CPU (user + system) and peak summed RSS. For Q add
+peak T4 bytes (`du -sb` every 2 s) to peak RSS, also giving each separately. As in 9.5
+the peaks need not coincide. Require evidence of tmpfs use.
+
+Valid timing requires rc 0, mean neighbour load ≤ 4 cores and a complete measurement.
+A failed or invalid run occupies its place. Record it in `failed.txt`, continue to the
+next place and never repeat it. Stop for loss of provenance. Keep incomplete triples,
+give the valid counts and mark missing comparisons unavailable. A fresh invocation
+refuses the existing root. `DONE` records when the exclusive hold ended and its exit code.
+
+### 11.3 Images and reading
+
+Score in one subsequent shared hold (16 slots, 64 GB, same priorities). First require
+[`scatter.py check`](results/caracal-compare-430/R0s/scatter/scatter.py) to reproduce
+amendment 14's five R–Q measures to 1e-9. Without that check no new pair is read.
+Use #430's `post.sh` scorer for **each** run, including each R independently. Use R0s's
+source list, K catalogue and gain mask. For Q1 add the invalid gains of that Q run for Q
+and amendment 14's r1-Q for both R arms (16.3). Report every Q image 3's major count and
+threshold or limit stop. Call it converged only if the log shows it reached threshold.
+
+Use [bounds.py](results/caracal-compare-430/bounds.py) unchanged. For **each** final
+image pair, report all five readings, deviations, misses and pass/fail. The limits on
+|ratio − 1| are 0.001 for held-out Q1 F, 0.015 for Q2, 0.002 for model flux M1 and
+0.002 for PyBDSF flux. The restored difference rms divided by the second image's
+residual rms must be ≤ 0.10. Equality passes. No refitting or averaging away a miss.
+
+- Compare each A with each Q and each B with each Q (18 pairs). Compare each A with
+  each B directly (9). For each comparison all nine pairs must pass for a like-for-like
+  claim. Report the three later/earlier pairs within each arm (9 more) as scatter only.
+- Per triple give **A/Q, B/Q and A/B** for wall, CPU and peak
+  memory. Use valid pairs from that triple only. Give each arm's median and range,
+  and the median and min–max of the paired ratios. Give section 6's ratio of medians
+  and min/max to max/min range separately, as in `tab38.py`.
+- Apply section 6 to the two arms' **wall times**, independently for each comparison.
+  With three valid pairs and all its image bounds met, the arm whose maximum is below
+  the other's minimum is faster. Overlap or touching means level. Otherwise give the
+  available costs, failures and misses without a like-for-like speed claim. A missing
+  image or scorer error is unavailable, never a pass.
+
+The paper may quote those comparisons on this cut, at this thread count, with both
+wheel sources identified and CPU and memory beside wall. The release comparison with Q uses
+3.8 whatever the outcome. This cannot update the standalone imager comparison in 5.2,
+establish novelty, say that the images are identical, or support a general claim about
+CARACal, other fields, full observations or other hosts. Section 10.6 and amendment 14's
+miss stand.
+
+**Release timings ([#607](https://github.com/gijzelaerr/snelkat/issues/607)).** A/B
+supplies a 16-thread **selfcal** comparison on the R0s cut, including imaging inside
+selfcal. Q is a paper comparator. Neither supplies a separate `image` or `calibrate` time
+on `dev-img-3k` or `dev-cal`, a `flag` or `apply` time, or any full-size D row (including
+full-size selfcal). Keep the [release timing sets](results/release-timing/README.md)
+and their thread counts separate. This exercise alone cannot close the full-size request.
+
+### 11.4 For the coordinator
+
+Budget **about 4 h exclusive**, then **about 3 h shared** for scoring, plus preparation
+and queueing. The [10.6 log](results/g7-nash/wsc38/receipts/chain.log) has 00:25:57 to
+05:40:28 for 12 step-2 runs including staging (5 h 14 min 31 s, nine twelfths ≈ 3 h 56 min).
+Nine post passes and the check and pairs took 13:22:13 to 16:11:03 (2 h 49 min).
+These are planning estimates. After the run archive `chain.log`, `failed.txt`, the
+input and build checks, per-run receipts, `pairs.json`, `tab.md` and `summary.json` beside
+the runner. Add actual times including failures to [tool-timings.md](tool-timings.md).
+
+### 11.5 Possible CARACal arm
+
+Keep [#430 amendment 12](caracal-compare-430.md)'s labels (a) CARACal as shipped and
+(c) “CARACal + #1717, threaded”. The tuned arm (c) may join these triples only through
+a later dated amendment frozen before the exclusive hold starts. Otherwise run §11 as
+written, then give CARACal its own rounds with A repeated alongside it.
