@@ -174,7 +174,9 @@ def wait_for_g7():
         now = time.monotonic()
         if G7_LOG.is_file():
             lines = G7_LOG.read_text(errors="replace").splitlines()
-            end = next((line for line in lines if "CHAIN-END" in line), None)
+            # §11's exclusive hold ending is enough: its scoring is a shared job, and
+            # this chain's exclusive holds wait for it in heavy_lock anyway.
+            end = next((line for line in lines if "exclusive ended" in line), None)
             if end:
                 c.require(
                     c.SHA in end and "declared_version=0.7.0" in end,
@@ -188,7 +190,7 @@ def wait_for_g7():
                     sha256=c.sha(G7_LOG),
                 )
                 return
-        c.require(now < deadline, "no §11 CHAIN-END within 24 h")
+        c.require(now < deadline, "no end of §11's exclusive hold within 24 h")
         print("waiting outside holds", G7_LOG)
         time.sleep(min(300, deadline - now))
 
