@@ -54,7 +54,7 @@ SKIP_FILES = re.compile(
     r"|tools/rename_to_snel(?:kat|clean)\.py$|tools/rang-core-notice/"
     r"|\.github/workflows/publish-rang-core-notice\.yml$"
     # its subject is a recorded plan's command lines
-    r"|tests/test_nash_short_0801\.py$"
+    r"|tests/test_nash_short_0801\.py$|tests/test_contsub_quality_224_chain\.py$"
     rf"|{RECORDED})"
 )
 # research/ is a record except these. research/README.md is not among them: it
