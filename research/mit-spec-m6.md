@@ -565,3 +565,9 @@ names for super-weight and rank are also in `core/src/ffi_weights.rs`
 and `core/py/src/lib.rs`. In addition to the local record above, round 4
 consulted the option lines in `docs/cli.md`, `python/snel/mcp_tools.py`
 and `tests/test_mcp_pid_and_options.py`. No new external documents were used.
+
+## 2026-12-29 · Round 5 · D01 corrected (from the spec review, binding)
+
+> **D01.** `GridOptions` keeps its three fields. `impl Default for GridOptions` gives `super_weight` 1.0, `rank_filter_level` 3.0 and `rank_filter_size` 16. Padding is not part of it: the command's default of 1.2 stays with the callers of `padded_size`. `GridOptions` holds no taper settings.
+
+This replaces round 4's D01: drop its `padding` row and its sentence on a taper group. The test `grid_options_default_values` checks the three fields.
