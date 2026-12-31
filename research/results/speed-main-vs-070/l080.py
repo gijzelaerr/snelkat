@@ -453,7 +453,8 @@ def held(phase):
     with (ROOT / f"{phase}.started").open("x") as f:
         print(grant, file=f)
     if not SMOKE:
-        require((ROOT / "paper.json").is_file(), "missing paper marker")
+        # 2026-12-31: the paper wait is gone from chain080.sh (order only), so no
+        # paper.json is written; the arm still needs §12's marker.
         if phase != "prepare":
             require((ROOT / "g7-end.json").is_file(), "missing §12 marker")
         cleared = clearance()
