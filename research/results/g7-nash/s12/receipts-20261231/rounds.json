@@ -1,0 +1,18 @@
+{
+ "order": [
+  "GC-j16-r1",
+  "WM-j16-r1",
+  "WM-j16-r2",
+  "GC-j16-r2",
+  "GC-j16-r3",
+  "WM-j16-r3",
+  "GC-j1-r1",
+  "WM-j1-r1",
+  "WM-j1-r2",
+  "GC-j1-r2",
+  "GC-j1-r3",
+  "WM-j1-r3"
+ ],
+ "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+ "declared_version": "0.7.0"
+}

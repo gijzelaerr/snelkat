@@ -1283,3 +1283,24 @@ finished within 23 min 18 s of release). These are estimates. Archive
 `chain.log`, the smoke and build receipts, `failed.txt`, per-run receipts,
 scores, `summary.json` and `tab.md` and add actual times to
 [tool-timings.md](tool-timings.md).
+
+### 12.5 Result, 2026-12-31 (measured)
+
+Run root `nash:~/rang-data/outputs/20261231-g7s12/` (smoke `20261231-g7s12-smoke/`), candidate `5bd1022bd`,
+chain rc 0 at 06:17 SAST; rounds in one critical exclusive hold 02:23-05:59 SAST. Compact receipts in
+[s12/receipts-20261231](results/g7-nash/s12/receipts-20261231/) (`tab.md`, `summary.json`, `DONE`, `rounds.json`;
+`failed.txt` is empty). Three valid pairs at each count, no failed run.
+
+Image check (round 1, 16 threads, WM38 − GC): exact dirty error 6.9e-8 of the peak (≤ 1e-5), restored rms
+0.023 σ (≤ 0.1 σ) and largest difference 2.42 mJy (≤ 3 mJy), so the same image. Not gating: ΔQ/Q 3.0e-3, inner
+peak change +0.545 mJy. GD regenerated with B matched its archived model hash.
+
+| Count | gem wall s | WSClean 3.8 wall s | gem/38 wall, paired median [range] | CPU | memory | §6 on wall ranges |
+|---|---|---|---|---|---|---|
+| -j 16 | 169.9 [169.9-173.2] | 274.6 [272.0-275.6] | 0.619 [0.616, 0.637] | 1.317 | 0.791 | gem faster |
+| -j 1 | 2095.5 [2094.8-2096.4] | 1668.5 [1667.2-1669.8] | 1.256 [1.255, 1.257] | 1.258 | 1.582 | WSClean 3.8 faster |
+
+Both counts meet the like-for-like conditions (three valid pairs and the shared image check). The paper's two
+sentences, this field and host only: at 16 threads the candidate's imager took 0.62 times WSClean 3.8's wall
+time for the same image, with 1.32 times its CPU time and 0.79 times its memory; at one thread it took 1.26
+times the wall time, 1.26 times the CPU time and 1.58 times the memory.

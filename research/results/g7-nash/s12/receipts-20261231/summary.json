@@ -1,0 +1,1526 @@
+{
+ "complete": true,
+ "build": {
+  "wheels": {
+   "A": {
+    "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+    "declared_version": "0.7.0",
+    "source": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+    "version": "0.7.0",
+    "wheel": "/home/gijs/rang-data/outputs/20261231-g7s12-smoke/build/dist/snelkat-0.7.0-cp310-abi3-manylinux_2_35_x86_64.whl",
+    "wheel_sha256": "d56d62f0779eb2e985dc8ba3327d164c0195aba7ae08cd078d0ebdadedd76e65",
+    "extension_sha256": "899f6fc1c88174c5d664efc860006866f69baac57605f30f110349a3f5fec6d7",
+    "freeze": [
+     "astropy==8.0.3",
+     "astropy-iers-data==0.2026.12.21.0.35.56",
+     "numpy==2.5.5",
+     "packaging==26.4",
+     "pyerfa==2.0.1.5",
+     "python-casacore==3.8.1",
+     "pyyaml==6.0.5",
+     "scipy==1.18.1",
+     "snelkat @ file:///home/gijs/rang-data/outputs/20261231-g7s12-smoke/build/dist/snelkat-0.7.0-cp310-abi3-manylinux_2_35_x86_64.whl"
+    ]
+   },
+   "B": {
+    "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+    "declared_version": "0.7.0",
+    "source": "PyPI",
+    "version": "0.7.0",
+    "wheel": "/home/gijs/rang-data/outputs/20261231-g7s12-smoke/snelkat-0.7.0-cp310-abi3-manylinux_2_28_x86_64.whl",
+    "wheel_sha256": "7b007ed75ff296a9bac9068a238e542e9dcc0454eacdc2006ddfc09817f19bc0",
+    "extension_sha256": "9b99f1a9a7559302e98575b2bebb65880ca5ec83cf2b48512a64d70eb2daee36",
+    "freeze": [
+     "astropy==8.0.3",
+     "astropy-iers-data==0.2026.12.21.0.35.56",
+     "numpy==2.5.5",
+     "packaging==26.4",
+     "pyerfa==2.0.1.5",
+     "python-casacore==3.8.1",
+     "pyyaml==6.0.5",
+     "scipy==1.18.1",
+     "snelkat @ file:///home/gijs/rang-data/outputs/20261231-g7s12-smoke/snelkat-0.7.0-cp310-abi3-manylinux_2_28_x86_64.whl"
+    ]
+   }
+  },
+  "entrypoints": {
+   "A": "1d2b6dd3d104b3b6d604e059d5848cb7de48f6055aaf2a7fcfd35504eed1e62a",
+   "B": "7def6bd8f1ceb238f8dee8f255c84b8b61cae192d3fe21e91df05d0c3b11075a"
+  },
+  "wsclean_sif_sha256": "37924c2608873120824c7a7e74403d76ab5caa7608eaea4b19f045182fee7877",
+  "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+  "declared_version": "0.7.0"
+ },
+ "runs": {
+  "GC-j16-r1": {
+   "name": "GC-j16-r1",
+   "arm": "GC",
+   "j": 16,
+   "rep": 1,
+   "timed": true,
+   "valid": true,
+   "rc": 0,
+   "cmd": [
+    "/home/gijs/rang-data/outputs/20261231-g7s12-smoke/venv-A/bin/gemclean",
+    "-name",
+    "/home/gijs/rang-data/outputs/20261231-g7s12/GC-j16-r1/g",
+    "-size",
+    "4096",
+    "4096",
+    "-scale",
+    "3asec",
+    "-weight",
+    "briggs",
+    "0.5",
+    "-niter",
+    "1000000",
+    "-gain",
+    "0.1",
+    "-nmiter",
+    "1000",
+    "-abs-threshold",
+    "0.003",
+    "-data-column",
+    "DATA",
+    "-field",
+    "0",
+    "-j",
+    "16",
+    "-single",
+    "-wgridder-accuracy",
+    "1e-4",
+    "-no-update-model-required",
+    "/home/gijs/rang-data/outputs/20261231-g7s12/GC-j16-r1/run.ms"
+   ],
+   "binding": [
+    "numactl",
+    "--physcpubind=5,7,9,11,13,15,17,19,21,23,25,27,29,31,33,35",
+    "--membind=1"
+   ],
+   "quota_kib": 9603439988,
+   "numastat_before": "node0           node1\nnuma_hit            432958489530    457481881496\nnuma_miss            56939566896     60765112223\nnuma_foreign         60674735773     56890547313\ninterleave_hit               491             493\nlocal_node          431306211536    454394135936\nother_node           55811763879     61211494573",
+   "lock": "exclusive: linux pid 174817 since 2026-12-31T00:23:21+00:00: timeout --kill-after=300 21600 nice -n 19 ionice -c3 /usr/bin/python3 -IBu /home/gijs/Worktrees/rang/r0s-080/research/results/g7-nash/s12/driver.py run 20261231 rounds; using ~0.0 cores IDLE, 0.1/320 GB resident\nshared: 0/44 slots, 0/320 GB\nqueue 1: 01798673002803444390-linux-175301 (16 slots 64 GB, waited 61 min; waits for the exclusive lock)\nbooked 44 slots, using ~0.0 cores, 0.1 GB resident",
+   "numastat_after": "node0           node1\nnuma_hit            432959038464    457494548155\nnuma_miss            56939566896     60765112223\nnuma_foreign         60674735773     56890547313\ninterleave_hit               491             493\nlocal_node          431306760470    454406957786\nother_node           55811763879     61211494573",
+   "started": "2026-12-31T02:24:22+0200",
+   "wall_s": 169.86,
+   "cpu_s": 2187.9,
+   "peak_rss_gb": 13.09,
+   "neighbour_cores_mean": 0.23,
+   "neighbour_cores_p95": 0.3699999999999992,
+   "affinity": [
+    5,
+    7,
+    9,
+    11,
+    13,
+    15,
+    17,
+    19,
+    21,
+    23,
+    25,
+    27,
+    29,
+    31,
+    33,
+    35
+   ],
+   "phases": {
+    "read": 1.843128238,
+    "weights": 6.665903124,
+    "psf": 39.233432912,
+    "initial_dirty": 18.62489604,
+    "major": 70.738575106,
+    "minor": 2.765671669,
+    "resync": 13.892735659,
+    "clean": 106.942394551,
+    "restore_write": 2.144710488,
+    "wall": 169.166871448,
+    "major_cycles": 3,
+    "components": 58301,
+    "gridder_single": true,
+    "wgridder_accuracy": 0.0001,
+    "peak_memory_bytes": 13107372032
+   },
+   "sha256": {
+    "g-dirty.fits": "6203420831dcaf89b0943a6f0f5b0729fc1fe8312b93b2a4bea937dfb6ecdc33",
+    "g-psf.fits": "736770599bbd75b104c34726b22edeb7d5495749ec064c93a29a16091228ead5",
+    "g-image.fits": "b0fa93fce376c5c7960d465772015a055b233388c1382057895366537f388a61",
+    "g-residual.fits": "9a3dcdf97c8f890a25fb71d7e7e24ffffba128e24c3c09593400ad87225b2472",
+    "g-model.fits": "f2a5db0873048c0e8eb32c3005cca943eeb9581a7dadc3def41c76e59bf6fccf"
+   },
+   "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+   "declared_version": "0.7.0",
+   "tmpfs_gb": 0.0,
+   "m": {
+    "wall": 169.86,
+    "cpu": 2187.9,
+    "mem": 13.09
+   },
+   "ok": true
+  },
+  "WM-j16-r1": {
+   "name": "WM-j16-r1",
+   "arm": "WM",
+   "j": 16,
+   "rep": 1,
+   "timed": true,
+   "valid": true,
+   "rc": 0,
+   "cmd": [
+    "apptainer",
+    "exec",
+    "--cleanenv",
+    "--env",
+    "OMP_NUM_THREADS=16",
+    "--bind",
+    "/dev/shm/g7s12-3i67p5hg:/dev/shm/g7s12-3i67p5hg",
+    "--bind",
+    "/home/gijs/rang-data/outputs/20261231-g7s12/WM-j16-r1:/home/gijs/rang-data/outputs/20261231-g7s12/WM-j16-r1",
+    "/home/gijs/rang-data/oracles/wsclean-native-nash-3.8/rang-wsclean-native-nash_3.8.sif",
+    "wsclean",
+    "-gridder",
+    "wgridder",
+    "-pol",
+    "I",
+    "-no-update-model-required",
+    "-temp-dir",
+    "/dev/shm/g7s12-3i67p5hg",
+    "-size",
+    "4096",
+    "4096",
+    "-scale",
+    "3asec",
+    "-weight",
+    "briggs",
+    "0.5",
+    "-niter",
+    "1000000",
+    "-gain",
+    "0.1",
+    "-nmiter",
+    "1000",
+    "-abs-threshold",
+    "0.003",
+    "-data-column",
+    "DATA",
+    "-field",
+    "0",
+    "-mgain",
+    "0.8",
+    "-j",
+    "16",
+    "-name",
+    "/home/gijs/rang-data/outputs/20261231-g7s12/WM-j16-r1/w",
+    "/home/gijs/rang-data/outputs/20261231-g7s12/WM-j16-r1/run.ms"
+   ],
+   "binding": [
+    "numactl",
+    "--physcpubind=5,7,9,11,13,15,17,19,21,23,25,27,29,31,33,35",
+    "--membind=1"
+   ],
+   "quota_kib": 9603767752,
+   "numastat_before": "node0           node1\nnuma_hit            432959088721    457497147972\nnuma_miss            56939566896     60765112223\nnuma_foreign         60674735773     56890547313\ninterleave_hit               491             493\nlocal_node          431306810727    454409557603\nother_node           55811763879     61211494573",
+   "lock": "exclusive: linux pid 174817 since 2026-12-31T00:23:21+00:00: timeout --kill-after=300 21600 nice -n 19 ionice -c3 /usr/bin/python3 -IBu /home/gijs/Worktrees/rang/r0s-080/research/results/g7-nash/s12/driver.py run 20261231 rounds; using ~0.0 cores IDLE, 0.1/320 GB resident\nshared: 0/44 slots, 0/320 GB\nqueue 1: 01798673002803444390-linux-175301 (16 slots 64 GB, waited 64 min; waits for the exclusive lock)\nbooked 44 slots, using ~0.0 cores, 0.1 GB resident",
+   "numastat_after": "node0           node1\nnuma_hit            432960015366    457515179295\nnuma_miss            56939566896     60765112223\nnuma_foreign         60674735773     56890547313\ninterleave_hit               491             493\nlocal_node          431307737372    454427244952\nother_node           55811763879     61211494574",
+   "started": "2026-12-31T02:27:32+0200",
+   "wall_s": 274.63,
+   "cpu_s": 1661.6,
+   "peak_rss_gb": 8.082,
+   "neighbour_cores_mean": 0.24,
+   "neighbour_cores_p95": 0.3700000000000001,
+   "affinity": [
+    5,
+    7,
+    9,
+    11,
+    13,
+    15,
+    17,
+    19,
+    21,
+    23,
+    25,
+    27,
+    29,
+    31,
+    33,
+    35
+   ],
+   "phases": {
+    "major_cycles": 5,
+    "loaded_in_memory": true
+   },
+   "sha256": {
+    "w-psf.fits": "4820f3a048305b81657629085588a73d561bb9b1a07eb8ad249f11603628cd73",
+    "w-dirty.fits": "9609bd8410a03340085f47a6d581c1486fff5e86fb225c3d3ff85771acde44e8",
+    "w-model.fits": "a102b15e7662f54d933ead1ee02a6fb72158592a559300675daa2c958e43cb0e",
+    "w-image.fits": "a113831d63ffd42a3a7a54c9934f918f35642c4338849a430169ff7e11b0035e",
+    "w-residual.fits": "6895ccf010ce14fc972e70444792bc19c3a10261e7de8d28683eb0cf79e45063"
+   },
+   "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+   "declared_version": "0.7.0",
+   "tmpfs_gb": 8.463933099,
+   "m": {
+    "wall": 274.63,
+    "cpu": 1661.6,
+    "mem": 16.545933099000003
+   },
+   "ok": true
+  },
+  "WM-j16-r2": {
+   "name": "WM-j16-r2",
+   "arm": "WM",
+   "j": 16,
+   "rep": 2,
+   "timed": true,
+   "valid": true,
+   "rc": 0,
+   "cmd": [
+    "apptainer",
+    "exec",
+    "--cleanenv",
+    "--env",
+    "OMP_NUM_THREADS=16",
+    "--bind",
+    "/dev/shm/g7s12-oizaf817:/dev/shm/g7s12-oizaf817",
+    "--bind",
+    "/home/gijs/rang-data/outputs/20261231-g7s12/WM-j16-r2:/home/gijs/rang-data/outputs/20261231-g7s12/WM-j16-r2",
+    "/home/gijs/rang-data/oracles/wsclean-native-nash-3.8/rang-wsclean-native-nash_3.8.sif",
+    "wsclean",
+    "-gridder",
+    "wgridder",
+    "-pol",
+    "I",
+    "-no-update-model-required",
+    "-temp-dir",
+    "/dev/shm/g7s12-oizaf817",
+    "-size",
+    "4096",
+    "4096",
+    "-scale",
+    "3asec",
+    "-weight",
+    "briggs",
+    "0.5",
+    "-niter",
+    "1000000",
+    "-gain",
+    "0.1",
+    "-nmiter",
+    "1000",
+    "-abs-threshold",
+    "0.003",
+    "-data-column",
+    "DATA",
+    "-field",
+    "0",
+    "-mgain",
+    "0.8",
+    "-j",
+    "16",
+    "-name",
+    "/home/gijs/rang-data/outputs/20261231-g7s12/WM-j16-r2/w",
+    "/home/gijs/rang-data/outputs/20261231-g7s12/WM-j16-r2/run.ms"
+   ],
+   "binding": [
+    "numactl",
+    "--physcpubind=5,7,9,11,13,15,17,19,21,23,25,27,29,31,33,35",
+    "--membind=1"
+   ],
+   "quota_kib": 9604095524,
+   "numastat_before": "node0           node1\nnuma_hit            432960063829    457517782469\nnuma_miss            56939566896     60765112223\nnuma_foreign         60674735773     56890547313\ninterleave_hit               491             493\nlocal_node          431307785835    454429848126\nother_node           55811763879     61211494574",
+   "lock": "exclusive: linux pid 174817 since 2026-12-31T00:23:21+00:00: timeout --kill-after=300 21600 nice -n 19 ionice -c3 /usr/bin/python3 -IBu /home/gijs/Worktrees/rang/r0s-080/research/results/g7-nash/s12/driver.py run 20261231 rounds; using ~0.0 cores IDLE, 0.1/320 GB resident\nshared: 0/44 slots, 0/320 GB\nqueue 1: 01798673002803444390-linux-175301 (16 slots 64 GB, waited 69 min; waits for the exclusive lock)\nbooked 44 slots, using ~0.0 cores, 0.1 GB resident",
+   "numastat_after": "node0           node1\nnuma_hit            432960957596    457535841428\nnuma_miss            56939566896     60765112223\nnuma_foreign         60674735773     56890547313\ninterleave_hit               491             493\nlocal_node          431308679602    454447591551\nother_node           55811763879     61211494574",
+   "started": "2026-12-31T02:32:28+0200",
+   "wall_s": 275.65,
+   "cpu_s": 1655.5,
+   "peak_rss_gb": 8.081,
+   "neighbour_cores_mean": 0.23,
+   "neighbour_cores_p95": 0.3600000000000012,
+   "affinity": [
+    5,
+    7,
+    9,
+    11,
+    13,
+    15,
+    17,
+    19,
+    21,
+    23,
+    25,
+    27,
+    29,
+    31,
+    33,
+    35
+   ],
+   "phases": {
+    "major_cycles": 5,
+    "loaded_in_memory": true
+   },
+   "sha256": {
+    "w-psf.fits": "b9fbd782ee30f48ac3d6470e4993354d5c0a7964b1ad74e5f1f2e05df54cde90",
+    "w-dirty.fits": "702e07cda0446b1f03fde2a147d879b9b2f31bcac92bc88585a488073a9db4ce",
+    "w-model.fits": "0532e43a925b1cf935c6ef8841b311ffb178344205d26ff10222a0f6747b33d2",
+    "w-image.fits": "c6640667d7de7c441627f5799ff0d63343bfb32ca2aa95883eee500179afed13",
+    "w-residual.fits": "7f71a7999a486d316e7a8f21e777e9dc8892e53767ebf1c4919663cb0cc12089"
+   },
+   "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+   "declared_version": "0.7.0",
+   "tmpfs_gb": 8.463933099,
+   "m": {
+    "wall": 275.65,
+    "cpu": 1655.5,
+    "mem": 16.544933098999998
+   },
+   "ok": true
+  },
+  "GC-j16-r2": {
+   "name": "GC-j16-r2",
+   "arm": "GC",
+   "j": 16,
+   "rep": 2,
+   "timed": true,
+   "valid": true,
+   "rc": 0,
+   "cmd": [
+    "/home/gijs/rang-data/outputs/20261231-g7s12-smoke/venv-A/bin/gemclean",
+    "-name",
+    "/home/gijs/rang-data/outputs/20261231-g7s12/GC-j16-r2/g",
+    "-size",
+    "4096",
+    "4096",
+    "-scale",
+    "3asec",
+    "-weight",
+    "briggs",
+    "0.5",
+    "-niter",
+    "1000000",
+    "-gain",
+    "0.1",
+    "-nmiter",
+    "1000",
+    "-abs-threshold",
+    "0.003",
+    "-data-column",
+    "DATA",
+    "-field",
+    "0",
+    "-j",
+    "16",
+    "-single",
+    "-wgridder-accuracy",
+    "1e-4",
+    "-no-update-model-required",
+    "/home/gijs/rang-data/outputs/20261231-g7s12/GC-j16-r2/run.ms"
+   ],
+   "binding": [
+    "numactl",
+    "--physcpubind=5,7,9,11,13,15,17,19,21,23,25,27,29,31,33,35",
+    "--membind=1"
+   ],
+   "quota_kib": 9604423288,
+   "numastat_before": "node0           node1\nnuma_hit            432961006785    457538470752\nnuma_miss            56939566897     60765112223\nnuma_foreign         60674735773     56890547314\ninterleave_hit               491             493\nlocal_node          431308728791    454450220875\nother_node           55811763880     61211494574",
+   "lock": "exclusive: linux pid 174817 since 2026-12-31T00:23:21+00:00: timeout --kill-after=300 21600 nice -n 19 ionice -c3 /usr/bin/python3 -IBu /home/gijs/Worktrees/rang/r0s-080/research/results/g7-nash/s12/driver.py run 20261231 rounds; using ~0.0 cores IDLE, 0.1/320 GB resident\nshared: 0/44 slots, 0/320 GB\nqueue 1: 01798673002803444390-linux-175301 (16 slots 64 GB, waited 74 min; waits for the exclusive lock)\nbooked 44 slots, using ~0.0 cores, 0.1 GB resident",
+   "numastat_after": "node0           node1\nnuma_hit            432961566331    457551227198\nnuma_miss            56939566897     60765112223\nnuma_foreign         60674735773     56890547314\ninterleave_hit               491             493\nlocal_node          431309288336    454462709972\nother_node           55811763881     61211494574",
+   "started": "2026-12-31T02:37:24+0200",
+   "wall_s": 169.86,
+   "cpu_s": 2175.2,
+   "peak_rss_gb": 13.069,
+   "neighbour_cores_mean": 0.23,
+   "neighbour_cores_p95": 0.3899999999999997,
+   "affinity": [
+    5,
+    7,
+    9,
+    11,
+    13,
+    15,
+    17,
+    19,
+    21,
+    23,
+    25,
+    27,
+    29,
+    31,
+    33,
+    35
+   ],
+   "phases": {
+    "read": 1.811239766,
+    "weights": 6.671348473,
+    "psf": 38.413787763,
+    "initial_dirty": 18.672329718,
+    "major": 70.905825071,
+    "minor": 2.7066343509999977,
+    "resync": 13.848040757000003,
+    "clean": 107.052917578,
+    "restore_write": 2.151091272,
+    "wall": 168.361640504,
+    "major_cycles": 3,
+    "components": 58301,
+    "gridder_single": true,
+    "wgridder_accuracy": 0.0001,
+    "peak_memory_bytes": 13078573056
+   },
+   "sha256": {
+    "g-dirty.fits": "6203420831dcaf89b0943a6f0f5b0729fc1fe8312b93b2a4bea937dfb6ecdc33",
+    "g-psf.fits": "736770599bbd75b104c34726b22edeb7d5495749ec064c93a29a16091228ead5",
+    "g-image.fits": "b0fa93fce376c5c7960d465772015a055b233388c1382057895366537f388a61",
+    "g-residual.fits": "9a3dcdf97c8f890a25fb71d7e7e24ffffba128e24c3c09593400ad87225b2472",
+    "g-model.fits": "f2a5db0873048c0e8eb32c3005cca943eeb9581a7dadc3def41c76e59bf6fccf"
+   },
+   "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+   "declared_version": "0.7.0",
+   "tmpfs_gb": 0.0,
+   "m": {
+    "wall": 169.86,
+    "cpu": 2175.2,
+    "mem": 13.069
+   },
+   "ok": true
+  },
+  "GC-j16-r3": {
+   "name": "GC-j16-r3",
+   "arm": "GC",
+   "j": 16,
+   "rep": 3,
+   "timed": true,
+   "valid": true,
+   "rc": 0,
+   "cmd": [
+    "/home/gijs/rang-data/outputs/20261231-g7s12-smoke/venv-A/bin/gemclean",
+    "-name",
+    "/home/gijs/rang-data/outputs/20261231-g7s12/GC-j16-r3/g",
+    "-size",
+    "4096",
+    "4096",
+    "-scale",
+    "3asec",
+    "-weight",
+    "briggs",
+    "0.5",
+    "-niter",
+    "1000000",
+    "-gain",
+    "0.1",
+    "-nmiter",
+    "1000",
+    "-abs-threshold",
+    "0.003",
+    "-data-column",
+    "DATA",
+    "-field",
+    "0",
+    "-j",
+    "16",
+    "-single",
+    "-wgridder-accuracy",
+    "1e-4",
+    "-no-update-model-required",
+    "/home/gijs/rang-data/outputs/20261231-g7s12/GC-j16-r3/run.ms"
+   ],
+   "binding": [
+    "numactl",
+    "--physcpubind=5,7,9,11,13,15,17,19,21,23,25,27,29,31,33,35",
+    "--membind=1"
+   ],
+   "quota_kib": 9604751052,
+   "numastat_before": "node0           node1\nnuma_hit            432961617769    457553854705\nnuma_miss            56939566897     60765112223\nnuma_foreign         60674735773     56890547314\ninterleave_hit               491             493\nlocal_node          431309339774    454465337479\nother_node           55811763881     61211494574",
+   "lock": "exclusive: linux pid 174817 since 2026-12-31T00:23:21+00:00: timeout --kill-after=300 21600 nice -n 19 ionice -c3 /usr/bin/python3 -IBu /home/gijs/Worktrees/rang/r0s-080/research/results/g7-nash/s12/driver.py run 20261231 rounds; using ~0.0 cores IDLE, 0.1/320 GB resident\nshared: 0/44 slots, 0/320 GB\nqueue 1: 01798673002803444390-linux-175301 (16 slots 64 GB, waited 77 min; waits for the exclusive lock)\nbooked 44 slots, using ~0.0 cores, 0.1 GB resident",
+   "numastat_after": "node0           node1\nnuma_hit            432962340364    457566400778\nnuma_miss            56939566897     60765112223\nnuma_foreign         60674735773     56890547314\ninterleave_hit               491             493\nlocal_node          431310062390    454477860742\nother_node           55811763887     61211494574",
+   "started": "2026-12-31T02:40:35+0200",
+   "wall_s": 173.23,
+   "cpu_s": 2235.6,
+   "peak_rss_gb": 13.09,
+   "neighbour_cores_mean": 0.35,
+   "neighbour_cores_p95": 1.08,
+   "affinity": [
+    5,
+    7,
+    9,
+    11,
+    13,
+    15,
+    17,
+    19,
+    21,
+    23,
+    25,
+    27,
+    29,
+    31,
+    33,
+    35
+   ],
+   "phases": {
+    "read": 1.897463299,
+    "weights": 6.640237018,
+    "psf": 38.566520924,
+    "initial_dirty": 19.254543919,
+    "major": 74.120438604,
+    "minor": 2.7254141920000032,
+    "resync": 13.793314311999998,
+    "clean": 110.819128536,
+    "restore_write": 2.141104268,
+    "wall": 172.25022777,
+    "major_cycles": 3,
+    "components": 58301,
+    "gridder_single": true,
+    "wgridder_accuracy": 0.0001,
+    "peak_memory_bytes": 13118033920
+   },
+   "sha256": {
+    "g-dirty.fits": "6203420831dcaf89b0943a6f0f5b0729fc1fe8312b93b2a4bea937dfb6ecdc33",
+    "g-psf.fits": "736770599bbd75b104c34726b22edeb7d5495749ec064c93a29a16091228ead5",
+    "g-image.fits": "b0fa93fce376c5c7960d465772015a055b233388c1382057895366537f388a61",
+    "g-residual.fits": "9a3dcdf97c8f890a25fb71d7e7e24ffffba128e24c3c09593400ad87225b2472",
+    "g-model.fits": "f2a5db0873048c0e8eb32c3005cca943eeb9581a7dadc3def41c76e59bf6fccf"
+   },
+   "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+   "declared_version": "0.7.0",
+   "tmpfs_gb": 0.0,
+   "m": {
+    "wall": 173.23,
+    "cpu": 2235.6,
+    "mem": 13.09
+   },
+   "ok": true
+  },
+  "WM-j16-r3": {
+   "name": "WM-j16-r3",
+   "arm": "WM",
+   "j": 16,
+   "rep": 3,
+   "timed": true,
+   "valid": true,
+   "rc": 0,
+   "cmd": [
+    "apptainer",
+    "exec",
+    "--cleanenv",
+    "--env",
+    "OMP_NUM_THREADS=16",
+    "--bind",
+    "/dev/shm/g7s12-xm8jtw1g:/dev/shm/g7s12-xm8jtw1g",
+    "--bind",
+    "/home/gijs/rang-data/outputs/20261231-g7s12/WM-j16-r3:/home/gijs/rang-data/outputs/20261231-g7s12/WM-j16-r3",
+    "/home/gijs/rang-data/oracles/wsclean-native-nash-3.8/rang-wsclean-native-nash_3.8.sif",
+    "wsclean",
+    "-gridder",
+    "wgridder",
+    "-pol",
+    "I",
+    "-no-update-model-required",
+    "-temp-dir",
+    "/dev/shm/g7s12-xm8jtw1g",
+    "-size",
+    "4096",
+    "4096",
+    "-scale",
+    "3asec",
+    "-weight",
+    "briggs",
+    "0.5",
+    "-niter",
+    "1000000",
+    "-gain",
+    "0.1",
+    "-nmiter",
+    "1000",
+    "-abs-threshold",
+    "0.003",
+    "-data-column",
+    "DATA",
+    "-field",
+    "0",
+    "-mgain",
+    "0.8",
+    "-j",
+    "16",
+    "-name",
+    "/home/gijs/rang-data/outputs/20261231-g7s12/WM-j16-r3/w",
+    "/home/gijs/rang-data/outputs/20261231-g7s12/WM-j16-r3/run.ms"
+   ],
+   "binding": [
+    "numactl",
+    "--physcpubind=5,7,9,11,13,15,17,19,21,23,25,27,29,31,33,35",
+    "--membind=1"
+   ],
+   "quota_kib": 9605078816,
+   "numastat_before": "node0           node1\nnuma_hit            432962395212    457569003196\nnuma_miss            56939566899     60765112223\nnuma_foreign         60674735773     56890547316\ninterleave_hit               491             493\nlocal_node          431310117238    454480463160\nother_node           55811763889     61211494574",
+   "lock": "exclusive: linux pid 174817 since 2026-12-31T00:23:21+00:00: timeout --kill-after=300 21600 nice -n 19 ionice -c3 /usr/bin/python3 -IBu /home/gijs/Worktrees/rang/r0s-080/research/results/g7-nash/s12/driver.py run 20261231 rounds; using ~0.0 cores IDLE, 0.1/320 GB resident\nshared: 0/44 slots, 0/320 GB\nqueue 1: 01798673002803444390-linux-175301 (16 slots 64 GB, waited 80 min; waits for the exclusive lock)\nbooked 44 slots, using ~0.0 cores, 0.1 GB resident",
+   "numastat_after": "node0           node1\nnuma_hit            432963290846    457586670914\nnuma_miss            56939566899     60765112223\nnuma_foreign         60674735773     56890547316\ninterleave_hit               491             493\nlocal_node          431311012872    454498130848\nother_node           55811763889     61211494584",
+   "started": "2026-12-31T02:43:51+0200",
+   "wall_s": 271.96,
+   "cpu_s": 1654.3,
+   "peak_rss_gb": 8.096,
+   "neighbour_cores_mean": 0.24,
+   "neighbour_cores_p95": 0.3500000000000014,
+   "affinity": [
+    5,
+    7,
+    9,
+    11,
+    13,
+    15,
+    17,
+    19,
+    21,
+    23,
+    25,
+    27,
+    29,
+    31,
+    33,
+    35
+   ],
+   "phases": {
+    "major_cycles": 5,
+    "loaded_in_memory": true
+   },
+   "sha256": {
+    "w-psf.fits": "8a2d34c6e195321d7b1d73dc98557146c623646d995004d421a5c724a3e182f8",
+    "w-dirty.fits": "7aa06fe2f24748276bc321fe2a51f003ec7abd8f844e4af7bdf8b5266fc35280",
+    "w-model.fits": "467ee5df61e8ec36b5662ebaeff0a99540dfc6a87860e28871736e681c6e574b",
+    "w-image.fits": "1d5f44e1a2e710e4b5b0df363bbd34fd43ffcccab9e8e89502c3f68ac552a986",
+    "w-residual.fits": "7f778f3dc7382fae6a266a8f078889c9651ae1b316b8b482349df23c8df8bd3c"
+   },
+   "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+   "declared_version": "0.7.0",
+   "tmpfs_gb": 8.463933099,
+   "m": {
+    "wall": 271.96,
+    "cpu": 1654.3,
+    "mem": 16.559933099
+   },
+   "ok": true
+  },
+  "GC-j1-r1": {
+   "name": "GC-j1-r1",
+   "arm": "GC",
+   "j": 1,
+   "rep": 1,
+   "timed": true,
+   "valid": true,
+   "rc": 0,
+   "cmd": [
+    "/home/gijs/rang-data/outputs/20261231-g7s12-smoke/venv-A/bin/gemclean",
+    "-name",
+    "/home/gijs/rang-data/outputs/20261231-g7s12/GC-j1-r1/g",
+    "-size",
+    "4096",
+    "4096",
+    "-scale",
+    "3asec",
+    "-weight",
+    "briggs",
+    "0.5",
+    "-niter",
+    "1000000",
+    "-gain",
+    "0.1",
+    "-nmiter",
+    "1000",
+    "-abs-threshold",
+    "0.003",
+    "-data-column",
+    "DATA",
+    "-field",
+    "0",
+    "-j",
+    "1",
+    "-single",
+    "-wgridder-accuracy",
+    "1e-4",
+    "-no-update-model-required",
+    "/home/gijs/rang-data/outputs/20261231-g7s12/GC-j1-r1/run.ms"
+   ],
+   "binding": [
+    "numactl",
+    "--physcpubind=35",
+    "--membind=1"
+   ],
+   "quota_kib": 9605406580,
+   "numastat_before": "node0           node1\nnuma_hit            432963341678    457589298779\nnuma_miss            56939566900     60765112223\nnuma_foreign         60674735773     56890547317\ninterleave_hit               491             493\nlocal_node          431311063704    454500758424\nother_node           55811763890     61211494584",
+   "lock": "exclusive: linux pid 174817 since 2026-12-31T00:23:21+00:00: timeout --kill-after=300 21600 nice -n 19 ionice -c3 /usr/bin/python3 -IBu /home/gijs/Worktrees/rang/r0s-080/research/results/g7-nash/s12/driver.py run 20261231 rounds; using ~0.0 cores IDLE, 0.1/320 GB resident\nshared: 0/44 slots, 0/320 GB\nqueue 1: 01798673002803444390-linux-175301 (16 slots 64 GB, waited 85 min; waits for the exclusive lock)\nbooked 44 slots, using ~0.0 cores, 0.1 GB resident",
+   "numastat_after": "node0           node1\nnuma_hit            432970102733    457602351452\nnuma_miss            56939566900     60765112223\nnuma_foreign         60674735773     56890547317\ninterleave_hit               491             493\nlocal_node          431317824757    454513602542\nother_node           55811763890     61211494586",
+   "started": "2026-12-31T02:48:43+0200",
+   "wall_s": 2096.42,
+   "cpu_s": 2031.0,
+   "peak_rss_gb": 12.802,
+   "neighbour_cores_mean": 0.22,
+   "neighbour_cores_p95": 0.3400000000000001,
+   "affinity": [
+    35
+   ],
+   "phases": {
+    "read": 17.429873578,
+    "weights": 28.555359026,
+    "psf": 515.989393292,
+    "initial_dirty": 217.204808607,
+    "major": 1062.785555812,
+    "minor": 2.8694244910000126,
+    "resync": 171.32567610299998,
+    "clean": 1455.247582534,
+    "restore_write": 4.917540026,
+    "wall": 2094.882127718,
+    "major_cycles": 3,
+    "components": 58301,
+    "gridder_single": true,
+    "wgridder_accuracy": 0.0001,
+    "peak_memory_bytes": 12833222656
+   },
+   "sha256": {
+    "g-dirty.fits": "6203420831dcaf89b0943a6f0f5b0729fc1fe8312b93b2a4bea937dfb6ecdc33",
+    "g-psf.fits": "736770599bbd75b104c34726b22edeb7d5495749ec064c93a29a16091228ead5",
+    "g-image.fits": "b0fa93fce376c5c7960d465772015a055b233388c1382057895366537f388a61",
+    "g-residual.fits": "9a3dcdf97c8f890a25fb71d7e7e24ffffba128e24c3c09593400ad87225b2472",
+    "g-model.fits": "f2a5db0873048c0e8eb32c3005cca943eeb9581a7dadc3def41c76e59bf6fccf"
+   },
+   "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+   "declared_version": "0.7.0",
+   "tmpfs_gb": 0.0,
+   "m": {
+    "wall": 2096.42,
+    "cpu": 2031.0,
+    "mem": 12.802
+   },
+   "ok": true
+  },
+  "WM-j1-r1": {
+   "name": "WM-j1-r1",
+   "arm": "WM",
+   "j": 1,
+   "rep": 1,
+   "timed": true,
+   "valid": true,
+   "rc": 0,
+   "cmd": [
+    "apptainer",
+    "exec",
+    "--cleanenv",
+    "--env",
+    "OMP_NUM_THREADS=1",
+    "--bind",
+    "/home/gijs/rang-data/outputs/20261231-g7s12/WM-j1-r1:/home/gijs/rang-data/outputs/20261231-g7s12/WM-j1-r1",
+    "/home/gijs/rang-data/oracles/wsclean-native-nash-3.8/rang-wsclean-native-nash_3.8.sif",
+    "wsclean",
+    "-gridder",
+    "wgridder",
+    "-pol",
+    "I",
+    "-no-update-model-required",
+    "-temp-dir",
+    "/home/gijs/rang-data/outputs/20261231-g7s12/WM-j1-r1/tmp",
+    "-size",
+    "4096",
+    "4096",
+    "-scale",
+    "3asec",
+    "-weight",
+    "briggs",
+    "0.5",
+    "-niter",
+    "1000000",
+    "-gain",
+    "0.1",
+    "-nmiter",
+    "1000",
+    "-abs-threshold",
+    "0.003",
+    "-data-column",
+    "DATA",
+    "-field",
+    "0",
+    "-mgain",
+    "0.8",
+    "-j",
+    "1",
+    "-parallel-reordering",
+    "1",
+    "-name",
+    "/home/gijs/rang-data/outputs/20261231-g7s12/WM-j1-r1/w",
+    "/home/gijs/rang-data/outputs/20261231-g7s12/WM-j1-r1/run.ms"
+   ],
+   "binding": [
+    "numactl",
+    "--physcpubind=35",
+    "--membind=1"
+   ],
+   "quota_kib": 9605734436,
+   "numastat_before": "node0           node1\nnuma_hit            432970156482    457604948198\nnuma_miss            56939566900     60765112223\nnuma_foreign         60674735773     56890547317\ninterleave_hit               491             493\nlocal_node          431317878506    454516199280\nother_node           55811763890     61211494594",
+   "lock": "exclusive: linux pid 174817 since 2026-12-31T00:23:21+00:00: timeout --kill-after=300 21600 nice -n 19 ionice -c3 /usr/bin/python3 -IBu /home/gijs/Worktrees/rang/r0s-080/research/results/g7-nash/s12/driver.py run 20261231 rounds; using ~0.0 cores IDLE, 0.1/320 GB resident\nshared: 0/44 slots, 0/320 GB\nqueue 1: 01798673002803444390-linux-175301 (16 slots 64 GB, waited 121 min; waits for the exclusive lock)\nbooked 44 slots, using ~0.0 cores, 0.1 GB resident",
+   "numastat_after": "node0           node1\nnuma_hit            432975488083    457622714922\nnuma_miss            56939566900     60765112223\nnuma_foreign         60674735773     56890547317\ninterleave_hit               491             493\nlocal_node          431323209919    454534038618\nother_node           55811763890     61211494602",
+   "started": "2026-12-31T03:24:00+0200",
+   "wall_s": 1667.24,
+   "cpu_s": 1612.2,
+   "peak_rss_gb": 8.114,
+   "neighbour_cores_mean": 0.23,
+   "neighbour_cores_p95": 0.3500000000000001,
+   "affinity": [
+    35
+   ],
+   "phases": {
+    "major_cycles": 5,
+    "loaded_in_memory": true
+   },
+   "sha256": {
+    "w-psf.fits": "0082d6ce53e9e558254660c1380ecdc86e45d6866b876c8012f8d2a5001ee05d",
+    "w-dirty.fits": "f271ac359fc8f4e64625d18d802c6e27112376140292b49aaf78628da7a60996",
+    "w-model.fits": "885471c4d0c41ac745d6712da78fe71ec18e8cdb34240cda2e1b9c852f706598",
+    "w-image.fits": "48f1762a20db374960492a126f89c8d86404f2ba0d4d3bbae09c53c97e43ae73",
+    "w-residual.fits": "f3dc89cf8188d26846bfef0e37e164cf654226326fe31e2eb1915ab547a8f9ce"
+   },
+   "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+   "declared_version": "0.7.0",
+   "tmpfs_gb": 0.0,
+   "m": {
+    "wall": 1667.24,
+    "cpu": 1612.2,
+    "mem": 8.114
+   },
+   "ok": true
+  },
+  "WM-j1-r2": {
+   "name": "WM-j1-r2",
+   "arm": "WM",
+   "j": 1,
+   "rep": 2,
+   "timed": true,
+   "valid": true,
+   "rc": 0,
+   "cmd": [
+    "apptainer",
+    "exec",
+    "--cleanenv",
+    "--env",
+    "OMP_NUM_THREADS=1",
+    "--bind",
+    "/home/gijs/rang-data/outputs/20261231-g7s12/WM-j1-r2:/home/gijs/rang-data/outputs/20261231-g7s12/WM-j1-r2",
+    "/home/gijs/rang-data/oracles/wsclean-native-nash-3.8/rang-wsclean-native-nash_3.8.sif",
+    "wsclean",
+    "-gridder",
+    "wgridder",
+    "-pol",
+    "I",
+    "-no-update-model-required",
+    "-temp-dir",
+    "/home/gijs/rang-data/outputs/20261231-g7s12/WM-j1-r2/tmp",
+    "-size",
+    "4096",
+    "4096",
+    "-scale",
+    "3asec",
+    "-weight",
+    "briggs",
+    "0.5",
+    "-niter",
+    "1000000",
+    "-gain",
+    "0.1",
+    "-nmiter",
+    "1000",
+    "-abs-threshold",
+    "0.003",
+    "-data-column",
+    "DATA",
+    "-field",
+    "0",
+    "-mgain",
+    "0.8",
+    "-j",
+    "1",
+    "-parallel-reordering",
+    "1",
+    "-name",
+    "/home/gijs/rang-data/outputs/20261231-g7s12/WM-j1-r2/w",
+    "/home/gijs/rang-data/outputs/20261231-g7s12/WM-j1-r2/run.ms"
+   ],
+   "binding": [
+    "numactl",
+    "--physcpubind=35",
+    "--membind=1"
+   ],
+   "quota_kib": 9606062268,
+   "numastat_before": "node0           node1\nnuma_hit            432975540711    457625314827\nnuma_miss            56939566901     60765112223\nnuma_foreign         60674735773     56890547318\ninterleave_hit               491             493\nlocal_node          431323262547    454536638523\nother_node           55811763891     61211494602",
+   "lock": "exclusive: linux pid 174817 since 2026-12-31T00:23:21+00:00: timeout --kill-after=300 21600 nice -n 19 ionice -c3 /usr/bin/python3 -IBu /home/gijs/Worktrees/rang/r0s-080/research/results/g7-nash/s12/driver.py run 20261231 rounds; using ~0.0 cores IDLE, 0.1/320 GB resident\nshared: 0/44 slots, 0/320 GB\nqueue 1: 01798673002803444390-linux-175301 (16 slots 64 GB, waited 149 min; waits for the exclusive lock)\nbooked 44 slots, using ~0.0 cores, 0.1 GB resident",
+   "numastat_after": "node0           node1\nnuma_hit            432980920162    457643141124\nnuma_miss            56939566901     60765112223\nnuma_foreign         60674735773     56890547318\ninterleave_hit               491             493\nlocal_node          431328641974    454554464806\nother_node           55811763891     61211494616",
+   "started": "2026-12-31T03:52:08+0200",
+   "wall_s": 1669.81,
+   "cpu_s": 1614.7,
+   "peak_rss_gb": 8.095,
+   "neighbour_cores_mean": 0.23,
+   "neighbour_cores_p95": 0.3500000000000001,
+   "affinity": [
+    35
+   ],
+   "phases": {
+    "major_cycles": 5,
+    "loaded_in_memory": true
+   },
+   "sha256": {
+    "w-psf.fits": "499f379c83c4876f07793b842af71a1c95cf13566a0290ce4af52a0f1abc5957",
+    "w-dirty.fits": "099ed0cae25f5672f70db0e76d1ae2aaf75f6700214c53f24952388826286a14",
+    "w-model.fits": "1a946e8163f958cf1ccc1cc9e24238991db0ae03b23617b33cb5ff2d372cefa2",
+    "w-image.fits": "d51c73a578ae3e347a47222c4f341c67dd1ec1dec5c73fb2d8eb341523a7f3be",
+    "w-residual.fits": "a3123c6db788a7338215b8c448c685fe5029f8bc4132d51f54d0addef37c4fef"
+   },
+   "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+   "declared_version": "0.7.0",
+   "tmpfs_gb": 0.0,
+   "m": {
+    "wall": 1669.81,
+    "cpu": 1614.7,
+    "mem": 8.095
+   },
+   "ok": true
+  },
+  "GC-j1-r2": {
+   "name": "GC-j1-r2",
+   "arm": "GC",
+   "j": 1,
+   "rep": 2,
+   "timed": true,
+   "valid": true,
+   "rc": 0,
+   "cmd": [
+    "/home/gijs/rang-data/outputs/20261231-g7s12-smoke/venv-A/bin/gemclean",
+    "-name",
+    "/home/gijs/rang-data/outputs/20261231-g7s12/GC-j1-r2/g",
+    "-size",
+    "4096",
+    "4096",
+    "-scale",
+    "3asec",
+    "-weight",
+    "briggs",
+    "0.5",
+    "-niter",
+    "1000000",
+    "-gain",
+    "0.1",
+    "-nmiter",
+    "1000",
+    "-abs-threshold",
+    "0.003",
+    "-data-column",
+    "DATA",
+    "-field",
+    "0",
+    "-j",
+    "1",
+    "-single",
+    "-wgridder-accuracy",
+    "1e-4",
+    "-no-update-model-required",
+    "/home/gijs/rang-data/outputs/20261231-g7s12/GC-j1-r2/run.ms"
+   ],
+   "binding": [
+    "numactl",
+    "--physcpubind=35",
+    "--membind=1"
+   ],
+   "quota_kib": 9606390092,
+   "numastat_before": "node0           node1\nnuma_hit            432980970485    457645770033\nnuma_miss            56939566902     60765112223\nnuma_foreign         60674735773     56890547319\ninterleave_hit               491             493\nlocal_node          431328692297    454557093715\nother_node           55811763892     61211494616",
+   "lock": "exclusive: linux pid 174817 since 2026-12-31T00:23:21+00:00: timeout --kill-after=300 21600 nice -n 19 ionice -c3 /usr/bin/python3 -IBu /home/gijs/Worktrees/rang/r0s-080/research/results/g7-nash/s12/driver.py run 20261231 rounds; using ~0.0 cores IDLE, 0.1/320 GB resident\nshared: 0/44 slots, 0/320 GB\nqueue 1: 01798673002803444390-linux-175301 (16 slots 64 GB, waited 177 min; waits for the exclusive lock)\nbooked 44 slots, using ~0.0 cores, 0.1 GB resident",
+   "numastat_after": "node0           node1\nnuma_hit            432987640317    457658449694\nnuma_miss            56939566902     60765112223\nnuma_foreign         60674735773     56890547319\ninterleave_hit               491             493\nlocal_node          431335359400    454569773133\nother_node           55811763892     61211494617",
+   "started": "2026-12-31T04:20:19+0200",
+   "wall_s": 2095.53,
+   "cpu_s": 2030.6,
+   "peak_rss_gb": 12.802,
+   "neighbour_cores_mean": 0.22,
+   "neighbour_cores_p95": 0.3400000000000001,
+   "affinity": [
+    35
+   ],
+   "phases": {
+    "read": 17.440531447,
+    "weights": 28.552300056,
+    "psf": 515.821667443,
+    "initial_dirty": 217.429792282,
+    "major": 1063.5739945139999,
+    "minor": 2.8246194510000766,
+    "resync": 170.6930372509999,
+    "clean": 1455.614795857,
+    "restore_write": 4.917594296,
+    "wall": 2094.951382388,
+    "major_cycles": 3,
+    "components": 58301,
+    "gridder_single": true,
+    "wgridder_accuracy": 0.0001,
+    "peak_memory_bytes": 12833222656
+   },
+   "sha256": {
+    "g-dirty.fits": "6203420831dcaf89b0943a6f0f5b0729fc1fe8312b93b2a4bea937dfb6ecdc33",
+    "g-psf.fits": "736770599bbd75b104c34726b22edeb7d5495749ec064c93a29a16091228ead5",
+    "g-image.fits": "b0fa93fce376c5c7960d465772015a055b233388c1382057895366537f388a61",
+    "g-residual.fits": "9a3dcdf97c8f890a25fb71d7e7e24ffffba128e24c3c09593400ad87225b2472",
+    "g-model.fits": "f2a5db0873048c0e8eb32c3005cca943eeb9581a7dadc3def41c76e59bf6fccf"
+   },
+   "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+   "declared_version": "0.7.0",
+   "tmpfs_gb": 0.0,
+   "m": {
+    "wall": 2095.53,
+    "cpu": 2030.6,
+    "mem": 12.802
+   },
+   "ok": true
+  },
+  "GC-j1-r3": {
+   "name": "GC-j1-r3",
+   "arm": "GC",
+   "j": 1,
+   "rep": 3,
+   "timed": true,
+   "valid": true,
+   "rc": 0,
+   "cmd": [
+    "/home/gijs/rang-data/outputs/20261231-g7s12-smoke/venv-A/bin/gemclean",
+    "-name",
+    "/home/gijs/rang-data/outputs/20261231-g7s12/GC-j1-r3/g",
+    "-size",
+    "4096",
+    "4096",
+    "-scale",
+    "3asec",
+    "-weight",
+    "briggs",
+    "0.5",
+    "-niter",
+    "1000000",
+    "-gain",
+    "0.1",
+    "-nmiter",
+    "1000",
+    "-abs-threshold",
+    "0.003",
+    "-data-column",
+    "DATA",
+    "-field",
+    "0",
+    "-j",
+    "1",
+    "-single",
+    "-wgridder-accuracy",
+    "1e-4",
+    "-no-update-model-required",
+    "/home/gijs/rang-data/outputs/20261231-g7s12/GC-j1-r3/run.ms"
+   ],
+   "binding": [
+    "numactl",
+    "--physcpubind=35",
+    "--membind=1"
+   ],
+   "quota_kib": 9606717952,
+   "numastat_before": "node0           node1\nnuma_hit            432987690890    457661079094\nnuma_miss            56939566902     60765112223\nnuma_foreign         60674735773     56890547319\ninterleave_hit               491             493\nlocal_node          431335409973    454572402515\nother_node           55811763892     61211494621",
+   "lock": "exclusive: linux pid 174817 since 2026-12-31T00:23:21+00:00: timeout --kill-after=300 21600 nice -n 19 ionice -c3 /usr/bin/python3 -IBu /home/gijs/Worktrees/rang/r0s-080/research/results/g7-nash/s12/driver.py run 20261231 rounds; using ~0.0 cores IDLE, 0.1/320 GB resident\nshared: 0/44 slots, 0/320 GB\nqueue 1: 01798673002803444390-linux-175301 (16 slots 64 GB, waited 212 min; waits for the exclusive lock)\nbooked 44 slots, using ~0.0 cores, 0.1 GB resident",
+   "numastat_after": "node0           node1\nnuma_hit            432994464679    457673746922\nnuma_miss            56939566902     60765112223\nnuma_foreign         60674735773     56890547319\ninterleave_hit               491             493\nlocal_node          431342185153    454585070341\nother_node           55811763892     61211494623",
+   "started": "2026-12-31T04:55:36+0200",
+   "wall_s": 2094.83,
+   "cpu_s": 2029.7,
+   "peak_rss_gb": 12.802,
+   "neighbour_cores_mean": 0.22,
+   "neighbour_cores_p95": 0.3400000000000001,
+   "affinity": [
+    35
+   ],
+   "phases": {
+    "read": 17.44313918,
+    "weights": 28.563051843,
+    "psf": 515.616286504,
+    "initial_dirty": 217.329597194,
+    "major": 1063.762489681,
+    "minor": 2.892782427999954,
+    "resync": 169.88474168900004,
+    "clean": 1454.983853361,
+    "restore_write": 4.921061972,
+    "wall": 2094.11869442,
+    "major_cycles": 3,
+    "components": 58301,
+    "gridder_single": true,
+    "wgridder_accuracy": 0.0001,
+    "peak_memory_bytes": 12833218560
+   },
+   "sha256": {
+    "g-dirty.fits": "6203420831dcaf89b0943a6f0f5b0729fc1fe8312b93b2a4bea937dfb6ecdc33",
+    "g-psf.fits": "736770599bbd75b104c34726b22edeb7d5495749ec064c93a29a16091228ead5",
+    "g-image.fits": "b0fa93fce376c5c7960d465772015a055b233388c1382057895366537f388a61",
+    "g-residual.fits": "9a3dcdf97c8f890a25fb71d7e7e24ffffba128e24c3c09593400ad87225b2472",
+    "g-model.fits": "f2a5db0873048c0e8eb32c3005cca943eeb9581a7dadc3def41c76e59bf6fccf"
+   },
+   "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+   "declared_version": "0.7.0",
+   "tmpfs_gb": 0.0,
+   "m": {
+    "wall": 2094.83,
+    "cpu": 2029.7,
+    "mem": 12.802
+   },
+   "ok": true
+  },
+  "WM-j1-r3": {
+   "name": "WM-j1-r3",
+   "arm": "WM",
+   "j": 1,
+   "rep": 3,
+   "timed": true,
+   "valid": true,
+   "rc": 0,
+   "cmd": [
+    "apptainer",
+    "exec",
+    "--cleanenv",
+    "--env",
+    "OMP_NUM_THREADS=1",
+    "--bind",
+    "/home/gijs/rang-data/outputs/20261231-g7s12/WM-j1-r3:/home/gijs/rang-data/outputs/20261231-g7s12/WM-j1-r3",
+    "/home/gijs/rang-data/oracles/wsclean-native-nash-3.8/rang-wsclean-native-nash_3.8.sif",
+    "wsclean",
+    "-gridder",
+    "wgridder",
+    "-pol",
+    "I",
+    "-no-update-model-required",
+    "-temp-dir",
+    "/home/gijs/rang-data/outputs/20261231-g7s12/WM-j1-r3/tmp",
+    "-size",
+    "4096",
+    "4096",
+    "-scale",
+    "3asec",
+    "-weight",
+    "briggs",
+    "0.5",
+    "-niter",
+    "1000000",
+    "-gain",
+    "0.1",
+    "-nmiter",
+    "1000",
+    "-abs-threshold",
+    "0.003",
+    "-data-column",
+    "DATA",
+    "-field",
+    "0",
+    "-mgain",
+    "0.8",
+    "-j",
+    "1",
+    "-parallel-reordering",
+    "1",
+    "-name",
+    "/home/gijs/rang-data/outputs/20261231-g7s12/WM-j1-r3/w",
+    "/home/gijs/rang-data/outputs/20261231-g7s12/WM-j1-r3/run.ms"
+   ],
+   "binding": [
+    "numactl",
+    "--physcpubind=35",
+    "--membind=1"
+   ],
+   "quota_kib": 9607045820,
+   "numastat_before": "node0           node1\nnuma_hit            432994538314    457676348365\nnuma_miss            56939566903     60765112223\nnuma_foreign         60674735773     56890547320\ninterleave_hit               491             493\nlocal_node          431342258788    454587671784\nother_node           55811763893     61211494623",
+   "lock": "exclusive: linux pid 174817 since 2026-12-31T00:23:21+00:00: timeout --kill-after=300 21600 nice -n 19 ionice -c3 /usr/bin/python3 -IBu /home/gijs/Worktrees/rang/r0s-080/research/results/g7-nash/s12/driver.py run 20261231 rounds; using ~0.0 cores IDLE, 0.1/320 GB resident\nshared: 0/44 slots, 0/320 GB\nqueue 1: 01798673002803444390-linux-175301 (16 slots 64 GB, waited 248 min; waits for the exclusive lock)\nbooked 44 slots, using ~0.0 cores, 0.1 GB resident",
+   "numastat_after": "node0           node1\nnuma_hit            432999917538    457694250902\nnuma_miss            56939566903     60765112223\nnuma_foreign         60674735773     56890547320\ninterleave_hit               491             493\nlocal_node          431347637987    454605459128\nother_node           55811763893     61211494628",
+   "started": "2026-12-31T05:30:54+0200",
+   "wall_s": 1668.45,
+   "cpu_s": 1612.9,
+   "peak_rss_gb": 8.095,
+   "neighbour_cores_mean": 0.23,
+   "neighbour_cores_p95": 0.3500000000000001,
+   "affinity": [
+    35
+   ],
+   "phases": {
+    "major_cycles": 5,
+    "loaded_in_memory": true
+   },
+   "sha256": {
+    "w-psf.fits": "33b9b9c34cc11658204179f2ed572e855c2ddec068560e93c3f93481acaed585",
+    "w-dirty.fits": "90a4a61cc3ebe77fb3c74f307deb5012942952e25eb5742e3a6ad9c07405c91a",
+    "w-model.fits": "3f2f22656d83539ad5bb680676bd246eba82eed6eabf75f755585be16c2d6c90",
+    "w-image.fits": "976bab7bcd1da65bee3e8ad412eeb1a53daf340089aca5386c45445243cf6685",
+    "w-residual.fits": "d565af0086405d85e955e1c8bc3f4a364d3a98e1c153aa1aae2c75e7a17d6db5"
+   },
+   "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+   "declared_version": "0.7.0",
+   "tmpfs_gb": 0.0,
+   "m": {
+    "wall": 1668.45,
+    "cpu": 1612.9,
+    "mem": 8.095
+   },
+   "ok": true
+  }
+ },
+ "timings": {
+  "16": {
+   "versions": {
+    "gem": {
+     "wall": {
+      "median": 169.86,
+      "range": [
+       169.86,
+       173.23
+      ],
+      "n": 3
+     },
+     "cpu": {
+      "median": 2187.9,
+      "range": [
+       2175.2,
+       2235.6
+      ],
+      "n": 3
+     },
+     "mem": {
+      "median": 13.09,
+      "range": [
+       13.069,
+       13.09
+      ],
+      "n": 3
+     },
+     "failed": 0
+    },
+    "38": {
+     "wall": {
+      "median": 274.63,
+      "range": [
+       271.96,
+       275.65
+      ],
+      "n": 3
+     },
+     "cpu": {
+      "median": 1655.5,
+      "range": [
+       1654.3,
+       1661.6
+      ],
+      "n": 3
+     },
+     "mem": {
+      "median": 16.545933099000003,
+      "range": [
+       16.544933098999998,
+       16.559933099
+      ],
+      "n": 3
+     },
+     "failed": 0
+    }
+   },
+   "pairs": {
+    "gem/38": {
+     "wall": {
+      "median_of_triples": 0.6185048974984525,
+      "triple_range": [
+       0.6162162162162164,
+       0.6369686718635094
+      ],
+      "ratio_of_medians": 0.6185048974984525,
+      "s6_range": [
+       0.6162162162162164,
+       0.6369686718635094
+      ]
+     },
+     "cpu": {
+      "median_of_triples": 1.31674289841117,
+      "triple_range": [
+       1.3139232860163093,
+       1.3513872937193978
+      ],
+      "ratio_of_medians": 1.321594684385382,
+      "s6_range": [
+       1.3090996629754452,
+       1.3513872937193978
+      ]
+     },
+     "mem": {
+      "median_of_triples": 0.7904621305982488,
+      "triple_range": [
+       0.7899095101683978,
+       0.7911309638252514
+      ],
+      "ratio_of_medians": 0.7911309638252514,
+      "s6_range": [
+       0.789194009533118,
+       0.7911787809399592
+      ]
+     },
+     "wording": "gem faster"
+    }
+   },
+   "rounds": [
+    {
+     "gem/38": {
+      "wall": 0.6185048974984525,
+      "cpu": 1.31674289841117,
+      "mem": 0.7911309638252514
+     }
+    },
+    {
+     "gem/38": {
+      "wall": 0.6162162162162164,
+      "cpu": 1.3139232860163093,
+      "mem": 0.7899095101683978
+     }
+    },
+    {
+     "gem/38": {
+      "wall": 0.6369686718635094,
+      "cpu": 1.3513872937193978,
+      "mem": 0.7904621305982488
+     }
+    }
+   ]
+  },
+  "1": {
+   "versions": {
+    "gem": {
+     "wall": {
+      "median": 2095.53,
+      "range": [
+       2094.83,
+       2096.42
+      ],
+      "n": 3
+     },
+     "cpu": {
+      "median": 2030.6,
+      "range": [
+       2029.7,
+       2031.0
+      ],
+      "n": 3
+     },
+     "mem": {
+      "median": 12.802,
+      "range": [
+       12.802,
+       12.802
+      ],
+      "n": 3
+     },
+     "failed": 0
+    },
+    "38": {
+     "wall": {
+      "median": 1668.45,
+      "range": [
+       1667.24,
+       1669.81
+      ],
+      "n": 3
+     },
+     "cpu": {
+      "median": 1612.9,
+      "range": [
+       1612.2,
+       1614.7
+      ],
+      "n": 3
+     },
+     "mem": {
+      "median": 8.095,
+      "range": [
+       8.095,
+       8.114
+      ],
+      "n": 3
+     },
+     "failed": 0
+    }
+   },
+   "pairs": {
+    "gem/38": {
+     "wall": {
+      "median_of_triples": 1.2555545566244117,
+      "triple_range": [
+       1.254951162108264,
+       1.2574194477099878
+      ],
+      "ratio_of_medians": 1.255974107704756,
+      "s6_range": [
+       1.2545319527371377,
+       1.2574194477099878
+      ]
+     },
+     "cpu": {
+      "median_of_triples": 1.2584165168330337,
+      "triple_range": [
+       1.2575710658326624,
+       1.259769259397097
+      ],
+      "ratio_of_medians": 1.2589745179490357,
+      "s6_range": [
+       1.257013686752957,
+       1.259769259397097
+      ]
+     },
+     "mem": {
+      "median_of_triples": 1.5814700432365656,
+      "triple_range": [
+       1.5777668227754496,
+       1.5814700432365656
+      ],
+      "ratio_of_medians": 1.5814700432365656,
+      "s6_range": [
+       1.5777668227754496,
+       1.5814700432365656
+      ]
+     },
+     "wording": "38 faster"
+    }
+   },
+   "rounds": [
+    {
+     "gem/38": {
+      "wall": 1.2574194477099878,
+      "cpu": 1.259769259397097,
+      "mem": 1.5777668227754496
+     }
+    },
+    {
+     "gem/38": {
+      "wall": 1.254951162108264,
+      "cpu": 1.2575710658326624,
+      "mem": 1.5814700432365656
+     }
+    },
+    {
+     "gem/38": {
+      "wall": 1.2555545566244117,
+      "cpu": 1.2584165168330337,
+      "mem": 1.5814700432365656
+     }
+    }
+   ]
+  }
+ },
+ "images": {
+  "sigma_jy": 0.0009593627479741225,
+  "dirty_check": {
+   "file": "/home/gijs/rang-data/outputs/20261231-g7s12/GD-j16-r1/g-dirty.fits",
+   "linf_over_peak": 6.904045832951531e-08
+  },
+  "pairs": {
+   "WM38-GC": {
+    "restored_rms_over_sigma": 0.02330856347353199,
+    "restored_largest_jy": 0.002416023512820692,
+    "dq_over_q": 0.0029884234900685526,
+    "inner_peak_change_jy": 0.0005446124583671219,
+    "same_image": true
+   }
+  }
+ },
+ "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+ "declared_version": "0.7.0"
+}
