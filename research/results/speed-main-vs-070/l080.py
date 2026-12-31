@@ -220,6 +220,18 @@ def prepare():
         dst = r.TARGET / name
         dst.parent.mkdir(parents=True, exist_ok=True)
         dst.hardlink_to(TARGET / name)
+    # 2026-12-31: the R3 target's SPECTRAL_WINDOW/table.dat still says 0 rows; casacore
+    # takes the row count from the table.lock sync record, which the tree leaves out.
+    # Give every table a private copy of its source lock (never a link).
+    for lock in sorted(TARGET.rglob("table.lock")):
+        shutil.copyfile(lock, r.TARGET / lock.relative_to(TARGET))
+    rows = output(
+        PY,
+        "-Ic",
+        "import sys, casacore.tables as t; print(t.table(sys.argv[1], ack=False).nrows())",
+        r.TARGET / "SPECTRAL_WINDOW",
+    )
+    require(rows == "1", f"staged SPECTRAL_WINDOW has {rows} rows")
     fingerprint("before")
     save(
         ROOT / "inputs.json",
