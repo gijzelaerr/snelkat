@@ -675,3 +675,22 @@ is reused. The changed harness needs a new smoke, then the whole chain starts ag
 the search's U0. The first trial-U0 timing stays in `failed-start-3/` as a record only and enters no ranking.
 Before the restart, `search.validate` was run once on the stopped root's U0 products into a scratch directory as a
 harness test (no reading, no timing); receipt in the run area's `harness-test-1231/`.
+
+**Addition, 2026-12-31 02:45 SAST (harness tests before the new smoke).** Three runs, none timed, none read as a
+result:
+
+- `harness-test-1231/`: `search.validate` on failed-start-3's U0 products, control branch only: passed. A first
+  attempt also ran the W branch, which imaged through a symlink into failed-start-3's corrected MS without
+  `-no-update-model-required`; WSClean wrote a predicted MODEL_DATA into
+  `failed-start-3/search/U0/K/msdir/base-ILTJ153010-corr.ms` before I stopped it. That column is now intermediate;
+  the root stays a record only and nothing reads it.
+- `scoring-test-1231/` and `-1231b/`: wrong inputs (a removed `base.ms`; then an R0s `run.ms` with every scored cell
+  flagged, so q1 gave rms 0 and the seal divided by zero). Not harness faults; the gains export passed on K, Q, U, R.
+- `scoring-test-1231c/`: every scorer stage on the R0s products with the pristine `K/target-flagged.ms` as base:
+  product-K/Q/U/R, sources, q1-K/Q/U/R, seal, limits, pair-U-K, pair-R-{K,U,Q}, pair-R-K report-only, all ok
+  (`root/stages.json`). pair-U-K scores the K run as its own U arm and gives identity (q1_f 1 - 5e-8, q2, flux and
+  imgdiff deviations 0), which checks the pairing end to end.
+
+The smoke gains no scoring step: the smoke's products hold round 1 only, so a scoring stage there would need scorer
+parameters the protocol does not have. The saved-product test above stands in for it. The W branch is still to be
+tested on a scratch copy of a corrected MS, before the new smoke.
