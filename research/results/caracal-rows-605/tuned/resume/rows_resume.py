@@ -13,6 +13,7 @@ under heavy_lock and checks the pinned harness itself. It renames, never deletes
 
 import os
 import re
+import subprocess
 import sys
 import time
 import traceback
@@ -82,6 +83,16 @@ def checks():
         c.require(not (c.ROWS / p).exists(), f"C left {c.ROWS / p}")
     for src, dst in MOVES.items():
         c.require(src.exists() and not dst.exists(), f"cannot move {src}")
+    c.require(not (c.ROOT / "resume.lock").exists(), "a resume already started")
+
+
+def used_gib():
+    """rows605.py's own reading (used_gb), for its 9,500 GB guard on C."""
+    text = subprocess.run(["quota", "-w"], capture_output=True, text=True, check=False)
+    for line in text.stdout.splitlines():
+        if line.startswith("/"):
+            return int(line.split()[1].rstrip("*")) // 1048576
+    raise ValueError("no quota line")
 
 
 def run(moved):
@@ -95,7 +106,13 @@ def run(moved):
     )
     os.environ["PATH"] = str(guard.parent) + os.pathsep + os.environ["PATH"]
     driver.capacity()
+    for job in ROWS:
+        driver.capacity(driver.request(job)["mem"])
     c.quota(60)
+    used = used_gib()
+    c.require(used + 450 <= 9500, f"{used} GB + 450 GB is over rows605.py's 9500 GB")
+    # One resume only, taken after the checks that can pass later and before any rename.
+    os.close(os.open(c.ROOT / "resume.lock", os.O_CREAT | os.O_EXCL | os.O_WRONLY))
     for src, dst in MOVES.items():
         src.rename(dst)
         moved[str(src)] = str(dst)
@@ -119,8 +136,6 @@ if __name__ == "__main__":
     if mode == "check":
         print("resume checks pass")
         sys.exit(0)
-    # One resume only: a second invocation stops here, before any rename.
-    os.close(os.open(c.ROOT / "resume.lock", os.O_CREAT | os.O_EXCL | os.O_WRONLY))
     moved = {}
     try:
         run(moved)
