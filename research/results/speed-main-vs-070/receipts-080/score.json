@@ -1,0 +1,95 @@
+{
+ "arm": "M",
+ "reference": "/home/gijs/rang-data/outputs/20261224-r3rf/score-q/Q/out",
+ "wheel_sha256": "eeddb623242a4cb9f4f1dbf73f7992d38e597c4eb9863b4e7da988bc7675247b",
+ "bounds_sha256": "d70f8520710cf473464188afe67ffd652a68f5cc331a77da39dd48adb8987e26",
+ "information_only": {
+  "wall_s": 2918.34,
+  "cpu_s": 25376.4,
+  "peak_rss_bytes": 66778673152,
+  "neighbour_cores_mean": 0.35,
+  "peak_rss_gb": 66.778673152
+ },
+ "bounds_430": {
+  "measures": {
+   "q1_f": {
+    "value": 0.9998025964144663,
+    "deviation": 0.000197403585533662,
+    "bound": 0.001,
+    "within": true,
+    "gated": true
+   },
+   "q2": {
+    "value": 0.9998622537861858,
+    "deviation": 0.00013774621381423824,
+    "bound": 0.015,
+    "within": true,
+    "gated": true
+   },
+   "flux_m1": {
+    "value": 1.0000786445072904,
+    "deviation": 7.864450729044847e-05,
+    "bound": 0.002,
+    "within": true,
+    "gated": true
+   },
+   "flux_bdsf": {
+    "value": 1.00000357325042,
+    "deviation": 3.5732504199970094e-06,
+    "bound": 0.002,
+    "within": true,
+    "gated": true
+   },
+   "imgdiff": {
+    "value": 0.03654322656106461,
+    "deviation": 0.03654322656106461,
+    "bound": 0.1,
+    "within": true,
+    "gated": true
+   }
+  },
+  "missed": [],
+  "comparable": true,
+  "comparator": "Q"
+ },
+ "t2": {
+  "arm": {
+   "mask_iteration": 3,
+   "major_cycles": 5
+  },
+  "comparator": {
+   "mask_iteration": 3,
+   "major_cycles": 5
+  },
+  "imgdiff": {
+   "a": "/home/gijs/rang-data/outputs/20261231-l080/R/selfcal/selfcal/ACJ0343M3917/final/image",
+   "b": "/home/gijs/rang-data/outputs/20261231-l080/Q/out/img-3",
+   "radius_deg": 0.95,
+   "resid_rrms_a": 2.286687402451548e-05,
+   "resid_rrms_b": 2.2869296160411066e-05,
+   "resid_rrms_ratio": 0.9998940878687915,
+   "diff_rms": 8.357178708819865e-07,
+   "diff_rrms": 3.7364091404015194e-07,
+   "diff_max_abs": 0.00030800793319940567,
+   "peak_a": 0.06112543120980263,
+   "peak_b": 0.06112714484333992,
+   "model_sum_a": 1.5465506477058852,
+   "model_sum_b": 1.5460342304692176,
+   "diff_rms_over_resid_b": 0.03654322656106461,
+   "peak_ratio": 0.9999719660791996,
+   "model_sum_ratio": 1.0003340270393049
+  },
+  "checks": {
+   "mask_iteration_matches": true,
+   "major_within_one": true,
+   "model_flux_within_1pc": true,
+   "diff_rms_le_0.10_sigma_w": true,
+   "sigma_within_1pc": true,
+   "peak_within_1pc": true
+  },
+  "all": true
+ },
+ "bounds_met": true,
+ "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+ "declared_version": "0.7.0"
+}

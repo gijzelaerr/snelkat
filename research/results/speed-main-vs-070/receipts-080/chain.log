@@ -1,0 +1,36 @@
+2027-01-01T11:31:21+02:00 booking prepare --slots 16 --mem 64
+2027-01-01T11:31:21+0200 quota KiB 9526254468 allow G 535
+<string>:1: FutureWarning: RANG_ARCHIVE_OUTPUTS, RANG_FIXTURE: rang is now snelkat; set SNEL_* instead of RANG_* (the old names stop working in 0.9.0)
+Using Python 3.12.3 environment at: /home/gijs/rang-data/outputs/20261230-r0s-080/venv-A
+/home/gijs/rang-data/outputs/20261230-r0s-080/venv-A/bin/snel:4: FutureWarning: RANG_ARCHIVE_OUTPUTS, RANG_FIXTURE: rang is now snelkat; set SNEL_* instead of RANG_* (the old names stop working in 0.9.0)
+  from snel.core_cli import main
+/home/gijs/Worktrees/rang/r0s-main/research/results/caracal-compare-430/rang-selfcal-r3.yaml: valid for selfcal
+{"rows": 2268000, "cells": 9289728000, "flagged": 5822865568, "flagged_fraction": 0.6268068955302029, "ref_cells": 9289728000, "ref_flagged": 5822865568, "ref_flagged_fraction": 0.6268068955302029, "equal": true}
+2027-01-01T11:37:30+02:00 released prepare
+2027-01-01T11:37:31+0200 waiting outside holds for §12's rounds ticket /home/gijs/rang-data/outputs/20261231-g7s12/chain.log
+2027-01-01T11:37:31+0200 §12 ended 0
+2027-01-01T11:37:31+02:00 booking arm --priority critical
+<string>:1: FutureWarning: RANG_ARCHIVE_OUTPUTS, RANG_FIXTURE: rang is now snelkat; set SNEL_* instead of RANG_* (the old names stop working in 0.9.0)
+Using Python 3.12.3 environment at: /home/gijs/rang-data/outputs/20261230-r0s-080/venv-A
+/home/gijs/rang-data/outputs/20261230-r0s-080/venv-A/bin/snel:4: FutureWarning: RANG_ARCHIVE_OUTPUTS, RANG_FIXTURE: rang is now snelkat; set SNEL_* instead of RANG_* (the old names stop working in 0.9.0)
+  from snel.core_cli import main
+/home/gijs/Worktrees/rang/r0s-main/research/results/caracal-compare-430/rang-selfcal-r3.yaml: valid for selfcal
+2027-01-01T11:37:32+0200 quota KiB 9526254612 allow G 535
+{"run_ms": "/home/gijs/rang-data/outputs/20261231-l080/R/run.ms", "held_out_channels": 512}
+2027-01-01T11:42:38+0200 quota KiB 9636406080 allow G 390
+{"rows": 2268000, "cells": 9289728000, "flagged": 5822865568, "flagged_fraction": 0.6268068955302029, "ref_cells": 9289728000, "ref_flagged": 5822865568, "ref_flagged_fraction": 0.6268068955302029, "equal": true}
+2027-01-01T12:31:59+02:00 released arm
+2027-01-01T12:31:59+02:00 booking score --slots 16 --mem 64
+<string>:1: FutureWarning: RANG_ARCHIVE_OUTPUTS, RANG_FIXTURE: rang is now snelkat; set SNEL_* instead of RANG_* (the old names stop working in 0.9.0)
+Using Python 3.12.3 environment at: /home/gijs/rang-data/outputs/20261230-r0s-080/venv-A
+/home/gijs/rang-data/outputs/20261230-r0s-080/venv-A/bin/snel:4: FutureWarning: RANG_ARCHIVE_OUTPUTS, RANG_FIXTURE: rang is now snelkat; set SNEL_* instead of RANG_* (the old names stop working in 0.9.0)
+  from snel.core_cli import main
+/home/gijs/Worktrees/rang/r0s-main/research/results/caracal-compare-430/rang-selfcal-r3.yaml: valid for selfcal
+2027-01-01T12:32:05+0200 quota KiB 9715285244 allow G 260
+2027-01-01T12:32:05+02:00 post rq harness 5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b
+2027-01-01T13:42:14+02:00 post rq done
+{"rows": 2268000, "cells": 9289728000, "flagged": 5822865568, "flagged_fraction": 0.6268068955302029, "ref_cells": 9289728000, "ref_flagged": 5822865568, "ref_flagged_fraction": 0.6268068955302029, "equal": true}
+2027-01-01T13:42:39+0200 M bounds met True
+2027-01-01T13:42:39+0200 removing /home/gijs/rang-data/outputs/20261231-l080/R/run.ms
+2027-01-01T13:43:09+0200 removing /home/gijs/rang-data/outputs/20261231-l080/post/score-R.ms
+2027-01-01T13:43:37+02:00 released score

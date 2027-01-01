@@ -393,3 +393,22 @@ Only after saving `score.json`, remove this root's private `R/run.ms` and
 and checks. Archive `DONE`, `chain.log`, `g7-end.json`, smoke and input
 receipts, fingerprints, command, result, measurement and scores with any
 failed step. Add actual times to [tool-timings.md](tool-timings.md).
+
+### Result, 1 January 2027 (L-band arm M on `5bd1022bd`)
+
+Run root `nash:~/rang-data/outputs/20261231-l080/`, started by the
+after-rows sequencer at 11:31 SAST; `DONE` 13:43:37 `CHAIN-END rc=0`.
+Prepare 11:31–11:37 (shared, quota 9,085 G, allowance 535 G). §12 had
+ended 0, so M booked critical and held nash exclusively 11:37–12:31.
+Scoring 12:32–13:43 (allowance 260 G). Flag cells equal to the reference
+(62.68 % flagged, 9,289,728,000 cells).
+
+M: wall 2,918.34 s in the command, CPU 25,376.4 s, peak RSS 66.78 GB
+(December: 2,864.68 s, 25,695.6 CPU s, 66.854 GB). **Every bound met**
+against Q (`20261224-r3rf/score-q/Q/out`): q1_f deviation 0.00020 (bound
+0.001), q2 0.00014 (0.015), flux_m1 7.9e-5 (0.002), flux_bdsf 3.6e-6
+(0.002), imgdiff 0.0365 (0.10); all six t2 checks true (mask iteration 3,
+5 major cycles in both). `score.json` records `declared_version` 0.7.0
+beside `main_sha` 5bd1022bd: the wheel's version string, not the code.
+The private `R/run.ms` and `post/score-R.ms` were removed after the score
+was saved. Receipts: [receipts-080](results/speed-main-vs-070/receipts-080/).

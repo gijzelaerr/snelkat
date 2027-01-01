@@ -1,0 +1,51 @@
+{
+ "harness": {
+  "/home/gijs/Worktrees/rang/r0s-080/research/results/speed-main-vs-070/chain080.sh": "b45a6ef4d38b8bcda698b8b0f0dd749259696d6e9e79aba0bd16922f6c2b10ec",
+  "/home/gijs/Worktrees/rang/r0s-080/research/results/speed-main-vs-070/l080.py": "a8d13d18ca306d1c742f09479ac46372d582d2bdc7840bd011d6a8eba6f1c7a8",
+  "/home/gijs/Github/rang/tools/heavy_lock.py": "a7f42a04c1a708b061239aea8ed74e22cb61f8d95297e66de74a884567559c37"
+ },
+ "wheel": {
+  "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+  "declared_version": "0.7.0",
+  "source": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+  "version": "0.7.0",
+  "wheel": "/home/gijs/rang-data/outputs/20261230-r0s-080/build/dist/snelkat-0.7.0-cp310-abi3-manylinux_2_35_x86_64.whl",
+  "wheel_sha256": "eeddb623242a4cb9f4f1dbf73f7992d38e597c4eb9863b4e7da988bc7675247b",
+  "extension_sha256": "899f6fc1c88174c5d664efc860006866f69baac57605f30f110349a3f5fec6d7",
+  "freeze": [
+   "astropy==8.0.3",
+   "astropy-iers-data==0.2026.12.21.0.35.56",
+   "numpy==2.5.5",
+   "packaging==26.4",
+   "pyerfa==2.0.1.5",
+   "python-casacore==3.8.1",
+   "pyyaml==6.0.5",
+   "scipy==1.18.1",
+   "snelkat @ file:///home/gijs/rang-data/outputs/20261230-r0s-080/build/dist/snelkat-0.7.0-cp310-abi3-manylinux_2_35_x86_64.whl"
+  ]
+ },
+ "sha256": {
+  "/home/gijs/rang-data/outputs/20261224-r3rf/score-q/post/F-Q.json": "5540727b74bcc3bf4794188c564a4a29805fc79a17dbef6cc40b2f8e9b734b43",
+  "/home/gijs/rang-data/outputs/20261224-r3rf/score-q/post/cat-Q.json": "48f1cb06a9ddbb336e7cec7db4f584025bab6e7aaabc2ad0e4d0d61d606206e7",
+  "/home/gijs/rang-data/outputs/20261224-r3rf/score-q/post/sources.json": "fbced8d48ea4d8db71ea4e252051eea465af955b93ec3a47df496a504a88112b",
+  "/home/gijs/rang-data/outputs/20261224-r3rf/score-q/post/Q.npz": "7c1504dd516762d13b9d9e029b29ff9486381193d9caf1d3278d8379e36180e4",
+  "/home/gijs/rang-data/outputs/20261224-r3rf/score-q/post/bounds.json": "d70f8520710cf473464188afe67ffd652a68f5cc331a77da39dd48adb8987e26",
+  "/home/gijs/rang-data/outputs/20261224-r3rf/score-q/Q/out/img-3-MFS-image.fits": "7b5d6642ad140e555f3741dd99e285dde568039c82a70fdfc02048ea5cea2500",
+  "/home/gijs/rang-data/outputs/20261224-r3rf/score-q/Q/out/img-3-MFS-residual.fits": "a21f912b1e19ad02489b8f3d7e98f94ede4a295730f36fb4ac5b7645a16ca732",
+  "/home/gijs/rang-data/outputs/20261224-r3rf/score-q/Q/out/img-3-MFS-model.fits": "d17d3ce778e5fc569484734ff3d39ba2d4897424135b884d2c6803637cbb85d6",
+  "/home/gijs/rang-data/outputs/20261224-r3rf/score-q/Q/out/image-1.log": "f93888c53e134060cea104e5204c54b2bf7192cd2c99755f0ed08ecd4d48321e",
+  "/home/gijs/rang-data/outputs/20261224-r3rf/score-q/Q/out/image-2.log": "c81be89fb9698c3c31cf5608d7a092b35dcdd226d70338dba489ee0a5861c8e1",
+  "/home/gijs/rang-data/outputs/20261224-r3rf/score-q/Q/out/image-3.log": "7789c8dc74ba23faccbfa2ac0b0562eacdfb7f8effd2016a7663a44caa5c9d59",
+  "/home/gijs/rang-data/outputs/20261224-r3rf/env/venv-py/bin/python": "665275d9e92ca17f6d04903b20c235ff1071d121c0a920ce1e08b6f234c7091a",
+  "/home/gijs/rang-data/outputs/20261224-r3rf/env/venv-bdsf/bin/python": "665275d9e92ca17f6d04903b20c235ff1071d121c0a920ce1e08b6f234c7091a",
+  "/home/gijs/rang-data/outputs/20261224-r3rf/env/sif/casa.sif": "6cd2314c92dbfdbc7956ee363f77d6a17bc0220ba05a8850168d4d5b991c2a79",
+  "/home/gijs/rang-data/outputs/20261230-r0s-080/venv-A/bin/snel": "91c4671317b0bd36db15f795fd0675d2127a81d1b976c3d52c67ab9fae0c7c23",
+  "/home/gijs/Worktrees/rang/r0s-main/research/results/caracal-compare-430/rang-selfcal-r3.yaml": "eccf114da50614ae1f87806661914d689654daa8e1242887073def1ceab3b754",
+  "/home/gijs/Worktrees/rang/r0s-main/research/results/caracal-compare-430/R0s/post/bounds.json": "d70f8520710cf473464188afe67ffd652a68f5cc331a77da39dd48adb8987e26",
+  "/home/gijs/rang-data/outputs/20261224-r3rf/ref/target-fingerprint-recheck.json": "9caf853f821844cfaaddd6eda0e9fe369a2a08a7b16e9ab9bd143e34ae6be3c2",
+  "/home/gijs/rang-data/outputs/20261224-r3rf/ref/target-tree-sha256.json": "afe5817ffcaee0158660a0a456a516860f093911503f799d1c277ecb610d90b7"
+ },
+ "target": "/home/gijs/rang-data/outputs/20261224-r3rf/R/target.ms",
+ "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+ "declared_version": "0.7.0"
+}

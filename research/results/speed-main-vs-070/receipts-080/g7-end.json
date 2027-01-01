@@ -1,0 +1,39 @@
+{
+ "source": "/home/gijs/rang-data/outputs/20261231-g7s12/DONE",
+ "kind": "ended",
+ "marker": {
+  "root": "/home/gijs/rang-data/outputs/20261231-g7s12",
+  "rc": 0,
+  "bookings": {
+   "prepare": [
+    "--slots",
+    "16",
+    "--mem",
+    "64"
+   ],
+   "rounds": [
+    "--priority",
+    "critical"
+   ],
+   "score": [
+    "--slots",
+    "16",
+    "--mem",
+    "64"
+   ]
+  },
+  "harness": {
+   "/home/gijs/Worktrees/rang/r0s-080/research/results/g7-nash/s12/chain.sh": "2de3481a36c8ef9e969441f3c42c52d094ecd8ef4807b6cb5b6808b3a5e11b40",
+   "/home/gijs/Worktrees/rang/r0s-080/research/results/g7-nash/s12/driver.py": "57f2bbf9f8f8b71b4ce54bc21c5cae8cd85227cf8de42cae378dd4974f13b533",
+   "/home/gijs/Worktrees/rang/r0s-080/research/results/g7-nash/r0s-080/wheels.py": "e140868c4eef8850e63e97d938fce2f0ee1cc6e936070f90e11216c466488d8c",
+   "/home/gijs/Github/rang/tools/heavy_lock.py": "a7f42a04c1a708b061239aea8ed74e22cb61f8d95297e66de74a884567559c37",
+   "/home/gijs/rang-data/outputs/20261215-cal2-rebuild/src/examples/gemclean_heldout_real.py": "a8ce6b85ac9c0fb7d4f9a913c4387117f3c56566b8f61b616f244d7c8166f443",
+   "/home/gijs/rang-data/outputs/20261215-cal2-rebuild/src/examples/gemclean_bench_simulate.py": "2f2e652b02b5dbf832e609aaf080accadce2a7a0d4519b7ecbea05a37e277d72"
+  },
+  "build_sha256": "9561bd64f686650fa8d64db9450427dbbe67d3b109974d7885a59db5ced090c9",
+  "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+  "declared_version": "0.7.0"
+ },
+ "main_sha": "5bd1022bd85c0f6b6a1acc0cab580a2d39d06e7b",
+ "declared_version": "0.7.0"
+}
