@@ -694,3 +694,32 @@ result:
 The smoke gains no scoring step: the smoke's products hold round 1 only, so a scoring stage there would need scorer
 parameters the protocol does not have. The saved-product test above stands in for it. The W branch is still to be
 tested on a scratch copy of a corrected MS, before the new smoke.
+
+**Addition, 2026-12-31 05:40 SAST (W-branch test).** `wbranch-test-1231/`: the W branch of `search.validate` on a
+scratch copy of control-2's corrected MS, with the chain's own environment: passed. WSClean 3.6 rebuilt the
+control images and every plane is finite. The scratch MS copy was deleted after the receipt. The new smoke then
+passed (complete, rc 0, arms K, U, A and Q) and the chain started at 07:40 in a fresh root.
+
+**Addition, 2027-01-01 12:30 SAST (post hoc: row C refused, rows restarted in the same root).** The chain ran
+prepare, verify, S0-kt, S, smoke605, the search (U0, B2, B1, W3, W8, joint; B2 picked for the solve, W3 for the
+imaging, W8 did not qualify; frozen digest `5830f11f…`), the paper hold (`rounds`, 19:49 to 07:04) and its scoring
+(07:04 to 11:28), all rc 0. Row C then stopped in `rows605.py preflight C` after 0.4 s:
+`9084 GB + 450 GB is over 9500 GB`. Nothing of C was made. `rows605.py` still guards at `QUOTA = 9500`: the
+2026-12-30 addition above allowed 9,700 G and the wrong start limit of 9,250 G for C, but the code was never changed,
+so **the code's guard is stricter than this note's 9,700 G, and C can start at 9,050 GB used or less**. The guard
+stays as it is. `rows605.py` is inside the harness fingerprint, and that fingerprint is pinned in `start.json`,
+`build.json`, `references.json` and the smoke's `DONE`, and checked again by every booked job. Changing it would put
+the rows on a different harness from the one that ran the search and the paper hold.
+
+The chain has no resume. The rows C, K, U, target and F are booked by a new `tuned/resume/rows_resume.py`, which
+lives outside the fingerprint by construction: `provenance.harness()` reads `tuned/*.py|sh` and the tree above
+`tuned/`, but never `tuned/resume/`. It checks that the harness equals `start.json`'s, that the full smoke still
+clears, that the freeze, `rounds` and `score` receipts stand, that the stop is C's preflight refusal and that no
+row after it was booked or made. It then renames, without deleting, `DONE` to `DONE-chain-1`, `failure.json` to
+`failure-C-refused-1.json` and `holds/C` to `holds/C-refused-1`, writes `resume.json` and calls `driver.book` for the
+five rows. Every job still runs `driver.py` under heavy_lock and checks the pinned harness itself.
+`tuned/resume/rows_after_uhfd.sh` starts it detached, after uhf-d has ended with rc 0 in the after-rows sequencer
+and once used + 450 ≤ 9,500 GB. It re-checks the space every 30 minutes for up to 7 days and never deletes. Room is
+freed only on Gijs's yes, and never during the uhf-d timing. Meanwhile the after-rows sequencer took the stop's
+`DONE` as the rows' end and started the L-band 0.8.0 run at 11:33. That order (L-band, uhf-d, then the rows) is
+kept, so nash stays busy. The rows' results are read with the same rules as before; nothing is rerun.
