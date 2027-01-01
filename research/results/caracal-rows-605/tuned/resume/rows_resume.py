@@ -12,6 +12,7 @@ under heavy_lock and checks the pinned harness itself. It renames, never deletes
 """
 
 import os
+import re
 import sys
 import time
 import traceback
@@ -61,6 +62,19 @@ def checks():
         "failure is not C's preflight refusal",
     )
     c.require(c.load(HOLDS / "C/end.json")["rc"] == 1, "C hold did not end refused")
+    c.require(
+        re.search(
+            r"^\d+ GB \+ 450 GB is over 9500 GB$",
+            (HOLDS / "C/hold.log").read_text(errors="replace"),
+            re.MULTILINE,
+        ),
+        "C's refusal is not the quota guard",
+    )
+    made = {p.name for p in c.ROWS.iterdir()}
+    c.require(
+        made <= {"S", "cfg", "build.json", "result.json", "reservation.json"},
+        f"unexpected row products {sorted(made)}",
+    )
     c.require(not (HOLDS / "C/finished.json").exists(), "C finished")
     for job in ROWS[1:]:
         c.require(not (HOLDS / job).exists(), f"{job} already booked")
@@ -70,8 +84,18 @@ def checks():
         c.require(src.exists() and not dst.exists(), f"cannot move {src}")
 
 
-def run():
-    moved = {}
+def run(moved):
+    guard = c.ROOT / "bin/cp"
+    c.require(
+        guard.is_file()
+        and not guard.is_symlink()
+        and os.access(guard, os.X_OK)
+        and c.sha(guard) == c.sha(TUNED / "quota.sh"),
+        "the chain's cp guard changed",
+    )
+    os.environ["PATH"] = str(guard.parent) + os.pathsep + os.environ["PATH"]
+    driver.capacity()
+    c.quota(60)
     for src, dst in MOVES.items():
         src.rename(dst)
         moved[str(src)] = str(dst)
@@ -84,11 +108,6 @@ def run():
         script=c.sha(Path(__file__)),
         started=time.strftime("%FT%T%z"),
     )
-    guard = c.ROOT / "bin/cp"
-    c.require(guard.is_file(), "missing the chain's cp guard")
-    os.environ["PATH"] = str(guard.parent) + os.pathsep + os.environ["PATH"]
-    driver.capacity()
-    c.quota(60)
     for job in ROWS:
         driver.book(job)
 
@@ -100,14 +119,21 @@ if __name__ == "__main__":
     if mode == "check":
         print("resume checks pass")
         sys.exit(0)
+    # One resume only: a second invocation stops here, before any rename.
+    os.close(os.open(c.ROOT / "resume.lock", os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+    moved = {}
     try:
-        run()
+        run(moved)
         c.receipt(c.ROOT / "DONE", rc=0, resumed=True, tag_rule=c.TAG_RULE)
         print("CHAIN-END", c.IDENTITY)
     except BaseException as exc:
+        # DONE only once the stop's own DONE is archived; a partial rename is
+        # recorded for recovery by hand, nothing is rolled back.
+        archived = str(c.ROOT / "DONE") in moved
         c.receipt(
-            c.ROOT / "DONE",
+            c.ROOT / ("DONE" if archived else "resume-failure.json"),
             job="rows-resume",
+            moved=moved,
             rc=1,
             error=repr(exc),
             traceback=traceback.format_exc(),
