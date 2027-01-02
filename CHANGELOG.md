@@ -224,9 +224,11 @@ Apart from the fast loops, these changes keep the images byte-identical.
 - **Interrupted applies and weight steps can leave a partly written column** without a mark (#690). Restore flags and weights and start again from DATA.
 - **IncrementalStMan array columns:** writing the last row can change other rows that share its array (#683), as python-casacore 3.8.1 does too. snelkat
   never makes such columns.
-- **FLAG_ROW** is not read by apply and the flagger (#715). Only rows flagged there and not in FLAG are concerned.
+- **FLAG_ROW** is not read by apply and the flagger (#715). Rows flagged there but not in FLAG are used in the flagger's
+  statistics, and can change the flags of good data.
 - **The gridder and the gain solver hang in a forked child process** whose parent has used them (#660). Use `spawn` in your own Python code.
-- **KCROSS** gives a meaningless delay where channel frequencies repeat (#739).
+- **K and KCROSS take the channel spacing from the first two channels** (#739). Where channels repeat or have gaps, the
+  delay can be wrong or not a number, without a flag.
 - **Sd self-calibration can stall at 50 iterations** at low signal-to-noise (#534). Read `converged_fraction`, or try `start: phase` with
   `solver_step: least_squares`, which costs time and memory (above).
 - **Self-calibration absorbs part of the gain error into the model** (#124).
