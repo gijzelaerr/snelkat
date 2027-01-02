@@ -1,0 +1,241 @@
+# SPDX-License-Identifier: MIT
+glacier Windows, shared host. All timings indicative. CARGO_BUILD_JOBS=4, RAYON_NUM_THREADS=4
+2027-01-02T12:11:38.0099309+02:00
+rustc 1.99.1 (58cf8f9c3 2026-10-13)
+cargo 1.99.1 (5f94df478 2026-08-27)
+cargo test --workspace --offline (debug) -- --test-threads=4
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.16s
+     Running unittests src\lib.rs (target\debug\deps\m4-31646b7f80e540bc.exe)
+
+running 11 tests
+test control::plane::tests::avoid_rounding_before_turn_reduction ... ok
+test control::tests::correction_floor ... ok
+test control::tests::invalid_correction_and_endpoint ... ok
+test control::tests::phase_origin_and_correction ... ok
+test control::tests::boundary_diagnostic ... ok
+test control::tests::signed_plane_limit ... ok
+test control::tiled::tests::stable_sample_order ... ok
+test ffi_wgridder::tests::panic_and_thread_errors ... ok
+test control::tiled::counting::tests::sparse_stable_stripes ... ok
+test control::planner::response::tests::checked_series_and_one_entry_cache ... ok
+test control::tests::response_sweep ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
+     Running unittests src\bin\direct.rs (target\debug\deps\direct-231dfb88c3febfc1.exe)
+
+running 1 test
+test reduction_retains_small_fraction ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\bin\inner.rs (target\debug\deps\inner-6cc64693d70603b2.exe)
+
+running 1 test
+test tests::edges_wrap_and_shared_tiles ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\contracts.rs (target\debug\deps\contracts-0d5dfac13911a5c5.exe)
+
+running 6 tests
+test negative_c_flips_are_true ... ok
+test options_and_strict_caller ... ok
+test product_rounds_once ... ok
+test c_rejects_invalid_buffers ... ok
+test native_abi ... ok
+test typed_interfaces ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\round3.rs (target\debug\deps\round3-24b924b69d67163f.exe)
+
+running 6 tests
+test estimate_counts_wings_gaps_and_exclusions ... ok
+test active_density_changes_cost_minimum ... ok
+test long_screen_keeps_the_reference_w_scale ... ok
+test budget_is_local_to_the_pass ... ok
+test automatic_and_explicit_choices ... ok
+test every_product_and_worker_count ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.60s
+
+     Running tests\round5.rs (target\debug\deps\round5-2914adf5e47491c8.exe)
+
+running 5 tests
+test plan_guards ... ok
+test split_calls_keep_the_global_plan ... ok
+test odd_support_at_half_integer_edges ... ok
+test flipped_partial_tiles_match_two_independent_references ... ok
+test large_plans_without_planes ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.16s
+
+     Running unittests src\lib.rs (target\debug\deps\stub-dc897cca0fc7d409.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests m4
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests stub
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+cargo test --workspace --offline (release) -- --test-threads=4
+    Finished `release` profile [optimized] target(s) in 0.06s
+     Running unittests src\lib.rs (target\release\deps\m4-ca35cb8ad133a947.exe)
+
+running 11 tests
+test control::plane::tests::avoid_rounding_before_turn_reduction ... ok
+test control::tests::correction_floor ... ok
+test control::tests::invalid_correction_and_endpoint ... ok
+test control::tests::boundary_diagnostic ... ok
+test control::tests::phase_origin_and_correction ... ok
+test control::tests::signed_plane_limit ... ok
+test control::tiled::counting::tests::sparse_stable_stripes ... ok
+test ffi_wgridder::tests::panic_and_thread_errors ... ok
+test control::tiled::tests::stable_sample_order ... ok
+test control::tests::response_sweep ... ok
+test control::planner::response::tests::checked_series_and_one_entry_cache ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running unittests src\bin\direct.rs (target\release\deps\direct-f1c6877a99cbde0d.exe)
+
+running 1 test
+test reduction_retains_small_fraction ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\bin\inner.rs (target\release\deps\inner-489edaff16de47f9.exe)
+
+running 1 test
+test tests::edges_wrap_and_shared_tiles ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\contracts.rs (target\release\deps\contracts-1b8712eb8e290908.exe)
+
+running 6 tests
+test negative_c_flips_are_true ... ok
+test options_and_strict_caller ... ok
+test c_rejects_invalid_buffers ... ok
+test product_rounds_once ... ok
+test native_abi ... ok
+test typed_interfaces ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\round3.rs (target\release\deps\round3-24d366ec70f4f24b.exe)
+
+running 6 tests
+test estimate_counts_wings_gaps_and_exclusions ... ok
+test active_density_changes_cost_minimum ... ok
+test long_screen_keeps_the_reference_w_scale ... ok
+test budget_is_local_to_the_pass ... ok
+test automatic_and_explicit_choices ... ok
+test every_product_and_worker_count ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+
+     Running tests\round5.rs (target\release\deps\round5-a42a9a77aa6d705f.exe)
+
+running 5 tests
+test plan_guards ... ok
+test split_calls_keep_the_global_plan ... ok
+test odd_support_at_half_integer_edges ... ok
+test flipped_partial_tiles_match_two_independent_references ... ok
+test large_plans_without_planes ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+     Running unittests src\lib.rs (target\release\deps\stub-409da98712439d9d.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests m4
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests stub
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+safe.py pytest -q test_contract.py test_gates.py
+ModuleNotFoundError No module named 'pytest'
+pytest exit 1
+safe.py check.py (unittest discovery)
+test_507 (test_contract.Interface.test_507) ... ok
+test_558 (test_contract.Interface.test_558) ... ok
+test_automatic_epsilon_floor (test_contract.Interface.test_automatic_epsilon_floor) ... ok
+test_automatic_padding_accuracy (test_contract.Interface.test_automatic_padding_accuracy) ... ok
+test_curved_single_floor (test_contract.Interface.test_curved_single_floor) ... ok
+test_driver_live_sum_and_precision (test_contract.Interface.test_driver_live_sum_and_precision) ... ok
+test_driver_normalization_direction (test_contract.Interface.test_driver_normalization_direction) ... ok
+test_experiment_is_opt_in (test_contract.Interface.test_experiment_is_opt_in) ... ok
+test_extension (test_contract.Interface.test_extension) ... ok
+test_horizon_and_outer_phase (test_contract.Interface.test_horizon_and_outer_phase) ... ok
+test_image_precision_weights (test_contract.Interface.test_image_precision_weights) ... ok
+test_info_options_and_kernel (test_contract.Interface.test_info_options_and_kernel) ... ok
+test_input_overlaps_earlier_output (test_contract.Interface.test_input_overlaps_earlier_output) ... ok
+test_invalid (test_contract.Interface.test_invalid) ... ok
+test_mixed_and_fits (test_contract.Interface.test_mixed_and_fits) ... ok
+test_negative_flip_switches (test_contract.Interface.test_negative_flip_switches) ... ok
+test_nonfinite_geometry (test_contract.Interface.test_nonfinite_geometry) ... ok
+test_output_overlaps_earlier_input (test_contract.Interface.test_output_overlaps_earlier_input) ... ok
+test_q02_auto_and_override (test_contract.Interface.test_q02_auto_and_override) ... ok
+test_strided_and_zero_factors (test_contract.Interface.test_strided_and_zero_factors) ... ok
+test_trial_budget (test_contract.Interface.test_trial_budget) ... ok
+test_cancellation (test_contract.Numerical.test_cancellation) ... ok
+test_conjugation (test_contract.Numerical.test_conjugation) ... ok
+test_full_psf (test_contract.Numerical.test_full_psf) ... ok
+test_metamorphic_and_mutants (test_contract.Numerical.test_metamorphic_and_mutants) ... ok
+test_point_symmetry (test_contract.Numerical.test_point_symmetry) ... ok
+test_rounded_direct_and_adjoint (test_contract.Numerical.test_rounded_direct_and_adjoint) ... ok
+test_shift (test_contract.Numerical.test_shift) ... ok
+test_adjoint_limit_neighbors (test_gates.Gates.test_adjoint_limit_neighbors) ... ok
+test_changed_order_and_byte_gates (test_gates.Gates.test_changed_order_and_byte_gates) ... ok
+test_control_inventory (test_gates.Gates.test_control_inventory) ... ok
+test_declared_adjoint (test_gates.Gates.test_declared_adjoint) ... ok
+test_direct_boundaries (test_gates.Gates.test_direct_boundaries) ... ok
+test_fallback_contract (test_gates.Gates.test_fallback_contract) ... ok
+test_fresh_metadata (test_gates.Gates.test_fresh_metadata) ... ok
+test_small_dot_neighbors (test_gates.Gates.test_small_dot_neighbors) ... ok
+test_validity_and_norms (test_gates.Gates.test_validity_and_norms) ... ok
+
+----------------------------------------------------------------------
+Ran 37 tests in 2.302s
+
+OK
+2027-01-02T12:11:45.9375845+02:00
+2027-01-02T12:19:44.0667007+02:00
+cargo clippy --workspace --offline --all-targets -- -D warnings passed
+cargo fmt --all -- --check passed
+rustfmt --edition 2021 --check bench/monitor6.rs passed
+target/observe6: same fmt and clippy checks passed
+ruff check and ruff format --check passed, 35 named Python files in ., bench and search
+target\release\m4.dll SHA-256 F8DBA403D4983E69E7DB045F6883139C4EE1597D0E33030D488A678471EA1688
+target\observe6\target\release\m4.dll SHA-256 4B85151D800C41A3EA1760BBF1B1083A8FF74016DE8E81B6D8AEDE82F573DD24
+2027-01-02T12:23:30.1691853+02:00
+cargo clippy --workspace --offline --all-targets -- -D warnings passed
+cargo fmt --all -- --check passed
+rustfmt --edition 2021 --check bench/monitor6.rs passed
+target/observe6: same fmt and clippy checks passed
+ruff check and ruff format --check passed, 35 named Python files in ., bench and search
+target\release\m4.dll SHA-256 F8DBA403D4983E69E7DB045F6883139C4EE1597D0E33030D488A678471EA1688
+target\observe6\target\release\m4.dll SHA-256 4B85151D800C41A3EA1760BBF1B1083A8FF74016DE8E81B6D8AEDE82F573DD24
+Final tables6.py receipt checks passed. 568 lines of JSON. Two reductions to 144 table rows compared byte for byte. Markdown links verified.

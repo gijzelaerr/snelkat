@@ -435,3 +435,11 @@ The peak ratios were at most 4.85e−5 and 9.94e−8 respectively.
 These small checks do not qualify the full-array gate. The frozen
 measurement-set test, CPU allocation and acceptance rule remain with
 the coordinator.
+
+## Round 6 on glacier, 2027-01-02
+
+[Full-call attribution and protocol](round6.md) and [split tables](tables6.md)
+cover the final round 5 library at one and four workers. The new clocks
+and worker profiler exist only in a separate opt-in measurement build.
+The wheel comparison uses public input sweeps. All numbers are indicative
+on this shared Windows host. The trial stays off.

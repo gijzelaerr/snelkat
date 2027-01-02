@@ -23,3 +23,5 @@
 
 - `r2` pattern: log lines 17476, 17477 (a variable named r2), 44166, 44167 (files r2-*.txt)
 - `wgridder\.rs`: log lines 38856, 43476 (README text naming src/ffi_wgridder.rs)
+
+## mitm4t (round 6): 0 hits

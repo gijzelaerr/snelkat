@@ -110,3 +110,38 @@ and saved probes only. No observations or pipeline jobs.
 
 End approximately 2027-01-02 12:04:00 +02:00 on glacier.
 Elapsed about 00:35:20 (0.589 hours), including overlapping checks.
+
+# M4 round 6
+
+Start approximately 2027-01-02 12:05:00 +02:00 on glacier.
+Clean-room code writer for #259, synthetic test 2 attribution only.
+All timings indicative on shared Windows. No observations or pipeline
+jobs. See [method and findings](bench/round6.md), [split tables](bench/tables6.md)
+and [checks](receipts/checks6.txt). Times below overlap.
+
+* 12:05–12:18:37, one scalar ledger replay in four disjoint shards.
+  Shards 3, 0, 1 and 2 finished at 12:10:15, 12:15:54, 12:18:01
+  and 12:18:37. Audit printed at completion and saved again from
+  the same rows at 12:18:52 in receipts/scalar6.txt.
+* 12:06:55–12:12:35 and 12:12:39–12:15:36, public sweeps at one
+  and four workers. Additional check, empty, crop and positive-w
+  calls 12:13:54–12:16:08 and 12:18:39–12:19:19. Support sweeps
+  12:16:28–12:18:19 and 12:19:19–12:19:49.
+* 12:08–12:10:58, disposable build and profiler. An ambiguous
+  planning anchor failed before building. Narrowed it to the geometry
+  initialiser. Pilot at 12:09:49–12:09:55 in target/pilot6.txt,
+  before adding scan and batch load counters. The wheel control pilot
+  at 12:13:45–12:13:49 is in target/aux6.txt. Neither enters the tables.
+* 12:11:07–12:14:12 and 12:15:33–12:17:33, off and clock builds
+  at one and four workers. Automatic positive-w comparison through
+  12:18:24 changed the 1024 f32 plan. Post hoc fixed-row contrasts
+  12:19:54–12:20:49 signed and 12:20:49–12:21:34 positive.
+* 12:11:38–12:11:46, both Rust profiles and Python test files.
+  Pytest unavailable, ran quiet unittest. 12:19:44 and 12:23:30,
+  formatting and lint. First table rendering hit the console encoding
+  on a minus sign. Explicit UTF-8 fixed the writer. Two final reductions
+  matched byte for byte at 12:23:25. No measurement was repeated for
+  this formatting error.
+
+End approximately 2027-01-02 12:24:00 +02:00 on glacier.
+Elapsed about 00:19:00 (0.317 hours), including overlapping checks.
