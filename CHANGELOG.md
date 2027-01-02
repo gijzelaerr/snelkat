@@ -238,6 +238,8 @@ Apart from the fast loops, these changes keep the images byte-identical.
   default K at 32,768 channels can be off from about a quarter of the band lost, at 16,384 from about half; KCROSS and
   `estimator: casa` from about 85 %. The usual static masks alone are safe in our simulations, but the masks together
   with a lost sub-band or heavy RFI flagging can already trigger it: a UHF band with 27 % lost in total gave 2.5 ns.
+  For K, a well-determined bandpass absorbs the wrong delay, and the calibrated data came out right in our
+  simulation; with a faint calibrator or very heavy flagging, it does not.
 - **Sd self-calibration can stall at 50 iterations** at low signal-to-noise (#534). Read `converged_fraction`, or try `start: phase` with
   `solver_step: least_squares`, which costs time and memory (above).
 - **Self-calibration absorbs part of the gain error into the model** (#124).
