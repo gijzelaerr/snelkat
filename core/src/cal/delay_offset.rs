@@ -51,8 +51,7 @@
 //! - The initial estimate is `delay.rs`'s (`Delay.init_term` and
 //!   `DelayAndOffset.init_term` share it), on the delays only.
 
-use crate::cal::channels;
-use crate::cal::delay::{estimate_axes, initial_estimate, mid_frequency};
+use crate::cal::delay::{initial_estimate, mid_frequency};
 use crate::cal::diag::{Error, Trace};
 use crate::fused::Model;
 use crate::jones::{self, C64, Jones};
@@ -173,10 +172,8 @@ fn check(problem: &Problem, freq: &[f64], settings: &Settings) -> Result<(), Err
     if problem.nchan < 2 && settings.estimate_antenna.is_some() {
         return Err(Error::Settings("the initial estimate needs two channels"));
     }
-    // The estimate is an FFT over the channels (issue #739).
-    channels::check(freq).map_err(Error::Settings)?;
-    if settings.estimate_antenna.is_some() {
-        estimate_axes(problem, freq).map_err(Error::Settings)?;
+    if freq.iter().any(|f| !f.is_finite()) {
+        return Err(Error::Settings("channel frequencies must be finite"));
     }
     Ok(())
 }

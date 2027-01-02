@@ -43,7 +43,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import cal_gain, cal_kfft, core_ms, core_profile, core_writeback
+from . import cal_gain, core_ms, core_profile, core_writeback
 from .formats import caltable
 
 KINDS = ("delay_and_offset", "delay", "casa")  # casa: issue #100, snel.cal_kfft
@@ -76,28 +76,6 @@ def _cell_flags(data, weights, flag, flag_row):
     missing = (data[..., (0, 3)] == 0).any(-1)
     no_weight = (weights[..., (0, 3)] == 0).any(-1)
     return flag.any(-1) | flag_row[:, None] | missing | no_weight
-
-
-def _one_channel(cells, a1, a2, tb, fb, dims):
-    """`(ntime, nfreq, nant)`, True where an antenna's cross baselines have
-    unflagged cells in one channel only: a phase, but no delay (issue #739).
-    `cells` True where unflagged."""
-    ntime, nfreq, nant = dims
-    a1, a2, tb = (np.asarray(x, np.int64) for x in (a1, a2, tb))
-    cross = a1 != a2
-    out = np.zeros((ntime, nfreq, nant), bool)
-    for f in range(nfreq):
-        live = cells[:, np.asarray(fb) == f]
-        n = np.where(cross, live.sum(1), 0)
-        many = np.zeros((ntime, nant), bool)
-        some = np.zeros((ntime, nant), bool)
-        for a in (a1, a2):
-            many[tb[n > 1], a[n > 1]] = True
-            some[tb[n > 0], a[n > 0]] = True
-        for t, a in np.argwhere(some & ~many):
-            rows = cross & (tb == t) & ((a1 == a) | (a2 == a))
-            out[t, f, a] = live[rows].any(0).sum() == 1
-    return out
 
 
 def _interval_costs(gains, data, model, weights, cells, a1, a2, tb, dims):
@@ -481,13 +459,6 @@ def solve(
             run, kernel(False, zero_iters), data, model, weights, flag, flag_row, a1, a2, tb,
             (ntime, nfreq, nant, nchan),
         )  # fmt: skip
-    if initial_estimate:  # from zero the delay stays near 0: the phase is good
-        bad = _one_channel(
-            ~_cell_flags(data, weights, flag.astype(bool), flag_row),
-            a1, a2, tb, fb, (ntime, nfreq, nant),
-        )  # fmt: skip
-        run["pflags"][bad.ravel()] = 1
-        run["gflags"][bad[:, np.asarray(fb, np.int64)].ravel()] = 1
     delays, pflags, err, gflags = (
         run["delays"],
         run["pflags"],
@@ -618,6 +589,8 @@ def _solve_casa(data, model, weights, flag, flag_row, a1, a2, tb, fb, freq, nant
     estimator on the first refant's baselines, no iterations. With `trace`
     (a chunked solve's pass 1) every gain counts as converged at every
     iteration, so the replayed stop is the first and nothing changes."""
+    from . import cal_kfft
+
     if return_gains:
         raise ValueError("kind casa returns no per-channel gains")
     ngain = ntime * nchan * nant
@@ -932,11 +905,9 @@ def half_period_delays(sol, freq, *, names=None, scans=None):
     freq = np.asarray(freq, float)
     if len(freq) < 2:
         return []
-    df, slots, over = cal_kfft.channel_axis(freq)  # as `solve`'s FFT (issue #739)
-    dnu = abs(df) * over
-    span = len(freq) if slots is None else int(slots[-1]) + 1
-    n = -(-FFT_POINTS // span) * span
-    half, width = 0.5e9 / dnu, 1e9 / (n * abs(df))
+    dnu = abs(freq[1] - freq[0])
+    n = -(-FFT_POINTS // len(freq)) * len(freq)
+    half, width = 0.5e9 / dnu, 1e9 / (n * dnu)
     tau = np.asarray(sol.delays)[:, 0]
     off = np.abs(tau) - half
     near = (np.abs(tau) >= half / 2) & ~np.asarray(sol.flags)[:, 0]

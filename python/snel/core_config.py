@@ -3870,10 +3870,9 @@ BEHAVIOUR_CHANGES = {
     # bandpass_model_divided with average_time (#94).
     # The stages after it go stale when it has run again.
     "0.8.0": ("calibrate",),
-    # flag: rows flagged only in FLAG_ROW (#715). calibrate: the same in the
-    # residual pass, and K and KCROSS delays where channels are not evenly
-    # spaced or only one is unflagged (#739).
-    "0.9.0": ("flag", "calibrate"),
+    # flag: rows flagged only in FLAG_ROW (#715). The stages after it go stale
+    # when it has run again.
+    "0.9.0": ("flag",),
 }
 
 
@@ -4005,7 +4004,9 @@ BEHAVIOUR_CHANGES_IF = {
         "line": _line_changed_080,
     },
     "0.9.0": {
-        # The target flag pass: rows flagged only in FLAG_ROW (#715).
+        # The residual and the target flag pass: rows flagged only in FLAG_ROW
+        # (#715), also in a run without a flag stage.
+        "calibrate": lambda config: config["flag"]["residual"]["mode"] != "off",
         "apply": lambda config: config["apply"]["target_flag"]["strategy"] is not None,
     },
 }

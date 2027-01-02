@@ -26,9 +26,7 @@
 //!   centred order) refined by a parabola through it and its neighbours
 //!   (not at the edges); `tau = (k - n/2) / n / dnu` in ns, with `dnu =
 //!   freq[1] - freq[0]`, positive when the phase of `V_XY` rises with
-//!   frequency. Channels that are not evenly spaced are put where their
-//!   frequency says, and frequencies that are not finite, or repeat, are
-//!   refused (`cal::channels`, issue #739; CASA's rule takes them as even). One delay per interval, the X parameter of every antenna.
+//!   frequency. One delay per interval, the X parameter of every antenna.
 //! - **Xf:** per channel, over cells where both cross hands are unflagged,
 //!   `wt = (w_XY + w_YX) / 2`, `rl += wt V_XY`, `lr += wt V_YX` (each only
 //!   where its normalised datum is not 0), `x = (rl + conj(lr)) / |rl +
@@ -43,7 +41,6 @@
 //! Accumulation is in float64, per interval in a fixed row order, so the
 //! result does not depend on the thread count.
 
-use crate::cal::channels::{self, Axis};
 use rayon::prelude::*;
 use rustfft::FftPlanner;
 use rustfft::num_complex::Complex;
@@ -155,7 +152,7 @@ fn rows_by_interval(p: &Problem) -> Vec<Vec<usize>> {
     rows
 }
 
-/// One KCROSS solution: the delay (ns), whether two channels have data, snelkat's
+/// One KCROSS solution: the delay (ns), whether any data entered, snelkat's
 /// error (ns, 0 when not defined), and the normalised summed spectrum.
 #[derive(Clone, Debug)]
 pub struct KcrossSolution {
@@ -233,8 +230,7 @@ pub fn kcross(p: &Problem) -> Result<Vec<KcrossSolution>, String> {
         return Err("KCROSS needs at least two channels".into());
     }
     let rows = rows_by_interval(p);
-    channels::check(p.freq)?;
-    let axis = channels::axis(p.freq, p.freq[1] - p.freq[0])?;
+    let df = p.freq[1] - p.freq[0];
     Ok(rows
         .par_iter()
         .map(|rows| {
@@ -242,10 +238,9 @@ pub fn kcross(p: &Problem) -> Result<Vec<KcrossSolution>, String> {
             for (v, &w) in s.iter_mut().zip(&sw) {
                 *v = if w > 0.0 { *v / w } else { C64::new(0.0, 0.0) };
             }
-            // One channel has a phase but no delay (issue #739).
-            let ok = s.iter().filter(|v| v.norm_sqr() > 0.0).count() > 1;
+            let ok = sw.iter().any(|&w| w > 0.0);
             let (delay_ns, err_ns) = if ok {
-                (peak_delay(&s, p.freq, &axis), delay_error(&s, &sw, p.freq))
+                (fft_peak_delay(&s, df), delay_error(&s, &sw, p.freq))
             } else {
                 (0.0, 0.0)
             };
@@ -263,68 +258,31 @@ pub fn kcross(p: &Problem) -> Result<Vec<KcrossSolution>, String> {
 /// The delay (ns) of the peak of the 8x zero-padded FFT of `s` (channels
 /// spaced `df` Hz), refined by a parabola, as `KcrossJones::solveOneSDB`.
 pub fn fft_peak_delay(s: &[C64], df: f64) -> f64 {
-    let freq: Vec<f64> = (0..s.len()).map(|k| k as f64 * df).collect();
-    let axis = channels::axis(&freq, df).expect("an even window");
-    peak_delay(s, &freq, &axis)
-}
-
-/// `fft_peak_delay` of channels at `freq`, which sit on `axis` (issue #739).
-/// Where they are not evenly spaced, the FFT only finds the peak: the
-/// amplitudes for the parabola are then sums at the channels' own
-/// frequencies, so the delay does not inherit the rounding to slots.
-fn peak_delay(s: &[C64], freq: &[f64], axis: &Axis) -> f64 {
-    let n = 8 * axis.span;
+    let nchan = s.len();
+    let n = 8 * nchan;
     let mut buf = vec![C64::new(0.0, 0.0); n];
-    for (i, &v) in s.iter().enumerate() {
-        buf[axis.slot(i)] += v;
-    }
+    buf[..nchan].copy_from_slice(s);
     let mut planner = FftPlanner::<f64>::new();
     planner.plan_fft_forward(n).process(&mut buf);
     // Centred order: index i holds frequency i - n/2.
     let amp: Vec<f64> = (0..n).map(|i| buf[(i + n - n / 2) % n].norm()).collect();
     let (mut ipk, mut amax) = (0usize, 0f64);
-    // All of it where the channels are evenly spaced.
-    let half = n / 2 / axis.over;
-    let lags = n / 2 - half..if axis.over == 1 { n } else { n / 2 + half + 1 };
-    for i in lags {
-        let a = amp[i];
+    for (i, &a) in amp.iter().enumerate() {
         if a > amax {
             ipk = i;
             amax = a;
         }
     }
-    let cycles = |i: f64| (i - (n / 2) as f64) / n as f64;
-    let at = |i: usize| {
-        if axis.even() {
-            return amp[i];
-        }
-        let turn = -std::f64::consts::TAU * cycles(i as f64) / axis.delta;
-        s.iter()
-            .zip(freq)
-            .map(|(v, f)| v * C64::from_polar(1.0, turn * (f - freq[0])))
-            .sum::<C64>()
-            .norm()
-    };
     let mut fipk = ipk as f64;
     if ipk > 0 && ipk < n - 1 {
-        let (mut a0, mut a1, mut a2) = (at(ipk - 1), at(ipk), at(ipk + 1));
-        // The slots' rounding can move the peak by a point or two.
-        while !axis.even() && a0.max(a2) > a1 && ipk > 1 && ipk < n - 2 {
-            if a0 > a2 {
-                ipk -= 1;
-                (a0, a1, a2) = (at(ipk - 1), a0, a1);
-            } else {
-                ipk += 1;
-                (a0, a1, a2) = (a1, a2, at(ipk + 1));
-            }
-        }
-        fipk = ipk as f64;
+        let (a0, a1, a2) = (amp[ipk - 1], amp[ipk], amp[ipk + 1]);
         let den = a0 - 2.0 * a1 + a2;
         if den != 0.0 {
             fipk = ipk as f64 + 0.5 - (a2 - a1) / den;
         }
     }
-    cycles(fipk) / axis.delta / 1e-9
+    let cycles = (fipk - (n / 2) as f64) / n as f64;
+    cycles / df / 1e-9
 }
 
 fn delay_error(s: &[C64], sw: &[f64], freq: &[f64]) -> f64 {
