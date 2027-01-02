@@ -159,7 +159,8 @@ def _strategies(text):
 
 
 def _read_flag(spec, source):
-    """The cell columns one flag block reads: [data, flag] of its rows."""
+    """The cell columns one flag block reads: [data, flag] of its rows, the
+    rows of FLAG_ROW flagged (issue #715)."""
     from . import core_chunks
 
     block, column = spec.arrays["rows"], spec.params["column"]
@@ -167,7 +168,7 @@ def _read_flag(spec, source):
     if "subtract" in spec.params:
         # apply.target_flag.subtract_model (issue #184): the residual
         data = data - core_chunks.read_rows(source, spec.params["subtract"], block)
-    return [data, core_chunks.read_rows(source, "FLAG", block)]
+    return [data, core_chunks.read_flags(source, block)]
 
 
 def _flag_kernel(spec, inputs):
@@ -279,6 +280,7 @@ def _run_apply(spec, source):
     partition its rows belong to, on their own bins (research/c4b-apply-ms.md),
     from the time-bin slices the spec carries."""
     from . import cal_apply
+    from .applycal import count_flagged
     from .core_chunks import _getter
 
     a, p = spec.arrays, spec.params
@@ -287,13 +289,15 @@ def _run_apply(spec, source):
     part = a["row_part"]
     data = get(p["input_column"], start, n)
     flag = get("FLAG", start, n)
+    flag_row = np.asarray(get("FLAG_ROW", start, n), bool)
     out = get(p["column"], start, n)
     new_flag = flag.copy()
     a1 = get("ANTENNA1", start, n)
     a2 = get("ANTENNA2", start, n)
     before = after = 0
     for k, lo in zip(p["parts"], p["lo"]):
-        idx = np.flatnonzero(part == k)
+        mine = part == k
+        idx = np.flatnonzero(mine)
         got, gflag = cal_apply.apply_jones(
             data[idx],
             flag[idx],
@@ -307,8 +311,8 @@ def _run_apply(spec, source):
         )
         out[idx] = got
         new_flag[idx] = gflag
-        before += int(flag[idx].sum())
-        after += int(gflag.sum())
+        before += count_flagged(flag, flag_row, mine)
+        after += count_flagged(new_flag, flag_row, mine)
     return {
         "start": start,
         "out": out,

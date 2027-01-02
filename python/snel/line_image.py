@@ -139,7 +139,8 @@ _GROUP = re.compile(r", (?:channel (?:group )?\d+|polarization group \[[\d, ]*\]
 def _affected(report, count, line=""):
     """The planes of a batch of `count` that snelclean's warning `line` is for
     (issue #678), from the batch's report: those whose CLEAN run diverged,
-    those that ended on -nmiter after a repeat, or else those that kept a lost
+    those that ended on -nmiter after a repeat, those whose CLEAN fitted the
+    noise (#724), or else those that kept a lost
     cycle. Every plane when that is unknown."""
 
     def meant(run):
@@ -152,6 +153,9 @@ def _affected(report, count, line=""):
 
     try:
         r = json.loads(Path(report).read_text(encoding="utf-8"))
+        if " CLEAN fitted the noise" in line and not r.get("run"):  # #724
+            found = {c["index"] for c in r["channels"] if c["clean_fitted_noise"]}
+            return sorted(found) or list(range(count))
         if "runs" in r:  # per polarisation (or joined ones), then per channel
             runs = [(i % count, o) for i, o in enumerate(r["runs"])]
         elif r["run"]:

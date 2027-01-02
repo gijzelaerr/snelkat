@@ -476,6 +476,27 @@ def read_rows(source, name, rows, chans=None, block_rows=None):
     return out
 
 
+def with_row_flags(flag, flag_row):
+    """`flag` (row, chan, corr) with every cell of the rows of `flag_row`
+    flagged: what a flagger works on (issue #715). `flag` itself when no
+    row needs it, so data whose FLAG already holds its FLAG_ROW are not
+    copied."""
+    flag = np.asarray(flag, bool)
+    rows = np.flatnonzero(np.asarray(flag_row, bool))
+    rows = rows[~flag[rows].all(axis=(1, 2))] if len(rows) else rows
+    if not len(rows):
+        return flag
+    flag = flag.copy()
+    flag[rows] = True
+    return flag
+
+
+def read_flags(source, rows):
+    """FLAG at `rows` with the rows of FLAG_ROW flagged (issue #715)."""
+    flag = read_rows(source, "FLAG", rows)
+    return with_row_flags(flag, read_rows(source, "FLAG_ROW", rows))
+
+
 def write_rows(session, name, rows, values):
     """Write `values` (one per row of `rows`, ascending) in runs through a
     `WriteBack` session; FLAG goes through `write_flags`."""

@@ -6,6 +6,8 @@ contents of referenced files compared when a run resumes (#274); a stage
 made by code a later release changed marked stale (#272)."""
 
 import json
+import re
+import shutil
 from pathlib import Path
 
 import pytest
@@ -900,6 +902,115 @@ def test_a_finished_0_7_0_calibrate_reruns_in_0_8_0(tmp_path, monkeypatch):
     assert stale == ["calibrate", "apply"]
     assert ran == ["calibrate", "apply", "image", "selfcal"]
     assert any("flag: done" in t and "skipped" in t for t in lines)
+
+
+def test_a_finished_0_8_0_run_reruns_flag_in_0_9_0(tmp_path, monkeypatch):
+    """Issue #715: old flags, and what was made from them, are not used again."""
+    ran, lines = _resume_060(tmp_path, monkeypatch, "0.8.0", "0.9.0")
+    stale = [t.split(": ")[1] for t in lines if ": stale: snelkat 0.9.0 " in t]
+    assert stale[0] == "flag"
+    assert ran == ["flag", "calibrate", "apply", "image", "selfcal"]
+
+
+@pytest.mark.parametrize(
+    "stage, on, off",
+    [
+        (
+            "apply",
+            {"apply": {"target_flag": {"strategy": "s.yaml"}}},
+            {"apply": {"target_flag": {"strategy": None}}},
+        ),
+        (
+            "calibrate",
+            {"flag": {"residual": {"mode": "mad"}}},
+            {"flag": {"residual": {"mode": "off"}}},
+        ),
+    ],
+)
+def test_0_9_0_changed_some_configurations(stage, on, off):
+    """A run without a flag stage of its own (#715)."""
+    changed = core_config.behaviour_changes_if
+    assert changed("0.8.0", "0.9.0", stage, on) == ["0.9.0"]
+    assert changed("0.8.0", "0.9.0", stage, off) == []
+
+
+def test_an_old_stage_left_out_is_refused(harness):
+    """Issue #715: calibrate and apply of a finished 0.8.0 run asked for alone
+    in 0.9.0 start from the flags of 0.8.0."""
+    every, later = ["flag", "calibrate", "apply"], ["calibrate", "apply"]
+    harness.code = dict(CODE, snelkat="0.8.0")
+    harness(every)
+    before = harness.state.read_bytes()
+    harness.code = dict(CODE, snelkat="0.9.0")
+    with pytest.raises(
+        pipe.Refused, match="flag was made by snelkat 0.8.0.*`snel flag"
+    ):
+        harness(later)
+    assert harness.state.read_bytes() == before
+    assert harness(later, keep_stale_code=True)[0] == []
+    state = json.loads(before)
+    del state["stages"]["flag"]["code"]  # made before 0.7.0 recorded it
+    harness.state.write_text(json.dumps(state), encoding="utf-8")
+    with pytest.raises(pipe.Refused, match="flag was made by snelkat 0.6.0"):
+        harness(later)
+    harness.state.write_bytes(before)
+    assert harness(["flag"])[0] == ["flag"]
+    assert harness(later)[0] == later
+
+
+def _old_run(harness, stages, old="0.8.0", new="0.9.0"):
+    harness.code = dict(CODE, snelkat=old)
+    harness(stages)
+    harness.code = dict(CODE, snelkat=new)
+
+
+def test_what_a_rerun_makes_stale_is_refused_too(harness):
+    """flag is asked for and runs again, so calibrate and apply, which are
+    left out, are out of date for image: in one command and in two."""
+    _old_run(harness, ["flag", "calibrate", "apply", "image"])
+    order = "`snel flag ...`, `snel calibrate ...`, `snel apply ...` in this order"
+    with pytest.raises(pipe.Refused, match=re.escape(order)):
+        harness(["flag", "image"])
+    harness(["flag"])
+    with pytest.raises(pipe.Refused, match="First run `snel calibrate .*apply"):
+        harness(["image"])
+    harness(["calibrate"])
+    with pytest.raises(pipe.Refused, match="First run `snel apply ...`, or"):
+        harness(["image"])
+    harness(["apply"])
+    assert harness(["image"])[0] == ["image"]
+
+
+@pytest.mark.parametrize("stage", ["apply", "calibrate"])
+def test_a_change_is_judged_by_the_settings_that_made_the_stage(harness, stage):
+    """No flag stage here, so only these settings make the run an old one."""
+
+    def turn(on):
+        if stage == "apply":
+            value = {"strategy": str(harness.tmp / "s.yaml") if on else None}
+            harness.config["apply"]["target_flag"].update(value)
+        else:
+            harness.config["flag"]["residual"]["mode"] = "mad" if on else "off"
+
+    for was, now in ((True, False), (False, True)):
+        turn(was)
+        _old_run(harness, ["calibrate", "apply", "image"])
+        turn(now)
+        if was:
+            with pytest.raises(pipe.Refused, match=f"changed the outputs of {stage}"):
+                harness(["image"])
+        else:  # an edit: a warning, as before
+            assert harness(["image"])[0] == []
+        shutil.rmtree(harness.state.parent)
+
+
+def test_a_stale_stage_left_out_is_a_warning(harness):
+    """Without a new release: what the user ran again is their own doing."""
+    harness(["flag", "calibrate", "apply", "image"])
+    harness(["flag"], force=["flag"])
+    ran, lines = harness(["image"])
+    assert ran == ["image"]
+    assert sum("is out of date since flag" in t for t in lines) == 2
 
 
 @pytest.mark.parametrize("made_by", [None, "0.7.0"])

@@ -34,6 +34,7 @@ use crate::weights::{
 };
 use rayon::prelude::*;
 use rustfft::num_complex::Complex;
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -65,6 +66,9 @@ pub struct Selection {
     /// section 6): every selected row is corrected by these gains as it is
     /// read, before Stokes I is formed.
     pub gains: Option<Arc<RowGains>>,
+    /// Collects the noise of the visibilities while they are read, for the
+    /// CLEAN-bias warning (issue #724); `None` measures nothing.
+    pub noise: Option<Arc<PairNoise>>,
 }
 
 /// A self-calibration round's diagonal gains as the pipeline's apply passes
@@ -215,8 +219,163 @@ impl Default for Selection {
             min_uvw_m: 0.0,
             max_uvw_m: 0.0,
             gains: None,
+            noise: None,
         }
     }
+}
+
+/// The noise of the visibilities, from the half differences of their
+/// correlations (issue #724): `(XX − YY)/2`, which is Stokes Q, and
+/// `(XY − YX)/2`, which is V up to a factor i. Each holds the noise of Stokes
+/// I plus whatever polarised or miscalibrated signal there is, so each is an
+/// upper limit of the noise and the smaller one is used.
+#[derive(Debug, Default)]
+pub struct PairNoise {
+    sums: Mutex<Vec<PairSums>>,
+}
+
+/// The sums of one channel. A correlation of weight `w` has the variance
+/// `K / w`; the half differences give `K`.
+#[derive(Debug, Default, Clone)]
+struct PairSums {
+    /// Sum of `K` and number of visibilities, parallel then cross hands.
+    k: [f64; 4],
+    /// Per [`weight_bin`] of Stokes I the sum of [`weight_ratio`] and the
+    /// number of visibilities.
+    ratio: BTreeMap<u32, [f64; 2]>,
+}
+
+impl PairSums {
+    fn add(&mut self, other: &PairSums) {
+        for (s, o) in self.k.iter_mut().zip(other.k) {
+            *s += o;
+        }
+        for (bin, o) in &other.ratio {
+            let s = self.ratio.entry(*bin).or_default();
+            s[0] += o[0];
+            s[1] += o[1];
+        }
+    }
+}
+
+/// A quarter of each power of two: the exponent and two bits more.
+fn weight_bin(w: f32) -> u32 {
+    w.to_bits() >> 21
+}
+
+/// The variance of Stokes I times its weight, over `K`: 2 for equal weights
+/// of the two hands, towards 1 where one is much larger. Stokes I has four
+/// times the smaller weight.
+fn weight_ratio(a: f32, b: f32) -> f64 {
+    1.0 + f64::from(a.min(b)) / f64::from(a.max(b))
+}
+
+impl PairNoise {
+    fn add(&self, chunk: &[PairSums]) {
+        let mut sums = self.sums.lock().unwrap_or_else(|e| e.into_inner());
+        sums.resize(chunk.len(), PairSums::default());
+        for (s, c) in sums.iter_mut().zip(chunk) {
+            s.add(c);
+        }
+    }
+
+    /// The noise of every channel read.
+    pub fn noise(&self) -> CellNoise {
+        let mean = |sum: f64, n: f64| if n > 0.0 { sum / n } else { f64::NAN };
+        let sums = self.sums.lock().unwrap_or_else(|e| e.into_inner());
+        let channel = |s: &PairSums| {
+            let k = mean(s.k[0], s.k[1]).min(mean(s.k[2], s.k[3]));
+            let bins = s.ratio.iter();
+            bins.map(|(b, r)| (*b, (k * mean(r[0], r[1])) as f32))
+                .collect()
+        };
+        CellNoise {
+            channels: sums.iter().map(channel).collect(),
+            cells: Vec::new(),
+        }
+    }
+}
+
+/// The variance of a complex Stokes I visibility times its weight, for each
+/// channel and [`weight_bin`], or for each cell once channels are averaged.
+/// The weights of the two hands are not kept: a cell gets the mean of those
+/// with its Stokes I weight.
+#[derive(Debug, Default, Clone)]
+pub struct CellNoise {
+    channels: Vec<Vec<(u32, f32)>>,
+    cells: Vec<f32>,
+}
+
+impl CellNoise {
+    pub fn is_empty(&self) -> bool {
+        self.channels.is_empty() && self.cells.is_empty()
+    }
+
+    /// That of cell `row * nchan + c`, whose Stokes I weight is `w`; NaN where
+    /// nothing was measured.
+    pub fn at(&self, row: usize, nchan: usize, c: usize, w: f32) -> f32 {
+        if !self.cells.is_empty() {
+            return self.cells[row * nchan + c];
+        }
+        let bins = &self.channels[c];
+        bins.binary_search_by_key(&weight_bin(w), |b| b.0)
+            .map_or(f32::NAN, |i| bins[i].1)
+    }
+
+    /// The noise after the channels `keep` of `weight` (`rows × nchan`) are
+    /// taken and averaged by `width`. The average is the weighted mean and its
+    /// weight the sum, so its variance times its weight is the weighted mean
+    /// over the channels that row has; each row has its own, and a channel
+    /// without weight takes no part.
+    pub fn averaged(&self, weight: &[f32], keep: &[usize], width: usize) -> CellNoise {
+        if width <= 1 {
+            return CellNoise {
+                channels: keep.iter().map(|&c| self.channels[c].clone()).collect(),
+                cells: Vec::new(),
+            };
+        }
+        let nchan = self.channels.len();
+        let groups = keep.len().div_ceil(width);
+        let mut cells = vec![f32::NAN; weight.len() / nchan * groups];
+        cells
+            .par_chunks_mut(groups)
+            .zip(weight.par_chunks(nchan))
+            .for_each(|(out, w)| {
+                for (o, group) in out.iter_mut().zip(keep.chunks(width)) {
+                    let (mut sum, mut total) = (0.0, 0.0);
+                    for &c in group.iter().filter(|&&c| w[c] > 0.0) {
+                        sum += f64::from(w[c]) * f64::from(self.at(0, nchan, c, w[c]));
+                        total += f64::from(w[c]);
+                    }
+                    *o = (sum / total) as f32;
+                }
+            });
+        CellNoise {
+            channels: Vec::new(),
+            cells,
+        }
+    }
+}
+
+/// The correlations of the cross hands (XY, YX or RL, LR), if both are there.
+fn cross_hands(corr: &[i32]) -> Option<(usize, usize)> {
+    let find = |codes: [i32; 2]| corr.iter().position(|c| codes.contains(c));
+    Some((find([10, 6])?, find([11, 7])?))
+}
+
+/// The thermal noise of a natural, uniform or Briggs weighted dirty image
+/// from [`CellNoise`]: `σ² = ½ Σ W² v/w / (Σ W)²` over cells of gridding weight
+/// `W`, Stokes I weight `w` and noise `v`. `None`
+/// without a measured, weighted cell.
+pub fn image_noise(cells: impl Iterator<Item = (f64, f32, f32)>) -> Option<f64> {
+    let (mut var, mut total) = (0.0, 0.0);
+    for (g, w, v) in cells {
+        if g != 0.0 && v.is_finite() {
+            var += g * g * f64::from(v) / f64::from(w);
+            total += g;
+        }
+    }
+    (total > 0.0 && var > 0.0).then(|| (0.5 * var).sqrt() / total)
 }
 
 /// The selected rows as Stokes I, `rows × nchan` in row order. The
@@ -1330,6 +1489,7 @@ fn read_in_memory(
         b,
         direct,
         weight_spectrum,
+        cross: cross_hands(&out.correlations),
         nonfinite: Counts::default(),
     };
     let table = matches!(main, Main::Table(_));
@@ -1598,6 +1758,7 @@ fn read_pols_sink(
         b: first.2,
         direct: first.3,
         weight_spectrum,
+        cross: cross_hands(&head.correlations),
         nonfinite: Counts::default(),
     };
     let table = matches!(main, Main::Table(_));
@@ -1855,6 +2016,8 @@ struct Former<'a> {
     b: usize,
     direct: bool,
     weight_spectrum: bool,
+    /// The cross hands, for [`PairNoise`].
+    cross: Option<(usize, usize)>,
     /// What the chunks met (issue #381), summed over the workers.
     nonfinite: Counts,
 }
@@ -2003,6 +2166,65 @@ impl Former<'_> {
                 bad_uvw[j] = true;
                 uvw_rows += 1;
             }
+        }
+        if let (Some(noise), Some(&(Pol::I, a, b, _))) = (&sel.noise, forms.first())
+            && a != b
+        {
+            let cross = self.cross;
+            // One sum per row block, added in row order.
+            let rows: Vec<usize> = (0..kept.len()).filter(|&j| !out_flag_row[j]).collect();
+            let blocks: Vec<Vec<PairSums>> = rows
+                .par_chunks(256)
+                .map(|block| {
+                    let mut sums = vec![PairSums::default(); nchan];
+                    for &j in block {
+                        let row = kept[j] * cells;
+                        for (ch, s) in sums.iter_mut().enumerate() {
+                            let c = row + ch * ncorr;
+                            let d = &data[2 * c..2 * (c + ncorr)];
+                            let (w, f) = (&weights[c..c + ncorr], &flag[c..c + ncorr]);
+                            let usable = |i: usize| f[i] == 0 && w[i] > 0.0 && w[i].is_finite();
+                            // The constant K of a pair: both hands have the
+                            // variance K over their own weight.
+                            let k = |a: usize, b: usize| {
+                                let re = f64::from(d[2 * a]) - f64::from(d[2 * b]);
+                                let im = f64::from(d[2 * a + 1]) - f64::from(d[2 * b + 1]);
+                                let var = 1.0 / f64::from(w[a]) + 1.0 / f64::from(w[b]);
+                                (re * re + im * im) / var
+                            };
+                            // As `stokes_cell`, with a non-finite weight flagged.
+                            let weight = stokes_cell(d, w, f, a, b).1;
+                            if !(usable(a) && usable(b) && weight > 0.0 && weight.is_finite()) {
+                                continue;
+                            }
+                            s.k[0] += k(a, b);
+                            s.k[1] += 1.0;
+                            let r = s.ratio.entry(weight_bin(weight)).or_default();
+                            r[0] += weight_ratio(w[a], w[b]);
+                            r[1] += 1.0;
+                            if let Some((x, y)) = cross
+                                && usable(x)
+                                && usable(y)
+                            {
+                                // Cells never written are zero or not finite.
+                                let k = k(x, y);
+                                if k > 0.0 && k.is_finite() {
+                                    s.k[2] += k;
+                                    s.k[3] += 1.0;
+                                }
+                            }
+                        }
+                    }
+                    sums
+                })
+                .collect();
+            let mut sums = vec![PairSums::default(); nchan];
+            for block in &blocks {
+                for (s, b) in sums.iter_mut().zip(block) {
+                    s.add(b);
+                }
+            }
+            noise.add(&sums);
         }
         let mut counts = (0u64, 0u64);
         for (p, (&(pol, a, b, direct), (out_vis, out_weight))) in
@@ -3535,6 +3757,52 @@ mod tests {
             p13.weights,
             p12.weights
         );
+    }
+
+    fn channels(v: &[(f32, f32)]) -> CellNoise {
+        let one = |&(w, v): &(f32, f32)| vec![(weight_bin(w), v)];
+        CellNoise {
+            channels: v.iter().map(one).collect(),
+            cells: Vec::new(),
+        }
+    }
+
+    /// Issue #724: rows with different channels keep their own noise until
+    /// the gridding weights are known.
+    #[test]
+    fn averaged_noise_is_that_of_each_row() {
+        let (w, v) = ([9., 0., 0., 1., 9., 1.], channels(&[(9., 1.), (1., 9.)]));
+        let cells = v.averaged(&w, &[0, 1], 2).cells;
+        assert_eq!(cells, [1., 9., 1.8]);
+        let sum = [9., 1.];
+        let s = image_noise((0..2).map(|i| (1., sum[i], cells[i]))).unwrap();
+        assert!((s - (0.5f64 * (1. / 9. + 9.)).sqrt() / 2.).abs() < 1e-7);
+        assert!(v.averaged(&[0., 0.], &[0, 1], 2).cells[0].is_nan());
+        assert_eq!(v.averaged(&w, &[1], 1).at(2, 1, 0, 1.), 9.);
+    }
+
+    /// Issue #724: hands with unequal weights, in a ratio that changes from
+    /// cell to cell.
+    #[test]
+    fn noise_of_unequal_weights() {
+        let mut sums = PairSums::default();
+        for (a, b) in [(1f32, 1f32), (16., 256.)] {
+            sums.k[0] += 2.0;
+            sums.k[1] += 1.0;
+            let bin = sums.ratio.entry(weight_bin(4.0 * a.min(b))).or_default();
+            bin[0] += weight_ratio(a, b);
+            bin[1] += 1.0;
+        }
+        let noise = PairNoise::default();
+        noise.add(&[sums]);
+        let noise = noise.noise();
+        let w = [4f32, 64.];
+        let cells = w.map(|w| (f64::from(w), w, noise.at(0, 1, 0, w)));
+        let got = image_noise(cells.into_iter()).unwrap();
+        // The variance of (XX + YY)/2 in each part of the cells, K = 2.
+        let var = |a: f64, b: f64| 2.0 * (1. / a + 1. / b) / 4. / 2.;
+        let want = (16. * var(1., 1.) + 4096. * var(16., 256.)).sqrt() / 68.;
+        assert!((got / want - 1.).abs() < 1e-6, "{got} {want}");
     }
 
     #[test]

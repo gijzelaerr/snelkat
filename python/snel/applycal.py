@@ -709,6 +709,7 @@ def _read_chunk(source, start, nrow, ctxs):
     inputs["all"] = bool(union.all())
     inputs["data"] = read("DATA", start, nrow)
     inputs["flag"] = read("FLAG", start, nrow)
+    inputs["flag_row"] = np.asarray(read("FLAG_ROW", start, nrow), bool)
     inputs["old"] = None
     if not fresh and not inputs["all"]:
         inputs["old"] = read(column, start, nrow)
@@ -775,6 +776,14 @@ def _inline_partials(w, chunks, ctxs, overlap=True):
         yield _keep_old(w, part, column)
 
 
+def count_flagged(flag, flag_row, rows):
+    """The flagged cells of `rows` (a mask), a row of FLAG_ROW
+    flagged in every cell (issue #715). Only the count knows FLAG_ROW: apply
+    writes FLAG as CASA's applycal does, the old FLAG with the tables' flags,
+    and FLAG_ROW stays, so a reader of both still leaves the row out."""
+    return int(flag[rows].sum()) + int((~flag[rows & flag_row]).sum())
+
+
 def _compute_chunk(inputs, ctxs):
     """`_apply_chunk`'s partial from the inputs `_read_chunk` gave, with
     `keep` (the row indices for `_keep_old`, or None) and `nrow`. Reads no
@@ -809,6 +818,7 @@ def _compute_chunk(inputs, ctxs):
     else:
         out = inputs["old"]
     new_flag = flag.copy()
+    flag_row = inputs["flag_row"]
     weighted = weights is not None
     # rows of an existing column that keep their old value, when `out`
     # was not read from it
@@ -822,8 +832,8 @@ def _compute_chunk(inputs, ctxs):
         groups.append(
             {
                 "rows": int(sel.sum()),
-                "before": int(flag[sel].sum()),
-                "after": int(new_flag[sel].sum()),
+                "before": count_flagged(flag, flag_row, sel),
+                "after": count_flagged(new_flag, flag_row, sel),
                 "uncovered": sorted(uncovered),
             }
         )

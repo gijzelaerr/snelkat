@@ -3870,6 +3870,9 @@ BEHAVIOUR_CHANGES = {
     # bandpass_model_divided with average_time (#94).
     # The stages after it go stale when it has run again.
     "0.8.0": ("calibrate",),
+    # flag: rows flagged only in FLAG_ROW (#715). The stages after it go stale
+    # when it has run again.
+    "0.9.0": ("flag",),
 }
 
 
@@ -3999,6 +4002,12 @@ BEHAVIOUR_CHANGES_IF = {
         # imcontsub (#646), the cube's own CLEAN settings (#674, #675, #541,
         # `_separate_multiscale`) or -mf-weighting (#709).
         "line": _line_changed_080,
+    },
+    "0.9.0": {
+        # The residual and the target flag pass: rows flagged only in FLAG_ROW
+        # (#715), also in a run without a flag stage.
+        "calibrate": lambda config: config["flag"]["residual"]["mode"] != "off",
+        "apply": lambda config: config["apply"]["target_flag"]["strategy"] is not None,
     },
 }
 
@@ -4265,6 +4274,24 @@ def stage_part(config, stage):
     """What `stage_hash` hashes of the resolved `config`, as state.json keeps
     it (issue #705)."""
     return json.loads(json.dumps(_hashed_part(config, stage), default=str))
+
+
+def recorded_config(config, recorded, stage):
+    """The resolved `config` with the settings that made `stage`: `recorded`
+    is the `stage_part` in its state entry, None from a version that kept
+    none (then `config` itself)."""
+    if recorded is None:
+        return config
+    out = dict(config)
+    for name in STAGE_SECTIONS[stage]:
+        # A key at a default that the hash leaves out is not in the record.
+        defaults = HASH_DEFAULTS.get(name, {})
+        out[name] = {**config[name], **defaults, **recorded.get(name, {})}
+    if stage == "calibrate":
+        flag = config["flag"]
+        residual = recorded.get("flag.residual", {**flag["residual"], "mode": "off"})
+        out["flag"] = {**flag, "residual": residual}
+    return out
 
 
 def stage_edits(recorded, config, stage):
