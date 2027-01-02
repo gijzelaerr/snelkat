@@ -227,8 +227,8 @@ Apart from the fast loops, these changes keep the images byte-identical.
 - **FLAG_ROW** is not read by apply and the flagger (#715). Rows flagged there but not in FLAG are used in the flagger's
   statistics, and can change the flags of good data.
 - **The gridder and the gain solver hang in a forked child process** whose parent has used them (#660). Use `spawn` in your own Python code.
-- **K and KCROSS take the channel spacing from the first two channels** (#739). Where channels repeat or have gaps, the
-  delay can be wrong or not a number, without a flag.
+- **K and KCROSS** assume evenly spaced channels: a gap, or repeated frequencies, can give a wrong or meaningless delay. An
+  antenna or interval with only one unflagged channel gets an arbitrary delay that is not flagged (#739).
 - **Sd self-calibration can stall at 50 iterations** at low signal-to-noise (#534). Read `converged_fraction`, or try `start: phase` with
   `solver_step: least_squares`, which costs time and memory (above).
 - **Self-calibration absorbs part of the gain error into the model** (#124).
