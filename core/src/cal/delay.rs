@@ -365,12 +365,15 @@ fn intervals(problem: &Problem, flags_cell: &[bool]) -> Vec<Interval> {
         .collect()
 }
 
-/// The channels of each frequency bin and where they sit on the axis of its
-/// FFT (issue #739); `None` for a bin without channels.
+/// The channels of one frequency bin, and where they sit on its FFT's axis.
+pub(crate) type BinChannels = (Vec<usize>, Axis);
+
+/// `BinChannels` of each frequency bin (issue #739); `None` for a bin without
+/// channels.
 pub(crate) fn estimate_axes(
     problem: &Problem,
     freq: &[f64],
-) -> Result<Vec<Option<(Vec<usize>, Axis)>>, &'static str> {
+) -> Result<Vec<Option<BinChannels>>, &'static str> {
     let mut channels = vec![Vec::new(); problem.nfreq_bins];
     for (chan, &f) in problem.freq_bin.iter().enumerate() {
         channels[f as usize].push(chan);
@@ -500,7 +503,7 @@ fn fft_pass(
     flags_cell: &[bool],
     sel: &[usize],
     center: usize,
-    axes: &[Option<(Vec<usize>, Axis)>],
+    axes: &[Option<BinChannels>],
     planner: &mut FftPlanner<f64>,
     t: usize,
     out: &mut [[f64; 2]],
@@ -611,7 +614,7 @@ fn hop_pass(
     flags_cell: &[bool],
     rows: &[usize],
     live: &[usize],
-    axes: &[Option<(Vec<usize>, Axis)>],
+    axes: &[Option<BinChannels>],
     planner: &mut FftPlanner<f64>,
     t: usize,
     out: &mut [[f64; 2]],

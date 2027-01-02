@@ -124,7 +124,9 @@ image noise, whatever its flux: 15 % at 25 times the noise. One channel was affe
 longest tested. At 4 s and 107 MHz, sources near 20 times the noise were 8 to
 10 % too faint. Bright sources in full-band images were right within 3 %. The
 warning of #678 does not measure this, and a smaller `-mgain` alone does not
-cure it. Use a mask as well, such as `-mgain 0.8 -auto-mask 5`. With it, sources
+cure it. From 0.9.0 on snelclean warns when the residual ends below 0.7 times the noise
+of the visibilities (Stokes I, no mask). The limit comes from simulated data, and above it
+sources can still be 2 to 3 % low. Use a mask as well, such as `-mgain 0.8 -auto-mask 5`. With it, sources
 above 20 times the noise came within 5 % of the true flux at 4 s, and sources at
 10 to 20 times the noise were still about 10 % low.
 

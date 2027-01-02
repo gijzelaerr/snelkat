@@ -512,6 +512,9 @@ struct Args {
     /// once the data are read).
     save_masks: bool,
     phase_dir: (f64, f64),
+    /// The noise constant of each channel to image, from
+    /// [`input::PairNoise`] (issue #724); empty if it was not measured.
+    pair_noise: Vec<f64>,
     scans: Vec<i32>,
     unit_weights: bool,
     multiscale: Option<MultiscaleSettings>,
@@ -704,6 +707,7 @@ fn parse_args(raw: &[String]) -> Result<Args, String> {
         start_frequencies: Vec::new(),
         save_masks: false,
         phase_dir: (0.0, 0.0),
+        pair_noise: Vec::new(),
         scans: Vec::new(),
         unit_weights: false,
         multiscale: None,
@@ -1887,6 +1891,44 @@ fn lost_share_warning(
     ))
 }
 
+/// Below this ratio of the residual's noise to the noise of the visibilities
+/// snelclean warns that CLEAN fitted the noise (issue #724,
+/// research/wrong-results-090.md).
+const OVERFIT_RATIO: f64 = 0.7;
+
+/// The residual's robust noise over `noise`, the thermal noise the image
+/// should have; `None` without one. At most about a million pixels are used.
+fn residual_over_noise(o: &snelclean::Outcome, noise: Option<f64>) -> Option<f64> {
+    let noise = noise?;
+    // An odd step, so that an even image is not sampled in columns.
+    let step = (o.residual.len() / 1_000_000) | 1;
+    let sample: Vec<f64> = o.residual.iter().step_by(step).copied().collect();
+    let ratio = snelclean::mad_sigma(&sample) / noise;
+    (ratio.is_finite() && !o.steps.is_empty()).then_some(ratio)
+}
+
+/// One warning line when CLEAN went below the noise (#724), or `None`:
+/// `ratios` holds the label and [`residual_over_noise`] of every group cleaned
+/// separately; the lowest one is named.
+fn overfit_warning(ratios: &[(String, f64)]) -> Option<String> {
+    let low: Vec<_> = ratios.iter().filter(|r| r.1 < OVERFIT_RATIO).collect();
+    let (label, ratio) = low.iter().min_by(|a, b| a.1.total_cmp(&b.1))?;
+    let place = if ratios.len() > 1 {
+        format!(
+            " in {label} ({} of {} groups affected)",
+            low.len(),
+            ratios.len()
+        )
+    } else {
+        String::new()
+    };
+    Some(format!(
+        "warning: snelclean left a residual with {ratio:.2} times the noise of the \
+         visibilities{place}: CLEAN fitted the noise, and every source can be too faint. Use a \
+         mask, such as -auto-mask 5 together with -mgain 0.8 (#724)"
+    ))
+}
+
 /// One line on stderr. Unlike `eprintln!` this does not panic when nobody
 /// reads it any more: a warning must not cost the run its images.
 fn warn(line: &str) {
@@ -2434,7 +2476,15 @@ fn run_parsed(mut args: Args, raw: &[String], wall: Instant) -> Result<(), Strin
         None => None,
     };
     let t = Instant::now();
+    // Issue #724: with a mask CLEAN does not fit the noise, and only Stokes I
+    // has a second pair of correlations to measure the noise from.
+    let measured = (args.pols == [Pol::I]
+        && args.niter > 0
+        && !args.masking.is_active()
+        && args.doppler.is_none())
+    .then(|| std::sync::Arc::new(input::PairNoise::default()));
     let selection = Selection {
+        noise: measured.clone(),
         data_column: column.clone(),
         gains,
         field: args.field,
@@ -2486,6 +2536,18 @@ fn run_parsed(mut args: Args, raw: &[String], wall: Instant) -> Result<(), Strin
     } else {
         None
     };
+    if let Some(noise) = &measured {
+        args.pair_noise = noise.per_channel();
+        if spectral && !args.pair_noise.is_empty() {
+            // As `select_and_average`; averaging sums the weights, which
+            // leaves weight times variance as it is.
+            let keep = spectral::channel_groups(&data.freq, args.channel_range, 1)?.remove(0);
+            args.pair_noise = keep
+                .chunks(args.average_channels)
+                .map(|c| c.iter().map(|&k| args.pair_noise[k]).sum::<f64>() / c.len() as f64)
+                .collect();
+        }
+    }
     if spectral {
         (data, widths) = select_and_average(data, widths, &args)?;
     }
@@ -2520,6 +2582,14 @@ fn run_parsed(mut args: Args, raw: &[String], wall: Instant) -> Result<(), Strin
         args.padding,
         args.grid_options,
     )?;
+    let noise = input::image_noise(
+        weights
+            .weights
+            .iter()
+            .zip(&data.weight)
+            .zip(args.pair_noise.iter().cycle())
+            .map(|((&g, &w), &v)| (g, w, v)),
+    );
     let t_weights = t.elapsed().as_secs_f64();
     memory::mark("weights");
     memory::note("weights: gridding weights", bytes_of(&weights.weights));
@@ -2629,6 +2699,10 @@ fn run_parsed(mut args: Args, raw: &[String], wall: Instant) -> Result<(), Strin
         budget_log(&outcome)
     );
     warn_lost_share(&args, [(String::new(), &outcome)]);
+    let over_noise = residual_over_noise(&outcome, noise);
+    if let Some(w) = over_noise.and_then(|r| overfit_warning(&[(String::new(), r)])) {
+        warn(&w);
+    }
 
     let t = Instant::now();
     let mut base = fits::wcs_cards(phase_dir.0, phase_dir.1, n, args.scale, &freq);
@@ -2786,6 +2860,9 @@ fn run_parsed(mut args: Args, raw: &[String], wall: Instant) -> Result<(), Strin
             "multiscale",
             multiscale_json.unwrap_or_else(|| "null".into()),
         ),
+        // Issue #724: the noise from the correlations' half differences.
+        ("visibility_noise", noise.map_or("null".into(), num)),
+        ("residual_over_noise", over_noise.map_or("null".into(), num)),
         ("run", outcome.to_json(q_floor)),
         (
             "seconds",
@@ -3430,6 +3507,8 @@ struct ChannelData {
     count: u64,
     total: f64,
     visibility_weight_sum: f64,
+    /// The thermal noise of the dirty image, where it was measured (#724).
+    noise: Option<f64>,
 }
 
 impl ChannelData {
@@ -3523,6 +3602,7 @@ fn split_doppler(
             count,
             total,
             visibility_weight_sum: vsum,
+            noise: None,
         });
     }
     Ok(out)
@@ -3569,7 +3649,7 @@ fn split_channels(
         let built: Vec<Result<ChannelData, String>> = groups
             .into_par_iter()
             .enumerate()
-            .map(|(k, group)| gather_channel(data, widths, k, group, &gridding))
+            .map(|(k, group)| gather_channel(data, widths, k, group, &gridding, &args.pair_noise))
             .collect();
         // The first error in channel order, as the serial loop stopped there.
         built.into_iter().collect()
@@ -3609,7 +3689,14 @@ fn split_channels(
             .weights;
             drop(sub);
             let gridding = |row: usize, j: usize, _: usize| wgt[row * m + j];
-            out.push(gather_channel(&data, widths, k, group, &gridding)?);
+            out.push(gather_channel(
+                &data,
+                widths,
+                k,
+                group,
+                &gridding,
+                &args.pair_noise,
+            )?);
         }
         Ok(out)
     }
@@ -3624,6 +3711,7 @@ fn gather_channel(
     k: usize,
     group: Vec<usize>,
     gridding: &(impl Fn(usize, usize, usize) -> f64 + Sync),
+    pair_noise: &[f64],
 ) -> Result<ChannelData, String> {
     let rows = data.rows();
     let nchan = data.freq.len();
@@ -3677,7 +3765,17 @@ fn gather_channel(
                 }
             });
     }
+    let noise = if pair_noise.is_empty() {
+        None
+    } else {
+        let group = &group;
+        input::image_noise(wgt.iter().enumerate().map(|(i, &g)| {
+            let c = group[i % m];
+            (g, data.weight[kept[i / m] * nchan + c], pair_noise[c])
+        }))
+    };
     Ok(ChannelData {
+        noise,
         channels: group,
         freq,
         low,
@@ -4397,6 +4495,7 @@ fn run_channels(
     });
     let weights: Vec<f64> = chans.iter().map(|c| c.total).collect();
     let central: Vec<f64> = chans.iter().map(ChannelData::central).collect();
+    let noise: Vec<Option<f64>> = chans.iter().map(|c| c.noise).collect();
     let meta: Vec<ChannelMeta> = chans
         .iter()
         .map(|c| {
@@ -4612,6 +4711,18 @@ fn run_channels(
             budget_log(j)
         );
         warn_lost_share(args, [(String::new(), j)]);
+        // The joined loop stops on the weighted mean of the channels.
+        let sum = noise
+            .iter()
+            .zip(&weights)
+            .map(|(s, w)| s.map(|s| (s * w).powi(2)))
+            .sum::<Option<f64>>()
+            .map(|v| v.sqrt() / weights.iter().sum::<f64>());
+        if let Some(w) =
+            residual_over_noise(j, sum).and_then(|r| overfit_warning(&[(String::new(), r)]))
+        {
+            warn(&w);
+        }
     } else {
         for (k, o) in out.separate.iter().enumerate() {
             println!(
@@ -4630,6 +4741,16 @@ fn run_channels(
                 .enumerate()
                 .map(|(k, o)| (format!("channel {k}"), o)),
         );
+        let ratios: Vec<(String, f64)> = out
+            .separate
+            .iter()
+            .zip(&noise)
+            .enumerate()
+            .filter_map(|(k, (o, &s))| Some((format!("channel {k}"), residual_over_noise(o, s)?)))
+            .collect();
+        if let Some(w) = overfit_warning(&ratios) {
+            warn(&w);
+        }
     }
     let model_json = update_model(args, raw)?;
     // -memory-report on this path too (research/gemclean-mem-32.md, arm 0).
@@ -6709,6 +6830,7 @@ mod tests {
                     count,
                     total,
                     visibility_weight_sum: vsum,
+                    noise: None,
                 });
             }
             Ok(out)

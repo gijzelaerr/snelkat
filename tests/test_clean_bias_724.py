@@ -1,0 +1,139 @@
+# SPDX-License-Identifier: MIT
+"""Issue #724: without a mask, CLEAN on short data with few channels fits the
+noise and makes every source too faint. snelclean measures the noise from the
+half differences of the correlations and warns when the residual ends well
+below it. Limit and measurements: research/wrong-results-090.md."""
+
+import importlib.util
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+from snel import core_ms_write
+
+HERE = Path(__file__).resolve().parent
+_spec = importlib.util.spec_from_file_location("g8", HERE / "test_g8_snelclean.py")
+g8 = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(g8)
+WARNING = "CLEAN fitted the noise"
+CLEAN = "-niter 20000 -auto-threshold 3"
+
+
+def simulate(ms, nchan, fmax):
+    """4 s of 64 dishes, half of the baselines flagged, 50 point sources."""
+    command = [
+        sys.executable,
+        str(HERE.parent / "examples" / "gemclean_bench_simulate.py"),
+    ]
+    command += [
+        str(ms),
+        "--sky",
+        "S1",
+        "--hours",
+        "0.0011",
+        "--dt",
+        "4",
+        "--size",
+        "1000",
+    ]
+    command += [
+        "--scale",
+        "3",
+        "--nchan",
+        str(nchan),
+        "--fmin",
+        "1.177e9",
+        "--fmax",
+        str(fmax),
+    ]
+    command += ["--noise-ujy", "4000", "--sky-seed", "5", "--noise-seed", "6"]
+    subprocess.run(command, check=True, capture_output=True)
+    with core_ms_write.open_table(ms, readonly=False) as t:
+        pair = t.getcol("ANTENNA1"), t.getcol("ANTENNA2")
+        flag = t.getcol("FLAG")
+        flag[(np.random.default_rng(1).random((64, 64)) < 0.5)[pair]] = True
+        t.putcol("FLAG", flag)
+    return ms
+
+
+@pytest.fixture(scope="module")
+def narrow(tmp_path_factory):
+    return simulate(tmp_path_factory.mktemp("narrow") / "t.ms", 2, 1.1787e9)
+
+
+@pytest.fixture(scope="module")
+def wide(tmp_path_factory):
+    return simulate(tmp_path_factory.mktemp("wide") / "t.ms", 48, 1.68e9)
+
+
+def image(ms, out, options):
+    command = [
+        sys.executable,
+        "-m",
+        "snel.snelclean",
+        "-name",
+        str(out / "g"),
+        "-size",
+        "1000",
+        "1000",
+    ]
+    command += [
+        "-scale",
+        "3asec",
+        "-weight",
+        "briggs",
+        "0",
+        "-no-update-model-required",
+    ]
+    done = g8.run([*command, *options.split(), str(ms)])
+    assert done.returncode == 0, done.stdout + done.stderr
+    return json.loads((out / "g-report.json").read_text(encoding="utf-8")), done.stderr
+
+
+def test_a_snapshot_without_a_mask_warns(narrow, tmp_path):
+    report, err = image(narrow, tmp_path, CLEAN)
+    assert report["residual_over_noise"] < 0.7
+    assert err.count(WARNING) == 1
+
+
+def test_a_mask_or_a_wide_band_does_not_warn(narrow, wide, tmp_path):
+    report, err = image(narrow, tmp_path, CLEAN + " -mgain 0.8 -auto-mask 5")
+    assert report["residual_over_noise"] is None and WARNING not in err
+    report, err = image(wide, tmp_path, CLEAN)
+    assert report["residual_over_noise"] > 0.7 and WARNING not in err
+
+
+@pytest.mark.parametrize("options", ["", " -channel-range 1 2", " -average-channels 2"])
+def test_the_noise_is_that_of_the_stokes_q_image(narrow, tmp_path, options):
+    report, _ = image(narrow, tmp_path, CLEAN + options)
+    q, _ = image(narrow, tmp_path, "-pol Q -niter 0" + options)
+    assert report["visibility_noise"] == pytest.approx(
+        q["run"]["residual_mad_sigma"], rel=0.1
+    )
+
+
+def test_polarised_signal_does_not_raise_the_noise(narrow, tmp_path):
+    """A 0.5 Jy Stokes Q source: the cross hands still give the noise."""
+    import shutil
+
+    ms = tmp_path / "q.ms"
+    shutil.copytree(narrow, ms)
+    with core_ms_write.open_table(ms, readonly=False) as t:
+        t.putcol("DATA", t.getcol("DATA") + np.array([0.5, 0, 0, -0.5], "c8"))
+    want, _ = image(narrow, tmp_path, CLEAN)
+    got, err = image(ms, tmp_path, CLEAN)
+    assert got["visibility_noise"] == pytest.approx(want["visibility_noise"], rel=0.05)
+    assert WARNING in err
+
+
+def test_output_channels(narrow, tmp_path):
+    _, err = image(narrow, tmp_path, CLEAN + " -channels-out 2")
+    assert err.count(WARNING) == 1 and "2 of 2 groups" in err
+    _, err = image(narrow, tmp_path, CLEAN + " -channels-out 2 -join-channels")
+    assert (
+        err.count(WARNING) == 1
+        and "groups" not in err.split(WARNING)[0].splitlines()[-1]
+    )

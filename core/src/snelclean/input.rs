@@ -65,6 +65,9 @@ pub struct Selection {
     /// section 6): every selected row is corrected by these gains as it is
     /// read, before Stokes I is formed.
     pub gains: Option<Arc<RowGains>>,
+    /// Collects the noise of the visibilities while they are read, for the
+    /// CLEAN-bias warning (issue #724); `None` measures nothing.
+    pub noise: Option<Arc<PairNoise>>,
 }
 
 /// A self-calibration round's diagonal gains as the pipeline's apply passes
@@ -215,8 +218,64 @@ impl Default for Selection {
             min_uvw_m: 0.0,
             max_uvw_m: 0.0,
             gains: None,
+            noise: None,
         }
     }
+}
+
+/// The noise of the visibilities, from the half differences of their
+/// correlations (issue #724): `(XX − YY)/2`, which is Stokes Q, and
+/// `(XY − YX)/2`, which is V up to a factor i. Each holds the noise of Stokes
+/// I plus whatever polarised or miscalibrated signal there is, so each is an
+/// upper limit of the noise and the smaller one is used.
+#[derive(Debug, Default)]
+pub struct PairNoise {
+    /// Per channel the sum of weight times power and the number of
+    /// visibilities, of the parallel and of the cross hands.
+    sums: Mutex<Vec<[f64; 4]>>,
+}
+
+impl PairNoise {
+    fn add(&self, chunk: &[[f64; 4]]) {
+        let mut sums = self.sums.lock().unwrap_or_else(|e| e.into_inner());
+        sums.resize(chunk.len(), [0.0; 4]);
+        for (s, c) in sums.iter_mut().zip(chunk) {
+            for (s, c) in s.iter_mut().zip(c) {
+                *s += c;
+            }
+        }
+    }
+
+    /// Per channel, the variance of a complex visibility times its Stokes I
+    /// weight; NaN where nothing was measured.
+    pub fn per_channel(&self) -> Vec<f64> {
+        let mean = |sum: f64, n: f64| if n > 0.0 { sum / n } else { f64::NAN };
+        let sums = self.sums.lock().unwrap_or_else(|e| e.into_inner());
+        sums.iter()
+            .map(|s| mean(s[0], s[1]).min(mean(s[2], s[3])))
+            .collect()
+    }
+}
+
+/// The correlations of the cross hands (XY, YX or RL, LR), if both are there.
+fn cross_hands(corr: &[i32]) -> Option<(usize, usize)> {
+    let find = |codes: [i32; 2]| corr.iter().position(|c| codes.contains(c));
+    Some((find([10, 6])?, find([11, 7])?))
+}
+
+/// The thermal noise of a natural, uniform or Briggs weighted dirty image
+/// from [`PairNoise::per_channel`]: `σ² = ½ Σ W² v/w / (Σ W)²` over cells of
+/// gridding weight `W`, Stokes I weight `w` and channel constant `v`. `None`
+/// without a measured, weighted cell.
+pub fn image_noise(cells: impl Iterator<Item = (f64, f32, f64)>) -> Option<f64> {
+    let (mut var, mut total) = (0.0, 0.0);
+    for (g, w, v) in cells {
+        if g != 0.0 && v.is_finite() {
+            var += g * g * v / f64::from(w);
+            total += g;
+        }
+    }
+    (total > 0.0 && var > 0.0).then(|| (0.5 * var).sqrt() / total)
 }
 
 /// The selected rows as Stokes I, `rows × nchan` in row order. The
@@ -1330,6 +1389,7 @@ fn read_in_memory(
         b,
         direct,
         weight_spectrum,
+        cross: cross_hands(&out.correlations),
         nonfinite: Counts::default(),
     };
     let table = matches!(main, Main::Table(_));
@@ -1598,6 +1658,7 @@ fn read_pols_sink(
         b: first.2,
         direct: first.3,
         weight_spectrum,
+        cross: cross_hands(&head.correlations),
         nonfinite: Counts::default(),
     };
     let table = matches!(main, Main::Table(_));
@@ -1855,6 +1916,8 @@ struct Former<'a> {
     b: usize,
     direct: bool,
     weight_spectrum: bool,
+    /// The cross hands, for [`PairNoise`].
+    cross: Option<(usize, usize)>,
     /// What the chunks met (issue #381), summed over the workers.
     nonfinite: Counts,
 }
@@ -2003,6 +2066,60 @@ impl Former<'_> {
                 bad_uvw[j] = true;
                 uvw_rows += 1;
             }
+        }
+        if let (Some(noise), Some(&(Pol::I, a, b, _))) = (&sel.noise, forms.first())
+            && a != b
+        {
+            let cross = self.cross;
+            // One sum per row block, added in row order.
+            let rows: Vec<usize> = (0..kept.len()).filter(|&j| !out_flag_row[j]).collect();
+            let blocks: Vec<Vec<[f64; 4]>> = rows
+                .par_chunks(256)
+                .map(|block| {
+                    let mut sums = vec![[0.0; 4]; nchan];
+                    for &j in block {
+                        let row = kept[j] * cells;
+                        for (ch, s) in sums.iter_mut().enumerate() {
+                            let c = row + ch * ncorr;
+                            let d = &data[2 * c..2 * (c + ncorr)];
+                            let (w, f) = (&weights[c..c + ncorr], &flag[c..c + ncorr]);
+                            // The weight of Stokes I, for both pairs.
+                            let weight = f64::from(stokes_cell(d, w, f, a, b).1);
+                            if !(weight > 0.0 && weight.is_finite()) {
+                                continue;
+                            }
+                            let power = |a: usize, b: usize| {
+                                let re = f64::from(d[2 * a]) - f64::from(d[2 * b]);
+                                let im = f64::from(d[2 * a + 1]) - f64::from(d[2 * b + 1]);
+                                0.25 * weight * (re * re + im * im)
+                            };
+                            s[0] += power(a, b);
+                            s[1] += 1.0;
+                            if let Some((x, y)) = cross
+                                && f[x] == 0
+                                && f[y] == 0
+                            {
+                                let p = power(x, y);
+                                // Cells never written are zero or not finite.
+                                if p > 0.0 && p.is_finite() {
+                                    s[2] += p;
+                                    s[3] += 1.0;
+                                }
+                            }
+                        }
+                    }
+                    sums
+                })
+                .collect();
+            let mut sums = vec![[0.0; 4]; nchan];
+            for block in &blocks {
+                for (s, b) in sums.iter_mut().zip(block) {
+                    for (s, b) in s.iter_mut().zip(b) {
+                        *s += b;
+                    }
+                }
+            }
+            noise.add(&sums);
         }
         let mut counts = (0u64, 0u64);
         for (p, (&(pol, a, b, direct), (out_vis, out_weight))) in
