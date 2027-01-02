@@ -43,7 +43,14 @@ message names the stages to run, in order. They are not run unasked, since that 
 replaces products that the user did not name; `--keep-stale-code` goes on with the old products. Where
 only an earlier stage ran again, without a new release, there is a warning and no refusal. A stage made
 by 0.7.0 or before has no record of its settings; those of the current configuration are used. The
-tables of earlier releases follow the same rule. Releases up to 0.8.0 check only the stages that are asked for. The summary of the flag stage counts the rows
+tables of earlier releases follow the same rule. Releases up to 0.8.0 check only the stages that are asked for.
+
+**What the rule misses (#773).** The state keeps one record per stage, that of its last run. When a record is
+replaced, what an older product was made from is lost. Codex found three ways to image old CORRECTED_DATA with
+only a warning: calibrate runs again with `flag.residual` now off, and apply does not; calibrate and apply ran
+in 0.9.0 on old flags with `--keep-stale-code`, and then flag alone runs again; apply fails, and its record is
+replaced. Also, for a run of 0.7.0 or before, a change of the configuration since can hide an old stage or
+refuse a good one. In all of these, running every stage from flag on gives the right result. The summary of the flag stage counts the rows
 of FLAG_ROW too. An apply made by 0.8.0 whose flags and data did not change keeps its summary, in which
 those rows are not counted: only these two numbers differ, and running apply again would make every
 image stale.
@@ -103,7 +110,8 @@ Tests: `tests/test_clean_bias_724.py`.
   the uv plane. Where that mix changes with the uv density, uniform and Briggs weighting make the noise
   estimate wrong: with 512 dense cells at weights (1, 1) and 128 sparse ones at (1, 256) it is 33 % too
   high, which gives a false warning (0.65 for a true 0.86). The opposite case can hide one. Natural
-  weighting has no such error. How large it is on real data was not measured.
+  weighting avoids this, except for a small error from sharing one value between weights within a quarter of a
+  power of two: 0.695 for a true 0.707 in Codex's worst example. Neither was measured on real data.
 - The loss grows smoothly, so 0.7 is a choice. Above it sources can still be 2 to 3 % low.
 - Pixels too large for the beam keep the residual noise up (6″ pixels: 0.87 where 3″ gave 0.32).
   Whether sources are still too faint there was not measured.

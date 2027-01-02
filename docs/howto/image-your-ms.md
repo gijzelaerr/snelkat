@@ -121,7 +121,8 @@ runs again, along with all later stages. The CHANGELOG lists these changes.
 | 0.9.0 | flag, calibrate with `flag.residual`, apply with `apply.target_flag.strategy` |
 
 A command that starts from such a stage and leaves it out, such as `snel image`
-after an old `calibrate`, is refused and names the stages to run first.
+after an old `calibrate`, is refused and names the stages to run first. This check does not see every case
+([issue 773](https://github.com/gijzelaerr/snelkat/issues/773)): after an upgrade, `snel run` is the safe choice.
 
 `--keep-stale-code` keeps stages made by older code. Changes to configuration
 or input files still require `--force`. Releases up to 0.6.0 recorded no version. A stage without
