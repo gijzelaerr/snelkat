@@ -234,9 +234,10 @@ Apart from the fast loops, these changes keep the images byte-identical.
 - **The gridder and the gain solver hang in a forked child process** whose parent has used them (#660). Use `spawn` in your own Python code.
 - **K and KCROSS** assume evenly spaced channels: a gap, or repeated frequencies, can give a wrong or meaningless delay. An
   antenna or interval with only one unflagged channel gets an arbitrary delay that is not flagged (#739).
-- **K and KCROSS with a large flagged block in the middle of the band** can be off by about 1 to 4 ns, without a
-  flag (#771): the default K at 32,768 channels from about 30 % of the band lost, at 16,384 from about 60 %; KCROSS
-  from about 85 % and `estimator: casa` from about 80 %. The usual MeerKAT masks are safe in our simulations.
+- **K and KCROSS with a large flagged block in the band** can be off by about 1 to 4 ns, without a flag (#771). The
+  default K at 32,768 channels can be off from about a quarter of the band lost, at 16,384 from about half; KCROSS and
+  `estimator: casa` from about 85 %. The usual static masks alone are safe in our simulations, but the masks together
+  with a lost sub-band or heavy RFI flagging can already trigger it: a UHF band with 27 % lost in total gave 2.5 ns.
 - **Sd self-calibration can stall at 50 iterations** at low signal-to-noise (#534). Read `converged_fraction`, or try `start: phase` with
   `solver_step: least_squares`, which costs time and memory (above).
 - **Self-calibration absorbs part of the gain error into the model** (#124).
