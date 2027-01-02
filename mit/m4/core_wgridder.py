@@ -34,7 +34,13 @@ def extension():
 
 
 def backend():
-    return IMPLEMENTATION
+    return (
+        IMPLEMENTATION,
+        "m4-planned-control-1",
+        "m4-plane-order-1",
+        "m4-tiles-1",
+        "m4-tiles-1-avx2",
+    )[extension().engine()]
 
 
 def library_path():

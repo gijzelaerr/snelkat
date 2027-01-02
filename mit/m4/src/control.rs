@@ -5,6 +5,9 @@
 //! This streams the layers of one footprint at a time, including both wings.
 use super::*;
 use std::f64::consts::{FRAC_PI_2, TAU};
+mod plane;
+pub(crate) mod planner;
+pub(crate) mod tiled;
 
 fn cis(turns: f64) -> Z<f64> {
     let (s, c) = (TAU * (turns - turns.round())).sin_cos();
@@ -243,7 +246,7 @@ pub(super) struct Operator<'a> {
     pixels: Vec<Pixel>,
 }
 impl<'a> Operator<'a> {
-    pub fn new<T: Real>(
+    pub(super) fn select<T: Real>(
         o: &'a Options,
         uvw: &[f64],
         freq: &[f64],
@@ -292,6 +295,18 @@ impl<'a> Operator<'a> {
                 });
             }
         }
+        Ok(op)
+    }
+    pub fn new<T: Real>(
+        o: &'a Options,
+        uvw: &[f64],
+        freq: &[f64],
+        data: VisData,
+        weights: Weights,
+        mask: Option<&[u8]>,
+        skip_zero: bool,
+    ) -> Result<Self> {
+        let mut op = Self::select::<T>(o, uvw, freq, data, weights, mask, skip_zero)?;
         if op.active.is_empty() {
             return Ok(op);
         }
@@ -307,7 +322,7 @@ impl<'a> Operator<'a> {
             // Both rows require |X|, |Y| <= 1/4, including the corners.
             if !(o.sigma_min <= o.sigma_max && o.sigma_max >= 2.)
                 || o.epsilon < 2e-14
-                || (T::SINGLE && o.epsilon <= if o.do_wgridding { 8e-7 } else { 1e-9 })
+                || (T::SINGLE && o.epsilon <= if o.do_wgridding { 8e-9 } else { 1e-9 })
             {
                 return Err(INFEASIBLE.into());
             }

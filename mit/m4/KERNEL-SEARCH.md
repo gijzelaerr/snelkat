@@ -144,3 +144,147 @@ literal cosine form on the automatic domain. The stability gates stay at
 check covers acceptance only. Its large reciprocal and aliases preclude
 using it to infer accuracy. Run `cargo test --offline --lib boundary_diagnostic
 -- --nocapture` to see the order sweep in the control.
+
+## Round 3, O12–16, 2027-01-02
+
+The previous common beta experiment did not measure a width and padding
+tradeoff. This separate experiment used only P06–07, O06–12 and the
+round 2 quadrature and fractional-offset probe. It uses no binary plan
+observations. From mit/m4 run the isolated Python with
+`-I -B -W ignore safe.py search/planner.py` and one BLAS thread.
+[Complete search](search/round3.txt) records 408 trials and 96 field
+checks. The earlier raw readings still describe the default scalar.
+
+* Cross W in 6, 8, 10, 12, 14, 16 with padding s in 1.5, 1.75, 2, 2.5.
+  For each pair test beta/W from 1.80 through 2.60 in 0.05 steps.
+  Use W taps on the half-open interval of the control. Divide the
+  discrete Fourier response by the order-96 integral and the exact
+  fractional phasor. Measure maximum distance to complex unity at
+  i/(512 s), i = −256 through 256 inclusive, across 64 training offsets
+  j/64. Select minimum training maximum, smaller beta on ties. Record
+  the disjoint (2j+1)/128 holdout without using it to choose beta.
+* Validate each winner with all retained pixels, including every
+  corner, on 24×24, 18×32, 34×14 and 26×22. Pixel sizes are 0.008 and
+  0.005 radians. Each field row gives W, s, beta/W, shape, centre,
+  three signs, shift flag, dw, maximum product residual, corner maximum,
+  minimum absolute response product and three quadrature changes.
+  The 64 validation triples have fractions (4 ((a j+a) mod 64)+1)/256
+  for a = 1, 7, 19, multiplied by the corresponding axis signs. Neither
+  sign overlaps the training or holdout offsets. Both permitted and
+  forbidden shifts occur. The field residual uses the product of the
+  three complex responses before taking its absolute error.
+* For curved gridding set q0 to the midpoint of actual extrema when
+  permitted, zero otherwise. With r = max |q−q0| choose dw = 1/(2 s r),
+  or 1 at r = 0. This puts the w response in the same measured interval
+  as u and v. Flat calls omit w entirely. Tested quadrature orders are
+  48, 64, 96, 192. Changes are maximum absolute relative differences
+  between successive estimates using the higher order as denominator.
+  All 96 field checks converge at 96→192 within 1.91e−13.
+* For automatic use require minimum measured product at least 0.01
+  (reciprocal at most 100), worst measured residual at most one quarter
+  of the design request and 96→192 change below 1e−11. Round request
+  floors up conservatively as listed below. Reject W6 at s = 1.5, 1.75
+  and 2 for insufficient accuracy at 1e−4. Reject W10 through W16 at
+  1.5 and W16 at 1.75 for inadequate response. All failed settings are
+  retained. O13 still tests each actual field at 96 and 192 nodes,
+  including overrides, with its existing independent resolution checks.
+  This empirical screen on finite offsets is not a guarantee for arbitrary
+  phase magnitudes or cancellation.
+
+| Row | W | s | beta/W | Maximum field error | Request floor |
+|---:|---:|---:|---:|---:|---:|
+|2|6|2.5|2.45|1.829e-5|8e-5|
+|3|8|1.5|2.05|1.577e-5|7e-5|
+|4|8|1.75|2.20|2.587e-6|2e-5|
+|5|8|2|2.20|1.003e-6|5e-6|
+|6|8|2.5|2.45|2.317e-7|1e-6|
+|7|10|1.75|2.15|6.483e-8|3e-7|
+|8|10|2|2.25|9.708e-9|5e-8|
+|9|10|2.5|2.40|2.080e-9|1e-8|
+|10|12|1.75|2.15|1.667e-9|7e-9|
+|11|12|2|2.30|2.309e-10|1e-9|
+|12|12|2.5|2.45|1.430e-11|6e-11|
+|13|14|1.75|2.20|2.701e-11|2e-10|
+|14|14|2|2.30|1.283e-12|6e-12|
+|15|14|2.5|2.45|1.890e-13|1e-12|
+|16|16|2|2.30|5.849e-14|3e-13|
+|17|16|2.5|2.50|1.696e-14|7e-14|
+
+### Frozen analytic cost model
+
+Round each padded length up to even. Require nominal and realised
+oversampling within caller bounds. Screen epsilon by the row above,
+and apply the f32 boundary separately. For live automatic requests
+outside this finite design set, fail explicitly. Overrides choose the
+named row and even lengths, without an accuracy guarantee. Indices 0
+and 1 retain the original scalar settings and dw rule.
+
+Let N count selected samples after input conversion and the standalone
+zero-data test, J count image pixels and G = nu nv. Set L = W for curved
+requests and 1 for flat. Let U = N L W². Sort signed integer start layers
+and count the union of the N intervals of length L to obtain M occupied
+transforms. The info buffer retains the inclusive span, gaps included.
+With Gt = 1024 ceil(nu/32) ceil(nv/32) the pass estimate in bytes is
+
+    B = 64 G + 17 Gt + 128 J + 2048 N + 32 N L + 1024 (nu + nv)
+
+The terms cover dense plane storage and scratch, tile cells and bin
+headers, field and accumulators, samples with windows and split records,
+plane memberships, then axis workspace. One plane is resident regardless
+of held count. This is a planning estimate for working arrays, excluding
+caller data, thread stacks, allocator overhead and code. The ordinary
+budget is 8 GiB, limited to addressable size. Reject over-budget rows.
+Use the fixed score
+
+    8 U + M [G (ceil(log2 nu) + ceil(log2 nv)) + 4 J] + ceil(B / 64)
+
+One tap update is charged eight units for arithmetic and memory traffic,
+a transform one per padded cell per binary stage, a screen four per
+retained pixel and a pass one per 64 bytes. These are engineering weights
+fixed before the benchmark, without fitting times. Lowest score wins,
+then smallest row index. Worker count and wall time never enter. The
+separate experiment diagnostics return M, U, B, cost, O13 values and
+AVX2 dispatch. The Rust tests isolate all rows, sparse gaps, dense versus
+sparse selection, a constrained alternative and budget refusal.
+
+### Post-hoc phase amendment, 2027-01-02
+
+[Initial H readings](receipts/first-H.txt) retain the order measurement
+and the failed fast trial. Even before changing addition order the H
+dirty peak differed from the original scalar by 1.73444e−12 of peak,
+and the visibility peak by 1.13631e−12. After changing order the
+differences were 2.15405e−12 and 1.42026e−12, with V RMS 1.04462e−12.
+The serial plane-order result and SIMD result matched byte for byte.
+The strict scalar-comparison gate therefore failed on D, paired D and V.
+
+The cause is rounding at two points in the w phase. Re-expressing the
+same w and q offset in units of a different dw rounds both coordinates
+again. Then rounding the product of a large layer number and Z before
+subtracting its integral part discards fractional turns. At thousands of
+turns those errors are comparable to the requested epsilon. The existing
+high-turn direct limit O70 still applies.
+
+For each candidate compute T = max |w| max |q−q0| in turns. When
+2π 2⁻⁵³ T ≥ epsilon, one binary64 product's angular rounding budget
+already reaches epsilon. Keep the control coordinate system for w in
+that regime. Use edge 0.2 for every candidate, i.e. dw = 0.2/r,
+recount occupied planes, and keep the same cost weights. UV padding
+and beta still follow the search. For plane phases reduce using
+`t.mul_add(Z, -round(t*Z))`, retaining the low product bits through
+subtraction. Conjugate the same result for prediction. This does not
+recover bits lost when forming coordinates. The dyadic unit test
+isolates a known lost bit for each sign. No scalar arithmetic or gate
+changed.
+
+At fixed W=16, beta/W=2.30 and 512×512 padded lengths on H, changing
+dw alone from 20.939741766115453 to 16.751793412892365 wavelengths
+in the planned scalar reduced the dirty and prediction peak differences
+against the original control to 2.48815e−13 and 1.91128e−13. The
+[extra 96 field checks](search/guard.txt) use the same experiment
+with `--guard`. This w interval is a subset of every measured interval.
+No extra tuning to wheel outputs was performed.
+
+The Rust caller may scope a pass with `with_budget`. When either grid
+length is shorter than W, repeated wraps may produce up to nine runs
+per axis. The estimate then charges 12288 bytes per active sample in
+place of 2048 to accommodate those split records.

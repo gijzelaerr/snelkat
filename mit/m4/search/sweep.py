@@ -41,8 +41,8 @@ def convergence(r):
     return [np.max(np.abs(a / b - 1)) for a, b in pairwise(r)]
 
 
-def scan(width, ratio):
-    x = np.arange(-256, 257) / 1024
+def scan(width, ratio, sigma=2):
+    x = np.arange(-256, 257) / (512 * sigma)
     beta = width * ratio / 100
     r = [response(x, width, beta, order) for order in ORDERS]
     errors = []
@@ -52,7 +52,7 @@ def scan(width, ratio):
     return (*errors, *convergence(r))
 
 
-def field(width, ratio, sigma, shape, center, signs, shift):
+def field(width, ratio, sigma, shape, center, signs, shift, edge=0.2):
     nx, ny = shape
     beta = width * ratio / 100
     nu, nv = 2 * np.ceil(sigma * np.array(shape) / 2)
@@ -62,7 +62,7 @@ def field(width, ratio, sigma, shape, center, signs, shift):
     r2 = l[:, None] ** 2 + m**2
     q = -r2 / (1 + np.sqrt(1 - r2))
     q0 = (q.min() + q.max()) / 2 if shift else 0
-    dw = 0.2 / np.max(np.abs(q - q0))
+    dw = edge / np.max(np.abs(q - q0))
     x, y, z = h / nu, k / nv, (dw * (q - q0)).ravel()
     products = []
     for order in ORDERS:

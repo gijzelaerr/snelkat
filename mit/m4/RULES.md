@@ -1,5 +1,30 @@
 # SPDX-License-Identifier: MIT
-# M4 round 2 rule ledger
+# M4 rule ledger
+
+## Round 3 scope, 2 January 2027
+
+The round 2 counts below are historical. The round 3 brief authorises
+the planner and first tiled spread and gather for standalone measurements.
+There is no promotion, integration, release or speed claim.
+
+| Rule | Evidence or remaining work |
+|---|---|
+| O46, B15 | An input aliasing the last double of the earlier info output is rejected before mutation. The previous suite only planted overlap in the other order. The curved f32 automatic threshold was too high. Tests use the two adjacent floats around 8e−9. |
+| P06–07, O12–16, O31–32 | [Search and cost](KERNEL-SEARCH.md), 408 scans, 96 winner fields and 96 additional w-scale fields. Budget, gaps, density, all rows, forced plans and correction diagnostics tested. The pass estimate is for the single resident plane used here. |
+| O42, Q01–02 | Two scalar rows followed by 16 trial rows. The standalone backend reports the selected implementation. The trial table is finite. It cannot cover every possible narrow sigma interval or precision of the wheel. Integration compatibility remains open. |
+| O60–73, O103–04 | [Scalar rerun](receipts/scalar-round3.txt), [fast ledger](receipts/fast.txt), [first high-turn failure](receipts/first-H.txt). The supplied 178 raw reference and wheel archives were reused. All five original scalar outputs per case were recomputed and compared bytewise before rescoring. |
+| O74–76, Q05 | [Order calibration](receipts/order.txt) contains original and proposed orders at matched trial plans, O13 diagnostics, both dots, maxima and worst locations. Each new schedule is checked against the plane-order scalar. The [ordinary recheck](receipts/recheck-round3.txt) repeats those byte checks after the phase amendment. |
+| O77 | Rust to_bits checks on separate D/P, paired D/P, V and plan values, both precisions, flat, curved and forced grids. [Fresh-process digests](receipts/threads.txt) on four seed-8 settings, two runs each at 1, 2, 4 and 16 workers. Linux and downstream files remain open. |
+| O94–100, Q04 | [Paired timing protocol and indicative failures](bench/README.md). The requested 2× screen is separate from the unmeasured release gates. The MS edge cases have no visibility table, so both smoke runs use generated MS data. No real observation, exclusive target measurement, baseline profile or claim. |
+| O110 | Plan, options, inputs, hashes, product and dot errors, worker count, CPU and wall on the fast pass. The standalone ledger does not capture per-setting peak RSS. The separate timing harness measures worker peak RSS. |
+
+The frozen O71 decision uses the actual predeclared small-dot branch of
+the earlier harness. The O70 comparison is against its 50-digit subset.
+All default-path statements concern only this standalone export.
+O29, O33–41 resident and integration work, O78, Q03 and Q07–08 remain
+outside this round. No historical hashes or default products were replaced.
+
+## Round 2 status
 
 The 143 numbered rules in the supplied 28 December 2026 specification are
 counted once, including Q items. Review 4 and the adopted O71 take priority.
@@ -138,3 +163,59 @@ Python wrapper and stopped reading it. Round 2 used the supplied spec, local M4 
 project instructions, research index and status, probes and public calls.
 No installed source lines appeared. The coordinator handles the new
 `mit/m4/search/sweep.py` MIT register rows outside this export.
+
+## For the coordinator, round 3
+
+Working pin is the supplied clean-room main export, with no Git metadata.
+Glacier Windows, rustc/cargo 1.99.1, rustfft 6.4.1, Rayon 1.12.0,
+release DLL SHA-256
+`975ECCCAAFC7538E1A9506567804FB4BD0EFFF93A515E6EE980B2C6A5E660EA4`.
+The numerical ledger used the original round 2 reference arrays in
+target, including 145 compensated, 32 two-component and one H setting.
+The fresh default products and rescored rows matched receipts/gates.txt.
+The final control rebuild repeated the 40 settings of receipts/recheck.txt.
+The independent planner chose W/s of 8/1.5, 10/1.75, 12/2 and 14/2.5
+on base at 1e−4, 1e−6, 1e−9 and 1e−12 respectively. Large at 1e−9
+chose 14/1.75. H chose 16/2. Search and both rejected and retained
+measurements are linked above. No pending CLI or release text.
+
+The new MIT source paths for the coordinator's two licence-register
+tables, relative to mit/m4, are
+`src/control/{plane,planner,tiled}.rs`, `src/execution.rs`,
+`tests/round3.rs`, `bench/run.py`, `search/planner.py`, `order.py`,
+`recheck.py`, `round3.py`, `scalar_replay.py` and `thread_replay.py`.
+The register is absent and outside this writer's permitted subtree.
+The code needs the independent round 3 review. No integrated checks,
+CI, data jobs or host-coordinator measurements were run. No installed
+source lines appeared.
+
+### Final results
+
+[Final fast audit](receipts/fast-audit.txt) covers 178 settings and 890
+products. The original scalar and the fast operator each passed 885/885
+ordinary direct comparisons. Both missed all five H comparisons under
+O70. Against the 50-digit subset, fast RMS in epsilon units was 1.48107
+for D, 2.03422 for P and 1.47213 for V. Paired images matched D and P.
+The wheel also missed H. The retained wheel failed four O71 checks
+and one O73 check. No candidate metric triggered O69's factor-of-two
+investigation. The measured absolute phases remain binary64.
+
+With the phase amendment all 890 fast products met epsilon against the
+original scalar, were within their frozen O75 envelope at matched plan
+and matched the serial plane-order arrays byte for byte. Each of the
+default scalar, planned scalar, serial plane order and fast paths passed
+178/178 adjoints and metamorphic screens. Of those, 53 use the regular
+f64 limit, 88 the predeclared small-dot limit and 37 the f32 screen.
+The first trial had 887/890 scalar comparisons inside epsilon. Only H
+required new order calibration. All 177 other settings were replayed
+against the original plane-order bytes. For H the revised fast dirty
+and prediction relative peaks against the default scalar were 5.52332e−13
+and 4.81595e−13. Those figures measure agreement with the scalar only.
+
+Both Rust profiles passed 21 tests each. Clippy with warnings denied,
+cargo fmt, Ruff check and Ruff format check passed. All 36 Python tests
+passed with the source-suppressing unittest runner. The authorised
+interpreter lacks pytest. The final synthetic MS and edge-derived
+benchmark series passed accuracy in 24/24 pairs and met the 2× rate
+gate in 0/24. The cause of the total timing gap is not isolated by
+this experiment. Keep the switch off.

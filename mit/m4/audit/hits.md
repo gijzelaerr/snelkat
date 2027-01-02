@@ -10,3 +10,7 @@
 - `wgridder\.rs`: log lines 4017, 6301
 - `\bstrings\b|objdump|dumpbin|llvm-objdump|ghidra|radare|\br2\`: log lines 6266, 6274, 6282, 6290, 6303, 6979, 9081, 9082, 9083, 9084, 9307, 9308 ...
 
+
+## mitm4q (round 3): 2 hits, tainted=True (not cleared; for the reviewer)
+
+- `wgridder\.rs`: log lines 1736, 4152 (both inside cargo/pwsh build commands)

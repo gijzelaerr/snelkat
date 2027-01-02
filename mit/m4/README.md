@@ -1,9 +1,49 @@
 # SPDX-License-Identifier: MIT
-# M4 scalar control, round 2
+# M4 scalar control and tiled trials, round 3
 
 The frozen #259 brief in the supplied main export calls for a licence replacement.
 The implementation and the old table are absent. Everything here is standalone.
 No project default, application output, release hash or installer is changed.
+
+## Round 3 standalone modes
+
+The round 2 scalar transform remains the default. The selection loop is
+shared, and the automatic curved f32 rejection threshold is now 8e−9
+instead of 8e−7. Acceptance at that boundary does not guarantee that
+rounding to f32 can satisfy a request finer than its precision.
+See [the round 3 search and cost model](KERNEL-SEARCH.md#round-3-o1216-2027-01-02),
+[ledger](RULES.md) and [inner-loop benchmark](bench/README.md).
+
+Use `with_engine(Engine::Simd, || ...)` in Rust or call
+`_core.experiment("simd", workers)` on the Python caller thread before
+using the normal raw operators. Reset with `_core.experiment()`.
+The Python switch constructs a local pool, returns its actual size
+and leaves other callers alone. The Rust path uses the enclosing Rayon
+pool. `backend()` identifies the arithmetic path and `_core.diagnostics()`
+returns the last trial's work estimate, correction and tap dispatch.
+Use `plan_with_budget` or scope Rust execution with `with_budget` to
+limit the working-array estimate in bytes. All modes keep the same
+14-value info layout. Table rows are build-local.
+
+| Rust | Python | Arithmetic |
+|---|---|---|
+| Control | control | Original factored scalar, original row choice |
+| PlannedControl | planned | Same factored scalar on the selected trial plan |
+| PlaneOrder | order | Serial scalar spread and gather with signed plane sums |
+| Tiles | tiles | Same sums with disjoint tile writers and parallel gather |
+| Simd | simd | AVX2 on adjacent tap products if available, otherwise Tiles |
+
+Each active sample has a unique original ordinal. Sort layer memberships
+by signed layer then ordinal. Split footprints at every 32×32 tile edge
+and periodic seam. Each tile receives pieces in stable sample order.
+One task owns every write to a cell. Prediction reads immutable tiles,
+keeping the tap reduction in row order and returning one contribution
+per sample. Both directions stream one occupied plane at a time with
+compensated additions in increasing signed order. No contribution is
+discarded on magnitude. The library adapter calls the existing stock
+rustfft dependency unchanged for the two whole-plane dimensions. There
+is no FFT tuning, specialised PSF or cross-cycle path. The scalar uses
+only the numeric traits and complex type from that dependency.
 
 ## Build and replay
 
@@ -74,13 +114,13 @@ is at w=0, with no folding. `wmin` is the signed lowest supported layer
 times dw. `nplanes` counts its inclusive span through the highest layer,
 including any gaps. The two data bounds use absolute w. `ofactor` is the
 smaller realised padding ratio. No active samples yield a zero record.
-Report the identifier as `m4-scalar-1` plus its row index. Row 0 has width 16
+For the default report `m4-scalar-1` plus its row index. Row 0 has width 16
 and row 1 width 10. The row numbers are local to this build. The nominal
 epsilon in a row identifies its design target. It does not certify overrides.
 
 The [O12 search](KERNEL-SEARCH.md) selected beta at 2.30 times width,
 with exponent 1/2. It includes the round 1 value 2.35 as a rejected trial.
-Default padding targets 2.5, rounded up to even lengths on each axis.
+Scalar padding targets 2.5, rounded up to even lengths on each axis.
 The retained Fourier coordinates then satisfy |X|, |Y| <= 0.2. Choose
 dw = 0.2 / max |q - q0| over the retained field, or 1 for zero radius.
 Flat fields omit the w response, phase, window and shift. The independent
@@ -146,3 +186,41 @@ largest fraction of its applicable limit. Errors, scalar-minus-wheel norms,
 ratios, paired byte checks, inactive zeros, both plans and dot metrics are
 retained. Only the complete T/I/L/control inventory passes the receipt
 audit. Raw arrays stay in ignored `target/`. See RULES.md for outstanding work.
+
+## Round 3 replay
+
+Use the environment above and the public probes' saved raw inputs,
+wheel outputs and references in target. If absent, first run products.py
+as above. Start a new order run with an empty target/order directory.
+The order and round3 scripts resume an interrupted run there. Do not
+reuse this directory across builds without comparing the frozen inputs,
+plans and reference hashes.
+
+```powershell
+& $py -I -B -W ignore safe.py search/planner.py
+& $py -I -B -W ignore safe.py search/planner.py --guard
+& $py -I -B -W ignore safe.py scalar_replay.py 0 1
+& $py -I -B -W ignore safe.py scalar_replay.py audit target/scalar-0.txt
+& $py -I -B -W ignore safe.py order.py planned 0 1
+& $py -I -B -W ignore safe.py order.py order 0 1
+& $py -I -B -W ignore safe.py round3.py 4
+& $py -I -B -W ignore safe.py round3.py audit
+& $py -I -B -W ignore safe.py recheck.py
+foreach ($n in 1,2,4,16,1,2,4,16) {
+    & $py -I -B -W ignore safe.py thread_replay.py $n
+}
+```
+
+The two integer arguments to scalar_replay and order are the zero-based
+shard and shard count. Use every shard file in the scalar audit. Each
+setting has two scalar readings for each of the two orders. Where
+standalone and paired selections coincide, D and P are repeated by the
+paired call. Where they diverge, repeat both calls. Repeat V separately.
+Compare repeat bytes before retaining one copy. Freeze the plan, O13
+diagnostics, RMS, peak, worst location, hashes and measured maxima to
+disk before evaluating the SIMD path. For the two different plans
+compare fast against the default scalar with both relative RMS and
+relative peak at most epsilon. At fixed trial plan require exact bytes
+against the serial plane order and no excess over the measured O75
+difference from the factored scalar. Run the independent direct and
+adjoint gates as well. H retains its separate O70 status in every run.

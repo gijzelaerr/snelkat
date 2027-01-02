@@ -252,6 +252,24 @@ class Interface(unittest.TestCase):
                 ):
                     g.vis2dirty(**(kw | {"epsilon": eps}))
 
+    def test_experiment_is_opt_in(self):
+        self.addCleanup(_core.experiment)
+        self.assertEqual(g.backend(), "m4-scalar-1")
+        self.assertEqual(_core.experiment("simd", 2), 2)
+        g.vis2dirty(**self.d)
+        suffix = "-avx2" if _core.diagnostics()["avx2"] else ""
+        self.assertEqual(g.backend(), "m4-tiles-1" + suffix)
+        self.assertEqual(_core.experiment(), 1)
+        self.assertEqual(g.backend(), "m4-scalar-1")
+
+    def test_curved_single_floor(self):
+        kw = self.d | {"vis": self.d["vis"].astype("c8")}
+        with self.assertRaisesRegex(ValueError, "no appropriate kernel"):
+            g.vis2dirty(**(kw | {"epsilon": np.nextafter(8e-9, 0)}))
+        d = g.vis2dirty(**(kw | {"epsilon": np.nextafter(8e-9, np.inf)}))
+        self.assertEqual(d.dtype, np.float32)
+        np.testing.assert_array_equal(d, 1)
+
     def test_automatic_padding_accuracy(self):
         for single in (False, True):
             a = fixture(nrow=8, eps=1e-6 if single else 1e-12)
@@ -352,6 +370,27 @@ class Interface(unittest.TestCase):
             flipped = g.vis2dirty(**kw, **{key: True})
             self.assertFalse(bits(flipped, plain))
             self.assertTrue(bits(g.vis2dirty(**kw, **{key: -7}), flipped))
+
+    def test_input_overlaps_earlier_output(self):
+        opts = g._options(8, 6, 0.01, 0.01, 1e-9, {})
+        storage = np.arange(15, dtype="f8")
+        before = storage.copy()
+        # The last info double is also the real component of the input.
+        status = _core.wgridder_vis2dirty_f64(
+            opts,
+            self.kw["uvw"],
+            self.kw["freq"],
+            storage[13:].view("c16"),
+            None,
+            None,
+            None,
+            np.empty(48),
+            None,
+            storage[:14],
+        )
+        self.assertEqual(status, 1)
+        self.assertEqual(_core.wgridder_last_error(), "overlapping buffers")
+        self.assertTrue(bits(storage, before))
 
     def test_output_overlaps_earlier_input(self):
         opts = g._options(8, 6, 0.01, 0.01, 1e-9, {})

@@ -56,6 +56,47 @@ def _bind(name, args, result=I):
 _last = _bind("last_error", [P, N], N)
 _row = _bind("kernel_row", [N, P])
 
+_switch = _lib.m4_experiment
+_switch.argtypes = [c.c_uint32, N]
+_switch.restype = N
+_engine = _lib.m4_engine
+_engine.argtypes = []
+_engine.restype = c.c_uint32
+_diagnostic = _lib.m4_diagnostic
+_diagnostic.argtypes = [N]
+_diagnostic.restype = c.c_double
+
+
+def experiment(mode="control", workers=1):
+    """Set the calling thread's standalone experiment, returning pool size."""
+    modes = ("control", "planned", "order", "tiles", "simd")
+    n = _switch(modes.index(mode), workers)
+    if not n:
+        raise ValueError("invalid worker pool")
+    return n
+
+
+def diagnostics():
+    fields = (
+        "occupied",
+        "updates",
+        "bytes",
+        "cost",
+        "min_product",
+        "perimeter_inverse",
+        "i",
+        "j",
+        "field_inverse",
+        "max_division",
+        "max_relative_change",
+        "avx2",
+    )
+    return {name: _diagnostic(i) for i, name in enumerate(fields)}
+
+
+def engine():
+    return _engine()
+
 
 def wgridder_last_error():
     b = c.create_string_buffer(_last(None, 0))

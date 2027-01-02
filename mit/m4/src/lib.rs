@@ -2,6 +2,9 @@
 #![allow(clippy::too_many_arguments)]
 pub use stub::scratch;
 mod control;
+mod execution;
+pub use control::planner::{gridding_footprint, plan, plan_with_budget, Estimate};
+pub use execution::{with_budget, with_engine, Engine};
 pub mod ffi_wgridder;
 pub use control::{correction, Diagnostics};
 pub use rustfft::num_complex::Complex as Z;
@@ -151,7 +154,7 @@ pub struct KernelRow {
     pub singleprec: bool,
 }
 pub fn kernel_count() -> usize {
-    2
+    2 + control::planner::ROWS.len()
 }
 // Common minimax choice on the automatic field (KERNEL-SEARCH.md).
 const BETA_PER_CELL: f64 = 2.30;
@@ -159,7 +162,7 @@ pub fn kernel_row(index: usize) -> Option<KernelRow> {
     let (w, epsilon) = match index {
         0 => (16, 1e-12),
         1 => (10, 1e-6),
-        _ => return None,
+        _ => return control::planner::row(index),
     };
     Some(KernelRow {
         w,
@@ -305,6 +308,18 @@ pub fn vis2dirty_multi<T: Real>(
     if dirty.as_ref().is_some_and(|d| d.len() != j) || psf.as_ref().is_some_and(|p| p.len() != j) {
         return Err("image size mismatch".into());
     }
+    let engine = execution::current();
+    if engine != Engine::Control {
+        let op =
+            control::planner::prepare::<T>(o, u, f, z, w, mask, psf.is_none(), engine.budget())?;
+        if let Some(out) = dirty {
+            control::tiled::invert(&op, engine, z, out)?;
+        }
+        if let Some(out) = psf {
+            control::tiled::invert(&op, engine, VisData::Unit, out)?;
+        }
+        return Ok(op.plan);
+    }
     let op = control::Operator::new::<T>(o, u, f, z, w, mask, psf.is_none())?;
     if let Some(out) = dirty {
         op.invert(z, out)?
@@ -325,6 +340,21 @@ pub fn dirty2vis_multi<T: Real>(
 ) -> Result<Plan> {
     if o.check(f)? != sky.len() || out.len() != size(u.len() / 3, f.len())? {
         return Err("array size mismatch".into());
+    }
+    let engine = execution::current();
+    if engine != Engine::Control {
+        let op = control::planner::prepare::<T>(
+            o,
+            u,
+            f,
+            VisData::Unit,
+            w,
+            mask,
+            false,
+            engine.budget(),
+        )?;
+        control::tiled::predict(&op, engine, sky, out)?;
+        return Ok(op.plan);
     }
     let op = control::Operator::new::<T>(o, u, f, VisData::Unit, w, mask, false)?;
     op.predict(sky, out);

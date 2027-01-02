@@ -14,3 +14,4 @@ crate-type = ["rlib", "cdylib"]
 [dependencies]
 stub = { path = "stub" }
 rustfft = "6.4.1"
+rayon = "1.12.0"
