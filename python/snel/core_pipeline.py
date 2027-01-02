@@ -2202,36 +2202,88 @@ def _earlier_edits(config, config_path, state, stages, running, info, release):
     return [text], refusals
 
 
-def _earlier_releases(config, state, stages, release):
-    """Refusals for the finished stages that this run (`stages`) leaves out
-    and starts from, where a release since changed their outputs (issue #715):
-    what they left, such as the flags, is that of the old version, also for a
-    stage of this run that is done. Running them unasked would restore flags
-    and replace products that the user did not name."""
-    out = []
+def _outdated(config, state, release):
+    """{stage: (version that made it, [text of each change])} of the stages in
+    `state` that a release changed since: their own outputs, or those of a
+    stage they start from (issue #715). Judged from what the state recorded,
+    the settings too, whatever this run asks for. A stage that ran again since
+    is made by `release`, so it is out of date only through an earlier one
+    that did not."""
+    entries = {
+        stage: entry
+        for stage, entry in state["stages"].items()
+        # written by hand without it: every stage that ran recorded its hash
+        if entry.get("status") in ("done", "stale") and "config_sha256" in entry
+    }
+    out = {}
     for stage in core_config.STAGES:
-        entry = state["stages"].get(stage, {})
-        users = [s for s in stages if _starts_from(s, stage)]
-        if stage in stages or not users or entry.get("status") not in ("done", "stale"):
+        if stage not in entries:
             continue
-        if "config_sha256" not in entry:
-            continue  # written by hand: every stage that ran recorded this
-        code = entry.get("code") or {"snelkat": core_config.UNRECORDED_VERSION}
-        try:
-            versions = code.get("snelkat"), release
-            changed = core_config.behaviour_changes(*versions, stage)
-            changed += core_config.behaviour_changes_if(*versions, stage, config)
-        except (AttributeError, KeyError, TypeError):
-            continue  # damaged by hand: this check itself never stops a run
-        if changed:
-            out.append(
-                f"{', '.join(users)}: {stage} was made by snelkat {versions[0]}, and "
-                f"{', '.join(changed)} changed its outputs (CHANGELOG, Behaviour "
-                f"changes). Run `snel {stage} ...` first, which runs it again, and "
-                f"then the stages after it, or keep the old {stage} with "
-                "--keep-stale-code"
-            )
+        code = entries[stage].get("code") or {}
+        made_by = code.get("snelkat") or (
+            None if code else core_config.UNRECORDED_VERSION
+        )
+        texts = []
+        for earlier in core_config.STAGES:
+            if earlier not in entries:
+                continue
+            if earlier != stage and not _starts_from(stage, earlier):
+                continue
+            recorded = entries[earlier].get("config")
+            try:
+                settings = core_config.recorded_config(config, recorded, earlier)
+                found = core_config.behaviour_changes(made_by, release, earlier)
+                found += core_config.behaviour_changes_if(
+                    made_by, release, earlier, settings
+                )
+            except (AttributeError, KeyError, TypeError, ValueError):
+                continue  # damaged by hand: this check itself never stops a run
+            if found:
+                texts.append(f"{', '.join(found)} changed the outputs of {earlier}")
+            elif earlier in out:
+                texts.append(f"{earlier} is out of date")
+        if texts:
+            out[stage] = made_by, texts
     return out
+
+
+def _left_out(config, state, stages, release):
+    """`(warnings, refusals)` for the finished stages that this run (`stages`)
+    starts from and leaves out, and that are out of date (issue #715). After
+    a release that changed results it is a refusal: running them unasked would
+    restore flags and replace products that the user did not name. Anything
+    else, such as an earlier stage run again, is a warning."""
+    outdated = _outdated(config, state, release)
+    users = {
+        stage: [s for s in stages if _starts_from(s, stage)]
+        for stage in core_config.STAGES
+        if stage not in stages
+    }
+    old = [stage for stage in outdated if users.get(stage)]
+    refusals = []
+    if old:
+        made_by, texts = outdated[old[0]]
+        # With the stages before them that this run would have made again.
+        needed = [
+            s for s in outdated if s in old or any(_starts_from(o, s) for o in old)
+        ]
+        again = [f"`snel {s} ...`" for s in needed]
+        refusals.append(
+            f"{', '.join(users[old[0]])}: {old[0]} was made by snelkat {made_by}, and "
+            f"{'; '.join(texts)} (CHANGELOG, Behaviour changes). First run "
+            f"{', '.join(again)}{' in this order' if len(again) > 1 else ''}, or go on "
+            "with the old outputs with --keep-stale-code"
+        )
+    warnings = [
+        f"{', '.join(found)}: {stage} is out of date since "
+        f"{state['stages'][stage].get('stale_since')}, and this run starts from what "
+        "it left"
+        for stage, found in users.items()
+        if found
+        and stage not in outdated
+        and state["stages"].get(stage, {}).get("status") == "stale"
+    ]
+    return warnings, refusals
 
 
 def _starts_from(stage, earlier):
@@ -2572,11 +2624,11 @@ def _store_flags(store, data_group, rows_per_read):
         nrows = len(source.ti)
         step = max(1, int(rows_per_read))
         for start in range(0, nrows, step):
-            flag = np.ascontiguousarray(
-                source.getcol_rows("FLAG", np.arange(start, min(start + step, nrows)))
-            )
+            rows = np.arange(start, min(start + step, nrows))
+            flag = np.ascontiguousarray(source.getcol_rows("FLAG", rows))
             digest.update(memoryview(flag))
-            flagged += int(np.count_nonzero(flag))
+            row = source.getcol_rows("FLAG_ROW", rows)  # issue #715
+            flagged += int(np.count_nonzero(core_chunks.with_row_flags(flag, row)))
             cells += int(flag.size)
             del flag
     return digest.hexdigest(), flagged, cells
@@ -2727,6 +2779,13 @@ def strategy_by_field(value, config, info, fields, where="flag.strategy"):
     return out
 
 
+def _flagged_cells(source, part):
+    """The flagged cells of a flag block `part`. A row of FLAG_ROW is flagged
+    in every cell (issue #715), also where the strategy unflagged it."""
+    row = core_chunks.read_rows(source, "FLAG_ROW", part["rows"])
+    return int(np.count_nonzero(core_chunks.with_row_flags(part["flag"], row)))
+
+
 def stage_flag(ctx):
     config, info, ms = ctx["config"], ctx["info"], ctx["ms"]
     cfg = config["flag"]
@@ -2831,11 +2890,11 @@ def stage_flag(ctx):
                 part["flag"], counts = line_flag.protect_and_extend(
                     part["flag"], before, safe["protect"], safe["growfreq"]
                 )
-                part["after"] = int(part["flag"].sum())
                 for k, v in counts.items():
                     safe["record"][k] += v
                 del before
             core_chunks.write_rows(w, "FLAG", part["rows"], part["flag"])
+            part["after"] = _flagged_cells(w, part)
             total = totals[spec.key["group"]]
             total[0] += part["before"]
             total[1] += part["after"]
@@ -6231,7 +6290,10 @@ def execute(
             log(f"snel: warning: {text}")
         conflicts += refusals
         if not keep_stale_code:
-            conflicts += _earlier_releases(config, state, stages, code["snelkat"])
+            warnings, refusals = _left_out(config, state, stages, code["snelkat"])
+            for text in warnings:
+                log(f"snel: warning: {text}")
+            conflicts += refusals
         if not store and any(
             state["stages"].get(s, {}).get("status") != "done" or s in force
             for s in stages

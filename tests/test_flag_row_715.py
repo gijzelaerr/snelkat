@@ -84,6 +84,49 @@ def test_the_flag_stage_leaves_them_out(tmp_path, extra):
     assert np.array_equal(got[0][1], got[1][1]) and got[0][1].sum() == 4
 
 
+def test_the_counts_of_a_strategy_that_unflags(tmp_path):
+    """FLAG is emptied; the rows of FLAG_ROW stay flagged and are counted,
+    per group and for the whole Measurement Set."""
+    config = write_config(tmp_path)
+    (tmp_path / "strategy.yaml").write_text(
+        "strategies:\n  - name: u\n    task: unflag\n", "utf-8"
+    )
+    text = config.read_text("utf-8")
+    config.write_text(text.replace("strategy.yaml}", "strategy.yaml, write: replace}"))
+    ms = bad_rows(make_ms(tmp_path / "x.ms"), list(range(48)), False)  # 48 of 240
+    cli("flag", config, ms)
+    flag, row = flags(ms)
+    assert not flag.any() and row.sum() == 48
+    run = ms.with_name(ms.name + ".snel-run") / "flag" / "summary.json"
+    out = json.loads(run.read_text("utf-8"))
+    assert out["flagged_after"] == 0.2
+    after = [g["flagged_after"] * g["rows"] for g in out["groups"]]
+    assert sum(after) == pytest.approx(48)
+
+
+@pytest.mark.parametrize("fields", ["", ", fields: [CAL]"])
+def test_a_store_counts_them_too(tmp_path, fields):
+    """An MSv4 store: the same fractions as its Measurement Set, also with
+    rows outside flag.fields."""
+    from snel import msv4, msv4_convert
+
+    if not msv4.has_msv4():
+        pytest.skip("the [msv4] extra is absent")
+    config = write_config(tmp_path)
+    text = config.read_text("utf-8")
+    config.write_text(text.replace("strategy.yaml}", f"strategy.yaml{fields}}}"))
+    ms = bad_rows(make_ms(tmp_path / "x.ms"), [3, 40, 41, 100, 200, 201], False)
+    store = tmp_path / "x.ps.zarr"
+    msv4_convert.ms_to_store(ms, store)
+    got = []
+    for data in (ms, store):
+        cli("flag", config, data)
+        run = data.with_name(data.name + ".snel-run") / "flag" / "summary.json"
+        out = json.loads(run.read_text("utf-8"))
+        got.append([out["flagged_before"], out["flagged_after"]])
+    assert got[0] == got[1] and got[0][0] > 0.1
+
+
 @pytest.mark.parametrize("chunk_rows", [None, 17])
 def test_applycal_counts_them_and_writes_what_casa_writes(tmp_path, src, chunk_rows):  # noqa: F811
     """Standalone apply: the counts take the rows of FLAG_ROW as flagged; the

@@ -1181,7 +1181,7 @@ def run_flag(store, config, plan, max_rows=None, on_write=None):
     """`flag` with the checked `plan` of `prepare_flag`."""
     import zarr
 
-    from . import core_tasks
+    from . import core_chunks, core_tasks
 
     cfg = config["flag"]
     column, data_group = plan["column"], plan["data_group"]
@@ -1239,6 +1239,10 @@ def run_flag(store, config, plan, max_rows=None, on_write=None):
                     pos = np.searchsorted(rows, r)
                     flags.set_rows(pos, result["flag"])
                     written[pos] = True
+                    # A row of FLAG_ROW is flagged in every cell (issue #715).
+                    row = source.getcol_rows("FLAG_ROW", r)
+                    seen = core_chunks.with_row_flags(result["flag"], row)
+                    result["after"] = int(np.count_nonzero(seen))
                 total = totals[spec.key["group"]]
                 total[0] += result["before"]
                 total[1] += result["after"]

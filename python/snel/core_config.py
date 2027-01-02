@@ -4276,6 +4276,24 @@ def stage_part(config, stage):
     return json.loads(json.dumps(_hashed_part(config, stage), default=str))
 
 
+def recorded_config(config, recorded, stage):
+    """The resolved `config` with the settings that made `stage`: `recorded`
+    is the `stage_part` in its state entry, None from a version that kept
+    none (then `config` itself)."""
+    if recorded is None:
+        return config
+    out = dict(config)
+    for name in STAGE_SECTIONS[stage]:
+        # A key at a default that the hash leaves out is not in the record.
+        defaults = HASH_DEFAULTS.get(name, {})
+        out[name] = {**config[name], **defaults, **recorded.get(name, {})}
+    if stage == "calibrate":
+        flag = config["flag"]
+        residual = recorded.get("flag.residual", {**flag["residual"], "mode": "off"})
+        out["flag"] = {**flag, "residual": residual}
+    return out
+
+
 def stage_edits(recorded, config, stage):
     """Name the edits behind a hash mismatch (#364). A group omitted at
     its default, such as apply.reweight, may have just one edited key."""

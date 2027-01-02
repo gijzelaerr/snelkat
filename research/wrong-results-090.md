@@ -35,10 +35,15 @@ columns still leaves the row out. Tests: `tests/test_flag_row_715.py`.
 **Resuming.** 0.9.0 marks finished flag stages of older versions stale, with calibrate where `flag.residual` is on and apply where
 `target_flag` has a strategy (`core_config.BEHAVIOUR_CHANGES`).
 
-A command that leaves the flag stage out (`snel calibrate`, `snel apply`) would start from the old
-flags: it is refused, and the message names the stage to run first. It is not run unasked, since that
-restores flags and replaces products that the user did not name. The same holds for every stage in that
-table; `--keep-stale-code` goes on with the old products. The summary of the flag stage counts the rows
+A command that leaves a stage out starts from what that stage left. What is out of date follows from
+the recorded run, whatever the command asks for (`core_pipeline._outdated`): a stage is out of date when
+a release since changed its outputs, judged by the settings that made it, or those of a stage it starts
+from. So after `snel flag` alone, `snel image` is refused until calibrate and apply have run again. The
+message names the stages to run, in order. They are not run unasked, since that restores flags and
+replaces products that the user did not name; `--keep-stale-code` goes on with the old products. Where
+only an earlier stage ran again, without a new release, there is a warning and no refusal. A stage made
+by 0.7.0 or before has no record of its settings; those of the current configuration are used. The
+tables of earlier releases follow the same rule. Releases up to 0.8.0 check only the stages that are asked for. The summary of the flag stage counts the rows
 of FLAG_ROW too. An apply made by 0.8.0 whose flags and data did not change keeps its summary, in which
 those rows are not counted: only these two numbers differ, and running apply again would make every
 image stale.
@@ -94,6 +99,11 @@ Tests: `tests/test_clean_bias_724.py`.
 - Simulated only. Real data have signal in both differences; that raises the noise estimate and can
   give a false warning. How often is not known. Cross hands whose weights are wrong relative to the
   parallel hands could hide a warning.
+- The estimate assumes that visibilities of the same w have the same mix of hand weight ratios all over
+  the uv plane. Where that mix changes with the uv density, uniform and Briggs weighting make the noise
+  estimate wrong: with 512 dense cells at weights (1, 1) and 128 sparse ones at (1, 256) it is 33 % too
+  high, which gives a false warning (0.65 for a true 0.86). The opposite case can hide one. Natural
+  weighting has no such error. How large it is on real data was not measured.
 - The loss grows smoothly, so 0.7 is a choice. Above it sources can still be 2 to 3 % low.
 - Pixels too large for the beam keep the residual noise up (6″ pixels: 0.87 where 3″ gave 0.32).
   Whether sources are still too faint there was not measured.
@@ -163,5 +173,6 @@ that also has 1934-638. The same excess points to the 1934-638 scale. None point
 
 - **The flagger** treats a row flagged only in FLAG_ROW as flagged, and `snel apply` counts it so (#715).
 - **Resuming** a run of an older version runs flag again, and what follows it (#715). A command that
-  starts from a stage whose outputs a later release changed, and leaves that stage out, is refused.
+  starts from a stage that a later release put out of date, directly or through an earlier stage, and
+  leaves that stage out, is refused.
 - **SnelClean** warns when CLEAN without a mask fitted the noise, which makes sources too faint (#724).
