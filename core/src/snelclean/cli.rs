@@ -512,10 +512,9 @@ struct Args {
     /// once the data are read).
     save_masks: bool,
     phase_dir: (f64, f64),
-    /// The noise constant of each channel to image, or of each of its cells
-    /// (`input::averaged_noise`), from [`input::PairNoise`] (issue #724);
-    /// empty if it was not measured.
-    pair_noise: Vec<f32>,
+    /// The noise of the cells to image, from [`input::PairNoise`] (issue
+    /// #724); empty if it was not measured.
+    pair_noise: input::CellNoise,
     scans: Vec<i32>,
     unit_weights: bool,
     multiscale: Option<MultiscaleSettings>,
@@ -708,7 +707,7 @@ fn parse_args(raw: &[String]) -> Result<Args, String> {
         start_frequencies: Vec::new(),
         save_masks: false,
         phase_dir: (0.0, 0.0),
-        pair_noise: Vec::new(),
+        pair_noise: input::CellNoise::default(),
         scans: Vec::new(),
         unit_weights: false,
         multiscale: None,
@@ -2538,16 +2537,13 @@ fn run_parsed(mut args: Args, raw: &[String], wall: Instant) -> Result<(), Strin
         None
     };
     if let Some(noise) = &measured {
-        args.pair_noise = noise.per_channel();
+        args.pair_noise = noise.noise();
         if spectral && !args.pair_noise.is_empty() {
             // The channels `select_and_average` makes.
             let keep = spectral::channel_groups(&data.freq, args.channel_range, 1)?.remove(0);
-            let v = &args.pair_noise;
-            args.pair_noise = if args.average_channels > 1 {
-                input::averaged_noise(&data.weight, v, &keep, args.average_channels)
-            } else {
-                keep.iter().map(|&c| v[c]).collect()
-            };
+            args.pair_noise = args
+                .pair_noise
+                .averaged(&data.weight, &keep, args.average_channels);
         }
     }
     if spectral {
@@ -2584,14 +2580,15 @@ fn run_parsed(mut args: Args, raw: &[String], wall: Instant) -> Result<(), Strin
         args.padding,
         args.grid_options,
     )?;
-    let noise = input::image_noise(
-        weights
-            .weights
-            .iter()
-            .zip(&data.weight)
-            .zip(args.pair_noise.iter().cycle())
-            .map(|((&g, &w), &v)| (g, w, v)),
-    );
+    let noise = if args.pair_noise.is_empty() {
+        None
+    } else {
+        let nchan = data.freq.len();
+        let cells = weights.weights.iter().zip(&data.weight).enumerate();
+        input::image_noise(
+            cells.map(|(i, (&g, &w))| (g, w, args.pair_noise.at(i / nchan, nchan, i % nchan, w))),
+        )
+    };
     let t_weights = t.elapsed().as_secs_f64();
     memory::mark("weights");
     memory::note("weights: gridding weights", bytes_of(&weights.weights));
@@ -3713,7 +3710,7 @@ fn gather_channel(
     k: usize,
     group: Vec<usize>,
     gridding: &(impl Fn(usize, usize, usize) -> f64 + Sync),
-    pair_noise: &[f32],
+    pair_noise: &input::CellNoise,
 ) -> Result<ChannelData, String> {
     let rows = data.rows();
     let nchan = data.freq.len();
@@ -3773,9 +3770,8 @@ fn gather_channel(
         let group = &group;
         input::image_noise(wgt.iter().enumerate().map(|(i, &g)| {
             let c = group[i % m];
-            let cell = kept[i / m] * nchan + c;
-            let v = pair_noise.get(cell).filter(|_| pair_noise.len() > nchan);
-            (g, data.weight[cell], *v.unwrap_or(&pair_noise[c]))
+            let w = data.weight[kept[i / m] * nchan + c];
+            (g, w, pair_noise.at(kept[i / m], nchan, c, w))
         }))
     };
     Ok(ChannelData {
@@ -4679,6 +4675,16 @@ fn run_channels(
     let over_noise: Vec<Option<f64>> = (0..meta.len())
         .map(|k| residual_over_noise(out.separate.get(k)?, noise[k]))
         .collect();
+    // The joined loop stops on the weighted mean of the channels.
+    let joined_noise = noise
+        .iter()
+        .zip(&weights)
+        .map(|(s, w)| s.map(|s| (s * w).powi(2)))
+        .sum::<Option<f64>>()
+        .map(|v| v.sqrt() / weights.iter().sum::<f64>())
+        .filter(|_| out.joined.is_some());
+    let joined_over_noise =
+        (out.joined.as_ref()).and_then(|j| residual_over_noise(j, joined_noise));
     let channels_json: Vec<String> = meta
         .iter()
         .enumerate()
@@ -4706,7 +4712,7 @@ fn run_channels(
                 ),
                 (
                     "clean_fitted_noise",
-                    over_noise[k].is_some_and(|r| r < OVERFIT_RATIO).to_string(),
+                    over_noise[k].map_or("null".into(), |r| (r < OVERFIT_RATIO).to_string()),
                 ),
                 (
                     "run",
@@ -4728,16 +4734,7 @@ fn run_channels(
             budget_log(j)
         );
         warn_lost_share(args, [(String::new(), j)]);
-        // The joined loop stops on the weighted mean of the channels.
-        let sum = noise
-            .iter()
-            .zip(&weights)
-            .map(|(s, w)| s.map(|s| (s * w).powi(2)))
-            .sum::<Option<f64>>()
-            .map(|v| v.sqrt() / weights.iter().sum::<f64>());
-        if let Some(w) =
-            residual_over_noise(j, sum).and_then(|r| overfit_warning(&[(String::new(), r)]))
-        {
+        if let Some(w) = joined_over_noise.and_then(|r| overfit_warning(&[(String::new(), r)])) {
             warn(&w);
         }
     } else {
@@ -4817,6 +4814,12 @@ fn run_channels(
         ),
         ("memory_estimate", out.memory_estimate.clone()),
         ("mfs_restoring_beam", beam_json(&restoring_mfs)),
+        // Issue #724, of the joined loop; each channel has its own above.
+        ("visibility_noise", joined_noise.map_or("null".into(), num)),
+        (
+            "residual_over_noise",
+            joined_over_noise.map_or("null".into(), num),
+        ),
         (
             "run",
             out.joined

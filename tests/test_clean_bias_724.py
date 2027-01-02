@@ -132,7 +132,9 @@ def test_polarised_signal_does_not_raise_the_noise(narrow, tmp_path):
 def test_output_channels(narrow, tmp_path):
     _, err = image(narrow, tmp_path, CLEAN + " -channels-out 2")
     assert err.count(WARNING) == 1 and "2 of 2 groups" in err
-    _, err = image(narrow, tmp_path, CLEAN + " -channels-out 2 -join-channels")
+    report, err = image(narrow, tmp_path, CLEAN + " -channels-out 2 -join-channels")
+    assert 0 < report["residual_over_noise"] < 0.7 and report["visibility_noise"] > 0
+    assert [c["clean_fitted_noise"] for c in report["channels"]] == [None, None]
     assert (
         err.count(WARNING) == 1
         and "groups" not in err.split(WARNING)[0].splitlines()[-1]
@@ -187,6 +189,24 @@ def test_the_cross_hands_have_their_own_weights(narrow, tmp_path):
     zero = edited(narrow, tmp_path / "zero.ms", edit(0))
     got, _ = image(zero, tmp_path, CLEAN)
     assert got["visibility_noise"] > 1.5 * want["visibility_noise"]  # of Q alone
+
+
+def test_a_broken_weight_takes_no_part(narrow, tmp_path):
+    """One visibility with a NaN weight and a huge value, not gridded."""
+
+    def edit(t):
+        name = "WEIGHT_SPECTRUM" if "WEIGHT_SPECTRUM" in t.colnames() else "WEIGHT"
+        row = int(np.flatnonzero(~t.getcol("FLAG").any(axis=(1, 2)))[0])
+        weight, data = t.getcol(name), t.getcol("DATA")
+        weight[row, ..., 3] = np.nan
+        data[row, :, 0], data[row, :, 3] = 1e5, -1e5
+        t.putcol(name, weight)
+        t.putcol("DATA", data)
+
+    want, _ = image(narrow, tmp_path, CLEAN)
+    got, err = image(edited(narrow, tmp_path / "n.ms", edit), tmp_path, CLEAN)
+    assert got["visibility_noise"] == pytest.approx(want["visibility_noise"], rel=0.01)
+    assert WARNING in err
 
 
 def test_a_cube_warns_for_the_planes_that_need_it(narrow, tmp_path):

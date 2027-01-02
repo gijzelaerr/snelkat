@@ -58,13 +58,27 @@ def test_with_row_flags_copies_only_when_a_row_needs_it():
     assert out[:2].all() and not out[2].any()
 
 
-def test_the_flag_stage_leaves_them_out(tmp_path):
-    got = []
+@pytest.mark.parametrize(
+    "extra",
+    ["", ", fields: [fcal]", ", line_safe: {protect: ['0~7'], growfreq: 100}"],
+)
+def test_the_flag_stage_leaves_them_out(tmp_path, extra):
+    """Also with rows outside flag.fields and with protected channels."""
+    config = write_config(tmp_path)
+    text = config.read_text("utf-8")
+    config.write_text(text.replace("strategy.yaml}", "strategy.yaml" + extra + "}"))
+    got, counts = [], []
     for fold in (False, True):
         ms = make_ms(tmp_path / f"{fold}.ms")
         bad_rows(ms, [3, 40, 41, 100], fold)
-        cli("flag", write_config(tmp_path), ms)
+        cli("flag", config, ms)
         got.append(flags(ms))
+        run = ms.with_name(ms.name + ".snel-run") / "flag" / "summary.json"
+        out = json.loads(run.read_text("utf-8"))
+        counts.append([out["flagged_before"], out["flagged_after"]])
+    assert counts[0] == counts[1] and counts[0][0] > 0
+    if "fields" in extra:  # the rows left out keep their own FLAG
+        return
     assert np.array_equal(got[0][0], got[1][0])
     assert got[0][0][[3, 40, 41, 100]].all()
     assert np.array_equal(got[0][1], got[1][1]) and got[0][1].sum() == 4

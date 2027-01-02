@@ -35,6 +35,14 @@ columns still leaves the row out. Tests: `tests/test_flag_row_715.py`.
 **Resuming.** 0.9.0 marks finished flag stages of older versions stale, with calibrate where `flag.residual` is on and apply where
 `target_flag` has a strategy (`core_config.BEHAVIOUR_CHANGES`).
 
+A command that leaves the flag stage out (`snel calibrate`, `snel apply`) would start from the old
+flags: it is refused, and the message names the stage to run first. It is not run unasked, since that
+restores flags and replaces products that the user did not name. The same holds for every stage in that
+table; `--keep-stale-code` goes on with the old products. The summary of the flag stage counts the rows
+of FLAG_ROW too. An apply made by 0.8.0 whose flags and data did not change keeps its summary, in which
+those rows are not counted: only these two numbers differ, and running apply again would make every
+image stale.
+
 **Still to do after the 0.8.0 tag.** `flag_corrected` and `FlagAhead`, the flagger of the A step in
 `cal_chain.py`, still read FLAG alone. That file is reserved for the release; the patch is ready.
 The notebook and campaign helpers that call `core_flag.flag_rows` themselves still pass FLAG alone.
@@ -48,8 +56,12 @@ from every source.
 **The sign.** The ratio of the residual's MAD noise to the noise of the visibilities. That noise
 comes from half differences of the correlations, `(XX − YY)/2` and `(XY − YX)/2`, measured while
 the data are read. Each holds the noise plus any polarised or miscalibrated signal, so each is an
-upper limit, and the lower one is used. With gridding weights W, Stokes I weights w and, per
-channel, `v = mean(w |d|²)`, the image noise is `σ² = ½ Σ W² v/w / (Σ W)²`. It needs no extra image.
+upper limit, and the lower one is used. A correlation of weight w_c has variance K/w_c, and each
+difference gives K for its channel. Stokes I has weight w = 4 min(w_XX, w_YY), so its variance times
+w is `v = K (1 + min/max)` of the two weights: 2 K for equal ones, K for very unequal ones. The two
+weights are not kept, so a cell takes the mean of v over the visibilities of its channel with the
+same w (bins of a quarter of a power of two). With gridding weights W the image noise is
+`σ² = ½ Σ W² v/w / (Σ W)²`. It needs no extra image.
 
 **Measured.** Simulated MeerKAT, 1° field, half of the baselines flagged, 50 sources of 10 mJy
 to 1 Jy, the 25 brightest read. The loss is against a masked image of the same data, for sources at 10 to 60 times the
@@ -73,7 +85,8 @@ channel over 4 h gave 0.96. The warning of #678 was silent in all of these.
 **What snelclean does now.** It warns below 0.7, for Stokes I without a mask. The report has
 `visibility_noise` and `residual_over_noise`, for a single image and for each output channel, and a line cube names the
 planes from them. Averaged channels count by their weights in each row, so a flagged one takes no part. The cross
-hands are scaled by their own weights, and left out without any. Images do not change.
+hands are scaled by their own weights, and left out without any. A visibility with a non-finite weight takes no
+part, as in the image. With `-join-channels` the two values are those of the joined loop. Images do not change.
 Tests: `tests/test_clean_bias_724.py`.
 
 **Limits.**
@@ -149,5 +162,6 @@ that also has 1934-638. The same excess points to the 1934-638 scale. None point
 ## 6. Proposed changelog text for 0.9.0
 
 - **The flagger** treats a row flagged only in FLAG_ROW as flagged, and `snel apply` counts it so (#715).
-- **Resuming** a run of an older version runs flag again, and what follows it (#715).
+- **Resuming** a run of an older version runs flag again, and what follows it (#715). A command that
+  starts from a stage whose outputs a later release changed, and leaves that stage out, is refused.
 - **SnelClean** warns when CLEAN without a mask fitted the noise, which makes sources too faint (#724).

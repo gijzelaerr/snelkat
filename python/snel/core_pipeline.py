@@ -2202,6 +2202,38 @@ def _earlier_edits(config, config_path, state, stages, running, info, release):
     return [text], refusals
 
 
+def _earlier_releases(config, state, stages, release):
+    """Refusals for the finished stages that this run (`stages`) leaves out
+    and starts from, where a release since changed their outputs (issue #715):
+    what they left, such as the flags, is that of the old version, also for a
+    stage of this run that is done. Running them unasked would restore flags
+    and replace products that the user did not name."""
+    out = []
+    for stage in core_config.STAGES:
+        entry = state["stages"].get(stage, {})
+        users = [s for s in stages if _starts_from(s, stage)]
+        if stage in stages or not users or entry.get("status") not in ("done", "stale"):
+            continue
+        if "config_sha256" not in entry:
+            continue  # written by hand: every stage that ran recorded this
+        code = entry.get("code") or {"snelkat": core_config.UNRECORDED_VERSION}
+        try:
+            versions = code.get("snelkat"), release
+            changed = core_config.behaviour_changes(*versions, stage)
+            changed += core_config.behaviour_changes_if(*versions, stage, config)
+        except (AttributeError, KeyError, TypeError):
+            continue  # damaged by hand: this check itself never stops a run
+        if changed:
+            out.append(
+                f"{', '.join(users)}: {stage} was made by snelkat {versions[0]}, and "
+                f"{', '.join(changed)} changed its outputs (CHANGELOG, Behaviour "
+                f"changes). Run `snel {stage} ...` first, which runs it again, and "
+                f"then the stages after it, or keep the old {stage} with "
+                "--keep-stale-code"
+            )
+    return out
+
+
 def _starts_from(stage, earlier):
     """Whether `stage` starts from what the stage `earlier` left behind. Image
     writes nothing that selfcal reads; line can subtract its model."""
@@ -2795,7 +2827,7 @@ def stage_flag(ctx):
             if safe is not None and safe["protect"].any():
                 from . import line_flag
 
-                before = core_chunks.read_rows(w, "FLAG", part["rows"])
+                before = core_chunks.read_flags(w, part["rows"])
                 part["flag"], counts = line_flag.protect_and_extend(
                     part["flag"], before, safe["protect"], safe["growfreq"]
                 )
@@ -2844,20 +2876,12 @@ def stage_flag(ctx):
         for start, n in flagversions.spans(info["nrows"], plan.rows("rows")):
             part = np.ascontiguousarray(t.getcol("FLAG", start, n))
             digest.update(memoryview(part))
-            if all_selected:
-                total_after += int(np.count_nonzero(part))
-            else:
-                sel_chunk = selected[start : start + n]
-                if sel_chunk.all():
-                    total_after += int(np.count_nonzero(part))
-                elif not sel_chunk.any():
-                    chunk_flagged = int(np.count_nonzero(part))
-                    total_after += chunk_flagged
-                    unselected += chunk_flagged
-                else:
-                    row_counts = np.count_nonzero(part.reshape(n, -1), axis=1)
-                    total_after += int(row_counts.sum())
-                    unselected += int(row_counts[~sel_chunk].sum())
+            # A row of FLAG_ROW is flagged in every cell (issue #715).
+            row_counts = np.count_nonzero(part.reshape(n, -1), axis=1)
+            row_counts[np.asarray(t.getcol("FLAG_ROW", start, n), bool)] = cells
+            total_after += int(row_counts.sum())
+            if not all_selected:
+                unselected += int(row_counts[~selected[start : start + n]].sum())
             del part
     total_before = unselected + flagged_before
     total_cells = info["nrows"] * cells
@@ -6051,7 +6075,8 @@ def execute(
     of its input files (`stage_inputs`, issue #274) changed. A stage made
     by other code (`code_identity`) is a warning, and is marked stale (it
     runs again) when a release in `core_config.BEHAVIOUR_CHANGES` changed
-    it, unless `keep_stale_code` (issue #272). A stage that runs without an
+    it, unless `keep_stale_code` (issue #272); such a stage that this run
+    leaves out is a refusal (issue #715). A stage that runs without an
     earlier one whose settings were edited since is a warning; an apply on
     tables that calibrate made with other settings is refused (issue #705).
 
@@ -6205,6 +6230,8 @@ def execute(
         for text in warnings:
             log(f"snel: warning: {text}")
         conflicts += refusals
+        if not keep_stale_code:
+            conflicts += _earlier_releases(config, state, stages, code["snelkat"])
         if not store and any(
             state["stages"].get(s, {}).get("status") != "done" or s in force
             for s in stages

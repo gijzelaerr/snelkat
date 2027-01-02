@@ -932,6 +932,30 @@ def test_0_9_0_changed_some_configurations(stage, on, off):
     assert changed("0.8.0", "0.9.0", stage, off) == []
 
 
+def test_an_old_stage_left_out_is_refused(harness):
+    """Issue #715: calibrate and apply of a finished 0.8.0 run asked for alone
+    in 0.9.0 start from the flags of 0.8.0."""
+    every, later = ["flag", "calibrate", "apply"], ["calibrate", "apply"]
+    harness.code = dict(CODE, snelkat="0.8.0")
+    harness(every)
+    before = harness.state.read_bytes()
+    harness.code = dict(CODE, snelkat="0.9.0")
+    with pytest.raises(
+        pipe.Refused, match="flag was made by snelkat 0.8.0.*`snel flag"
+    ):
+        harness(later)
+    assert harness.state.read_bytes() == before
+    assert harness(later, keep_stale_code=True)[0] == []
+    state = json.loads(before)
+    del state["stages"]["flag"]["code"]  # made before 0.7.0 recorded it
+    harness.state.write_text(json.dumps(state), encoding="utf-8")
+    with pytest.raises(pipe.Refused, match="flag was made by snelkat 0.6.0"):
+        harness(later)
+    harness.state.write_bytes(before)
+    assert harness(["flag"])[0] == ["flag"]
+    assert harness(later)[0] == later
+
+
 @pytest.mark.parametrize("made_by", [None, "0.7.0"])
 @pytest.mark.parametrize(
     "stage, old, new",
