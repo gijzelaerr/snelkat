@@ -240,6 +240,12 @@ Apart from the fast loops, these changes keep the images byte-identical.
   with a lost sub-band or heavy RFI flagging can already trigger it: a UHF band with 27 % lost in total gave 2.5 ns.
   For K, a well-determined bandpass absorbs the wrong delay, and the calibrated data came out right in our
   simulation; with a faint calibrator or very heavy flagging, it does not.
+- **The default K with a model that is not one source at the phase centre** can give a wrong delay without a flag,
+  on a full band too (#774): a calibrator modelled off the phase centre (the model's own delay is about 0.13 ns per
+  arcsec on an 8 km baseline; 15 arcsec is enough), or a model whose brightest component is off centre. The built-in
+  1934-638 and J0408-65 models are single centred sources and are not affected, and self-calibration does not use
+  this search. In our simulation a well-determined bandpass absorbed the error, except across a large flagged gap
+  (a calibrator 60 arcsec off centre lost one phase turn over 82 MHz).
 - **Sd self-calibration can stall at 50 iterations** at low signal-to-noise (#534). Read `converged_fraction`, or try `start: phase` with
   `solver_step: least_squares`, which costs time and memory (above).
 - **Self-calibration absorbs part of the gain error into the model** (#124).
