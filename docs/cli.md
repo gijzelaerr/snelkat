@@ -47,6 +47,12 @@ summarises a Measurement Set as CASA's `listobs` does, read-only, as text or
 the same in Python under CASA's keyword names. {doc}`casa-users` maps CASA's
 tasks to snelkat's. `snel flagversions MS list | save | restore | delete`
 is CASA's `flagmanager` on an MS or an MSv4 store.
+On an MS, repeat an interrupted apply or fused 1GC copy with the original
+settings and run directory. To discard it instead, use
+`snel flagversions MS abandon` (add `--run-dir DIR` for a custom run).
+It checks the journal's backups, restores flags and any saved weights,
+and resets every row of the marked outputs to DATA. Repeat abandon if it
+stops. After discarding a 1GC copy, run a new apply before selfcal.
 
 **Time series** ({gh}`research/ts-p1.md`): `snel lightcurve MS
 --position NAME=RA,DEC --out DIR` gives light curves at given positions from
@@ -129,7 +135,7 @@ other commands:
   listobs         MS [--json] [--listfile PATH]: summarise an MS as CASA's listobs
   split           MS OUT [--field F] [--chanbin N] [--timebin S]: select and average into a new MS
   flagdata        MS [key=value ...]: CASA's flagdata modes, CASA's keywords
-  flagversions    MS list | save NAME | restore NAME | delete NAME: as CASA's flagmanager
+  flagversions    MS list | save NAME | restore NAME | delete NAME | abandon
   weightversions  MS list | restore [NAME]: the weights saved before snelkat changed them
   mask            IMAGE [-o MASK] [-t SIGMA ...]: a clean mask from a restored image (breizorro)
   pbcor           IMAGE OUT [--beam katbeam|mauch]: divide a restored image by the primary beam
@@ -821,24 +827,29 @@ options:
 
 ```text
 $ snel flagversions -h
-usage: snel flagversions [-h] [--comment COMMENT] [--json] [--no-backup]
-                         ms {list,save,restore,delete} [name]
+usage: snel flagversions [-h] [--comment COMMENT] [--json] [--run-dir RUN_DIR]
+                         [--no-backup]
+                         ms {list,save,restore,delete,abandon} [name]
 
 List, save, restore or delete the flag versions of a Measurement Set
 (<ms>.flagversions, as CASA's flagmanager writes them) or of an MSv4 store
 (<store>.flagversions, a copy of each partition's flag variable). restore
 saves the flags it replaces first, as snel_restore_<UTC time>, unless --no-
-backup.
+backup. Use `snel flagversions MS abandon` only to discard an interrupted
+apply or fused 1GC copy. It restores flags and weights from the journal's
+backups and resets all rows of the marked outputs to DATA. Repeat abandon if
+interrupted. After discarding a 1GC copy, run a new apply before selfcal.
 
 positional arguments:
   ms                    the Measurement Set or MSv4 store
-  {list,save,restore,delete}
+  {list,save,restore,delete,abandon}
   name                  the version (save, restore, delete)
 
 options:
   -h, --help            show this help message and exit
   --comment COMMENT     save: the version's comment
   --json                list: as JSON
+  --run-dir RUN_DIR     abandon: the original run directory if non-default
   --no-backup           restore: do not save the current flags first
 ```
 

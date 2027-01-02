@@ -254,13 +254,76 @@ case uses a separate synthetic MS. The probe deletes its case directory.
   use `MODEL_TEST_BIN` set to the core unit-test executable for the
   publication boundaries.
 
+## Round 4, 2027-01-02
+
+Run 53288491331 tested round 2 (`6e6502b7f`). On local main
+(`d8a2a92c7`) the field cache already checked pending columns on a hit,
+but apply did not publish a mark and there was no `_recover_apply` yet.
+The issue read was blocked here. The supplied CI report and round 3
+(`bb234c81e`) were the inputs.
+
+The settings audit followed the shared recovery helper into the 1GC
+branch. Only selfcal can supply the source and cursor for that branch.
+Round 3 moved the read to its caller. Changing just `selfcal.output_column`
+to `ALT_OUTPUT` changed only the selfcal hash, with no differences in
+`other_settings`. All 64 settings tests passed without an audit exception.
+
+### Overlap during apply
+
+On glacier the first `python -m pytest -n 4 -p xdist tests/test_cal_concurrent.py`
+passed all 20 tests (`target/r4-before.log`). To force the overlap in
+the unguarded module, the local probe `target/r4_pause.py` held the
+spawned block after `WriteBack._start_apply` published, until the parent
+entered `_Block.wait`. The parent started its solves after publication.
+In `target/r4-barrier.log`, K had completed. The child marked
+CORRECTED_DATA and FLAG for Asec on field 1. KCROSS on field 0 raised
+in `FieldCache.get` at `source.check_fallback("FLAG")`, naming that same
+attempt (`d7f7eb526b37484b90a6fc683c82d648`). The child completed. MAIN
+then had revision 2, no pending keyword and two readable columns. The
+cross-thread writer warning did not occur in this reproduction.
+
+The parent had already flushed its writes and validated and cached its
+disjoint fields before spawning. A newly opened reader saw the live mark
+and rejected those saved bytes. The parent now pins the prefilled FLAG
+fields for the duration of `known_rows`. Read-only requests wholly inside
+that snapshot gather directly from the cache. All fills, other fields,
+mixed requests, whole-column reads and writers keep the pending check.
+
+The new overlap case in the serial comparison uses the same two events.
+It failed at the same check before the change (`target/r4-reg-before.log`).
+Both forced cases passed afterward (`target/r4-barrier-after.log`).
+`test_only_prefilled_polarisation_flags_survive_a_concurrent_mark` checks
+the snapshot bytes and refusals, including after leaving the scope.
+
+### Checks on glacier, Windows
+
+Python 3.13.16, pytest 9.2.0, xdist 3.9.0, Rust 1.100.1, the round 3
+dev extension, four Cargo jobs, four Rayon and Rust test threads, one
+OpenBLAS thread. The concurrency fixture uses seed 82. Logs in `target/`
+have prefix `r4-`.
+
+- `concurrent-serial.log` and `concurrent-xdist.log` each passed 21 tests,
+  including the serial table and MS byte comparisons with and without
+  the barrier.
+- `related.log` ran stage_settings_707, ms_pending, selfcal_io and
+  field_cache with four workers and `MODEL_TEST_BIN` from the core run.
+  172 passed, one POSIX-only skip.
+- `python docs/gen_cli.py` produced the same bytes as the round 3 preview.
+  Only flagversions changed. Both CLI page tests passed (`docs.log`).
+  Ruff 0.17.3 requires all three existing formatting edits in the
+  generator. Lint and formatting passed for all 13 branch Python files.
+- Both crates passed Cargo fmt and Clippy on all targets with warnings
+  denied. Core passed 642 tests with six ignored, core/py had zero tests
+  (`test-core.log`, `test-py.log`, round 2 test profile).
+- `python target/fixtures.py r4-fixtures` repeated the four uninterrupted
+  controls above. All 26 arrays and 38 MAIN `table.f*` files matched
+  `target/base` by byte comparison (`fixtures.log`).
+
 ## For the coordinator
 
 Review before integration. Resolve the overlap with PR 769 after it
-settles. After the release run `python docs/gen_cli.py` to update the
-frozen page (round 3 preview in `target/r3-cli.md`) and add the limits
-and changelog text below. Git could not create the worktree's
-`index.lock`, so round 3 is uncommitted. Host cost, full checks, CI and
+settles. Round 4 regenerated the CLI page on request. After the release
+add the limits and changelog text below. Host cost, full checks, CI and
 lock loss (#684) remain outside this local check.
 
 Proposed limits text

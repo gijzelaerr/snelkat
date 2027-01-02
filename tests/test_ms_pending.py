@@ -132,6 +132,34 @@ def test_field_cache_hit_and_fill(ms):
         t.getcol_rows("DATA", [3])
 
 
+def test_only_prefilled_polarisation_flags_survive_a_concurrent_mark(ms):
+    rows = np.arange(30)
+    with core_fieldcache.active(ms, rows, rows // 10, {"FLAG", "FLAG_ROW"}) as cache:
+        with core_ms.known_rows(ms):
+            with core_ms.open_table(ms) as t:
+                flags = t.getcol("FLAG")
+                t.getcol_rows("FLAG", [10])  # cached, outside the snapshot
+                assert cache.prefill(t, ("FLAG", "FLAG_ROW"), [0])
+            mark(ms, record(column("FLAG", 0)))
+            with core_ms.open_table(ms) as t:
+                same(t.getcol("FLAG", 2, 3), flags[2:5])
+                same(t.getcol_rows("FLAG", [6, 1], slice(2, 5)), flags[[6, 1], 2:5])
+                for pick in ([10], [0, 10], [20], [31]):
+                    with pytest.raises(OSError, match="A7"):
+                        t.getcol_rows("FLAG", pick)
+                with pytest.raises(OSError, match="A7"):
+                    t.getcol("FLAG")
+                with pytest.raises(OSError, match="A7"):
+                    cache.prefill(t, ("FLAG", "FLAG_ROW"), [0])
+            with (
+                core_ms_write.open_table(ms, readonly=False) as w,
+                pytest.raises(OSError, match="A7"),
+            ):
+                w.getcol_rows("FLAG", [0])
+        with core_ms.open_table(ms) as t, pytest.raises(OSError, match="A7"):
+            t.getcol_rows("FLAG", [0])
+
+
 def test_missing_column_is_not_a_default(ms):
     mark(ms, record(column("CORRECTED_DATA"), column("WEIGHT_SPECTRUM", 7)))
     for readonly in (True, False):

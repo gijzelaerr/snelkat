@@ -6,6 +6,8 @@ as serially; `core_ms.known_rows` opens a table without its `table.lock`.
 Issue #455 (research/results/cal-concurrent-win/README.md): the same on
 Windows, and the spawned child never runs the caller's script again."""
 
+import functools
+import multiprocessing
 import os
 import pickle
 import queue
@@ -152,7 +154,48 @@ def _chain(ms, out, terms, lines):
     )
 
 
-def test_the_chain_is_bit_for_bit_serial_and_concurrent(src, tmp_path, monkeypatch):
+def _hold_apply(marked, release, *args):
+    """Spawn target for #690. Keep Asec's real mark live through KCROSS and Df."""
+    start = wb.WriteBack._start_apply
+
+    def pause(writer):
+        start(writer)
+        if writer._applying and not marked.is_set():
+            assert "FLAG" in writer._apply_columns
+            marked.set()
+            assert release.wait(60)
+
+    wb.WriteBack._start_apply = pause
+    cal_chain._block_main(*args)
+
+
+def _overlap_solves(monkeypatch):
+    ctx = multiprocessing.get_context("spawn")
+    marked, release = ctx.Event(), ctx.Event()
+    spawn, wait = cal_chain._spawn_block, cal_chain._Block.wait
+
+    def spawn_marked(*args):
+        block = spawn(*args)
+        assert marked.wait(60)
+        return block
+
+    def finish(block, **kwargs):
+        release.set()
+        return wait(block, **kwargs)
+
+    monkeypatch.setattr(
+        cal_chain, "_block_main", functools.partial(_hold_apply, marked, release)
+    )
+    monkeypatch.setattr(cal_chain, "_spawn_block", spawn_marked)
+    monkeypatch.setattr(cal_chain._Block, "wait", finish)
+
+
+@pytest.mark.parametrize("overlap", [False, True])
+def test_the_chain_is_bit_for_bit_serial_and_concurrent(
+    src, tmp_path, monkeypatch, overlap
+):
+    if overlap:
+        _overlap_solves(monkeypatch)
     arms = {}
     for arm in ("serial", "concurrent"):
         monkeypatch.setenv("SNEL_CAL_CONCURRENT", "0" if arm == "serial" else "1")

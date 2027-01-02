@@ -138,7 +138,7 @@ class Table:
             raise ValueError("nrow must be positive")
         if nrow is not None and core_fieldcache._ACTIVE:  # issue #78
             rows = np.arange(int(startrow), int(startrow) + count, dtype=np.int64)
-            hit = core_fieldcache.lookup(self, name, rows, chans)
+            hit = core_fieldcache.lookup(self, name, rows, chans, readonly=True)
             if hit is not None:
                 return hit
         if core_fieldcache._ACTIVE:  # issue #79: held writes reach the MS first
@@ -158,7 +158,7 @@ class Table:
         if self._table is None:
             raise ValueError("table is closed")
         if core_fieldcache._ACTIVE:  # issue #78
-            hit = core_fieldcache.lookup(self, name, rows, chans)
+            hit = core_fieldcache.lookup(self, name, rows, chans, readonly=True)
             if hit is not None:
                 return hit
         return self._getcol_rows(name, rows, chans)
@@ -210,7 +210,8 @@ def known_rows(path):
     subtables) is opened with the row count it has now, so that its
     `table.lock` is not read: a writer in another process (issue #82, the
     calibrate stage's secondary block) rewrites that file's sync record in
-    place. The row count must not change meanwhile."""
+    place. The row count must not change meanwhile. If the chain prefills
+    FLAG here, read those fields from that snapshot until the child joins."""
     k = core_fieldcache.key(path)
     if k in _KNOWN_ROWS:
         yield
@@ -219,6 +220,7 @@ def known_rows(path):
         rows = t.nrows
     _KNOWN_ROWS[k] = rows
     try:
-        yield
+        with core_fieldcache.pin_flags(k):
+            yield
     finally:
         del _KNOWN_ROWS[k]

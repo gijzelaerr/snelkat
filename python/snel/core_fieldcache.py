@@ -65,6 +65,26 @@ FILL_BLOCK_BYTES = 64 << 20
 _ACTIVE = {}  # realpath of the MS -> FieldCache
 # Issue #454: True inside `views()`.
 _VIEWS = contextvars.ContextVar("snel_fieldcache_views", default=False)
+# Issue #82: the parent alone reads the flags it saved before the child
+# started. A new MAIN handle can already see the child's apply mark (#690).
+_PINNED_FLAGS = contextvars.ContextVar(
+    "snel_fieldcache_flags", default=(None, frozenset())
+)
+
+
+@contextmanager
+def pin_flags(ms_key):
+    """Scope the polarisation fields' FLAG snapshot to the concurrent solves.
+
+    Only a successful prefill inside this scope can supply a snapshot.
+    The chain flushes first, then neither writes these fields nor lets
+    the secondary block write them.
+    """
+    token = _PINNED_FLAGS.set((_ACTIVE.get(ms_key), frozenset()))
+    try:
+        yield
+    finally:
+        _PINNED_FLAGS.reset(token)
 
 
 @contextmanager
@@ -178,16 +198,23 @@ class FieldCache:
             return None
         return idx
 
-    def get(self, source, name, rows, chans):
+    def get(self, source, name, rows, chans, *, readonly=False):
         """Column `name` at MS `rows` (any order, as `getcol_rows`), `chans`
         a slice of the channels or None, read through the cache; None when
         the cache does not serve it. `source` is the table asking: its
         `_getcol_rows` reads the MS."""
         if name not in self.columns or os.getpid() != self.pid:
             return None
+        idx = self._slots(rows)
+        if readonly and name == "FLAG" and idx is not None:
+            owner, fields = _PINNED_FLAGS.get()
+            # Only gather bytes validated before spawn. Never fill from
+            # MAIN or serve any other field (even a cache hit) this way.
+            if owner is self and set(np.unique(self.field_of[idx])) <= fields:
+                self.stats["hits"] += 1
+                return self._gather(self._cols[name], idx, chans)
         # A cache hit can predate the mark on this handle.
         source.check_fallback(name)
-        idx = self._slots(rows)
         if idx is None:
             self.stats["misses"] += 1
             return None
@@ -352,6 +379,7 @@ class FieldCache:
         present = {int(f) for f in np.unique(self.field_of)}
         if os.getpid() != self.pid or not set(fields) <= present:
             return False
+        names = tuple(names)
         for name in names:
             if name not in self.columns:
                 return False
@@ -362,6 +390,8 @@ class FieldCache:
             for f in fields:
                 if f not in col.filled:
                     self._fill(source, name, col, f)
+        if _PINNED_FLAGS.get()[0] is self and "FLAG" in names:
+            _PINNED_FLAGS.set((self, frozenset(fields)))
         return True
 
     def flush(self, name=None, table=None):
@@ -448,14 +478,14 @@ def _whole(chans, cell):
     return chans.indices(int(cell[0])) == (0, int(cell[0]), 1)
 
 
-def lookup(table, name, rows, chans):
+def lookup(table, name, rows, chans, *, readonly=False):
     """The cached values of `table`'s column `name` at `rows`, or None."""
     if not _ACTIVE:
         return None
     cache = _ACTIVE.get(table._cache_key())
     if cache is None:
         return None
-    return cache.get(table, name, rows, chans)
+    return cache.get(table, name, rows, chans, readonly=readonly)
 
 
 def written(table, name, start, values):
