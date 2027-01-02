@@ -22,6 +22,7 @@
 pub mod apply;
 pub mod average;
 pub mod bandpass;
+pub mod channels;
 pub mod crosshand;
 pub mod delay;
 pub mod delay_offset;

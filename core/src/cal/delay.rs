@@ -58,6 +58,7 @@
 //! (`research/k-parallel.md`, the pattern of `research/sd-parallel.md`), so
 //! the bits do not depend on the thread count either.
 
+use crate::cal::channels::{self, Axis};
 use crate::cal::diag::{Error, Trace};
 use crate::fused::Model;
 use crate::jones::{self, C64, Jones};
@@ -202,8 +203,10 @@ fn check(problem: &Problem, freq: &[f64], settings: &Settings) -> Result<(), Err
     if problem.nchan < 2 && settings.estimate_antenna.is_some() {
         return Err(Error::Settings("the initial estimate needs two channels"));
     }
-    if freq.iter().any(|f| !f.is_finite()) {
-        return Err(Error::Settings("channel frequencies must be finite"));
+    // The estimate is an FFT over the channels (issue #739).
+    channels::check(freq).map_err(Error::Settings)?;
+    if settings.estimate_antenna.is_some() {
+        estimate_axes(problem, freq).map_err(Error::Settings)?;
     }
     Ok(())
 }
@@ -362,11 +365,37 @@ fn intervals(problem: &Problem, flags_cell: &[bool]) -> Vec<Interval> {
         .collect()
 }
 
+/// The channels of each frequency bin and where they sit on the axis of its
+/// FFT (issue #739); `None` for a bin without channels.
+pub(crate) fn estimate_axes(
+    problem: &Problem,
+    freq: &[f64],
+) -> Result<Vec<Option<(Vec<usize>, Axis)>>, &'static str> {
+    let mut channels = vec![Vec::new(); problem.nfreq_bins];
+    for (chan, &f) in problem.freq_bin.iter().enumerate() {
+        channels[f as usize].push(chan);
+    }
+    let delta = freq[1] - freq[0];
+    channels
+        .into_iter()
+        .map(|chans| {
+            if chans.is_empty() {
+                return Ok(None);
+            }
+            let own: Vec<f64> = chans.iter().map(|&c| freq[c]).collect();
+            let axis = channels::axis(&own, delta)?;
+            Ok(Some((chans, axis)))
+        })
+        .collect()
+}
+
 /// `Delay.init_term`'s initial estimate: per time bin, the data of the
 /// baselines to `refant` (flagged cells zeroed) averaged per antenna and
 /// channel; per frequency bin and parallel hand the peak of `|FFT|`,
 /// zero-padded to `ceil(2^15 / n) * n` points; `-peak` for antennas after
-/// the refant in a row (`p == refant`), `+peak` before it. Delays in seconds,
+/// the refant in a row (`p == refant`), `+peak` before it. Channels that are
+/// not evenly spaced go where their frequency says (`estimate_axes`), and `n`
+/// is the axis' length. Delays in seconds,
 /// `ntime_bins * nfreq_bins * nant`.
 ///
 /// Issue #53 (research/k-refant-53.md): in a time bin where `refant` has no
@@ -386,11 +415,7 @@ pub fn initial_estimate(
 ) -> Vec<[f64; 2]> {
     let (na, nchan, nfb) = (problem.nant, problem.nchan, problem.nfreq_bins);
     let mut out = vec![[0f64; 2]; problem.ntime_bins * nfb * na];
-    let mut channels = vec![Vec::new(); nfb];
-    for (chan, &f) in problem.freq_bin.iter().enumerate() {
-        channels[f as usize].push(chan);
-    }
-    let delta = freq[1] - freq[0];
+    let axes = estimate_axes(problem, freq).expect("the channels were checked with the settings");
     let mut planner = FftPlanner::<f64>::new();
     let mut start = 0;
     for t in 0..problem.ntime_bins {
@@ -442,9 +467,8 @@ pub fn initial_estimate(
             flags_cell,
             &sel,
             center,
-            &channels,
+            &axes,
             &mut planner,
-            delta,
             t,
             &mut out,
             &mut started,
@@ -457,9 +481,8 @@ pub fn initial_estimate(
             flags_cell,
             &rows,
             &live,
-            &channels,
+            &axes,
             &mut planner,
-            delta,
             t,
             &mut out,
             &mut started,
@@ -477,9 +500,8 @@ fn fft_pass(
     flags_cell: &[bool],
     sel: &[usize],
     center: usize,
-    channels: &[Vec<usize>],
+    axes: &[Option<(Vec<usize>, Axis)>],
     planner: &mut FftPlanner<f64>,
-    delta: f64,
     t: usize,
     out: &mut [[f64; 2]],
     started: &mut [bool],
@@ -515,14 +537,14 @@ fn fft_pass(
             }
         }
     }
-    for (fb, chans) in channels.iter().enumerate() {
-        if chans.is_empty() {
+    for (fb, chosen) in axes.iter().enumerate() {
+        let Some((chans, axis)) = chosen else {
             continue;
-        }
-        let nsel = chans.len();
+        };
+        let nsel = axis.span;
         let n = ESTIMATE_POINTS.div_ceil(nsel) * nsel;
         let fft = planner.plan_fft_forward(n);
-        let val = 1.0 / (n as f64 * delta);
+        let val = 1.0 / (n as f64 * axis.delta);
         let positive = (n - 1) / 2 + 1;
         let freq_of = |k: usize| {
             let i = if k < positive {
@@ -546,7 +568,7 @@ fn fft_pass(
                 buffer.iter_mut().for_each(|b| *b = Complex::new(0., 0.));
                 for (j, &c) in chans.iter().enumerate() {
                     let v = sum[a * nchan + c][corr];
-                    buffer[j] = Complex::new(v.re, v.im);
+                    buffer[axis.slot(j)] += Complex::new(v.re, v.im);
                 }
                 fft.process(&mut buffer);
                 // argmax over the fftshift-ed amplitudes, first maximum.
@@ -589,9 +611,8 @@ fn hop_pass(
     flags_cell: &[bool],
     rows: &[usize],
     live: &[usize],
-    channels: &[Vec<usize>],
+    axes: &[Option<(Vec<usize>, Axis)>],
     planner: &mut FftPlanner<f64>,
-    delta: f64,
     t: usize,
     out: &mut [[f64; 2]],
     started: &mut [bool],
@@ -635,7 +656,7 @@ fn hop_pass(
             let mut mine = vec![false; nfb * na];
             let mut rel = out.to_vec();
             fft_pass(
-                problem, flags_cell, &sel, h, channels, planner, delta, t, &mut rel, &mut mine,
+                problem, flags_cell, &sel, h, axes, planner, t, &mut rel, &mut mine,
             );
             for fb in 0..nfb {
                 if mine[fb * na + p] {
