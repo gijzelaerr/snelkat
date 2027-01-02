@@ -18,9 +18,10 @@ import types
 
 import numpy as np
 import pytest
-from snel import cal_chain, core, core_ms, core_ms_write
+from snel import applycal, cal_chain, core, core_ms, core_ms_write
 from snel import core_writeback as wb
 from test_c2e_calibrate import calibrator_ms, reference_terms, same_table
+from test_c4b_applycal import NANT, column, g_table, make_ms
 from test_field_cache import COLUMNS, _sha
 
 pytestmark = pytest.mark.skipif(
@@ -227,6 +228,42 @@ def test_the_chain_is_bit_for_bit_serial_and_concurrent(
     assert [s["name"] for s in c_res["steps"]] == [t["name"] for t in _terms()]
     assert stable(s_res["steps"], "serial") == stable(c_res["steps"], "concurrent")
     assert s_flags == c_flags > 0  # the child's FLAG writes are counted here
+
+
+def test_secondary_apply_rewrites_polarisation_flags_unchanged(tmp_path, monkeypatch):
+    """The parent's pinned FLAG values must survive Asec's mixed-field writes."""
+    ms = make_ms(tmp_path / "x.ms")
+    pol = column(ms, "FIELD_ID") == 0
+    before = column(ms, "FLAG")
+    table = g_table(ms, field_id=1, flag=np.ones((1, NANT, 1, 2), bool))
+    reads = {}
+    rewritten = np.zeros_like(pol)
+    with wb.WriteBack(ms) as w:
+        read, put = w.read, w.table.putcol
+
+        def watch_read(name, start, n):
+            values = read(name, start, n)
+            if name == "FLAG":
+                reads[start] = values.copy()
+            return values
+
+        def watch_put(name, values, start):
+            if name == "FLAG":
+                rows = slice(start, start + len(values))
+                other = pol[rows]
+                assert values[other].tobytes() == reads[start][other].tobytes()
+                rewritten[rows] = other
+            put(name, values, start)
+
+        monkeypatch.setattr(w, "read", watch_read)
+        monkeypatch.setattr(w.table, "putcol", watch_put)
+        # Six rows per field alternate, so every chunk contains both fields.
+        applycal.applycal(ms, [table], field=1, session=w, chunk_rows=12)
+
+    assert pol.any() and rewritten[pol].all()
+    after = column(ms, "FLAG")
+    assert after[pol].tobytes() == before[pol].tobytes()
+    assert after[~pol].all() and not before[~pol].all()
 
 
 def test_an_error_in_the_child_fails_the_run(src, tmp_path, monkeypatch):

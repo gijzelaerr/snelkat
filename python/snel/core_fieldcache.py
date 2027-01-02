@@ -77,8 +77,9 @@ def pin_flags(ms_key):
     """Scope the polarisation fields' FLAG snapshot to the concurrent solves.
 
     Only a successful prefill inside this scope can supply a snapshot.
-    The chain flushes first, then neither writes these fields nor lets
-    the secondary block write them.
+    The parent flushes before prefill and makes no further FLAG writes.
+    The child's applycal writes whole chunks. For polarisation rows in
+    those chunks it writes back the FLAG values it just read.
     """
     token = _PINNED_FLAGS.set((_ACTIVE.get(ms_key), frozenset()))
     try:
