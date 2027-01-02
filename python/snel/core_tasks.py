@@ -159,7 +159,8 @@ def _strategies(text):
 
 
 def _read_flag(spec, source):
-    """The cell columns one flag block reads: [data, flag] of its rows."""
+    """The cell columns one flag block reads: [data, flag] of its rows, the
+    rows of FLAG_ROW flagged (issue #715)."""
     from . import core_chunks
 
     block, column = spec.arrays["rows"], spec.params["column"]
@@ -167,7 +168,7 @@ def _read_flag(spec, source):
     if "subtract" in spec.params:
         # apply.target_flag.subtract_model (issue #184): the residual
         data = data - core_chunks.read_rows(source, spec.params["subtract"], block)
-    return [data, core_chunks.read_rows(source, "FLAG", block)]
+    return [data, core_chunks.read_flags(source, block)]
 
 
 def _flag_kernel(spec, inputs):

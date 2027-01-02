@@ -138,6 +138,7 @@ def expected_flags(ms, strategy_text):
             for n in (
                 "DATA",
                 "FLAG",
+                "FLAG_ROW",
                 "ANTENNA1",
                 "ANTENNA2",
                 "TIME",
@@ -152,6 +153,7 @@ def expected_flags(ms, strategy_text):
         freq, width = t.getcol("CHAN_FREQ")[0], t.getcol("CHAN_WIDTH")[0]
     with core_ms.open_table(ms / "POLARIZATION") as t:
         corr = t.getcol("CORR_TYPE")[0]
+    c["FLAG"] |= c["FLAG_ROW"][:, None, None]  # issue #715
     out = c["FLAG"].copy()
     keys = np.stack([c["FIELD_ID"], c["DATA_DESC_ID"], c["SCAN_NUMBER"]], 1)
     for key in np.unique(keys, axis=0):

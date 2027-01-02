@@ -50,8 +50,8 @@ def main_flag_corrected(
     stage="calibrate",
     max_rows=None,
 ):
-    """`cal_chain.flag_corrected` of main a2abba07, word for word: the
-    reference."""
+    """`cal_chain.flag_corrected` of main a2abba07, word for word but for
+    the FLAG_ROW of issue #715: the reference."""
     ms = Path(ms)
     lay = core_writeback.layout(ms)
     with core_ms.open_table(ms / "ANTENNA") as t:
@@ -113,6 +113,8 @@ def main_flag_corrected(
             for block in parts:
                 data = core_chunks.read_rows(w, column, block)
                 flag = np.asarray(core_chunks.read_rows(w, "FLAG", block), bool)
+                # not in a2abba07: the rows of FLAG_ROW are flagged (issue #715)
+                flag |= core_chunks.read_rows(w, "FLAG_ROW", block)[:, None, None]
                 result = core_flag.flag_rows(
                     data,
                     flag,

@@ -17,12 +17,13 @@ Rules (`snel._core.flag_residual_snel`, `flag_residual_quartical`):
   `global_sigma`, one chunk per scan.
 
 New flags are OR-ed into FLAG in every correlation, through the caller's
-`WriteBack` session.
+`WriteBack` session. A row flagged only in FLAG_ROW counts as flagged
+(issue #715).
 """
 
 import numpy as np
 
-from . import core
+from . import core, core_chunks
 
 BLOCK = 16
 DIAGONAL = (0, 3)  # XX, YY
@@ -61,7 +62,8 @@ def flag_block(w, rows, cfg, nant, column="CORRECTED_DATA", write=True):
     start, n, idx = _block(w, rows)
     data = w.read(column, start, n)[idx]
     flag = w.read("FLAG", start, n)
-    sub = flag[idx]
+    # Issue #715: a row of FLAG_ROW is flagged in every cell.
+    sub = core_chunks.with_row_flags(flag[idx], w.read("FLAG_ROW", start, n)[idx])
     a1 = w.read("ANTENNA1", start, n)[idx].astype(np.uint32)
     a2 = w.read("ANTENNA2", start, n)[idx].astype(np.uint32)
     times = w.read("TIME", start, n)[idx]
