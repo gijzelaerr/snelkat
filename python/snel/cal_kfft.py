@@ -25,7 +25,6 @@ MAX_SPAN = 64  # channel spacings per channel
 SLOT_ERROR = 1 / 16
 MAX_OVER = 8
 EVEN_ERROR = 0.1
-REPEAT = 0.9
 
 
 def check_channels(freq) -> None:
@@ -68,49 +67,6 @@ def channel_axis(freq):
         if (np.abs(at * over - slots) <= SLOT_ERROR * over).all():
             break
     return df / over, slots.astype(np.int64), over
-
-
-def repeats(amp, freq, axis):
-    """Where channels of amplitude `amp` (0 without a datum) at `freq` on
-    `axis` take one delay for another: the lags (s, ascending) of the later
-    peaks of their response of `REPEAT` or more, and the half width (s) of the
-    window; None when it never falls below, so that they fix no delay at all.
-    The rule and its reasons are at `Axis::determines` in
-    `core/src/cal/channels.rs` (issue #739)."""
-    df, slots, over = axis
-    amp = np.asarray(amp, np.float64)
-    span = len(amp) if slots is None else int(slots[-1]) + 1
-    more = min(max(256 // span, 1), 8)  # a short axis has coarse samples
-    fine = 1 if slots is None else more  # and slots
-    at = np.arange(len(amp))
-    if slots is not None:
-        at = np.floor((np.asarray(freq) - freq[0]) / df * fine + 0.5).astype(np.int64)
-    n = PAD * more * span * fine
-    grid = np.zeros(n)
-    np.add.at(grid, at, amp)
-    width = n / (fine * over)  # of the window, in samples of 1 / (n df / fine)
-    p = np.abs(np.fft.fft(grid))[np.arange(int(np.ceil(width)) + 1) % n]
-    high = p >= REPEAT * amp.sum()
-    if high.all():
-        return None
-    first = int(np.argmin(high))
-    edges = np.flatnonzero(np.diff(np.r_[False, high[first:], False].astype(int)))
-    peaks = [
-        b - 1 - int(np.argmax(p[a:b][::-1]))  # the last of equals
-        for a, b in (edges + first).reshape(-1, 2)
-    ]
-    sample = fine / (n * abs(df))
-    # Less half a sample: evenly spaced channels repeat at the width itself.
-    return np.array(peaks) * sample, (width / 2 - 0.5) * sample
-
-
-def determines(others, tau) -> bool:
-    """Whether `repeats`' answer leads from `tau` (s) to no other delay in the
-    window of half a turn per channel spacing around 0."""
-    if others is None:
-        return False
-    lags, window = others
-    return not (np.abs(abs(tau) - lags) < window).any()
 
 
 def fft_peak_delay(s: np.ndarray, df: float) -> float:
@@ -183,9 +139,8 @@ def delay_error(s: np.ndarray, sumw: np.ndarray, freq: np.ndarray) -> float:
 def solve(
     data, model, weights, cells, a1, a2, tb, fb, freq, nant, refant, ntime, nfreq
 ):
-    """Delays (s) `(ntime, nfreq, nant, 2)`, flags (antenna whose
-    baseline to `refant` does not fix the delay in the interval and bin:
-    no data, one channel, or channels that fit another delay as well, issue #739; the refant is
+    """Delays (s) `(ntime, nfreq, nant, 2)`, flags (antenna without two
+    usable channels to `refant` in the interval and bin, issue #739; the refant is
     unflagged at 0 when it has data) and errors (s). `cells` (row, chan)
     True where the cell is flagged (`cal_delay._cell_flags`); `data`,
     `model`, `weights` `(row, chan, 4)`, hands 0 and 3."""
@@ -227,10 +182,9 @@ def solve(
                     s = np.where(
                         sw > 0, (w[sel] * v[sel]).sum(0) / np.where(sw > 0, sw, 1), 0
                     )
-                    tau = peak_delay(s, fr, axis)
-                    if not determines(repeats(np.abs(s), fr, axis), tau):
-                        continue
-                    delays[t, f, a, h] = tau
+                    if np.count_nonzero(s) < 2:
+                        continue  # a phase, but no delay
+                    delays[t, f, a, h] = peak_delay(s, fr, axis)
                     err[t, f, a, h] = delay_error(s, sw, fr)
                     flags[t, f, a, h] = False
                 if not flags[t, f, :, h].all():

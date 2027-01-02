@@ -78,50 +78,25 @@ def _cell_flags(data, weights, flag, flag_row):
     return flag.any(-1) | flag_row[:, None] | missing | no_weight
 
 
-def _unfixed(cells, a1, a2, tb, fb, freq, dims, tau, ref, zero_start):
-    """`(ntime, nfreq, nant)`, True where the channels with unflagged cells on
-    an antenna's cross baselines do not fix its delay (issue #739,
-    `cal_kfft.repeats`): one channel, or channels that fit another delay in
-    the window as well as `tau` (s, `(ntime, nfreq, nant, 2)`), taken against
-    antenna `ref`. A solve from zero delay (`zero_start`) looks for the delay
-    near zero only, so there the channels need to tell some delays apart, not
-    all in the window. `cells` True where unflagged."""
-    ntime, nfreq, nant, nchan = dims
+def _one_channel(cells, a1, a2, tb, fb, dims):
+    """`(ntime, nfreq, nant)`, True where an antenna's cross baselines have
+    unflagged cells in one channel only: a phase, but no delay (issue #739).
+    `cells` True where unflagged."""
+    ntime, nfreq, nant = dims
     a1, a2, tb = (np.asarray(x, np.int64) for x in (a1, a2, tb))
     cross = a1 != a2
     out = np.zeros((ntime, nfreq, nant), bool)
-    if nchan == 1 and zero_start:
-        return out  # the delay stays 0 and the offset takes the phase
     for f in range(nfreq):
-        chans = np.flatnonzero(np.asarray(fb) == f)
-        if not len(chans):
-            continue
-        live = cells[:, chans]
-        fr = np.asarray(freq, np.float64)[chans]
-        axis = cal_kfft.channel_axis(fr)
+        live = cells[:, np.asarray(fb) == f]
         n = np.where(cross, live.sum(1), 0)
-        # Three quarters of evenly spaced channels have no peak above 0.8.
-        enough = 0.75 * len(chans) if axis[1] is None and len(chans) > 2 else np.inf
-        good = np.zeros((ntime, nant), bool)
+        many = np.zeros((ntime, nant), bool)
         some = np.zeros((ntime, nant), bool)
         for a in (a1, a2):
-            good[tb[n >= enough], a[n >= enough]] = True
+            many[tb[n > 1], a[n > 1]] = True
             some[tb[n > 0], a[n > 0]] = True
-        known = {}
-        for t, a in np.argwhere(some & ~good):
+        for t, a in np.argwhere(some & ~many):
             rows = cross & (tb == t) & ((a1 == a) | (a2 == a))
-            on = live[rows].any(0)
-            key = on.tobytes()
-            if key not in known:
-                known[key] = cal_kfft.repeats(on, fr, axis)
-            others = known[key]
-            out[t, f, a] = others is None or not (
-                zero_start
-                or all(
-                    cal_kfft.determines(others, x)
-                    for x in tau[t, f, a] - tau[t, f, ref]
-                )
-            )
+            out[t, f, a] = live[rows].any(0).sum() == 1
     return out
 
 
@@ -506,12 +481,11 @@ def solve(
             run, kernel(False, zero_iters), data, model, weights, flag, flag_row, a1, a2, tb,
             (ntime, nfreq, nant, nchan),
         )  # fmt: skip
-    usable = ~_cell_flags(data, weights, flag.astype(bool), flag_row)
-    bad = _unfixed(
-        usable, a1, a2, tb, fb, freq, (ntime, nfreq, nant, nchan),
-        run["delays"].reshape(ntime, nfreq, nant, 2), r0, not initial_estimate,
-    )  # fmt: skip
-    if bad.any():
+    if initial_estimate:  # from zero the delay stays near 0: the phase is good
+        bad = _one_channel(
+            ~_cell_flags(data, weights, flag.astype(bool), flag_row),
+            a1, a2, tb, fb, (ntime, nfreq, nant),
+        )  # fmt: skip
         run["pflags"][bad.ravel()] = 1
         run["gflags"][bad[:, np.asarray(fb, np.int64)].ravel()] = 1
     delays, pflags, err, gflags = (
@@ -535,7 +509,7 @@ def solve(
         # Flex (issue #53): per interval the reference is the first refant
         # with data (else the best-connected antenna), and an antenna needs a
         # path of unflagged baselines to it.
-        cells = usable
+        cells = ~_cell_flags(data, weights, flag.astype(bool), flag_row)
         cross = a1 != a2
         live = cells.any(1) & cross
         live_f = np.stack([cells[:, fb == f].any(1) & cross for f in range(nfreq)], 1)
@@ -958,10 +932,11 @@ def half_period_delays(sol, freq, *, names=None, scans=None):
     freq = np.asarray(freq, float)
     if len(freq) < 2:
         return []
-    df, _, over = cal_kfft.channel_axis(freq)
-    dnu = abs(df) * over  # the spacing of `solve`'s window (issue #739)
-    n = -(-FFT_POINTS // len(freq)) * len(freq)
-    half, width = 0.5e9 / dnu, 1e9 / (n * dnu)
+    df, slots, over = cal_kfft.channel_axis(freq)  # as `solve`'s FFT (issue #739)
+    dnu = abs(df) * over
+    span = len(freq) if slots is None else int(slots[-1]) + 1
+    n = -(-FFT_POINTS // span) * span
+    half, width = 0.5e9 / dnu, 1e9 / (n * abs(df))
     tau = np.asarray(sol.delays)[:, 0]
     off = np.abs(tau) - half
     near = (np.abs(tau) >= half / 2) & ~np.asarray(sol.flags)[:, 0]

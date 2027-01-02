@@ -4007,10 +4007,6 @@ BEHAVIOUR_CHANGES_IF = {
     "0.9.0": {
         # The target flag pass: rows flagged only in FLAG_ROW (#715).
         "apply": lambda config: config["apply"]["target_flag"]["strategy"] is not None,
-        # A delay from one unflagged channel is flagged (#739).
-        "selfcal": lambda config: any(
-            term["type"] == "Sd" for term in config["selfcal"]["terms"]
-        ),
     },
 }
 

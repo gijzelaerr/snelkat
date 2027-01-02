@@ -918,11 +918,10 @@ def test_a_finished_0_8_0_run_reruns_flag_and_calibrate_in_0_9_0(tmp_path, monke
             {"target_flag": {"strategy": "s.yaml"}},
             {"target_flag": {"strategy": None}},
         ),
-        ("selfcal", {"terms": [{"type": "Sd"}]}, {"terms": [{"type": "Sp"}]}),
     ],
 )
 def test_0_9_0_changed_some_configurations(stage, on, off):
-    """A run without a flag or calibrate stage of its own (#715, #739)."""
+    """A run without a flag stage of its own (#715)."""
     changed = core_config.behaviour_changes_if
     assert changed("0.8.0", "0.9.0", stage, {stage: on}) == ["0.9.0"]
     assert changed("0.8.0", "0.9.0", stage, {stage: off}) == []
