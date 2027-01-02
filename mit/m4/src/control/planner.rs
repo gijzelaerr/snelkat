@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 //! Search-derived feasibility and a deterministic, timing-free work estimate.
 use super::*;
+use rayon::prelude::*;
 #[path = "response.rs"]
 mod response;
 
@@ -95,57 +96,38 @@ impl<'a> Input<'a> {
             skip,
         })
     }
-    pub(super) fn samples<T: Real>(self) -> impl Iterator<Item = Sample> + 'a {
-        self.uvw
-            .as_chunks::<3>()
-            .0
-            .iter()
-            .enumerate()
-            .flat_map(move |(row, xyz)| {
-                self.freq.iter().enumerate().filter_map(move |(c, &hz)| {
-                    let index = row * self.freq.len() + c;
-                    if self.mask.is_some_and(|m| m[index] == 0) || !self.weights.active(index) {
-                        return None;
-                    }
-                    let weight = self.weights.get::<T>(index);
-                    if weight == 0. || (self.skip && self.data.get::<T>(index) == Z::default()) {
-                        return None;
-                    }
-                    let scale = hz / C_LIGHT;
-                    Some(Sample {
-                        index,
-                        weight,
-                        u: xyz[0] * scale,
-                        v: xyz[1] * scale,
-                        w: xyz[2] * scale,
-                    })
-                })
-            })
-    }
-    fn geometry<T: Real>(self, o: &Options) -> Result<(Plan, [f64; 2])> {
-        for (r, row) in self.uvw.as_chunks::<3>().0.iter().enumerate() {
-            if row.iter().any(|x| !x.is_finite())
-                && (r * self.freq.len()..(r + 1) * self.freq.len())
-                    .any(|i| self.mask.is_none_or(|m| m[i] != 0) && self.weights.active(i))
-            {
-                return Err(format!("non-finite uvw at row {r}"));
-            }
+    pub(super) fn sample<T: Real>(self, index: usize) -> Sample {
+        let row = index / self.freq.len();
+        let scale = self.freq[index % self.freq.len()] / C_LIGHT;
+        Sample {
+            index,
+            weight: self.weights.get::<T>(index),
+            u: self.uvw[3 * row] * scale,
+            v: self.uvw[3 * row + 1] * scale,
+            w: self.uvw[3 * row + 2] * scale,
         }
+    }
+
+    pub(super) fn len(self) -> usize {
+        (self.uvw.len() / 3) * self.freq.len()
+    }
+
+    pub(super) fn active<T: Real>(self, index: usize) -> bool {
+        self.mask.is_none_or(|m| m[index] != 0)
+            && self.weights.active(index)
+            && self.weights.get::<T>(index) != 0.
+            && (!self.skip || self.data.get::<T>(index) != Z::default())
+    }
+
+    fn geometry<T: Real>(
+        self,
+        o: &Options,
+        budget: usize,
+    ) -> Result<(Plan, [f64; 2], [Centers; 4])> {
         let mut p = Plan {
             wmin_d: f64::INFINITY,
             ..Plan::default()
         };
-        let mut uv = [0f64; 2];
-        for s in self.samples::<T>() {
-            uv[0] = uv[0].max(s.u.abs());
-            uv[1] = uv[1].max(s.v.abs());
-            p.nvis += 1;
-            p.wmin_d = p.wmin_d.min(s.w.abs());
-            p.wmax_d = p.wmax_d.max(s.w.abs());
-        }
-        if p.nvis == 0 {
-            return Ok((Plan::default(), uv));
-        }
         if o.do_wgridding {
             // q is monotone in squared radius on both sides of the horizon.
             let extrema = |n: usize, c: f64, step: f64| {
@@ -165,7 +147,75 @@ impl<'a> Input<'a> {
                 p.nshift = (p.nm1min + p.nm1max) / 2.;
             }
         }
-        Ok((p, uv))
+        const JOBS: usize = 16;
+        const ROWS_PER_JOB: usize = 4096;
+        let parallel = matches!(execution::current(), Engine::Tiles | Engine::Simd);
+        let cap = budget / (128 * PADS.len() * (JOBS + 1));
+        let spacing = PADS.map(|sigma| spacing(&p, sigma));
+        let rows = self.uvw.as_chunks::<3>().0;
+        let scan = |(chunk, rows): (usize, &[[f64; 3]])| -> Result<Scan> {
+            let mut part = Scan::default();
+            for (r, xyz) in rows.iter().enumerate() {
+                let row = chunk * ROWS_PER_JOB + r;
+                let base = row * self.freq.len();
+                if xyz.iter().any(|x| !x.is_finite())
+                    && (base..base + self.freq.len())
+                        .any(|i| self.mask.is_none_or(|m| m[i] != 0) && self.weights.active(i))
+                {
+                    return Err(format!("non-finite uvw at row {row}"));
+                }
+                for (c, &hz) in self.freq.iter().enumerate() {
+                    if !self.active::<T>(base + c) {
+                        continue;
+                    }
+                    let scale = hz / C_LIGHT;
+                    let w = xyz[2] * scale;
+                    part.uv[0] = part.uv[0].max((xyz[0] * scale).abs());
+                    part.uv[1] = part.uv[1].max((xyz[1] * scale).abs());
+                    part.n += 1;
+                    part.lo = part.lo.min(w.abs());
+                    part.hi = part.hi.max(w.abs());
+                    if o.do_wgridding {
+                        for (set, dw) in part.sets.iter_mut().zip(spacing) {
+                            set.insert(sign(o.flip_w) * w / dw, cap);
+                        }
+                    }
+                }
+            }
+            Ok(part)
+        };
+        let mut total = Scan::default();
+        // Merge in input order. Bound the number of simultaneous sparse sets
+        // even in a very large pool.
+        for block in rows.chunks(ROWS_PER_JOB * JOBS).enumerate() {
+            let (b, slice) = block;
+            let merge = |part| total.merge(part, cap);
+            if slice.len() > ROWS_PER_JOB && parallel {
+                let parts: Vec<_> = execution::install(|| {
+                    slice
+                        .par_chunks(ROWS_PER_JOB)
+                        .enumerate()
+                        .map(|(i, r)| scan((b * JOBS + i, r)))
+                        .collect()
+                });
+                parts
+                    .into_iter()
+                    .collect::<Result<Vec<_>>>()?
+                    .into_iter()
+                    .for_each(merge);
+            } else {
+                for (i, r) in slice.chunks(ROWS_PER_JOB).enumerate() {
+                    total.merge(scan((b * JOBS + i, r))?, cap);
+                }
+            }
+        }
+        if total.n == 0 {
+            return Ok((Plan::default(), total.uv, total.sets));
+        }
+        p.nvis = total.n;
+        p.wmin_d = total.lo;
+        p.wmax_d = total.hi;
+        Ok((p, total.uv, total.sets))
     }
 }
 
@@ -191,51 +241,121 @@ pub(super) fn fraction(c: f64, w: usize) -> f64 {
     }
 }
 
-// All rows at the same w spacing have just two possible sets of
-// support centres (integer or half-cell ties). For a narrow occupied
-// span, capture both sets in two words and reuse them across widths.
+// A half-cell centre encodes both tie rules. For even supports round it
+// up to a whole cell, for odd supports round down. Signed division must
+// round towards minus infinity even to the left of the origin.
+const PADS: [f64; 4] = [1.5, 1.75, 2., 2.5];
+fn spacing(p: &Plan, sigma: f64) -> f64 {
+    let r = (p.nm1max - p.nshift).abs().max((p.nm1min - p.nshift).abs());
+    if r == 0. {
+        1.
+    } else {
+        (0.5 / sigma) / r
+    }
+}
+
 #[derive(Default)]
 struct Centers {
-    by_spacing: Vec<(f64, [u128; 2])>,
+    bits: [u64; 16],
+    outer: std::collections::BTreeSet<i64>,
+    overflow: bool,
+    invalid: bool,
 }
+
 impl Centers {
-    fn narrow<T: Real>(&mut self, o: &Options, input: Input, p: &mut Plan) -> usize {
-        let starts = if let Some((_, both)) = self.by_spacing.iter().find(|(dw, _)| *dw == p.dw) {
-            *both
-        } else {
-            let mut both = [0u128; 2];
-            if p.wmax_d == 0. {
-                both = [1 << 60; 2];
+    #[inline]
+    fn insert(&mut self, t: f64, cap: usize) {
+        if t.abs() <= 2_f64.powi(52) {
+            let c = t.ceil();
+            let key = 2 * c as i64 - i64::from(c - t >= 0.5);
+            if (-512..512).contains(&key) {
+                let bit = (key + 512) as usize;
+                self.bits[bit / 64] |= 1 << (bit % 64);
             } else {
-                for s in input.samples::<T>() {
-                    let t = sign(o.flip_w) * s.w / p.dw;
-                    let c = t.ceil();
-                    let j = (c as i64 + 60) as usize;
-                    both[0] |= 1 << j;
-                    both[1] |= 1 << (j - usize::from(c - t >= 0.5));
-                }
+                self.sparse(key, cap);
             }
-            self.by_spacing.push((p.dw, both));
-            both
-        };
-        let mut bits = starts[p.supp % 2];
-        let low = bits.trailing_zeros() as usize;
-        p.wmin = (low as i64 - 60 - (p.supp / 2) as i64) as f64 * p.dw;
-        p.nplanes = 127 - bits.leading_zeros() as usize - low + p.supp;
-        let mut end = low;
-        let mut count = 0;
-        while bits != 0 {
-            let start = bits.trailing_zeros() as usize;
-            count += start + p.supp - start.max(end);
-            end = start + p.supp;
-            bits &= bits - 1;
+        } else {
+            self.invalid = true;
         }
-        count
+    }
+    fn sparse(&mut self, key: i64, cap: usize) {
+        if !self.overflow && self.outer.insert(key) && self.outer.len() > cap {
+            self.overflow = true;
+        }
+    }
+    fn apply(&self, p: &mut Plan) -> Result<usize> {
+        if self.invalid {
+            return Err("too many w planes".into());
+        }
+        let mut lo = i64::MAX;
+        let mut end = i64::MIN;
+        let mut count = 0usize;
+        let mut visit = |key: i64| {
+            let start =
+                (key + i64::from(p.supp.is_multiple_of(2))).div_euclid(2) - (p.supp / 2) as i64;
+            let stop = start + p.supp as i64;
+            lo = lo.min(start);
+            count += (stop - start.max(end)) as usize;
+            end = stop;
+        };
+        for &k in self.outer.range(..0) {
+            visit(k);
+        }
+        for (i, mut word) in self.bits.into_iter().enumerate() {
+            while word != 0 {
+                visit((64 * i) as i64 + word.trailing_zeros() as i64 - 512);
+                word &= word - 1;
+            }
+        }
+        for &k in self.outer.range(0..) {
+            visit(k);
+        }
+        p.nplanes = (end - lo).try_into().map_err(|_| "too many w planes")?;
+        p.wmin = lo as f64 * p.dw;
+        Ok(count)
+    }
+}
+struct Scan {
+    n: usize,
+    uv: [f64; 2],
+    lo: f64,
+    hi: f64,
+    sets: [Centers; 4],
+}
+impl Default for Scan {
+    fn default() -> Self {
+        Self {
+            n: 0,
+            uv: [0.; 2],
+            lo: f64::INFINITY,
+            hi: 0.,
+            sets: Default::default(),
+        }
+    }
+}
+impl Scan {
+    fn merge(&mut self, part: Self, cap: usize) {
+        self.n += part.n;
+        self.lo = self.lo.min(part.lo);
+        self.hi = self.hi.max(part.hi);
+        for (a, b) in self.uv.iter_mut().zip(part.uv) {
+            *a = a.max(b);
+        }
+        for (dst, src) in self.sets.iter_mut().zip(part.sets) {
+            for (a, b) in dst.bits.iter_mut().zip(src.bits) {
+                *a |= b;
+            }
+            dst.invalid |= src.invalid;
+            dst.overflow |= src.overflow;
+            for k in src.outer {
+                dst.sparse(k, cap);
+            }
+        }
     }
 }
 
 fn planes<T: Real>(
-    centers: &mut Centers,
+    centers: &[Centers; 4],
     o: &Options,
     input: Input,
     p: &mut Plan,
@@ -246,27 +366,25 @@ fn planes<T: Real>(
         p.nplanes = 1;
         return Ok(1);
     }
-    let r = (p.nm1max - p.nshift).abs().max((p.nm1min - p.nshift).abs());
-    let edge = if sensitive(o, p) { 0.2 } else { 0.5 / sigma };
-    p.dw = if r == 0. { 1. } else { edge / r };
-    if p.wmax_d / p.dw < 59. {
-        return Ok(centers.narrow::<T>(o, input, p));
+    let pad = if sensitive(o, p) { 2.5 } else { sigma };
+    p.dw = spacing(p, pad);
+    let set = &centers[PADS.iter().position(|&x| x == pad).unwrap()];
+    if !set.overflow {
+        return set.apply(p);
     }
-    // Consecutive starts are common. Count the union, never allocating
-    // by signed span. A bounded set handles even sparse, enormous spans.
-    let cap = (budget / 128).min(p.nvis);
+    // Only when even the sparse overflow keys cannot fit the planning
+    // allowance, retain the bounded, streaming union for extreme spans.
+    let cap = (budget / 256).min(p.nvis);
     if cap == 0 {
         return Err("grid exceeds memory budget".into());
     }
-    let mut lower = i64::MIN;
-    let mut lo = i64::MAX;
-    let mut end = i64::MIN;
+    let (mut lower, mut lo, mut end) = (i64::MIN, i64::MAX, i64::MIN);
     let mut count = 0usize;
     loop {
         let mut keys = std::collections::BTreeSet::new();
         let mut next = i64::MAX;
-        for s in input.samples::<T>() {
-            let t = sign(o.flip_w) * s.w / p.dw;
+        for i in (0..input.len()).filter(|&i| input.active::<T>(i)) {
+            let t = sign(o.flip_w) * input.sample::<T>(i).w / p.dw;
             if !t.is_finite() || t.abs() > 2_f64.powi(52) {
                 return Err("too many w planes".into());
             }
@@ -333,8 +451,7 @@ fn estimate<T: Real>(
 }
 
 fn choose<T: Real>(o: &Options, input: Input, budget: usize) -> Result<(Plan, Estimate)> {
-    let (base, uv) = input.geometry::<T>(o)?;
-    let mut centers = Centers::default();
+    let (base, uv, centers) = input.geometry::<T>(o, budget)?;
     if base.nvis == 0 {
         return Ok((base, Estimate::default()));
     }
@@ -356,7 +473,14 @@ fn choose<T: Real>(o: &Options, input: Input, budget: usize) -> Result<(Plan, Es
         let (nu, nv) = if let Some(k) = o.kernel {
             (k.nu, k.nv)
         } else {
-            if !(o.epsilon >= k.epsilon && o.sigma_min <= k.ofactor && k.ofactor <= o.sigma_max) {
+            // The row reports the double-precision window target. At low
+            // padding, single-precision plane errors dominate (search/floor7.py).
+            let floor = if T::SINGLE && k.w == 9 && k.ofactor == 1.5 {
+                7e-5
+            } else {
+                k.epsilon
+            };
+            if !(o.epsilon >= floor && o.sigma_min <= k.ofactor && k.ofactor <= o.sigma_max) {
                 continue;
             }
             let (nu, nv) = (pad(o.nx)?, pad(o.ny)?);
@@ -373,7 +497,7 @@ fn choose<T: Real>(o: &Options, input: Input, budget: usize) -> Result<(Plan, Es
             ofactor: (nu as f64 / o.nx as f64).min(nv as f64 / o.ny as f64),
             ..base
         };
-        let occupied = match planes::<T>(&mut centers, o, input, &mut p, k.ofactor, budget) {
+        let occupied = match planes::<T>(&centers, o, input, &mut p, k.ofactor, budget) {
             Ok(n) => n,
             Err(e) if e == "too many w planes" => {
                 reason = "too many w planes";
@@ -513,4 +637,49 @@ pub fn gridding_footprint<T: Real>(
         Engine::Tiles.budget(),
     )?;
     Ok((p, e.bytes))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn signed_centres_match_explicit_footprints() {
+        let mut scan = Scan::default();
+        let mut points = Vec::new();
+        for base in [-1e9, -257., -256., -32., -1., 0., 31., 255., 256., 1e9] {
+            let mut part = Scan::default();
+            let tie: f64 = base + 0.5;
+            for t in [base, tie.next_down(), tie, tie.next_up()] {
+                part.sets[0].insert(t, 100);
+                points.push(t);
+            }
+            scan.merge(part, 100);
+        }
+        for supp in 5..=16 {
+            let mut p = Plan {
+                supp,
+                dw: 1.,
+                ..Plan::default()
+            };
+            let explicit: std::collections::BTreeSet<_> = points
+                .iter()
+                .flat_map(|&t| {
+                    let a = first(t, supp);
+                    a..a + supp as i64
+                })
+                .collect();
+            assert_eq!(scan.sets[0].apply(&mut p).unwrap(), explicit.len());
+            assert_eq!(p.wmin, *explicit.first().unwrap() as f64);
+            assert_eq!(
+                p.nplanes,
+                (explicit.last().unwrap() - explicit.first().unwrap() + 1) as usize
+            );
+        }
+        scan.sets[0].insert(2_f64.powi(53), 100);
+        assert_eq!(
+            scan.sets[0].apply(&mut Plan::default()).unwrap_err(),
+            "too many w planes"
+        );
+    }
 }

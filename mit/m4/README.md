@@ -5,6 +5,40 @@ The frozen #259 brief in the supplied main export calls for a licence replacemen
 The implementation and the old table are absent. Everything here is standalone.
 No project default, application output, release hash or installer is changed.
 
+## Round 7 · 2 January 2027
+
+Keep the trial off. See the [rule ledger](RULES.md#round-7--standalone-ledger--2-january-2027),
+[working-precision search](KERNEL-SEARCH.md) and [whole calls](bench/round7.md).
+The earlier rounds below describe their own snapshots. The scalar control
+is unchanged. The automatic trial now applies a 7e−5 single-precision
+floor to width 9 at 1.5 padding. The cache test covers a changed plan
+with unchanged options.
+
+The pass estimate now counts 16–512 tile buffers and their task slices.
+Workers read tiles concurrently and commit each strip in tile order.
+The planner collects all four spacings in one pass over active cells,
+with a bounded fallback when the distinct sparse tails exhaust their
+allowance. Sort compact keys by tile, signed plane and original index,
+then construct records in parallel. Column FFTs consume or produce
+the image directly through transposed strips. Correction, phase and
+sum storage use column order internally. Caller arrays retain O17 order.
+
+Use the isolated Python invocation below from this directory. The
+numerical replay needs the saved input, wheel and direct archives in
+`target` and the frozen round 5 calibration under `target/final5`.
+Start with an empty `target/final7` for each new build. A run resumes
+any completed cases there. Audit compares every numerical field against
+the round 5 ledger, including both plans, all five hashes and both dots.
+
+```powershell
+& $py -I -B -W ignore safe.py search/floor7.py
+& $py -I -B -W ignore safe.py round7.py scalar
+& $py -I -B -W ignore safe.py round7.py run
+& $py -I -B -W ignore safe.py round7.py audit
+& $py -I -B -W ignore safe.py round7.py threads
+& $py -I -B -W ignore safe.py round7.py batches
+```
+
 ## Round 5 standalone trial, 2 January 2027
 
 The default still calls the factored scalar. Existing rows keep their

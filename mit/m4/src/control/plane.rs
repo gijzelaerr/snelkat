@@ -30,6 +30,17 @@ pub(super) fn sum_width<T: Real>() -> usize {
     }
 }
 
+// Input column, grid column, width, FFT workspace, phase, high and low parts.
+type InversionBand<'a, T> = (
+    usize,
+    usize,
+    usize,
+    &'a mut Work<T>,
+    &'a mut [Z<f64>],
+    &'a mut [T],
+    &'a mut [f64],
+);
+
 struct Work<T> {
     strip: Vec<Z<T>>,
     scratch: Vec<Z<T>>,
@@ -63,57 +74,88 @@ fn blocks<T: Send, U: Send>(
     }
 }
 
-// The owner hands out disjoint column ranges in one parallel pass. The
-// borrow keeps rows exclusive until every task has finished its writeback.
+// Disjoint column bands, in image order. Never split one across the
+// periodic seam. Only prediction needs an exclusive strided grid view.
+fn bands(ny: usize, nv: usize, count: usize) -> impl Iterator<Item = (usize, usize, usize)> {
+    let half = ny / 2;
+    let band = half.div_ceil(count / 2);
+    [0, half].into_iter().flat_map(move |base| {
+        (0..half).step_by(band).map(move |offset| {
+            let col = if base == 0 {
+                nv - half + offset
+            } else {
+                offset
+            };
+            (base + offset, col, band.min(half - offset))
+        })
+    })
+}
+
 struct Columns<'a, T> {
     base: *mut Z<T>,
     pitch: usize,
+    width: usize,
     borrow: std::marker::PhantomData<&'a mut [Z<T>]>,
 }
-// SAFETY: each value owns an exclusive stripe of every row. It is moved
-// into one task, never cloned or shared across tasks.
+// SAFETY: each view owns disjoint columns of every row for its lifetime.
+// Each is sent to one worker and never shared or cloned.
 unsafe impl<T: Send> Send for Columns<'_, T> {}
 impl<'a, T: Real> Columns<'a, T> {
-    fn bands(cells: &'a mut [Z<T>], pitch: usize, ny: usize, count: usize) -> Vec<(Self, usize)> {
-        let mut ranges = Vec::with_capacity(count);
-        let base_ptr = cells.as_mut_ptr();
-        let per_half = count.div_ceil(2);
-        let band = (ny / 2).div_ceil(per_half);
-        for base in [0, pitch - ny / 2] {
-            for start in (0..ny / 2).step_by(band) {
-                ranges.push((
+    fn split(cells: &'a mut [Z<T>], pitch: usize, ny: usize, count: usize) -> Vec<(usize, Self)> {
+        let ptr = cells.as_mut_ptr();
+        bands(ny, pitch, count)
+            .map(|(j, col, width)| {
+                (
+                    j,
                     Self {
-                        base: base_ptr.wrapping_add(base + start),
+                        base: ptr.wrapping_add(col),
                         pitch,
+                        width,
                         borrow: std::marker::PhantomData,
                     },
-                    band.min(ny / 2 - start),
-                ));
-            }
-        }
-        ranges
+                )
+            })
+            .collect()
     }
-    // SAFETY: caller passes the length returned with this band. Ranges
-    // are subsets of [0,ny/2) and [pitch-ny/2,pitch), never overlapping.
-    unsafe fn transform(&mut self, n: usize, fft: &dyn Fft<T>, work: &mut Work<T>) {
-        let height = fft.len();
-        for start in (0..n).step_by(STRIP) {
-            let width = STRIP.min(n - start);
-            let strip = &mut work.strip[..height * width];
-            for i in 0..height {
-                let row = self.base.add(i * self.pitch + start);
-                for j in 0..width {
-                    strip[j * height + i] = *row.add(j);
-                }
-            }
-            fft.process_with_scratch(strip, &mut work.scratch);
-            for i in 0..height {
-                let row = self.base.add(i * self.pitch + start);
-                for j in 0..width {
-                    *row.add(j) = strip[j * height + i];
+
+    // The transformed strip is column-major. This is the only write to
+    // the retained part of these rows before the row FFT.
+    fn write(&mut self, offset: usize, strip: &[Z<T>], active: &[bool]) {
+        let height = active.len();
+        let width = strip.len() / height;
+        assert!(offset + width <= self.width);
+        for (i, &used) in active.iter().enumerate() {
+            if used {
+                // SAFETY: split assigns disjoint intervals inside pitch.
+                // active has one entry per grid row. Only this worker
+                // holds this interval until all bands have completed.
+                let row = unsafe {
+                    std::slice::from_raw_parts_mut(self.base.add(i * self.pitch + offset), width)
+                };
+                for (j, x) in row.iter_mut().enumerate() {
+                    *x = strip[j * height + i];
                 }
             }
         }
+    }
+}
+
+#[derive(Clone, Copy)]
+struct Phase {
+    t: i64,
+    advance: bool,
+    sensitive: bool,
+}
+impl Phase {
+    #[inline]
+    fn update(self, op: &planner::Trial, i: usize, j: usize, a: &mut Z<f64>) -> Z<f64> {
+        if self.advance {
+            *a *= op.pixels[j * op.options.nx + i].step;
+        } else {
+            let z = op.plan.dw * (direction(op.options, i, j).0 - op.plan.nshift);
+            *a = screen(self.t as f64, z, self.sensitive);
+        }
+        *a
     }
 }
 
@@ -161,21 +203,6 @@ impl<T: Real> Plane<T> {
         &mut self.grid.cells
     }
 
-    fn columns(&mut self, ny: usize) {
-        let bands = Columns::bands(&mut self.grid.cells, self.v.len(), ny, self.work.len());
-        let fft = self.u.as_ref();
-        let run = |((mut band, n), w): ((Columns<'_, T>, usize), &mut Work<T>)| {
-            // SAFETY: consume each band with its own width, exactly once.
-            unsafe {
-                band.transform(n, fft, w);
-            }
-        };
-        if self.parallel {
-            bands.into_par_iter().zip(&mut self.work).for_each(run);
-        } else {
-            bands.into_iter().zip(&mut self.work).for_each(run);
-        }
-    }
     fn rows(&mut self, ny: usize, forward: bool) {
         let nv = self.v.len();
         let n = self.u.len().div_ceil(self.work.len()) * nv;
@@ -198,95 +225,136 @@ impl<T: Real> Plane<T> {
             },
         );
     }
-    fn phases(&mut self, op: &planner::Trial, t: i64) {
+    fn phase_rule(&mut self, op: &planner::Trial, t: i64) -> Phase {
         let sensitive = planner::sensitive(op.options, &op.plan);
         // Restart at absolute multiples, at every gap and for long products.
         let advance = !sensitive && self.previous == Some(t - 1) && t.rem_euclid(16) != 0;
         self.previous = Some(t);
-        let o = op.options;
-        let update = |(i, row): (usize, &mut [Z<f64>])| {
-            if advance {
-                for (a, p) in row.iter_mut().zip(&op.pixels[i * o.ny..]) {
-                    *a *= p.step;
-                }
-            } else {
-                for (j, a) in row.iter_mut().enumerate() {
-                    // Re-form the exact coordinate at a restart instead of
-                    // storing a third f64 beside every complex phase step.
-                    let z = op.plan.dw * (direction(o, i, j).0 - op.plan.nshift);
-                    *a = screen(t as f64, z, sensitive);
-                }
-            }
-        };
-        if self.parallel {
-            self.phase.par_chunks_mut(o.ny).enumerate().for_each(update);
-        } else {
-            self.phase.chunks_mut(o.ny).enumerate().for_each(update);
+        Phase {
+            t,
+            advance,
+            sensitive,
         }
     }
+
     pub(super) fn invert(&mut self, op: &planner::Trial, t: i64, out: &mut [T], sums: &mut [f64]) {
         let o = op.options;
         self.rows(o.ny, false);
-        self.columns(o.ny);
-        self.phases(op, t);
+        let phase = self.phase_rule(op, t);
         let (nu, nv) = (op.plan.nu, op.plan.nv);
         let stride = sum_width::<T>();
-        let run = |(i, (dst, row)): (usize, (&mut [T], &mut [f64]))| {
-            let start = (nu - o.nx / 2 + i) % nu * nv;
-            let src = &self.grid.cells[start..start + nv];
-            let phase = &self.phase[i * o.ny..][..o.ny];
-            for (j, (parts, &a)) in row.chunks_exact_mut(stride).zip(phase).enumerate() {
-                let z = src[(nv - o.ny / 2 + j) % nv];
-                let mut sum = Sum {
-                    value: if T::SINGLE { parts[1] } else { dst[j].to() },
-                    low: parts[0],
-                };
-                sum.add(z.re.to() * a.re - z.im.to() * a.im);
-                parts[0] = sum.low;
-                if T::SINGLE {
-                    parts[1] = sum.value;
-                } else {
-                    dst[j] = T::of(sum.value);
+        let mut angles = &mut self.phase[..];
+        let (mut high, mut parts) = (out, sums);
+        let mut jobs = Vec::with_capacity(self.work.len());
+        for ((j, col, n), work) in bands(o.ny, nv, self.work.len()).zip(&mut self.work) {
+            let len = n * o.nx;
+            jobs.push((
+                j,
+                col,
+                n,
+                work,
+                angles.split_off_mut(..len).unwrap(),
+                high.split_off_mut(..len).unwrap(),
+                parts.split_off_mut(..len * stride).unwrap(),
+            ));
+        }
+        let cells = &self.grid.cells;
+        let fft = &self.u;
+        let run = |(base, col, n, work, angles, high, parts): InversionBand<'_, T>| {
+            for start in (0..n).step_by(STRIP) {
+                let width = STRIP.min(n - start);
+                let strip = &mut work.strip[..nu * width];
+                for (i, row) in cells.chunks_exact(nv).enumerate() {
+                    for (j, &x) in row[col + start..col + start + width].iter().enumerate() {
+                        strip[j * nu + i] = x;
+                    }
+                }
+                fft.process_with_scratch(strip, &mut work.scratch);
+                for (d, column) in strip.chunks_exact(nu).enumerate() {
+                    let j = start + d;
+                    let off = j * o.nx;
+                    let angles = &mut angles[off..off + o.nx];
+                    let high = &mut high[off..off + o.nx];
+                    let parts = &mut parts[off * stride..(off + o.nx) * stride];
+                    let half = o.nx / 2;
+                    let crop = column[nu - half..].iter().chain(&column[..half]);
+                    for (i, ((&z, a), pair)) in crop
+                        .zip(angles)
+                        .zip(parts.chunks_exact_mut(stride))
+                        .enumerate()
+                    {
+                        let a = phase.update(op, i, base + j, a);
+                        let mut sum = Sum {
+                            value: if T::SINGLE { pair[1] } else { high[i].to() },
+                            low: pair[0],
+                        };
+                        sum.add(z.re.to() * a.re - z.im.to() * a.im);
+                        pair[0] = sum.low;
+                        if T::SINGLE {
+                            pair[1] = sum.value;
+                        } else {
+                            high[i] = T::of(sum.value);
+                        }
+                    }
                 }
             }
         };
         if self.parallel {
-            out.par_chunks_mut(o.ny)
-                .zip(sums.par_chunks_mut(o.ny * stride))
-                .enumerate()
-                .for_each(run);
+            jobs.into_par_iter().for_each(run);
         } else {
-            out.chunks_mut(o.ny)
-                .zip(sums.chunks_mut(o.ny * stride))
-                .enumerate()
-                .for_each(run);
+            jobs.into_iter().for_each(run);
         }
     }
-    pub(super) fn predict(&mut self, op: &planner::Trial, t: i64, sky: &[T]) {
+
+    pub(super) fn predict(&mut self, op: &planner::Trial, t: i64, sky: &[f64]) {
         let o = op.options;
-        self.phases(op, t);
+        let phase = self.phase_rule(op, t);
         let (nu, nv) = (op.plan.nu, op.plan.nv);
-        let phase = &self.phase;
-        let run = |(r, row): (usize, &mut [Z<T>])| {
-            let i = (r + o.nx / 2) % nu;
-            if i >= o.nx {
-                row[..o.ny / 2].fill(Z::zero());
-                row[nv - o.ny / 2..].fill(Z::zero());
-            } else {
-                for j in 0..o.ny {
-                    let bin = (nv - o.ny / 2 + j) % nv;
-                    let k = i * o.ny + j;
-                    let z = phase[k].conj() * (sky[k].to() * op.pixels[k].scale);
-                    row[bin] = Z::new(T::of(z.re), T::of(z.im));
+        let mut angles = &mut self.phase[..];
+        let mut jobs = Vec::with_capacity(self.work.len());
+        for ((base, band), work) in Columns::split(&mut self.grid.cells, nv, o.ny, self.work.len())
+            .into_iter()
+            .zip(&mut self.work)
+        {
+            let n = band.width * o.nx;
+            jobs.push((base, band, work, angles.split_off_mut(..n).unwrap()));
+        }
+        let fft = &self.u;
+        let active = &self.active;
+        let run = |(base, mut band, work, angles): (
+            usize,
+            Columns<'_, T>,
+            &mut Work<T>,
+            &mut [Z<f64>],
+        )| {
+            for start in (0..band.width).step_by(STRIP) {
+                let width = STRIP.min(band.width - start);
+                let strip = &mut work.strip[..nu * width];
+                for (d, column) in strip.chunks_exact_mut(nu).enumerate() {
+                    let j = start + d;
+                    let off = j * o.nx;
+                    let a = &mut angles[off..off + o.nx];
+                    let src = &sky[(base + j) * o.nx..][..o.nx];
+                    let half = o.nx / 2;
+                    let (lo, rest) = column.split_at_mut(half);
+                    let (middle, hi) = rest.split_at_mut(nu - o.nx);
+                    middle.fill(Z::zero());
+                    for (i, ((dst, angle), &x)) in
+                        hi.iter_mut().chain(lo).zip(a).zip(src).enumerate()
+                    {
+                        let z = phase.update(op, i, base + j, angle).conj() * x;
+                        *dst = Z::new(T::of(z.re), T::of(z.im));
+                    }
                 }
+                fft.process_with_scratch(strip, &mut work.scratch);
+                band.write(start, strip, active);
             }
         };
         if self.parallel {
-            self.grid.cells.par_chunks_mut(nv).enumerate().for_each(run);
+            jobs.into_par_iter().for_each(run);
         } else {
-            self.grid.cells.chunks_mut(nv).enumerate().for_each(run);
+            jobs.into_iter().for_each(run);
         }
-        self.columns(o.ny);
         self.rows(o.ny, true);
     }
 }

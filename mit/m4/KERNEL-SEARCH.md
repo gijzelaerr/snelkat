@@ -336,3 +336,49 @@ with the new byte estimate, then table order. The count of occupied planes
 includes both wings. Narrow spans reuse two bitsets per spacing, one for
 each parity. Wide spans use ordered distinct starts, with another scan if
 the bounded set fills. No span-sized allocation is made.
+
+## Round 7 · working precision at 1.5 padding · 2 January 2027
+
+The earlier row targets came from the mathematical window. They omit
+the rounding introduced by f32 taps, gridding and transforms. The automatic
+trial planner now requires **7e−5 for f32 width 9 at 1.5**. It retains
+1.2e−5 for f64, the public row's nominal target and the explicit override
+semantics. At 7e−5 the width-8 row also qualifies and usually costs less.
+A caller constrained to exactly 1.5 can now get an infeasible result
+between the two floors. No scalar or precision switch was added.
+
+[Search](search/floor7.py), [raw results](receipts/floor7.txt).
+For each seed, reuse 1,024 independent draws across the four rows.
+Even rectangular sides 20–100, padding rounded up to even, one, four,
+one or two samples cyclically, independent field widths 0.01–0.2 rad,
+u and v up to 0.45 cycles per cell, signed w up to 700 wavelengths.
+Use the actual complex64 inputs. Compare every dirty pixel to the
+binary64 direct sum, reporting max absolute error divided by the sum
+of visibility magnitudes. This is a targeted single-pixel stress test
+in addition to O63–65. Both sets were read before choosing the floor.
+
+| Width | Nominal | Seed 259 maximum | Seed 7259 maximum | Above nominal / 2048 |
+|---:|---:|---:|---:|---:|
+| 5 | 1.3e−2 | 2.702e−3 | 2.475e−3 | 0 |
+| 7 | 5e−4 | 1.265e−4 | 1.177e−4 | 0 |
+| 8 | 7e−5 | 2.393e−5 | 1.965e−5 | 0 |
+| 9 | 1.2e−5 | 5.527e−5 | 4.045e−5 | 280 |
+
+Width 9 failed most severely at (0,0) in draws 259/278 and 7259/928.
+Widening the rounded data and changing only the working precision on
+the same forced row and grid reduced the maxima to 1.377e−6 and
+1.898e−6. The field inverse reached 67.31 and 63.99. This isolates the
+excess to working precision. The individual contributions of the taps,
+grid and FFT and the role of the corner correction are unknown.
+The new floor uses the existing width-8 threshold, about 27% above
+the observed maximum. It is an empirical guard. The regression uses
+automatic selection at 1.3e−5 and checks both peak error and retention
+of the f64 plan. The final build reproduced all eight search summaries.
+
+Round 7 collects all four spacings during the same activity scan. Encode
+each signed centre as twice its ceiling minus the half-cell tie bit.
+Rounding this integer up or down after division by two recovers the two
+parities. A fixed mask holds codes −512 to 511. Ordered sparse sets
+store the tails. If the budget cannot retain the distinct tail codes,
+the previous bounded streaming union remains available for that spacing.
+The score coefficients and tie ordering stay frozen.

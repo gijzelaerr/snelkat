@@ -145,3 +145,53 @@ and [checks](receipts/checks6.txt). Times below overlap.
 
 End approximately 2027-01-02 12:24:00 +02:00 on glacier.
 Elapsed about 00:19:00 (0.317 hours), including overlapping checks.
+
+# M4 round 7
+
+Start approximately 2027-01-02 12:58:20 +02:00 on glacier. Clean-room
+code writer for #259. Standalone export only. Times below overlap.
+
+* 12:58–13:01:25, read the brief, review and frozen rules. Reproduced
+  P1 with a forced-row sweep and a failing automatic case. Added the
+  7e−5 f32 guard and a changed-w cache test. Both passed after the fix.
+* 13:01:25–13:14:22, after-fixes scalar control, four disjoint shards
+  with a snapshot of our own release library. Saved summary in
+  target/audit-control7.txt. All 178 rows reproduced.
+* 13:01:51–13:02:24 baseline. Step 1 ran 13:03:04–13:03:35, step 2
+  13:05:29–13:05:54 and step 3 13:07:23–13:07:38. Implemented in
+  order and kept all three. See bench/steps7.txt and bench/round7.md.
+* 13:07–13:09, resolved Clippy slice and type warnings, rebuilt the
+  library and started the synthetic size series. The first wheel
+  warm-up at 13:08:59 stopped before writing a measurement because
+  CPU model and process seconds shared a dictionary key. Renamed the
+  former and restarted the series at 13:09:16.
+* 13:10:18, started the full serial-order and fast replay. 13:11:04,
+  P2 mutation failed as required. Added two tests of half-cell masks
+  and ordered batch commits. 13:12:08–13:12:55, two worker sweeps and
+  final floor-search replay. 13:13:11–13:13:42, two additional worker
+  sweeps with 575 tiles, both precisions.
+* 13:14:49–13:17:03, Rust tests in both profiles and Python tests.
+  The release suite used target/tests7 to avoid replacing a loaded
+  DLL on Windows. Pytest missing, ran check.py. The boundary probe
+  already prints the licence header. Comparing like headers matched.
+  13:15:49, started a second full scalar replay on the final DLL.
+  13:17:25, Clippy, rustfmt and Ruff passed. See receipts/checks7.txt.
+
+* 13:24:03–13:24:21, post hoc L-band O69 diagnostic. The same row in
+  double precision and the same row in f32 with extra u,v padding each
+  reduced the sampled peak. Saved all three arms in bench/corners7.txt.
+  13:24:39, full serial-order and fast ledger finished. All 178 numerical
+  rows reproduced, including all five O70 misses. 13:24:52 Ruff passed
+  again with the additional diagnostic (40 files).
+* 13:30:08, final DLL scalar replay completed on four shards, 178 rows
+  equal to the originals. See receipts/scalar7.txt. The two control
+  replays and the serial-order and fast replays all checked raw bytes.
+
+* 13:09:16–13:36:09, 18 synthetic size settings, one warm pair and
+  three alternating measurement pairs each. Cut until 13:12:00, L until
+  13:21:02 and UHF until 13:36:09. Audited the 144 rows at 13:36:14.
+  See bench/sizes7.txt and bench/round7.md. No exclusive timings or
+  speed claim. The workspace contained no Git metadata.
+
+End approximately 2027-01-02 13:37:00 +02:00 on glacier.
+Elapsed about 00:38:40 (0.644 hours), including overlapping checks.

@@ -2,7 +2,6 @@
 //! The w integral is even. Interpolate on squared distance, and verify
 //! independently at endpoints and between nodes before using the series.
 use super::*;
-use rayon::prelude::*;
 use std::cell::RefCell;
 use std::sync::Arc;
 
@@ -108,10 +107,11 @@ fn build(o: &Options, p: Plan, parallel: bool) -> Result<(Vec<Screen>, Diagnosti
         min_product: f64::INFINITY,
         ..Diagnostics::default()
     };
-    let work = |(i, row): (usize, &mut [Screen])| -> Result<Diagnostics> {
+    // Store one contiguous screen per retained column, in image order.
+    let work = |(j, row): (usize, &mut [Screen])| -> Result<Diagnostics> {
         let mut d = empty();
-        let (a, b) = x[i];
-        for (j, (dst, &(c, e))) in row.iter_mut().zip(&y).enumerate() {
+        let (c, e) = y[j];
+        for (i, (dst, &(a, b))) in row.iter_mut().zip(&x).enumerate() {
             let (q, divide) = direction(o, i, j);
             let z = p.dw * (q - p.nshift);
             let r = series.as_ref().map_or(1., |s| s.at(z));
@@ -152,13 +152,13 @@ fn build(o: &Options, p: Plan, parallel: bool) -> Result<(Vec<Screen>, Diagnosti
     };
     let diag = if parallel {
         pixels
-            .par_chunks_mut(o.ny)
+            .par_chunks_mut(o.nx)
             .enumerate()
             .map(work)
             .try_reduce(empty, combine)?
     } else {
         pixels
-            .chunks_mut(o.ny)
+            .chunks_mut(o.nx)
             .enumerate()
             .try_fold(empty(), |a, b| combine(a, work(b)?))?
     };
@@ -167,6 +167,35 @@ fn build(o: &Options, p: Plan, parallel: bool) -> Result<(Vec<Screen>, Diagnosti
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn changed_w_range_replaces_the_correction() {
+        let o = Options {
+            nx: 32,
+            ny: 22,
+            pixsize_x: 0.001,
+            pixsize_y: 0.002,
+            epsilon: 1e-4,
+            ..Options::default()
+        };
+        let mut uvw = vec![0.; 3 * 1024];
+        let get = |u: &[f64]| plan::<f64>(&o, u, &[C_LIGHT], None, None, None).unwrap();
+        let a = get(&uvw);
+        let (old, _) = cached::<f64>(&o, a).unwrap();
+        for (i, row) in uvw.as_chunks_mut::<3>().0.iter_mut().enumerate() {
+            row[2] = (i as f64 - 512.) * 120.;
+        }
+        let b = get(&uvw);
+        assert_ne!(a.kernel_index, b.kernel_index);
+        let (fresh, _) = cached::<f64>(&o, b).unwrap();
+        let (cold, _) = build(&o, b, false).unwrap();
+        assert_ne!(old[0].scale.to_bits(), cold[0].scale.to_bits());
+        for (got, want) in fresh.iter().zip(cold) {
+            assert_eq!(got.scale.to_bits(), want.scale.to_bits());
+            assert_eq!(got.step.re.to_bits(), want.step.re.to_bits());
+            assert_eq!(got.step.im.to_bits(), want.step.im.to_bits());
+        }
+    }
+
     #[test]
     fn checked_series_and_one_entry_cache() {
         for i in 0..kernel_count() {

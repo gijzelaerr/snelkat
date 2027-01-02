@@ -11,7 +11,12 @@ pub(super) const SIDE: usize = 32;
 const MAX: usize = 16;
 const PITCH: usize = SIDE + MAX;
 const AREA: usize = PITCH * PITCH;
-const LANES: usize = 16;
+const LANES: usize = 512;
+
+fn lanes(p: &Plan, n: usize) -> usize {
+    let tiles = p.nu.div_ceil(SIDE).saturating_mul(p.nv.div_ceil(SIDE));
+    n.min(tiles).clamp(16, LANES)
+}
 type C = Z<f64>;
 
 pub(super) fn zeros<T: Zero + Clone>(n: usize) -> Result<Vec<T>> {
@@ -48,38 +53,12 @@ struct Record {
     value: C,
     sum: C,
 }
-impl Record {
-    fn new<T: Real>(o: &Options, p: Plan, s: Sample, data: Option<VisData>) -> Self {
-        let w = sign(o.flip_w) * s.w;
-        let a =
-            s.u * o.center_x + s.v * o.center_y + if o.do_wgridding { w * p.nshift } else { 0. };
-        let origin = cis(a);
-        let x = sign(o.flip_u) * s.u * o.pixsize_x * p.nu as f64;
-        let y = sign(o.flip_v) * s.v * o.pixsize_y * p.nv as f64;
-        let z = if o.do_wgridding { w / p.dw } else { 0. };
-        let u = first(x, p.supp).rem_euclid(p.nu as i64) as usize;
-        let v = first(y, p.supp).rem_euclid(p.nv as i64) as usize;
-        Self {
-            tile: (u / SIDE * SIDE) * p.nv + v / SIDE * SIDE,
-            start: if o.do_wgridding { first(z, p.supp) } else { 0 },
-            local: (u % SIDE) * PITCH + v % SIDE,
-            index: s.index,
-            frac: [x, y, z].map(|x| fraction(x, p.supp)),
-            value: if let Some(data) = data {
-                origin * (data.get::<T>(s.index) * s.weight)
-            } else {
-                origin.conj() * s.weight
-            },
-            sum: C::default(),
-        }
-    }
-}
 #[path = "counting.rs"]
 mod counting;
 pub(super) fn storage<T: Real>(p: &Plan, pixels: usize, cells: usize, n: usize) -> u128 {
     let complex = size_of::<Z<T>>() as u128;
     let grid = complex * cells as u128;
-    let tiles = complex * AREA as u128 * LANES as u128;
+    let tiles = (complex * AREA as u128 + 3 * size_of::<usize>() as u128) * lanes(p, n) as u128;
     let field = (size_of::<planner::Screen>()
         + size_of::<C>()
         + plane::sum_width::<T>() * size_of::<f64>()) as u128
@@ -97,45 +76,94 @@ pub(super) fn storage<T: Real>(p: &Plan, pixels: usize, cells: usize, n: usize) 
         + counting::overhead(n, p)
 }
 
-// Copy contiguous runs, including multiple wraps on tiny forced grids.
-fn transfer<T: Real, const SPREAD: bool>(
-    grid: &mut [Z<T>],
-    buf: &mut [Z<T>],
-    p: Plan,
-    tile: usize,
-) {
-    let row = tile / p.nv;
-    let col = tile % p.nv;
+// Read-only for prediction. Include repeated wraps on small forced grids.
+fn load<T: Real>(grid: &[Z<T>], buf: &mut [Z<T>], p: Plan, tile: usize) {
     let width = SIDE + p.supp - 1;
     for i in 0..width {
-        let base = (row + i) % p.nu * p.nv;
+        let base = (tile / p.nv + i) % p.nu * p.nv;
         let mut left = &mut buf[i * PITCH..i * PITCH + width];
-        let mut j = col;
+        let mut j = tile % p.nv;
         while !left.is_empty() {
             let n = left.len().min(p.nv - j);
-            let cells = &mut grid[base + j..base + j + n];
-            if SPREAD {
-                for (g, b) in cells.iter_mut().zip(&*left) {
-                    *g = *g + *b;
-                }
-            } else {
-                left[..n].copy_from_slice(cells);
-            }
+            left[..n].copy_from_slice(&grid[base + j..base + j + n]);
             j = 0;
             left = &mut left[n..];
         }
     }
 }
 
+fn add<T: Real>(row: &mut [Z<T>], mut col: usize, mut src: &[Z<T>]) {
+    while !src.is_empty() {
+        let n = src.len().min(row.len() - col);
+        for (g, b) in row[col..col + n].iter_mut().zip(src) {
+            *g = *g + *b;
+        }
+        src = &src[n..];
+        col = 0;
+    }
+}
+
+fn store<T: Real>(grid: &mut [Z<T>], buf: &[Z<T>], p: Plan, tile: usize) {
+    let width = SIDE + p.supp - 1;
+    for i in 0..width {
+        let base = (tile / p.nv + i) % p.nu * p.nv;
+        add(
+            &mut grid[base..base + p.nv],
+            tile % p.nv,
+            &buf[i * PITCH..i * PITCH + width],
+        );
+    }
+}
+
+// Give workers exclusive strips of output rows. Within each strip replay
+// the contributing tiles in order, including the high-row halo last.
+fn commit<T: Real>(grid: &mut [Z<T>], buffers: &[Z<T>], tiles: &[usize], p: Plan, parallel: bool) {
+    let width = SIDE + p.supp - 1;
+    if !parallel || tiles.len() < 8 || p.nu < width {
+        for (&tile, buf) in tiles.iter().zip(buffers.as_chunks::<AREA>().0) {
+            store(grid, buf, p, tile);
+        }
+        return;
+    }
+    const ROWS: usize = 8;
+    grid.par_chunks_mut(ROWS * p.nv)
+        .enumerate()
+        .for_each(|(i, stripe)| {
+            let first = i * ROWS;
+            let mut replay = |lo: usize| {
+                let hi = lo + stripe.len() / p.nv;
+                let from = tiles.partition_point(|&tile| tile / p.nv + width <= lo);
+                for (k, &tile) in tiles.iter().enumerate().skip(from) {
+                    let r = tile / p.nv;
+                    if r >= hi {
+                        break;
+                    }
+                    for y in r.max(lo)..hi.min(r + width) {
+                        let a = (y - lo) * p.nv;
+                        let b = k * AREA + (y - r) * PITCH;
+                        add(
+                            &mut stripe[a..a + p.nv],
+                            tile % p.nv,
+                            &buffers[b..b + width],
+                        );
+                    }
+                }
+            };
+            replay(first);
+            if first < width - 1 {
+                replay(first + p.nu);
+            }
+        });
+}
+
 #[path = "packets.rs"]
 mod packets;
-type Job<'a, T> = Option<(&'a mut [Record], &'a mut [Z<T>])>;
 struct Schedule<T: Real> {
     fit: packets::Fit<T>,
     records: Vec<Record>,
     starts: Vec<i64>,
     tiles: Vec<std::ops::Range<usize>>,
-    positions: Vec<usize>,
+    keys: Vec<counting::Key>,
     groups: Vec<std::ops::Range<usize>>,
     buffers: Vec<Z<T>>,
     parallel: bool,
@@ -152,35 +180,59 @@ impl<T: Real> Schedule<T> {
             ),
             records: reserve(op.batch)?,
             starts: reserve(op.batch.min(op.plan.nplanes))?,
-            positions: zeros(op.batch)?,
+            keys: reserve(op.batch)?,
             tiles: reserve(tile_count)?,
             groups: reserve(tile_count)?,
-            buffers: zeros(AREA * LANES)?,
+            buffers: zeros(AREA * lanes(&op.plan, op.batch))?,
             parallel: engine != Engine::PlaneOrder,
         })
     }
-    fn batch(
-        &mut self,
-        op: &Trial,
-        source: &mut impl Iterator<Item = Sample>,
-        data: Option<VisData>,
-    ) -> bool {
-        self.records.clear();
-        self.records.extend(
-            source
-                .take(op.batch)
-                .map(|s| Record::new::<T>(op.options, op.plan, s, data)),
-        );
-        if self.records.is_empty() {
+    fn batch(&mut self, op: &Trial, cursor: &mut usize, data: Option<VisData>) -> bool {
+        let end = op.input.len();
+        if *cursor == end {
+            return false;
+        }
+        let key = |i| counting::Key::new::<T>(op, i);
+        self.keys.clear();
+        if op.plan.nvis == end {
+            let range = *cursor..end.min(cursor.saturating_add(op.batch));
+            *cursor = range.end;
+            if self.parallel {
+                range
+                    .into_par_iter()
+                    .map(key)
+                    .collect_into_vec(&mut self.keys);
+            } else {
+                self.keys.extend(range.map(key));
+            }
+        } else {
+            while *cursor < end && self.keys.len() < op.batch {
+                let i = *cursor;
+                *cursor += 1;
+                if op.input.active::<T>(i) {
+                    self.keys.push(key(i));
+                }
+            }
+        }
+        if self.keys.is_empty() {
             return false;
         }
         counting::sort(
-            &mut self.records,
+            &mut self.keys,
             self.parallel,
-            &mut self.positions,
             &mut self.starts,
             &mut self.tiles,
         );
+        let build = |k: &counting::Key| k.record::<T>(op, data);
+        if self.parallel {
+            self.keys
+                .par_iter()
+                .map(build)
+                .collect_into_vec(&mut self.records);
+        } else {
+            self.records.clear();
+            self.records.extend(self.keys.iter().map(build));
+        }
         true
     }
     fn visit(&mut self, op: &Trial, mut f: impl FnMut(&mut Self, i64)) {
@@ -221,41 +273,78 @@ impl<T: Real> Schedule<T> {
         let p = op.plan;
         let fit = &self.fit;
         if SPREAD {
-            grid.fill(Z::zero());
+            if self.parallel {
+                grid.par_chunks_mut(16384)
+                    .for_each(|block| block.fill(Z::zero()));
+            } else {
+                grid.fill(Z::zero());
+            }
         }
-        for batch in self.groups.chunks(LANES) {
-            let mut rest = &mut self.records[..];
-            let mut offset = 0;
-            let mut tasks: [Job<'_, T>; LANES] = std::array::from_fn(|_| None);
-            for ((dst, range), buf) in tasks
-                .iter_mut()
-                .zip(batch)
-                .zip(self.buffers.as_chunks_mut::<AREA>().0)
-            {
-                let (head, tail) = rest.split_at_mut(range.end - offset);
+        let mut remaining = &mut self.records[..];
+        let mut offset = 0;
+        let mut tasks = Vec::with_capacity(self.buffers.len() / AREA);
+        let mut tiles = Vec::with_capacity(self.buffers.len() / AREA);
+        for batch in self.groups.chunks(self.buffers.len() / AREA) {
+            tiles.clear();
+            for range in batch {
+                let (head, tail) = remaining.split_at_mut(range.end - offset);
                 let samples = &mut head[range.start - offset..];
+                tiles.push(samples[0].tile);
+                tasks.push(samples);
                 offset = range.end;
-                rest = tail;
+                remaining = tail;
+            }
+            let run = |(samples, buf): (&mut [Record], &mut [Z<T>])| {
                 if SPREAD {
                     buf.fill(Z::zero());
                 } else {
-                    transfer::<_, false>(grid, buf, p, samples[0].tile);
+                    load(grid, buf, p, samples[0].tile);
                 }
-                *dst = Some((samples, buf));
-            }
-            let run =
-                |(samples, buf)| fit.sweep::<SPREAD>(buf, samples, t, op.options.do_wgridding);
+                fit.sweep::<SPREAD>(buf, samples, t, op.options.do_wgridding);
+            };
             if self.parallel && batch.len() > 1 {
-                tasks.into_par_iter().flatten().for_each(run);
+                tasks
+                    .par_drain(..)
+                    .zip(self.buffers.par_chunks_exact_mut(AREA))
+                    .for_each(run);
             } else {
-                tasks.into_iter().flatten().for_each(run);
+                tasks
+                    .drain(..)
+                    .zip(self.buffers.as_chunks_mut::<AREA>().0)
+                    .for_each(|(samples, buf)| run((samples, buf)));
             }
             if SPREAD {
-                for (range, buf) in batch.iter().zip(self.buffers.as_chunks_mut::<AREA>().0) {
-                    transfer::<_, true>(grid, buf, p, self.records[range.start].tile);
-                }
+                commit(grid, &self.buffers, &tiles, p, self.parallel);
             }
         }
+    }
+}
+
+// Convert between the caller's row-major image and column-major plane
+// workspace only once per call. The narrow output strips keep reads local.
+fn transpose<T: Send>(
+    dst: &mut [T],
+    pitch: usize,
+    parallel: bool,
+    value: impl Fn(usize, usize) -> T + Sync,
+) {
+    let rows = dst.len() / pitch;
+    let run = |(b, block): (usize, &mut [T])| {
+        for j in 0..pitch {
+            for (r, row) in block.chunks_exact_mut(pitch).enumerate() {
+                let i = b * plane::STRIP + r;
+                row[j] = value(i * pitch + j, j * rows + i);
+            }
+        }
+    };
+    if parallel {
+        dst.par_chunks_mut(plane::STRIP * pitch)
+            .enumerate()
+            .for_each(run);
+    } else {
+        dst.chunks_mut(plane::STRIP * pitch)
+            .enumerate()
+            .for_each(run);
     }
 }
 
@@ -278,7 +367,7 @@ pub(crate) fn invert<T: Real>(
         let stride = plane::sum_width::<T>();
         let mut sums = zeros::<f64>(size(out.len(), stride)?)?;
         out.fill(T::zero());
-        let mut source = op.input.samples::<T>();
+        let mut source = 0;
         while s.batch(op, &mut source, Some(data)) {
             s.visit(op, |s, t| {
                 s.mark_rows(op.plan, &mut transform.active);
@@ -286,14 +375,22 @@ pub(crate) fn invert<T: Real>(
                 transform.invert(op, t, out, &mut sums);
             });
         }
-        for ((dst, parts), p) in out
-            .iter_mut()
-            .zip(sums.chunks_exact(stride))
-            .zip(op.pixels.iter())
-        {
-            let high = if T::SINGLE { parts[1] } else { dst.to() };
-            *dst = T::of((high + parts[0]) * p.scale);
+        // Once all planes are complete, reuse the low part for the
+        // corrected answer. The high part in out can then be overwritten.
+        let finish = |(i, parts): (usize, &mut [f64])| {
+            let high = if T::SINGLE { parts[1] } else { out[i].to() };
+            parts[0] = (high + parts[0]) * op.pixels[i].scale;
+        };
+        if s.parallel {
+            sums.par_chunks_exact_mut(stride)
+                .enumerate()
+                .for_each(finish);
+        } else {
+            sums.chunks_exact_mut(stride).enumerate().for_each(finish);
         }
+        transpose(out, op.options.ny, s.parallel, |_, k| {
+            T::of(sums[k * stride])
+        });
         Ok(())
     })
 }
@@ -314,11 +411,15 @@ pub(crate) fn predict<T: Real>(
     execution::install(|| {
         let mut s = Schedule::<T>::new(op, engine)?;
         let mut transform = Plane::new(op, true, s.parallel)?;
-        let mut source = op.input.samples::<T>();
+        let mut corrected = zeros::<f64>(sky.len())?;
+        transpose(&mut corrected, op.options.nx, s.parallel, |k, i| {
+            sky[i].to() * op.pixels[k].scale
+        });
+        let mut source = 0;
         while s.batch(op, &mut source, None) {
             s.visit(op, |s, t| {
                 s.mark_rows(op.plan, &mut transform.active);
-                transform.predict(op, t, sky);
+                transform.predict(op, t, &corrected);
                 s.apply::<false>(op, t, transform.cells());
             });
             for x in &s.records {
@@ -388,11 +489,11 @@ impl<T: Real> Inner<T> {
             if SPREAD {
                 self.buf.fill(Z::zero());
             } else {
-                transfer::<_, false>(grid, &mut self.buf, self.p, base);
+                load(grid, &mut self.buf, self.p, base);
             }
             self.fit.sweep::<SPREAD>(&mut self.buf, tile, 0, false);
             if SPREAD {
-                transfer::<_, true>(grid, &mut self.buf, self.p, base);
+                store(grid, &self.buf, self.p, base);
             } else {
                 for s in tile {
                     pred[s.index] = Z::new(T::of(s.sum.re), T::of(s.sum.im));
@@ -406,6 +507,45 @@ impl<T: Real> Inner<T> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn ordered_halos_across_full_and_partial_batches() {
+        let p = Plan {
+            nu: 770,
+            nv: 726,
+            supp: 16,
+            ..Plan::default()
+        };
+        let tiles: Vec<_> = (0..p.nu)
+            .step_by(SIDE)
+            .flat_map(|r| (0..p.nv).step_by(SIDE).map(move |c| r * p.nv + c))
+            .collect();
+        assert!(tiles.len() > LANES);
+        let mut serial = vec![Z::<f32>::zero(); p.nu * p.nv];
+        let mut parallel = serial.clone();
+        let mut buffers = vec![Z::<f32>::zero(); LANES * AREA];
+        for batch in tiles.chunks(LANES) {
+            for (k, (&tile, buf)) in batch
+                .iter()
+                .zip(buffers.as_chunks_mut::<AREA>().0)
+                .enumerate()
+            {
+                for (i, x) in buf.iter_mut().enumerate() {
+                    // At a seam neighbouring rows and columns overlap. A
+                    // reordered commit can lose the unit term entirely.
+                    *x = Z::new([1e16, 1., -1e16, 2.][(k + i) % 4], (i + tile) as f32);
+                }
+                store(&mut serial, buf, p, tile);
+            }
+            commit(&mut parallel, &buffers, batch, p, true);
+        }
+        for (a, b) in serial.iter().zip(parallel) {
+            assert_eq!(a.re.to_bits(), b.re.to_bits());
+            assert_eq!(a.im.to_bits(), b.im.to_bits());
+        }
+        let bytes = storage::<f32>(&p, 0, p.nu * p.nv, tiles.len());
+        assert!(bytes >= ((p.nu * p.nv + AREA * LANES) * size_of::<Z<f32>>()) as u128);
+    }
+
     #[test]
     fn stable_sample_order() {
         let o = Options {
@@ -429,7 +569,7 @@ mod tests {
         )
         .unwrap();
         let mut schedule = Schedule::<f64>::new(&op, Engine::Tiles).unwrap();
-        schedule.batch(&op, &mut op.input.samples::<f64>(), None);
+        schedule.batch(&op, &mut 0, None);
         assert!(schedule.records.iter().map(|s| s.index).eq(0..101));
     }
 }

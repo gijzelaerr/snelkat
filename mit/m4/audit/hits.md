@@ -25,3 +25,5 @@
 - `wgridder\.rs`: log lines 38856, 43476 (README text naming src/ffi_wgridder.rs)
 
 ## mitm4t (round 6): 0 hits
+
+## mitm4u (round 7): 0 hits

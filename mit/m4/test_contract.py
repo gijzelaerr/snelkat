@@ -530,6 +530,22 @@ class Interface(unittest.TestCase):
 
 
 class Numerical(unittest.TestCase):
+    def test_width_nine_single_pixel_floor(self):
+        from search.floor7 import fixture as corner
+
+        self.addCleanup(_core.experiment)
+        _core.experiment("simd", 2)
+        for seed, i in ((259, 278), (7259, 928)):
+            kw, z, ref = corner(seed, i)
+            kw.update(epsilon=1.3e-5, return_info=True)
+            dirty, plan = g.vis2dirty(**kw, vis=z)
+            self.assertLessEqual(
+                abs(dirty - ref).max(), kw["epsilon"] * abs(z.astype("c16")).sum()
+            )
+            self.assertNotEqual(plan["kernel_index"], 26)
+            _, double = g.vis2dirty(**kw, vis=z.astype("c16"))
+            self.assertEqual(double["kernel_index"], 26)
+
     def test_rounded_direct_and_adjoint(self):
         for seed in (3, 8, 12, 21):
             a = fixture(

@@ -368,3 +368,104 @@ New MIT source paths relative to this directory for its two inventories
 are `src/control/{counting,packets,response}.rs`, `tests/round5.rs`,
 `bench/full5.py`, `precision5.py` and `round5.py`. The packet layout
 adapts the reviewer's supplied MIT experiment. No release file changed.
+
+## Round 7 · standalone ledger · 2 January 2027
+
+The following covers the 143 frozen rules by range, with review 4 and
+the 28 December O71 adoption taking precedence. Earlier test definitions
+and named integration gaps still apply. Counts below are for measured
+cases and products. No integration, licence or promotion decision.
+
+| Rules | Scalar control | Fast trial |
+|---|---|---|
+| P01–P05, B01–B08, O01–O11 | Original signed operator and direct checks. | Same operator, signed support, flips, centring, division, adjoint and periodic halos. No folding. |
+| P06–P07, O12–O16 | Original exponential and quadrature. No new scalar planner. | [Working precision search](KERNEL-SEARCH.md) and [receipts](receipts/floor7.txt). Frozen work score, new storage estimates, all-spacing masks, sparse and bounded planning, occupied-plane traversal. O13 compared with frozen records. |
+| O17–O28, O30, B09–B15 | Existing option, layout, selection, zero, FFI and stricter grid tests. | Matched plans and active counts in the replay. Trial override and budget tests remain separate. |
+| O31–O32 | Trial planning queries remain standalone. | Signed start masks against explicit unions, gaps, extremes, density, rectangular padding and pass estimates tested. O32 estimates the standalone pass. |
+| O29, O33–O41 | No integrated resident state. | Partial only. O40 correction reuse tested on hits, changes of options and changed plans. O41 SIMD dispatch exercised. Held grids, grouped planes, prepared geometry, parking, residuals, release and caller reporting still open. |
+| O42–O57, B16–B18, Q01–Q02 | Standalone Rust/C/ctypes/Python contract, public probe, boundaries, FITS and driver controls. | Same standalone bridge and build-local identifiers. Row 26's nominal epsilon remains the double target. Limited sigma and precision coverage remains open, including the separate round 5 f32 1e−7 miss. |
+| O58–O59 | Caller integration outstanding. | Same. |
+| O60–O66, O69, O103–O105 | [Scalar audit](receipts/scalar7.txt) against [the baseline](receipts/gates.txt). | [Fresh replay](receipts/fast7.txt), [audit](receipts/fast-audit7.txt). No changed numerical row or O69 trigger in the frozen inventory. See the separate L-band subset below. |
+| O67–O68 | No fallback needed in the frozen inventory. | Same. The large synthetic timings use separate direct spot checks. They do not establish full-image accuracy. |
+| O70, Q06 | Five high-turn misses persist. | Five high-turn misses persist. No adjusted tolerance. |
+| O71–O73 | 178/178 adjoint and metamorphic checks. | 178/178 adjoint and metamorphic checks. |
+| O74–O77, Q05 | Freshly compared against saved scalar arrays. | Frozen [two-order measurements](receipts/order5.txt) retained. Fresh serial and four-worker SIMD bytes checked. Two [worker sweeps](receipts/threads7.txt) and two [batch sweeps](receipts/batches7.txt) on Windows. Linux, held, prepared and downstream equivalence open. |
+| O78–O79 | Historical fixtures retained. | No default switch or reference update. Integrated default manifest gate remains open. |
+| O80–O93, Q03 | Downstream controls outstanding. | Same. No observational data or downstream images. |
+| O94–O100, O107–O108, Q04 | No target baseline or spread. | [Whole-call comparisons](bench/round7.md) on shared glacier only. No exclusive target timing, full optional screen or qualifying switch. |
+| O101–O102 | No shortcuts. | No real-input PSF shortcut or completed PSF reuse. |
+| O106, O109–O110, Q07–Q08 | Mixed, invalid and cold controls rerun. | Additional cache and scheduling tests. The timing series records cumulative process peak RSS across both arms. Integrated reuse, full release fixtures, Linux, CI, remaining audits and owner promotion outstanding. |
+
+### Review findings
+
+P1 arose from applying a mathematical-window floor to single-precision
+arithmetic. In 2,048 forced cases for width 9 at padding 1.5, 280
+exceeded 1.2e−5 at a pixel relative to the visibility sum. The worst
+case fell from 5.527e−5 to 1.377e−6 with the same rounded inputs and
+plan in f64. The new automatic f32 floor is 7e−5. No other 1.5 row
+exceeded its floor in the search. The automatic pixel test failed on the
+prior build. It verifies both the f32 error and the retained f64 choice.
+
+P2 was a coverage gap. The existing test changed an option, allowing an
+options-only key to pass. The new test changes only the w range and
+checks the scale and phase step of every cached pixel against a cold
+build of the changed plan. Deleting the plan comparison in a disposable
+copy made that test fail. [Test and mutation log](receipts/checks7.txt).
+The single-entry cache still retains 24 bytes per pixel on the calling
+thread. An explicit drop API and integrated lifetime accounting remain
+open under O39–O40.
+
+### Numerical receipts
+
+Both ledgers cover 178 settings and five raw products per setting.
+145 references use compensated binary64, 32 the two-component oracle
+and one the H subset. The replay uses the saved rounded inputs,
+references, predeclared low dots and wheel arrays. All 885 ordinary
+products pass on each path. On H the scalar D/P/V RMS errors are
+1.561/2.047/1.520 times 1e−12. Fast D/P/V are 1.481/2.035/1.472.
+The paired images repeat the D/P misses. Binary64 phase rounding at
+thousands of turns remains the documented limit. The saved wheel still
+misses four adjoints and one metamorphic check. The adopted O71 uses
+53 regular f64 and 88 predeclared small-dot f64 settings. O72 covers
+37 f32 settings.
+
+The fast replay reconstructs each frozen O75 envelope from both saved
+orders, compares a fresh serial plane-order result bytewise with all
+five archived arrays, then reruns the SIMD path. All 890 raw products
+match the serial bytes and fit the frozen envelope. All are within
+epsilon of the unplanned control in both relative norms. Worst fractions
+of epsilon are 0.366 RMS and 0.553 peak. Every numerical field is
+checked against [round 5](receipts/fast5.txt), including ordered inputs,
+plans, dots, errors, output hashes and O13. The compact round 7 rows
+store the current measurements, diagnostics, worker counts and hashes.
+Only timings, byte estimates and their contribution to the cost changed.
+
+O77 additionally used two fresh processes at each count 1 through 16
+for each sweep. The seed-8 tests compare five products in both precisions
+on flat and curved fields, for planned, serial, tiles and SIMD. The larger
+case compares inversion and prediction on 575 occupied tiles in both
+precisions against the serial order, including a partial second batch,
+rectangular transforms and masked cells. The all-count sweeps use these
+fixtures. The full 178-setting comparison uses serial and four workers.
+
+Outside the frozen inventory, O69 flagged the six dirty pixels in the
+L-band f32 timing case. Relative RMS / peak were 2.76 / 3.21 times
+the wheel errors. [Post hoc diagnostic](bench/corners7.py) and
+[raw deltas](bench/corners7.txt). The same-plan f32 rerun reproduced
+the image hash. Widening those same rounded inputs and retaining the
+plan reduced relative RMS from 2.474e−5 to 6.835e−6, below the wheel's
+8.965e−6. Rounding back to f32 gave 6.816e−6. Keeping f32 and changing
+only the forced u,v padding from 1.5 to 2 reduced it to 4.357e−6,
+with the largest correction falling from 36.10 to 5.46. This isolates
+the added error to working precision. The contribution of each stage
+is unknown. Both arms met the sampled limits. No parameter was refit.
+
+### For the coordinator
+
+Use the [timing report](bench/round7.md) and [time log](HOURS.md).
+The trial remains off. The four new numerical or timing scripts and the
+ledger runner need MIT inventory entries on import, relative to this
+directory, in both absent registers. They are `search/floor7.py`,
+`bench/steps7.py`, `bench/sizes7.py`, `bench/corners7.py` and
+`round7.py`. No release-file text is required. No branch or commit
+exists in this export.
