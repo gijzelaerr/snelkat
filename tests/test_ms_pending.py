@@ -24,7 +24,7 @@ from snel import (
     lightcurve,
     line_stage,
 )
-from snel.formats import _aipsio
+from snel.formats import _aipsio, flagversions, weightversions
 from test_c4b_applycal import NROW, g_table, make_ms
 from test_g6_model import write_fits
 from test_g8_snelclean import tiny_ms
@@ -416,11 +416,20 @@ def test_joint_preflight_before_mark_or_add(tmp_path):
 
 
 def _kill_model(args, at, hit=1):
+    _kill_at(
+        "snelclean::predict::tests::interrupted_child",
+        at,
+        hit,
+        MODEL_TEST_ARGS=json.dumps(args),
+    )
+
+
+def _kill_at(test, at, hit=1, **env):
     with subprocess.Popen(
         [
             os.environ["MODEL_TEST_BIN"],
             "--exact",
-            "snelclean::predict::tests::interrupted_child",
+            test,
             "--nocapture",
         ],
         stdin=subprocess.PIPE,
@@ -429,7 +438,7 @@ def _kill_model(args, at, hit=1):
         encoding="utf-8",
         env=dict(
             os.environ,
-            MODEL_TEST_ARGS=json.dumps(args),
+            **env,
             MODEL_KILL_AT=at,
             MODEL_HIT=str(hit),
         ),
@@ -684,7 +693,8 @@ def _run_command(root, kind):
 def _apply_child(root, kind, at):
     """Stop on actual WriteBack puts. The parent kills us without cleanup."""
     root = Path(root)
-    _prepare_command(root, kind)
+    if at != "abandon":
+        _prepare_command(root, kind)
     with core_ms.open_table(root / "x.ms") as t:
         nrows = t.nrows
     output = "MY_CORRECTED" if kind == "casa" else "CORRECTED_DATA"
@@ -710,6 +720,11 @@ def _apply_child(root, kind, at):
         nonlocal passes
         if not w._apply_columns:
             return put(w, name, start, values)
+        if at == "abandon":
+            put(w, name, start, values)
+            if name == output and start == 0:
+                pause()
+            return
         if name == output and start == 0:
             passes += 1
             if at == "between terms" and passes == 2:
@@ -726,19 +741,16 @@ def _apply_child(root, kind, at):
             pause()
 
     core_writeback.WriteBack._put = watched
-    _run_command(root, kind)
+    if at == "abandon":
+        from test_w2_commands import cli
+
+        core_writeback.chunk_rows_for = lambda cell: 10
+        cli("flagversions", root / "x.ms", "abandon")
+    else:
+        _run_command(root, kind)
 
 
-@pytest.mark.parametrize(
-    "kind,at",
-    [
-        (kind, at)
-        for kind in ("apply", "casa", "inplace", "chain", "fused", "calibrate")
-        for at in ("first", "between", "last")
-    ]
-    + [("chain", "between terms")],
-)
-def test_killed_apply_blocks_whole_columns_and_replays(tmp_path, kind, at):
+def _kill_apply(tmp_path, kind, at):
     script = (
         "import sys; sys.path.insert(0, sys.argv[1]); "
         "from test_ms_pending import _apply_child; _apply_child(*sys.argv[2:])"
@@ -767,11 +779,34 @@ def test_killed_apply_blocks_whole_columns_and_replays(tmp_path, kind, at):
             child.kill()
             child.wait(timeout=15)
 
+
+@pytest.mark.parametrize(
+    "kind,at",
+    [
+        (kind, at)
+        for kind in ("apply", "casa", "inplace", "chain", "fused", "calibrate")
+        for at in ("first", "between", "last")
+    ]
+    + [
+        ("chain", "between terms"),
+        pytest.param("apply", "finish", marks=needs_test_bin),
+    ],
+)
+def test_killed_apply_blocks_whole_columns_and_replays(tmp_path, kind, at):
     ms = tmp_path / "x.ms"
+    if at == "finish":
+        _kill_apply(tmp_path, kind, "last")
+        _kill_at(
+            "ms_write::tests::interrupted_apply_finish_child",
+            "finish before rename",
+            APPLY_TEST_MS=str(ms),
+        )
+    else:
+        _kill_apply(tmp_path, kind, at)
     # Neither the sibling journal nor a selfcal checkpoint travels with it.
     copy = shutil.copytree(ms, tmp_path / "copy.ms")
     kw = _aipsio.table_keywords(copy)
-    assert kw["SNEL_REV"] == 1
+    assert kw["SNEL_REV"] == (2 if at == "finish" else 1)
     pending = json.loads(kw["SNEL_PENDING"])
     assert pending["row_digest"] == _row_digest(copy)
     (attempt,) = pending["attempts"]
@@ -817,6 +852,220 @@ def test_killed_apply_blocks_whole_columns_and_replays(tmp_path, kind, at):
     ):
         for name in names | {"DATA", "FLAG_ROW", "WEIGHT", "SIGMA"}:
             same(actual.getcol(name), expected.getcol(name))
+
+
+@pytest.mark.parametrize("lost", [False, True])
+def test_abandon_then_new_apply(tmp_path, capsys, lost):
+    from test_w2_commands import cli
+
+    # The old apply wrote CAL first. The new one never selects those rows
+    # and does not write either weight column.
+    _kill_apply(tmp_path, "casa", "between")
+    ms, cfg = tmp_path / "x.ms", tmp_path / "config.yaml"
+    run = core_pipeline.default_run_dir(ms)
+    journal = core_writeback.read_journal(ms)
+    corrected = (
+        cfg.read_text()
+        .replace("calwt: true", "calwt: false")
+        .replace("    - {field: [CAL], tables: [K, G, B]}\n", "")
+    )
+    cfg.write_text(corrected)
+    if lost:
+        shutil.rmtree(run)
+        core_writeback.restore_flags(ms, journal["flag_backup"])
+    with pytest.raises(SystemExit, match="2"):
+        cli("calibrate" if lost else "apply", cfg, ms)
+    assert "snel flagversions MS abandon" in capsys.readouterr().err
+    if lost:
+        # The refused command created a lock and a receipt. Abandon must
+        # also work without even that directory.
+        assert not (run / "state.json").exists()
+        shutil.rmtree(run)
+    cli("flagversions", ms, "abandon")
+    assert "SNEL_PENDING" not in _aipsio.table_keywords(ms)
+    with core_ms.open_table(ms) as t:
+        same(t.getcol("MY_CORRECTED"), t.getcol("DATA"))
+    if lost:
+        assert not run.exists()
+        cli("calibrate", cfg, ms)
+    cli("apply", cfg, ms)
+
+    control = tmp_path / "control"
+    _prepare_command(control, "casa")
+    (control / "config.yaml").write_text(corrected)
+    _run_command(control, "casa")
+    with (
+        core_ms.open_table(control / "x.ms") as expected,
+        core_ms.open_table(ms) as actual,
+    ):
+        for name in (
+            "MY_CORRECTED",
+            "DATA",
+            "FLAG",
+            "FLAG_ROW",
+            "WEIGHT",
+            "WEIGHT_SPECTRUM",
+            "SIGMA",
+        ):
+            same(actual.getcol(name), expected.getcol(name))
+
+
+@pytest.mark.parametrize("backup", ["flag", "weight"])
+@pytest.mark.parametrize("damage", ["missing", "truncated"])
+def test_abandon_requires_complete_backups_before_any_write(
+    tmp_path, capsys, backup, damage
+):
+    from test_w2_commands import cli
+
+    _kill_apply(tmp_path, "casa", "between")
+    ms = tmp_path / "x.ms"
+    journal = core_writeback.read_journal(ms)
+    if backup == "flag":
+        path = flagversions.root(ms) / f"flags.{journal['flag_backup']}"
+    else:
+        path = weightversions.path(ms, journal["weight_backup"])
+    if damage == "missing":
+        path.rename(tmp_path / "removed")
+    else:
+        # Keep the header, column descriptors and row count intact.
+        tiles = max(path.glob("table.f*_TSM*"))
+        tiles.write_bytes(tiles.read_bytes()[:-1])
+
+    def snapshot():
+        return {p: p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()}
+
+    before = snapshot()
+    with pytest.raises(SystemExit, match="2"):
+        cli("flagversions", ms, "abandon")
+    assert "missing or incomplete backup" in capsys.readouterr().err
+    assert snapshot() == before
+
+
+@pytest.mark.parametrize("kind", ["casa", "fused"])
+def test_killed_abandon_repeats(tmp_path, kind, capsys):
+    from test_w2_commands import cli
+
+    _kill_apply(tmp_path, kind, "last")
+    ms = tmp_path / "x.ms"
+    journal = core_writeback.read_journal(ms)
+    original = dict(
+        zip(
+            ("FLAG", "FLAG_ROW"),
+            flagversions.load(ms, journal["flag_backup"]),
+            strict=True,
+        )
+    )
+    if kind == "casa":
+        for name in ("WEIGHT", "WEIGHT_SPECTRUM", "SIGMA"):
+            original[name] = weightversions.load(ms, journal["weight_backup"], name)
+        outputs = ["MY_CORRECTED"]
+    else:
+        outputs = ["CORRECTED_1GC", "CORRECTED_DATA"]
+    with core_ms.open_table(ms) as t:
+        original["DATA"] = t.getcol("DATA")
+    _kill_apply(tmp_path, kind, "abandon")
+    pending = core_writeback.pending_apply(ms, core_writeback.read_journal(ms))
+    assert pending["id"] == journal["apply_id"]
+    with core_ms.open_table(ms) as t:
+        for name in [*outputs, "FLAG"]:
+            with pytest.raises(OSError, match="snel flagversions MS abandon"):
+                t.getcol(name)
+    with pytest.raises(SystemExit, match="2"):
+        _run_command(tmp_path, kind)
+    refusal = capsys.readouterr().err
+    assert "snel flagversions MS abandon" in refusal
+    cli("flagversions", ms, "abandon")
+    assert "SNEL_PENDING" not in _aipsio.table_keywords(ms)
+    with core_ms.open_table(ms) as t:
+        for name, expected in original.items():
+            same(t.getcol(name), expected)
+        for name in outputs:
+            same(t.getcol(name), original["DATA"])
+    if kind == "fused":
+        assert "start selfcal from a new apply" in refusal
+        assert "new apply" in capsys.readouterr().out
+        with pytest.raises(SystemExit):
+            _run_command(tmp_path, kind)
+        assert "Run `snel apply` first" in capsys.readouterr().err
+
+
+def test_abandon_before_add_preserves_other_marks(tmp_path, monkeypatch, capsys):
+    from test_w2_commands import cli
+
+    ms = make_ms(tmp_path / "x.ms")
+    previous = record(column("MODEL_DATA")) | {
+        "nrows": NROW,
+        "row_digest": _row_digest(ms),
+    }
+    mark(ms, previous)
+
+    def stop(*args):
+        raise OSError("before add")
+
+    with monkeypatch.context() as patch, pytest.raises(OSError, match="before add"):
+        patch.setattr(core_ms_write.Table, "addcols", stop)
+        applycal.applycal(ms, [g_table(ms)], column="CUSTOM")
+    with core_ms.open_table(ms) as t:
+        assert "CUSTOM" not in t.colnames()
+    run = tmp_path / "custom-run"
+    run.mkdir()
+    with core_pipeline.hold_run_dir(run), pytest.raises(SystemExit, match="2"):
+        cli("flagversions", ms, "abandon", "--run-dir", run)
+    assert "in use" in capsys.readouterr().err
+    cli("flagversions", ms, "abandon", "--run-dir", run)
+    with core_ms.open_table(ms) as t:
+        same(t.getcol("CUSTOM"), t.getcol("DATA"))
+    assert json.loads(_aipsio.table_keywords(ms)["SNEL_PENDING"]) == previous
+    before = (ms / "table.dat").read_bytes()
+    with pytest.raises(SystemExit, match="2"):
+        cli("flagversions", ms, "abandon")
+    assert "no interrupted apply" in capsys.readouterr().err
+    assert (ms / "table.dat").read_bytes() == before
+
+
+def test_abandon_restores_weights_from_before_spectrum_was_added(tmp_path):
+    from snel import initweights
+    from test_w2_commands import cli
+
+    ms = make_ms(tmp_path / "x.ms")
+    with core_ms.open_table(ms) as t:
+        weights = t.getcol("WEIGHT")
+        data = t.getcol("DATA")
+    with (
+        pytest.raises(OSError, match="after weights"),
+        core_writeback.WriteBack(ms) as w,
+    ):
+        initweights.ones(w)
+        with w.applying(["CUSTOM", "FLAG", "WEIGHT", "WEIGHT_SPECTRUM"]):
+            w.ensure_column("CUSTOM", init="zero")
+            raise OSError("after weights")
+    cli("flagversions", ms, "abandon")
+    with core_ms.open_table(ms) as t:
+        same(t.getcol("WEIGHT"), weights)
+        same(
+            t.getcol("WEIGHT_SPECTRUM"),
+            np.repeat(weights[:, None, :], data.shape[1], axis=1),
+        )
+        same(t.getcol("CUSTOM"), data)
+
+
+def test_stale_calibrate_names_pending_apply(tmp_path, monkeypatch, capsys):
+    from snel import core_cli
+    from test_w2_commands import cli
+
+    _kill_apply(tmp_path, "apply", "between")
+    ms, cfg = tmp_path / "x.ms", tmp_path / "config.yaml"
+    state = core_pipeline.default_run_dir(ms) / "state.json"
+    record = json.loads(state.read_text())
+    record["stages"]["calibrate"]["code"]["snelkat"] = "0.6.0"
+    state.write_text(json.dumps(record))
+    monkeypatch.setattr(core_cli, "_distribution_version", lambda: "0.7.0")
+    with pytest.raises(SystemExit, match="2"):
+        cli("calibrate", cfg, ms)
+    assert "run `snel apply` first" in capsys.readouterr().err
+    cli("apply", cfg, ms)
+    cli("calibrate", cfg, ms)
+    assert "SNEL_PENDING" not in _aipsio.table_keywords(ms)
 
 
 @pytest.mark.parametrize("existing", [False, True])

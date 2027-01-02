@@ -36,6 +36,8 @@ An apply or fused selfcal copy also marks its outputs in MAIN (#690).
 Repeat the owning command with its run directory and backups intact.
 Restoring the journal's flags alone cannot clear the output mark, and
 an interrupted in-place term must never be repeated on its own.
+If the command cannot be repeated, `snel flagversions MS abandon` restores
+the named versions and resets every marked output to DATA.
 
 Every write is flushed before the call returns, so memory follows the chunk
 (the tiled writer keeps the tiles it touched until a flush) and a killed
@@ -70,6 +72,7 @@ from .formats import _aipsio, flagversions, weightversions
 
 JOURNAL = "snel-writeback.json"
 DEFAULT_BACKUP = "snel_original"
+ABANDON = "snel flagversions MS abandon"
 # CORR_TYPE codes of the parallel hands (Stokes I, RR, LL, XX, YY).
 PARALLEL = frozenset({1, 5, 8, 9, 12})
 MANAGER_NAMES = {
@@ -223,6 +226,23 @@ def pending_apply(ms, journal):
                     raise InterruptedWriteBack("SNEL_PENDING belongs to another MS")
                 return attempt
     return None
+
+
+def recovery_hint(pending, stage):
+    """Name the command that can use this attempt, including after a kill
+    in the reset itself."""
+    operation = pending["operation"]
+    reset = f"run `{ABANDON}` to reset the marked outputs to DATA"
+    if operation.removeprefix("abandon ").startswith("selfcal") or stage == "selfcal":
+        reset += " and start selfcal from a new apply"
+    if operation.startswith("abandon "):
+        return reset
+    owner = (
+        f"`snel {stage}`"
+        if stage in ("apply", "calibrate", "selfcal")
+        else "the owning stage"
+    )
+    return f"run {owner} first with its original run directory, configuration and backups, or {reset}"
 
 
 def flags_unfinished(journal):
@@ -437,8 +457,7 @@ class WriteBack:
                 self.replay = pending
             else:
                 raise InterruptedWriteBack(
-                    f"SNEL_PENDING: rerun the owning stage to restore and replay "
-                    f"{pending['columns'][0]['name']}"
+                    f"SNEL_PENDING: {recovery_hint(pending, self.stage)}"
                 )
         # A column an earlier session left half-initialised is initialised
         # again, also after a restore (E5-23).
@@ -525,8 +544,9 @@ class WriteBack:
         }
         if pending:
             self._journal["apply_id"] = pending["id"]
-            if prior.get("weight_backup"):
-                self._journal["weight_backup"] = prior["weight_backup"]
+            for key in ("weight_backup", "weight_columns"):
+                if key in prior:
+                    self._journal[key] = prior[key]
         try:
             _write_journal(self.ms, self._journal)
         except BaseException:
@@ -744,6 +764,9 @@ class WriteBack:
                 chunk_rows=self.chunk_rows(),
             )
             self._journal["weight_backup"] = self.weight_backup
+            # A later initweights may add a spectrum absent from the backup.
+            # Distinguish that case from a damaged version missing a column.
+            self._journal["weight_columns"] = active
             _write_journal(self.ms, self._journal)
         self._weights_kept = True
 
@@ -982,6 +1005,94 @@ def restore_weights(ms, name=DEFAULT_BACKUP, chunk_rows=None):
     (issue #536, `snel.formats.weightversions.restore`)."""
     rows = chunk_rows or chunk_rows_for(layout(ms)["cell"])
     return weightversions.restore(ms, name, chunk_rows=rows)
+
+
+def _check_backup(path, info, rows, required, possible):
+    """Read through the last chunk before opening MAIN for writing. A
+    published table.dat alone does not guarantee intact storage files."""
+    try:
+        with core_ms.open_table(path) as version:
+            if version.nrows != info["nrows"]:
+                raise ValueError(f"{version.nrows} rows, expected {info['nrows']}")
+            names = set(possible).intersection(version.columns)
+            missing = set(required) - names
+            if missing:
+                raise ValueError(f"missing {', '.join(sorted(missing))}")
+            for name in names:
+                cell = info["cell"]
+                if name == "FLAG_ROW":
+                    cell = ()
+                elif name in ("WEIGHT", "SIGMA"):
+                    cell = cell[1:]
+                dtype = np.dtype(info["columns"][name]["dtype"])
+                for start, n in flagversions.spans(version.nrows, rows):
+                    values = version.getcol(name, start, n)
+                    if values.shape != (n, *cell) or values.dtype != dtype:
+                        raise ValueError(
+                            f"wrong shape or type for {name} at row {start}"
+                        )
+    except (OSError, KeyError, ValueError, RuntimeError) as exc:
+        raise InterruptedWriteBack(
+            f"missing or incomplete backup {path}: {exc}"
+        ) from exc
+
+
+@contextmanager
+def abandoning_apply(ms, journal):
+    """Restore and reset one exact attempt. Let the caller invalidate its
+    run checkpoint before the final sync and publication."""
+    pending = pending_apply(ms, journal)
+    if not pending:
+        raise InterruptedWriteBack(
+            "no interrupted apply with a matching write-back journal"
+        )
+    operation = pending["operation"].removeprefix("abandon ")
+    if operation not in ("apply", "apply replay", "selfcal 1GC copy", "selfcal replay"):
+        raise InterruptedWriteBack("not an interrupted apply or 1GC copy")
+    columns = [c["name"] for c in pending["columns"]]
+    outputs = [c for c in columns if c not in (*FLAG_COLUMNS, *weightversions.COLUMNS)]
+    if not outputs or "DATA" in columns:
+        raise InterruptedWriteBack("invalid interrupted apply outputs")
+    flag = journal.get("flag_backup")
+    weight = journal.get("weight_backup")
+    if not flag or (
+        not weight and ("WEIGHT" in columns or "weight_columns" in journal)
+    ):
+        raise InterruptedWriteBack("missing backup name in write-back journal")
+    if not flagversions.exists(ms, flag):
+        raise InterruptedWriteBack(
+            f"missing or incomplete backup: flag version {flag!r}"
+        )
+    info = layout(ms)
+    rows = chunk_rows_for(info["cell"])
+    path = flagversions.root(ms) / f"flags.{flagversions.saved_name(ms, flag)}"
+    _check_backup(path, info, rows, FLAG_COLUMNS, FLAG_COLUMNS)
+    if weight:
+        required = set(journal.get("weight_columns", columns)) & set(
+            weightversions.COLUMNS
+        )
+        required.update({"WEIGHT", "SIGMA"} & info["columns"].keys())
+        _check_backup(
+            weightversions.path(ms, weight),
+            info,
+            rows,
+            required,
+            weightversions.COLUMNS,
+        )
+
+    with (
+        WriteBack(ms, stage=journal["stage"], flag_backup=flag, _recover=pending) as w,
+        w.applying(columns, f"abandon {operation}"),
+    ):
+        flagversions.restore(ms, flag, chunk_rows=rows, table=w.table)
+        if weight:
+            weightversions.restore(ms, weight, chunk_rows=rows, table=w.table)
+        for name in outputs:
+            # The writer may have died between the mark and the column add.
+            w.ensure_column(name, init="deferred")
+            w._initialise(name, "data", np.complex64)
+            w.initialised(name)
+        yield outputs, operation.startswith("selfcal") or journal["stage"] == "selfcal"
 
 
 def restore_flags(ms, name=DEFAULT_BACKUP, chunk_rows=None):

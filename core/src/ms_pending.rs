@@ -224,10 +224,15 @@ impl Attempt {
                 "model write",
                 format!("rerun `{}` with the original inputs", present(command)),
             )
+        } else if self.operation.starts_with("abandon ") {
+            (
+                "abandon",
+                "repeat `snel flagversions MS abandon` with the original backups".into(),
+            )
         } else if matches!(self.operation.as_str(), "apply" | "apply replay") {
             (
                 "apply",
-                "rerun the owning stage (for `snel apply`, the whole command from DATA) with its run directory and backups, never just an in-place term".into(),
+                "rerun the owning stage (for `snel apply`, the whole command from DATA) with its run directory and backups, never just an in-place term, or reset the outputs to DATA with `snel flagversions MS abandon`".into(),
             )
         } else if matches!(
             self.operation.as_str(),
@@ -235,7 +240,7 @@ impl Attempt {
         ) {
             (
                 "selfcal 1GC copy",
-                "rerun `snel selfcal` with the original run directory and flag backup".into(),
+                "rerun `snel selfcal` with the original run directory and flag backup, or use `snel flagversions MS abandon` and start selfcal from a new apply".into(),
             )
         } else {
             (
@@ -399,7 +404,15 @@ impl Apply {
                 && old.columns.len() == 1
                 && old.columns.first() == attempt.columns.first()
                 && operation == "apply";
-            if old != attempt && !replay {
+            // Once reset starts, the prefix recorded by a selfcal checkpoint
+            // may already contain DATA. Only another reset can take it over.
+            let abandon = operation.strip_prefix("abandon ") == Some(old.operation.as_str())
+                && matches!(
+                    old.operation.as_str(),
+                    "apply" | "apply replay" | "selfcal 1GC copy" | "selfcal replay"
+                )
+                && old.columns == attempt.columns;
+            if old != attempt && !replay && !abandon {
                 return Err(invalid("interrupted apply plan changed"));
             }
         }

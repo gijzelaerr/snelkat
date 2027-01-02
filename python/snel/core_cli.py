@@ -1163,7 +1163,7 @@ TOP_LEVEL = {
     "listobs": "MS [--json] [--listfile PATH]: summarise an MS as CASA's listobs",
     "split": "MS OUT [--field F] [--chanbin N] [--timebin S]: select and average into a new MS",
     "flagdata": "MS [key=value ...]: CASA's flagdata modes, CASA's keywords",
-    "flagversions": "MS list | save NAME | restore NAME | delete NAME: as CASA's flagmanager",
+    "flagversions": "MS list | save NAME | restore NAME | delete NAME | abandon",
     "weightversions": "MS list | restore [NAME]: the weights saved before snelkat changed them",
     "mask": "IMAGE [-o MASK] [-t SIGMA ...]: a clean mask from a restored image (breizorro)",
     "pbcor": "IMAGE OUT [--beam katbeam|mauch]: divide a restored image by the primary beam",
@@ -1925,7 +1925,7 @@ def _refuse_while_running(ms, path, refuse):
 
 def _flagversions_command(argv):
     """`snel flagversions MS|STORE list | save NAME | restore NAME |
-    delete NAME` (issue #205): CASA's flagmanager on an MS's
+    delete NAME | abandon` (issue #205): CASA's flagmanager on an MS's
     `<ms>.flagversions`, and on an MSv4 store's. `restore` first saves the
     flags it replaces as `snel_restore_<UTC time>` (`--no-backup`: not), so
     a restore can be undone. Refused (exit 2) while a stage of the MS's run
@@ -1941,20 +1941,37 @@ def _flagversions_command(argv):
         "Measurement Set (<ms>.flagversions, as CASA's flagmanager writes them) or "
         "of an MSv4 store (<store>.flagversions, a copy of each partition's flag "
         "variable). restore saves the flags it replaces first, as "
-        "snel_restore_<UTC time>, unless --no-backup.",
+        "snel_restore_<UTC time>, unless --no-backup. "
+        "Use `snel flagversions MS abandon` only to discard an interrupted apply "
+        "or fused 1GC copy. It restores flags and weights from the journal's backups "
+        "and resets all rows of the marked outputs to DATA. Repeat abandon if "
+        "interrupted. After discarding a 1GC copy, run a new apply before selfcal.",
     )
     parser.add_argument("ms", help="the Measurement Set or MSv4 store")
-    parser.add_argument("mode", choices=("list", "save", "restore", "delete"))
+    parser.add_argument(
+        "mode", choices=("list", "save", "restore", "delete", "abandon")
+    )
     parser.add_argument("name", nargs="?", help="the version (save, restore, delete)")
     parser.add_argument("--comment", default="", help="save: the version's comment")
     parser.add_argument("--json", action="store_true", help="list: as JSON")
+    parser.add_argument(
+        "--run-dir",
+        type=Path,
+        help="abandon: the original run directory if non-default",
+    )
     parser.add_argument(
         "--no-backup",
         action="store_true",
         help="restore: do not save the current flags first",
     )
     args = parser.parse_args(argv)
-    if args.mode != "list" and not args.name:
+    if args.mode == "abandon" and (
+        args.name or args.no_backup or args.comment or args.json
+    ):
+        parser.error("abandon uses only the backups named in the journal")
+    if args.mode != "abandon" and args.run_dir:
+        parser.error("--run-dir is for abandon only")
+    if args.mode not in ("list", "abandon") and not args.name:
         parser.error(f"{args.mode} needs a version NAME")
     ms = Path(args.ms)
 
@@ -1977,7 +1994,7 @@ def _flagversions_command(argv):
             for r in rows:
                 print(f"{r['name']:{width}s}  {r['comment']}".rstrip())
         return rows
-    state = core_pipeline.default_run_dir(ms) / "state.json"
+    state = (args.run_dir or core_pipeline.default_run_dir(ms)) / "state.json"
     guard = (
         contextlib.nullcontext()
         if args.mode == "delete"
@@ -1985,7 +2002,16 @@ def _flagversions_command(argv):
     )
     try:
         with guard:
-            if args.mode == "save":
+            if args.mode == "abandon":
+                if store:
+                    refuse("abandon requires a Measurement Set")
+                outputs, selfcal = core_pipeline.abandon_apply(ms, state.parent)
+                print(
+                    f"Restored the named backups and reset {', '.join(outputs)} to DATA"
+                )
+                if selfcal:
+                    print("Start selfcal from a new apply. Run `snel apply` first.")
+            elif args.mode == "save":
                 tool.save(ms, args.name, comment=args.comment)
                 print(f"saved {args.name}")
             elif args.mode == "delete":
@@ -2011,7 +2037,11 @@ def _flagversions_command(argv):
                         "rerun a stage with --force to redo it from these flags",
                         file=sys.stderr,
                     )
-    except ValueError as exc:
+    except (
+        ValueError,
+        core_pipeline.Refused,
+        core_writeback.InterruptedWriteBack,
+    ) as exc:
         refuse(str(exc))
     except OSError as exc:
         refuse(str(exc), code=1)

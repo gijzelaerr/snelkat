@@ -66,6 +66,12 @@ summarises a Measurement Set as CASA's `listobs` does, read-only, as text or
 the same in Python under CASA's keyword names. {doc}`casa-users` maps CASA's
 tasks to snelkat's. `snel flagversions MS list | save | restore | delete`
 is CASA's `flagmanager` on an MS or an MSv4 store.
+On an MS, repeat an interrupted apply or fused 1GC copy with the original
+settings and run directory. To discard it instead, use
+`snel flagversions MS abandon` (add `--run-dir DIR` for a custom run).
+It checks the journal's backups, restores flags and any saved weights,
+and resets every row of the marked outputs to DATA. Repeat abandon if it
+stops. After discarding a 1GC copy, run a new apply before selfcal.
 
 **Time series** ({gh}`research/ts-p1.md`): `snel lightcurve MS
 --position NAME=RA,DEC --out DIR` gives light curves at given positions from
@@ -183,9 +189,7 @@ def page():
         f"```text\n$ snel config defaults\n{_run('config', 'defaults')}\n```\n"
     )
     # E5-29: the subcommands a user runs before a stage.
-    parts.append(
-        f"```text\n$ snel config check -h\n{_help('config', 'check')}\n```\n"
-    )
+    parts.append(f"```text\n$ snel config check -h\n{_help('config', 'check')}\n```\n")
     parts.append(_block("`formats`", "snel formats -h", _help("formats")))
     for verb in ("check", "convert"):
         parts.append(
@@ -201,16 +205,12 @@ def page():
 
     parts.append(_block("`line`", "snel line -h", _help("line")))
     for verb in LINE_VERBS:
-        parts.append(
-            f"```text\n$ snel line {verb} -h\n{_help('line', verb)}\n```\n"
-        )
+        parts.append(f"```text\n$ snel line {verb} -h\n{_help('line', verb)}\n```\n")
     parts.append(_block("`mcp`", "snel mcp -h", _help("mcp")))
     parts.append(_block("`watch`", "snel watch -h", _help("watch")))
     parts.append(_block("`spool`", "snel spool -h", _help("spool")))
     for verb in ("submit", "status", "stop"):
-        parts.append(
-            f"```text\n$ snel spool {verb} -h\n{_help('spool', verb)}\n```\n"
-        )
+        parts.append(f"```text\n$ snel spool {verb} -h\n{_help('spool', verb)}\n```\n")
     parts.append(_block("`research`", "snel research -h", _help("research")))
     for stage, entry in STAGES.items():
         parts.append(

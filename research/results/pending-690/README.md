@@ -160,22 +160,126 @@ four Rayon threads, with test profile opt-level 2, debug symbols off
 and four test threads. The core passed 641 tests including both memory
 suites, with six ignored. The extension crate had no Rust tests.
 
+## Round 3 after review, 2027-01-02
+
+Main at `d8a2a92c7` has no interrupted-apply guard. Round 2 at
+`6e6502b7f` required the original stage record, configuration and inputs
+for replay. Losing that record or correcting a setting left no way to
+clear an interrupted attempt. Simply relaxing the check would leave
+partly corrected rows outside a new selection.
+
+`snel flagversions MS abandon` explicitly discards that attempt. It
+requires the matching write-back journal beside the MS. It reads the
+named backups in chunks and checks the rows, columns, shapes and types
+before opening MAIN for writing. The journal records which weights were
+saved, so a spectrum added by initweights can be reconstructed from the
+row weights. The checks establish readability and completeness. There
+is no checksum for a same-shape substitution of backup values.
+
+Under the writer lock the core checks the attempt ID, column plan and
+ordered row digest. It marks the same columns for abandon before any
+restore. A killed reset can only restart the reset, since the old 1GC
+row cursor may now point into DATA. The writer restores FLAG, FLAG_ROW
+and the named weight version, fills all marked complex outputs from DATA
+and syncs before removing only this attempt. With the original run
+directory present (supply `--run-dir DIR` for a custom path), the command
+also invalidates dependent stages and the discarded 1GC checkpoint before
+publication. After discarding a 1GC copy, run apply again before selfcal.
+
+### Checks on glacier, Windows
+
+The round 2 environment and seeds above were reused with the rebuilt
+extension. The local GitHub issue read was blocked. The supplied second
+review and its `review2_probe.py` were the round 3 inputs. Set `TREE` to
+the worktree and run the probe with `CASE target/r3-BEFORE-CASE`. Each
+case uses a separate synthetic MS. The probe deletes its case directory.
+
+- `target/r3-BEFORE.log` records all 14 cases at round 2. After put 3,
+  newconfig, newconfig+restore, lost+restore and norundir refused the
+  changed or missing run (exit 2). The recal, sigint, twice, force and
+  chunk retries matched the probe controls. Runall finished readable.
+  Calconfig refused, moved failed the journal path check and the run
+  case passed unsupported `--stages apply` syntax (exit 2).
+- `target/r3-AFTER.log` repeats the four blocked cases and upgrade. The
+  probe itself never asks to abandon. The four still refuse and now name
+  the command. In those same directories run abandon, then calibrate if
+  the directory was lost, then apply with the probe's config.
+  `target/r3-supplement.log` records byte equality to each `ctl/x.ms`
+  for DATA, CORRECTED_DATA, FLAG, FLAG_ROW, WEIGHT and SIGMA.
+- Upgrade differed in FLAG both times. Its `run` executes flag and image
+  as well, while its control ends at apply. Running `run` on the control
+  too matched all six columns. This checkout reports no installed package
+  version, so the probe skipped the stale-code decision. The pytest case
+  supplies versions 0.6.0 and 0.7.0 and checks the instruction to run
+  `snel apply` first, then runs both stages in that order.
+- The CASA test drops CAL and disables calwt after the kill. It compares
+  seven columns including MY_CORRECTED and WEIGHT_SPECTRUM with the new
+  uninterrupted control, also after losing the run directory. For each
+  backup, removing its directory or truncating its tile file by one byte
+  must leave every fixture file unchanged. Separate processes die during
+  abandon of weighted apply and fused selfcal. A retry checks the saved
+  inputs and every output row against DATA. The finish test stops after
+  the last Python put, resumes that same attempt in the core test binary
+  and kills it after sync just before the finish header rename.
+- `target/r3-focus.log` initially had eight passes and one test error.
+  A refused calibrate creates a lock and receipt. The test now checks
+  for absent stage state, removes the directory again and verifies that
+  abandon works without it. The expanded selection in
+  `target/r3-final-focus.log` passed all 15 cases.
+- The first 17-file run (`target/r3-related.log`, 344 passed, eight
+  skipped) had already collected the old assertion. It also failed
+  the stage settings audit. The shared recovery helper from round 2
+  read `selfcal.output_column` inside its copy branch. The audit traced
+  that read through both calibrate and apply (`target/r3-settings.log`).
+  Selfcal now passes its own output name to the helper. No exception
+  was added to the audit and no stage hash definition changed.
+- The two passing runs cover 356 distinct tests in 17 files. In
+  `target/r3-pending.log`, 130 passed and two skipped (ms_pending,
+  selfcal_io, flagversions_cli_205 and lost_work_647). In
+  `target/r3-final-related.log`, 229 passed and seven skipped (the
+  remaining 13 files, selfcal_io, the three fused replay kills and the
+  lost-directory case). The second run repeated those recovery paths
+  after moving the setting read. Counting the 12 overlaps once gives
+  348 passed and eight skipped (six POSIX, one MSv4, one installed
+  distribution). All 20 kill-and-replay comparisons passed. Ruff lint
+  and formatting passed on all five edited Python files.
+- `python target/fixtures.py r3-fixtures` compared the same four
+  uninterrupted fixtures with `target/base`. All 26 arrays matched.
+  Comparing file names and contents under each MAIN also matched all 38
+  `table.f*` files. Repeating with `r3-final-fixtures` after the settings
+  change gave the same 26 array and 38 file matches. No reference changed.
+- Cargo fmt checks and Clippy on all targets with warnings denied passed
+  for core and core/py. Core passed 642 tests, six ignored. The extension
+  had zero Rust tests (`target/r3-test-{core,py}.log`). The Python tests
+  use `MODEL_TEST_BIN` set to the core unit-test executable for the
+  publication boundaries.
+
 ## For the coordinator
 
 Review before integration. Resolve the overlap with PR 769 after it
-settles. Add the limits and changelog text after the release. Host cost,
-full checks, CI and lock loss (#684) remain outside this local check.
+settles. After the release run `python docs/gen_cli.py` to update the
+frozen page (round 3 preview in `target/r3-cli.md`) and add the limits
+and changelog text below. Git could not create the worktree's
+`index.lock`, so round 3 is uncommitted. Host cost, full checks, CI and
+lock loss (#684) remain outside this local check.
 
 Proposed limits text
 
 > If apply or the fused 1GC copy stops, repeat the original command with
 > its run directory, write-back journal and backups intact. The owning
 > stage restores flags and any saved weights, then replays apply from
-> DATA or finishes the 1GC copy from its checkpoint. A direct in-place
-> retry is refused. Later selfcal applies without a copy and the separate
+> DATA or finishes the 1GC copy from its checkpoint. If the settings must
+> change or the run directory is lost, use `snel flagversions MS abandon`
+> (add `--run-dir DIR` for a custom run). It requires the matching journal
+> and complete backups, restores flags and saved weights and resets every
+> marked output row to DATA. Repeat abandon if interrupted. After discarding
+> a 1GC copy, run apply again before selfcal. A direct in-place retry is
+> refused. Later selfcal applies without a copy and the separate
 > `data.write_weights` step before apply are unmarked.
 
 Proposed changelog text
 
 > Interrupted applies and fused selfcal copies now block reads of partial
-> columns until the owning command recovers them on rerun (#690).
+> columns. Repeat the original command to recover, or use
+> `snel flagversions MS abandon` to restore the backups and reset marked
+> outputs to DATA (#690).

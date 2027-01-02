@@ -1444,7 +1444,36 @@ def restore_before(ms, entry):
     return None
 
 
-def _recover_apply(ctx, stage, source=None, resume=None):
+def abandon_apply(ms, run_dir):
+    """Explicit reset, with the CLI holding the run lock if the run survives.
+    Only the MS and its sibling journal and versions are needed."""
+    journal = core_writeback.read_journal(ms)
+    run = RunDir(run_dir, ms)
+    run.state = run.load()
+    with core_writeback.abandoning_apply(ms, journal) as (outputs, selfcal):
+        stage = journal["stage"]
+        entry = run.state["stages"].get(stage, {})
+        if (
+            stage in ("apply", "calibrate", "selfcal")
+            and entry.get("flag_version") == journal["flag_backup"]
+        ):
+            # A kill before publication must not leave a usable row cursor
+            # into a copy whose prefix has just been replaced by DATA.
+            since = f"abandoned {stage} {_iso()}"
+            if stage == "selfcal":
+                _write_json(run.path / "selfcal-input.json", {"abandoned": True})
+                apply = run.state["stages"].get("apply")
+                if apply:
+                    apply.update(status="stale", stale_since=since)
+            entry.update(status="stale", stale_since=since)
+            _later_stale(
+                run.state, "apply" if stage == "selfcal" else stage, True, since
+            )
+            run.save()
+    return outputs, selfcal
+
+
+def _recover_apply(ctx, stage, source=None, resume=None, *, copy_output=None):
     """Restore the interrupted stage's inputs under its exact mark. The
     output stays marked across any intervening solve and until replay."""
     ms, entry, pending = ctx["ms"], ctx["entry"], ctx["pending"]
@@ -1461,10 +1490,12 @@ def _recover_apply(ctx, stage, source=None, resume=None):
     output = columns[0]
     if copy:
         if source is None or resume is None or source["column"] != columns[0]:
-            raise Refused("SNEL_PENDING: missing or different 1GC copy checkpoint")
-        output = ctx["config"]["selfcal"]["output_column"]
-        if output not in columns:
-            output = None  # apply in imager, existing output untouched
+            raise Refused(
+                "SNEL_PENDING: missing or different 1GC copy checkpoint. "
+                + core_writeback.recovery_hint(pending, stage)
+            )
+        # With imager apply, an existing output was never marked.
+        output = copy_output if copy_output in columns else None
     rows = core_chunks.budget(ctx["config"], ctx["info"]).rows("rows")
     with (
         core_writeback.WriteBack(
@@ -5157,6 +5188,8 @@ def _selfcal_input(ctx):
     copied = None
     if marker.is_file():
         copied = json.loads(marker.read_text(encoding="utf-8"))
+        if copied.get("abandoned") and apply_entry.get("status") != "done":
+            raise StageFailed("selfcal: 1GC copy abandoned. Run `snel apply` first")
     stamp = apply_entry.get("finished")
     if (
         copied is not None
@@ -5171,7 +5204,10 @@ def _selfcal_input(ctx):
             copied.get("flag_version") != ctx["entry"]["flag_version"]
             or not 0 <= resume <= ctx["info"]["nrows"]
         ):
-            raise StageFailed("SNEL_PENDING: invalid 1GC copy checkpoint")
+            raise StageFailed(
+                "SNEL_PENDING: invalid 1GC copy checkpoint. "
+                + core_writeback.recovery_hint(ctx["pending"], "selfcal")
+            )
         if (resume and target not in columns) or source not in columns:
             raise StageFailed(
                 f"selfcal: the copy of {source} into {target} was interrupted and "
@@ -5595,7 +5631,7 @@ def stage_selfcal(ctx):
     copy, source = _selfcal_input(ctx)
     resume = source.pop("resume_from", None)
     restored = (
-        _recover_apply(ctx, "selfcal", source, resume)
+        _recover_apply(ctx, "selfcal", source, resume, copy_output=sc["output_column"])
         if ctx.get("pending")
         else restore_before(ms, ctx["entry"])
     )
@@ -6188,6 +6224,11 @@ def execute(
         try:
             journal = core_writeback.read_journal(ms)
             pending = core_writeback.pending_apply(ms, journal)
+            if pending and pending["operation"].startswith("abandon "):
+                raise Refused(
+                    "SNEL_PENDING: "
+                    + core_writeback.recovery_hint(pending, journal["stage"])
+                )
             if pending and any(c["name"] == "WEIGHT" for c in pending["columns"]):
                 info = inspect_ms(ms, weight_backup=journal["weight_backup"])
             else:
@@ -6337,8 +6378,7 @@ def execute(
                 )
             ):
                 raise Refused(
-                    "SNEL_PENDING: repeat the original command with its run directory, "
-                    "configuration and backups"
+                    "SNEL_PENDING: " + core_writeback.recovery_hint(pending, owner)
                 )
         warnings, refusals = _earlier_edits(
             config, config_path, state, stages, running, info, code["snelkat"]
@@ -6364,6 +6404,11 @@ def execute(
                 else:
                     log(f"snel: warning: {text}")
         if conflicts:
+            if pending:
+                conflicts.append(
+                    "SNEL_PENDING: "
+                    + core_writeback.recovery_hint(pending, journal["stage"])
+                )
             raise Refused("\n".join(conflicts))
         run.save()  # first: `earlier_settings` come from the file written next
         _write_json(run.path / "config.resolved.json", config)

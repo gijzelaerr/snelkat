@@ -7765,6 +7765,31 @@ fn edit_nested(
 mod tests {
     use super::*;
 
+    // test_ms_pending.py leaves an apply at its last flushed put. Finish
+    // that attempt in the test binary so the parent can kill us at the
+    // actual header rename, without a fault hook in the Python extension.
+    #[test]
+    fn interrupted_apply_finish_child() {
+        let Ok(path) = std::env::var("APPLY_TEST_MS") else {
+            return;
+        };
+        let mut w = TableWriter::open(path, 1, std::time::Duration::ZERO).unwrap();
+        let mark = ms_pending::from_dat(&w.dat, w.nrows).unwrap().unwrap();
+        let [a] = mark.attempts.as_slice() else {
+            panic!("expected one interrupted apply");
+        };
+        assert_eq!(a.operation, "apply");
+        w.begin_apply(
+            &a.operation,
+            a.columns.iter().map(|c| c.name.clone()).collect(),
+            a.columns[0].shape.as_slice().try_into().unwrap(),
+            a.id.clone(),
+            true,
+        )
+        .unwrap();
+        w.end_apply(true, None).unwrap();
+    }
+
     #[test]
     fn the_lock_file_keeps_its_bytes_readable_and_survives_reassert() {
         let dir = std::env::temp_dir().join(format!("snel-lock-{}", std::process::id()));
