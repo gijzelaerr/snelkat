@@ -1,0 +1,400 @@
+{
+ "product-K": {
+  "ok": true,
+  "out": "/home/gijs/rang-data/outputs/20261216-caracal-compare-R0s/runs/K/output/continuum/image_3/mypipelinerun_ILTJ153010_3"
+ },
+ "sources": {
+  "ok": true,
+  "out": 0
+ },
+ "product-Q": {
+  "ok": true,
+  "out": "/home/gijs/rang-data/outputs/20261216-caracal-compare-R0s/runs/Q/out/img-3"
+ },
+ "q1-K": {
+  "ok": true,
+  "out": null
+ },
+ "q1-Q": {
+  "ok": true,
+  "out": null
+ },
+ "seal": {
+  "ok": true,
+  "out": null
+ },
+ "product-U": {
+  "ok": true,
+  "out": "/home/gijs/rang-data/outputs/20261216-caracal-compare-R0s/runs/K/output/continuum/image_3/mypipelinerun_ILTJ153010_3"
+ },
+ "q1-U": {
+  "ok": true,
+  "out": null
+ },
+ "pair-U-K": {
+  "ok": true,
+  "out": {
+   "measures": {
+    "q1_f": {
+     "value": 0.999999945572376,
+     "deviation": 5.442762396334899e-08,
+     "bound": 0.001,
+     "within": true,
+     "gated": true
+    },
+    "q2": {
+     "value": 1.0,
+     "deviation": 0.0,
+     "bound": 0.015,
+     "within": true,
+     "gated": true
+    },
+    "flux_m1": {
+     "value": 1.0,
+     "deviation": 0.0,
+     "bound": 0.002,
+     "within": true,
+     "gated": true
+    },
+    "flux_bdsf": {
+     "value": 1.0,
+     "deviation": 0.0,
+     "bound": 0.002,
+     "within": true,
+     "gated": true
+    },
+    "imgdiff": {
+     "value": 0.0,
+     "deviation": 0.0,
+     "bound": 0.1,
+     "within": true,
+     "gated": true
+    }
+   },
+   "missed": [],
+   "comparable": true,
+   "arm": "U",
+   "comparator": "K",
+   "gains": {
+    "cells": 129024,
+    "abs_dphi_deg": {
+     "median": 5.838027692076374e-17,
+     "p95": 3.2389810333285513e-16,
+     "max": 1.08782804749477e-15
+    },
+    "abs_dtau_ps": {
+     "median": 7.283343935543295e-17,
+     "p95": 3.045712573928547e-16,
+     "max": 4.568302119491703e-16
+    },
+    "abs_doffset_mid_deg": {
+     "median": 3.5288582913669034e-18,
+     "p95": 1.4138382118384314e-17,
+     "max": 1.8686577872624782e-17
+    },
+    "fits": 248,
+    "mask_differences": 0
+   },
+   "q1_n": {
+    "U": 6.414687265896646e-05,
+    "K": 6.414687535580014e-05
+   }
+  }
+ },
+ "limits": {
+  "ok": true,
+  "out": {
+   "q1_f": 0.001,
+   "q2": 0.015,
+   "flux_m1": 0.002,
+   "flux_bdsf": 0.002,
+   "imgdiff": 0.1
+  }
+ },
+ "product-R": {
+  "ok": true,
+  "out": "/home/gijs/rang-data/outputs/20261216-caracal-compare-R0s/runs/R/selfcal/selfcal/ILTJ153010/final/image"
+ },
+ "q1-R": {
+  "ok": true,
+  "out": null
+ },
+ "pair-R-K": {
+  "ok": true,
+  "out": {
+   "measures": {
+    "q1_f": {
+     "value": 0.9996303058061778,
+     "deviation": 0.0003696941938221565,
+     "bound": 0.001,
+     "within": true,
+     "gated": true
+    },
+    "q2": {
+     "value": 0.9958023819117695,
+     "deviation": 0.0041976180882304925,
+     "bound": 0.015,
+     "within": true,
+     "gated": true
+    },
+    "flux_m1": {
+     "value": 1.0006646511469552,
+     "deviation": 0.0006646511469552419,
+     "bound": 0.002,
+     "within": true,
+     "gated": false
+    },
+    "flux_bdsf": {
+     "value": 0.9995574941519896,
+     "deviation": 0.0004425058480104216,
+     "bound": 0.002,
+     "within": true,
+     "gated": true
+    },
+    "imgdiff": {
+     "value": 0.08251921801531766,
+     "deviation": 0.08251921801531766,
+     "bound": 0.1,
+     "within": true,
+     "gated": true
+    }
+   },
+   "missed": [],
+   "comparable": true,
+   "arm": "R",
+   "comparator": "K",
+   "gains": {
+    "cells": 96832,
+    "abs_dphi_deg": {
+     "median": 0.38634241309819184,
+     "p95": 1.4547927512077874,
+     "max": 5.1528173118249025
+    },
+    "abs_dtau_ps": {
+     "median": 8.972290609351973,
+     "p95": 21.520328960680782,
+     "max": 49.80139004602086
+    },
+    "abs_doffset_mid_deg": {
+     "median": 0.28183015061465955,
+     "p95": 0.709132299588202,
+     "max": 1.1858564618403336
+    },
+    "fits": 248,
+    "mask_differences": 15646
+   },
+   "q1_n": {
+    "R": 6.407262275961329e-05,
+    "K": 6.414687535580014e-05
+   }
+  }
+ },
+ "pair-R-U": {
+  "ok": true,
+  "out": {
+   "measures": {
+    "q1_f": {
+     "value": 0.9996303602136832,
+     "deviation": 0.00036963978631676664,
+     "bound": 0.001,
+     "within": true,
+     "gated": true
+    },
+    "q2": {
+     "value": 0.9958023819117695,
+     "deviation": 0.0041976180882304925,
+     "bound": 0.015,
+     "within": true,
+     "gated": true
+    },
+    "flux_m1": {
+     "value": 1.0006646511469552,
+     "deviation": 0.0006646511469552419,
+     "bound": 0.002,
+     "within": true,
+     "gated": false
+    },
+    "flux_bdsf": {
+     "value": 0.9995574941519896,
+     "deviation": 0.0004425058480104216,
+     "bound": 0.002,
+     "within": true,
+     "gated": true
+    },
+    "imgdiff": {
+     "value": 0.08251921801531766,
+     "deviation": 0.08251921801531766,
+     "bound": 0.1,
+     "within": true,
+     "gated": true
+    }
+   },
+   "missed": [],
+   "comparable": true,
+   "arm": "R",
+   "comparator": "U",
+   "gains": {
+    "cells": 96832,
+    "abs_dphi_deg": {
+     "median": 0.38634241309819184,
+     "p95": 1.4547927512077874,
+     "max": 5.1528173118249025
+    },
+    "abs_dtau_ps": {
+     "median": 8.972290609351973,
+     "p95": 21.520328960680782,
+     "max": 49.80139004602086
+    },
+    "abs_doffset_mid_deg": {
+     "median": 0.28183015061465955,
+     "p95": 0.709132299588202,
+     "max": 1.1858564618403336
+    },
+    "fits": 248,
+    "mask_differences": 15646
+   },
+   "q1_n": {
+    "R": 6.407262275961329e-05,
+    "U": 6.414687265896646e-05
+   }
+  }
+ },
+ "pair-R-Q": {
+  "ok": true,
+  "out": {
+   "measures": {
+    "q1_f": {
+     "value": 0.9998077057411388,
+     "deviation": 0.0001922942588612475,
+     "bound": 0.001,
+     "within": true,
+     "gated": true
+    },
+    "q2": {
+     "value": 0.9993067792495568,
+     "deviation": 0.000693220750443202,
+     "bound": 0.015,
+     "within": true,
+     "gated": true
+    },
+    "flux_m1": {
+     "value": 1.0006537108765072,
+     "deviation": 0.0006537108765072297,
+     "bound": 0.002,
+     "within": true,
+     "gated": true
+    },
+    "flux_bdsf": {
+     "value": 1.0000871579545185,
+     "deviation": 8.715795451852415e-05,
+     "bound": 0.002,
+     "within": true,
+     "gated": true
+    },
+    "imgdiff": {
+     "value": 0.05903403424563505,
+     "deviation": 0.05903403424563505,
+     "bound": 0.1,
+     "within": true,
+     "gated": true
+    }
+   },
+   "missed": [],
+   "comparable": true,
+   "arm": "R",
+   "comparator": "Q",
+   "gains": {
+    "cells": 96832,
+    "abs_dphi_deg": {
+     "median": 0.031352738237611665,
+     "p95": 0.1012426335622457,
+     "max": 0.23314314602321787
+    },
+    "abs_dtau_ps": {
+     "median": 0.4831831703951079,
+     "p95": 1.3269180657053297,
+     "max": 2.291760064079446
+    },
+    "abs_doffset_mid_deg": {
+     "median": 0.028826097424550022,
+     "p95": 0.06337794852729556,
+     "max": 0.08356745155958392
+    },
+    "fits": 248,
+    "mask_differences": 0
+   },
+   "q1_n": {
+    "R": 6.407262275961329e-05,
+    "Q": 6.411318650934845e-05
+   }
+  }
+ },
+ "pair-R-K-report-only": {
+  "ok": true,
+  "out": {
+   "measures": {
+    "q1_f": {
+     "value": 0.9996303058061778,
+     "deviation": 0.0003696941938221565,
+     "bound": 0.001,
+     "within": true,
+     "gated": false
+    },
+    "q2": {
+     "value": 0.9958023819117695,
+     "deviation": 0.0041976180882304925,
+     "bound": 0.015,
+     "within": true,
+     "gated": false
+    },
+    "flux_m1": {
+     "value": 1.0006646511469552,
+     "deviation": 0.0006646511469552419,
+     "bound": 0.002,
+     "within": true,
+     "gated": false
+    },
+    "flux_bdsf": {
+     "value": 0.9995574941519896,
+     "deviation": 0.0004425058480104216,
+     "bound": 0.002,
+     "within": true,
+     "gated": false
+    },
+    "imgdiff": {
+     "value": 0.08251921801531766,
+     "deviation": 0.08251921801531766,
+     "bound": 0.1,
+     "within": true,
+     "gated": false
+    }
+   },
+   "arm": "R",
+   "comparator": "K",
+   "gains": {
+    "cells": 96832,
+    "abs_dphi_deg": {
+     "median": 0.38634241309819184,
+     "p95": 1.4547927512077874,
+     "max": 5.1528173118249025
+    },
+    "abs_dtau_ps": {
+     "median": 8.972290609351973,
+     "p95": 21.520328960680782,
+     "max": 49.80139004602086
+    },
+    "abs_doffset_mid_deg": {
+     "median": 0.28183015061465955,
+     "p95": 0.709132299588202,
+     "max": 1.1858564618403336
+    },
+    "fits": 248,
+    "mask_differences": 15646
+   },
+   "q1_n": {
+    "R": 6.407262275961329e-05,
+    "K": 6.414687535580014e-05
+   }
+  }
+ }
+}
