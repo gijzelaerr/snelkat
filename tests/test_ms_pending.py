@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 from pathlib import Path
@@ -719,7 +720,7 @@ def _run_command(root, kind):
 
 
 def _apply_child(root, kind, at):
-    """Stop on actual WriteBack puts. The parent kills us without cleanup."""
+    """Die at the requested WriteBack put without running cleanup."""
     root = Path(root)
     if at != "abandon":
         _prepare_command(root, kind)
@@ -736,10 +737,12 @@ def _apply_child(root, kind, at):
     else:
         last = (output, nrows)  # the first term also initialises the tail
 
-    def pause():
-        print("APPLY PAUSED", flush=True)
-        sys.stdin.readline()
-        raise AssertionError("parent did not kill child")
+    def kill_here():
+        # A Windows venv's python.exe is a launcher. Killing and waiting for
+        # it can leave this interpreter holding the run lock. Kill the writer
+        # itself (os.kill with SIGTERM uses TerminateProcess on Windows).
+        print("APPLY KILL", flush=True)
+        os.kill(os.getpid(), signal.SIGTERM if os.name == "nt" else signal.SIGKILL)
 
     put = core_writeback.WriteBack._put
     passes = 0
@@ -751,22 +754,22 @@ def _apply_child(root, kind, at):
         if at == "abandon":
             put(w, name, start, values)
             if name == output and start == 0:
-                pause()
+                kill_here()
             return
         if name == output and start == 0:
             passes += 1
             if at == "between terms" and passes == 2:
-                pause()
+                kill_here()
         if kind == "inplace" and passes != 2:
             return put(w, name, start, values)
         if at == "first":
-            pause()
+            kill_here()
         put(w, name, start, values)  # includes flush
         chunk_end = "WEIGHT_SPECTRUM" if kind == "casa" else "FLAG"
         if at == "between" and name == chunk_end and start == 0:
-            pause()
+            kill_here()
         if at == "last" and (name, start + len(values)) == last:
-            pause()
+            kill_here()
 
     core_writeback.WriteBack._put = watched
     if at == "abandon":
@@ -783,7 +786,7 @@ def _kill_apply(tmp_path, kind, at):
         "import sys; sys.path.insert(0, sys.argv[1]); "
         "from test_ms_pending import _apply_child; _apply_child(*sys.argv[2:])"
     )
-    with subprocess.Popen(
+    done = subprocess.run(
         [
             sys.executable,
             "-c",
@@ -793,19 +796,12 @@ def _kill_apply(tmp_path, kind, at):
             kind,
             at,
         ],
-        stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
         text=True,
-    ) as child:
-        try:
-            for line in child.stdout:
-                if line.strip() == "APPLY PAUSED":
-                    break
-            else:
-                pytest.fail(f"{kind} did not reach {at}")
-        finally:
-            child.kill()
-            child.wait(timeout=15)
+        check=False,
+    )
+    assert "APPLY KILL" in done.stdout.splitlines(), f"{kind} did not reach {at}"
+    assert done.returncode == (signal.SIGTERM if os.name == "nt" else -signal.SIGKILL)
 
 
 @pytest.mark.parametrize(

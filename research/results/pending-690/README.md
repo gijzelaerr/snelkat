@@ -319,6 +319,58 @@ have prefix `r4-`.
   controls above. All 26 arrays and 38 MAIN `table.f*` files matched
   `target/base` by byte comparison (`fixtures.log`).
 
+## Round 6, Windows run lock, 2027-01-02
+
+The first snapshot in the missing FLAG case failed on
+`x.ms.snel-run/lock` in Windows CI run 53293875195 at `1e8842263`.
+Local main `d8a2a92c7` has the same run lock. The apply kill helper and
+abandon test are on this branch.
+
+On glacier, two reads of the empty file inside separate `RunDir.locked()`
+contexts raised `PermissionError` (errno 13). After each context exited the
+read returned empty bytes with the same `RunDir` still alive
+(`target/r6-context-probe.log`). `hold_run_dir` locks the first byte with
+`msvcrt` and releases it in a `finally` block.
+
+The test killed the Windows virtual environment's launcher. In a probe
+of `_apply_child(root, "casa", "between")`, `Popen.pid` was 56872 and
+the interpreter reported PID 50192 and parent 56872. After `kill()`
+and `wait()` returned for 56872, a zero-time wait on 50192 returned
+`WAIT_TIMEOUT` and reading the lock raised errno 13. This was also true
+after closing stdin and stdout. By the time the probe renamed the backup the
+interpreter had exited and the snapshot read all 233 files
+(`target/r6-lock-probe.log`). The first snapshot can race writer exit.
+
+The writer now kills its own PID at the selected put. On Windows
+`os.kill` with `SIGTERM` terminated the interpreter with exit code 15
+without running the installed signal handler, `finally` or `atexit`
+(`target/r6-kill-probe.log`). POSIX uses `SIGKILL`. The parent waits for
+completion and requires both the marker and the expected return code.
+The snapshot still reads every file, including the run lock.
+
+### Checks on glacier, Windows
+
+These runs used the round 4 environment with `MODEL_TEST_BIN` set. At
+`1e8842263`, five runs of `python -m pytest -n 4 tests/test_ms_pending.py`
+passed all 94 tests each (`target/r6-before-{1..5}.log`). The original
+snapshot timing did not reproduce the CI failure.
+
+To observe the race directly, run just
+`test_abandon_requires_complete_backups_before_any_write` with four
+workers. In a temporary pytest fixture wrap `_kill_apply`, compute the
+run lock path before calling the original helper, then call
+`lock.read_bytes()` once immediately on return, before reading the
+journal. This raised errno 13 on all four workers, including missing
+FLAG on gw0. After the change all four passed the immediate read and
+the original test (`target/r6-observe-{before,after}.log`).
+
+With the fix and without the probe, `tests/test_ms_pending.py` passed
+all 94 tests in each of five four-worker runs and once serially
+(`target/r6-after-{1..5}.log` and `target/r6-serial-1.log`).
+`tests/test_cal_concurrent.py` passed all 22 tests with four workers
+(`target/r6-cal-1.log`). Ruff lint and formatting passed for the 13
+branch Python files outside the result archives.
+
 ## For the coordinator
 
 Review before integration. Resolve the overlap with PR 769 after it
