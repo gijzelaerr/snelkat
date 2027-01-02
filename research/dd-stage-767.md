@@ -37,7 +37,7 @@ tagged, and nothing of it runs on nash or glacier before then.
 
 **Proposed here, not decided by Gijs:** everything else, including the
 separate stage, the configuration keys, the defaults, the checks and their
-limits, and the second field. The scope written in #767 is also Claude's.
+limits, and the choice of second field. The scope written in #767 is also Claude's.
 
 ## 3. What was checked for this note
 
@@ -279,13 +279,32 @@ merge.
 Passing R1 to R3 supports "works on two fields". It does not support "better
 than other packages", and facet fluxes stay unclaimed (#99).
 
-**Second field.** The proposed first candidate is block 1752217944
-(ACJ0343M3917, L band, 1,024 channels, 208.6 GB), because it is already on
-nash and its ordinary self-calibration has been timed there: 4,167 s with
-66 GB of memory. Nobody has looked yet at whether it has strong
-direction-dependent errors. That is checked first on its existing image. If it
-has none, another field is chosen by amendment; the UHF block 1752418159 is
-the next one to look at.
+**Second field (updated 2027-01-02, proposed, not yet confirmed by Gijs).**
+The first choice is capture block 1680041776 (PKS 1718-649, L band, full
+track). A user of snelkat who images MeerKAT data was asked for fields with
+off-axis artefacts and named it as the worst of three in L band. The trouble
+comes from a source of 1.4 Jy (apparent) 0.65° from the centre. The reserve is
+1696659796 (NGC 3628), with a source of 0.56 Jy at 0.76°. Neither has been
+downloaded or looked at here. This replaces block 1752217944, which was
+proposed only because it is on nash.
+
+Three points follow from this choice:
+
+- **The source is below half power over most of the band.** The nominal
+  L-band beam at 0.65° is 0.54 at 1,043 MHz, 0.50 at 1,106 MHz and 0.39 at
+  1,284 MHz. For the reserve it is 0.26 at 1,284 MHz. By the convention of
+  section 2 the facet counts as uncalibrated, so R3 must use
+  `low_beam: report`. With `exclude` the source would get no gains of its own
+  and nothing would be tested. R3 can show fewer artefacts; it cannot show a
+  correct flux in that facet.
+- **Ordinary self-calibration comes first.** The images behind this advice had
+  one direction-independent round that solved delays only. Snelkat's own
+  self-calibration, with phases and then gains, may cure part of the
+  artefacts. DD is compared with that result, not with the earlier image. If
+  the artefacts are gone after it, the reserve is used.
+- **Data.** The block must be fetched from the archive, and its size is not
+  known here. Room on nash is needed first. That the data may be used and
+  shown must be confirmed as well.
 
 ## 9. Order of work
 
@@ -320,6 +339,5 @@ CLEAN with facets and no PSF per facet.
 
 ## 11. Question for Gijs
 
-Which second field should R3 use? The proposal is 1752217944, if its ordinary
-image shows direction-dependent errors. A field that matters for current
-science, with known off-axis artefacts, would be a better test.
+Is 1680041776 the second field for R3, with 1696659796 as the reserve
+(section 8)?
