@@ -159,13 +159,14 @@ def save(
     flag_row=None,
     chunk_rows=1024,
     on_chunk=None,
+    table=None,
 ):
     """Save `flag` (row, chan, corr) and `flag_row` (row,) as flag version
     `name` of `ms`; by default the MS's own FLAG and FLAG_ROW, read and
-    written `chunk_rows` rows at a time (the MS must not be open for
-    writing in this process). `on_chunk(start, n)` is called after each
-    chunk is flushed (tests use it to interrupt a save). Returns the
-    version's path."""
+    written `chunk_rows` rows at a time. If the MS is open for writing
+    in this process, supply its `table` to keep the lock. `on_chunk(start, n)`
+    is called after each chunk is flushed (tests use it to interrupt a
+    save). Returns the version's path."""
     ms = Path(ms)
     if exists(ms, name):
         raise ValueError(f"flag version {name!r} exists")
@@ -198,6 +199,9 @@ def save(
         nrow, nchan, ncorr = flag.shape
         if flag_row.shape != (nrow,):
             raise ValueError("flag_row must have one value per row")
+    elif table is not None:
+        nrow = table.nrows()
+        _, nchan, ncorr = table.getcol("FLAG", 0, 1).shape
     else:
         with core_ms.open_table(ms) as t:
             nrow = t.nrows
@@ -212,6 +216,8 @@ def save(
     def source(start, n, reader=None):
         if given:
             return flag[start : start + n], flag_row[start : start + n]
+        if table is not None:
+            reader = table
         if reader is not None:
             return reader.getcol("FLAG", start, n), reader.getcol("FLAG_ROW", start, n)
         with core_ms.open_table(ms) as t:
@@ -238,12 +244,12 @@ def save(
     # in order, on this thread. With one thread, or inside a field cache
     # (`core_fieldcache`, issue #79), everything runs here, the MS read
     # through one reader.
-    workers = 1 if given or core_fieldcache._ACTIVE else _threads()
+    workers = 1 if given or table is not None or core_fieldcache._ACTIVE else _threads()
     pool = concurrent.futures.ThreadPoolExecutor(workers) if workers > 1 else _Now()
     reader = None
 
     def read(start, n):
-        if reader is not None or given:
+        if reader is not None or given or table is not None:
             return source(start, n, reader)
         return _read(ms, start, n)  # a reader per part, on its own thread
 
@@ -254,7 +260,7 @@ def save(
     try:
         t = _create(partial, name, nrow, nchan, ncorr)
         try:
-            if not given and workers == 1:
+            if not given and table is None and workers == 1:
                 reader = core_ms.open_table(ms)
             chunks = spans(nrow, chunk_rows)
             ahead = None
@@ -443,6 +449,10 @@ def restore(ms, name, chunk_rows=1024, table=None, on_chunk=None):
     own = table is None
     t = core_ms_write.open_table(ms, readonly=False) if own else table
     try:
+        # Refuse a foreign pending write before touching the first chunk,
+        # rather than discovering it on read-back after the put.
+        t.check_fallback("FLAG")
+        t.check_fallback("FLAG_ROW")
         if t.nrows() != nrow:
             raise ValueError(
                 f"flag version {name!r} has {nrow} rows, the MS {t.nrows()}"

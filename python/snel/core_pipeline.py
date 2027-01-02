@@ -292,7 +292,7 @@ def corr_names(corr):
     return ", ".join(CORR_NAMES.get(int(c), str(int(c))) for c in corr)
 
 
-def inspect_ms(ms):
+def inspect_ms(ms, *, weight_backup=None):
     """What the stages need to know of `ms`. Refused only for what no stage
     can read (not an MS, no rows, no DATA, DATA cells of different shapes);
     what some stages cannot run is reported by `check_data`."""
@@ -304,12 +304,19 @@ def inspect_ms(ms):
     except core_writeback.UnsupportedLayout as exc:
         raise Refused(f"{exc} {UNSUPPORTED}") from exc
     present = set(layout["columns"])
-    with core_ms.open_table(ms) as t:
-        rows = {name: np.asarray(t.getcol(name)) for name in ROW_COLUMNS}
-        if "WEIGHT_SPECTRUM" not in present:
+    # On replay preflight samples the inputs the stage will restore. Never
+    # sample a half-written weight column, even for a warning.
+    with (
+        core_ms.open_table(ms) as main,
+        core_ms.open_table(weightversions.path(ms, weight_backup))
+        if weight_backup
+        else nullcontext(main) as t,
+    ):
+        rows = {name: np.asarray(main.getcol(name)) for name in ROW_COLUMNS}
+        if "WEIGHT_SPECTRUM" not in t.columns:
             core_ms.check_fallback(t, "WEIGHT_SPECTRUM")
-        weight_spectrum = "WEIGHT_SPECTRUM" in present and _weight_spectrum_state(
-            ms, t, rows["DATA_DESC_ID"], layout["cell"]
+        weight_spectrum = "WEIGHT_SPECTRUM" in t.columns and _weight_spectrum_state(
+            t.path, t, rows["DATA_DESC_ID"], layout["cell"]
         )
         negative = (
             _negative_weights(t, rows["DATA_DESC_ID"], weight_spectrum)
@@ -1437,6 +1444,61 @@ def restore_before(ms, entry):
     return None
 
 
+def _recover_apply(ctx, stage, source=None, resume=None):
+    """Restore the interrupted stage's inputs under its exact mark. The
+    output stays marked across any intervening solve and until replay."""
+    ms, entry, pending = ctx["ms"], ctx["entry"], ctx["pending"]
+    version = entry["flag_version"]
+    # Keep the link from the run to its journal across repeated kills.
+    ctx["flag_version"] = version
+    ctx["original_saved_now"] = False
+    operation = pending["operation"]
+    if operation in ("apply replay", "selfcal replay"):
+        # Killed after restoring inputs, before the next apply began.
+        return restore_before(ms, entry)
+    columns = [c["name"] for c in pending["columns"]]
+    copy = operation == "selfcal 1GC copy"
+    output = columns[0]
+    if copy:
+        if source is None or resume is None or source["column"] != columns[0]:
+            raise Refused("SNEL_PENDING: missing or different 1GC copy checkpoint")
+        output = ctx["config"]["selfcal"]["output_column"]
+        if output not in columns:
+            output = None  # apply in imager, existing output untouched
+    rows = core_chunks.budget(ctx["config"], ctx["info"]).rows("rows")
+    with (
+        core_writeback.WriteBack(
+            ms,
+            flag_backup=version,
+            stage=stage,
+            chunk_rows=rows,
+            _recover=pending,
+        ) as w,
+        w.applying(columns, operation, keep=output),
+    ):
+        saved = _version_name(ms, "rerun")
+        flagversions.save(
+            ms,
+            saved,
+            f"snelkat: flags replaced by restoring {version}",
+            chunk_rows=rows,
+            table=w.table,
+        )
+        entry["saved_before_restore"] = saved
+        flagversions.restore(ms, version, chunk_rows=rows, table=w.table)
+        if "WEIGHT" in columns and not restore_weights_before(
+            ms, entry, rows, table=w.table
+        ):
+            raise Refused("SNEL_PENDING: missing weight backup")
+        if copy:
+            # Only the prefix in the copy and the untouched suffix of
+            # the source are trustworthy. Never read the corrected prefix.
+            started = time.perf_counter()
+            _copy_column(w, source["copied_from"], source["column"], resume)
+            ctx["resumed_copy_seconds"] = time.perf_counter() - started
+    return version
+
+
 def stage_version(ctx, stage):
     """The flag version every write of this attempt of `stage` saves before
     its first write (`snel_<stage>_<time>`, recorded in the state entry so a
@@ -1462,13 +1524,13 @@ def stage_version(ctx, stage):
     return ctx["flag_version"]
 
 
-def _weights_equal(ms, name, chunk_rows):
+def _weights_equal(ms, name, chunk_rows, table=None):
     """True when the MS's weight columns hold what restoring weight version
     `name` would write (`weightversions.restore`: the saved columns, and a
     spectrum column added since as its row column over channels), compared
     chunk by chunk."""
     saved = weightversions.columns(ms, name)
-    with core_ms.open_table(ms) as t:
+    with nullcontext(table) if table is not None else core_ms.open_table(ms) as t:
         have = set(t.colnames())
         if any(c not in have for c in saved):
             return False
@@ -1477,19 +1539,25 @@ def _weights_equal(ms, name, chunk_rows):
             for c, r in weightversions.ROW_OF.items()
             if c in have and c not in saved and r in saved
         }
-        for start, n in flagversions.spans(t.nrows, chunk_rows):
+        nrows = t.nrows() if table is not None else t.nrows
+        for start, n in flagversions.spans(nrows, chunk_rows):
             kept = {c: weightversions.load(ms, name, c, start, n) for c in saved}
             for c, r in spread.items():
                 nchan = t.getcol(c, start, 1).shape[1]
                 kept[c] = np.repeat(kept[r][:, None, :], nchan, axis=1)
             for c, values in kept.items():
                 now = t.getcol(c, start, n)
-                if not np.array_equal(now, values.astype(now.dtype), equal_nan=True):
+                expected = values.astype(now.dtype, copy=False)
+                if table is not None:
+                    # A recovery must reinstate even signed zeros and NaN payloads.
+                    if now.tobytes() != expected.tobytes():
+                        return False
+                elif not np.array_equal(now, expected, equal_nan=True):
                     return False
     return True
 
 
-def restore_weights_before(ms, entry, chunk_rows):
+def restore_weights_before(ms, entry, chunk_rows, table=None):
     """Issue #557: give the MS back the weights the last attempt of this
     stage started from (its `weight_version`, when it wrote weights), as
     `restore_before` does for the flags, so a forced rerun starts from the
@@ -1502,23 +1570,21 @@ def restore_weights_before(ms, entry, chunk_rows):
         return None
     if not weightversions.exists(ms, prior):
         return None
-    if _weights_equal(ms, prior, chunk_rows):
+    if _weights_equal(ms, prior, chunk_rows, table):
         return prior
     saved = _version_name(ms, "rerun")
-    names = [
-        c for c in weightversions.COLUMNS if c in core_writeback.layout(ms)["columns"]
-    ]
-    with core_ms.open_table(ms) as t:
+    with nullcontext(table) if table is not None else core_ms.open_table(ms) as t:
+        names = [c for c in weightversions.COLUMNS if c in t.colnames()]
         weightversions.save(
             ms,
             saved,
             t.getcol,
             names,
-            t.nrows,
+            t.nrows() if table is not None else t.nrows,
             chunk_rows=chunk_rows,
         )
     entry["weights_saved_before_restore"] = saved
-    core_writeback.restore_weights(ms, prior, chunk_rows=chunk_rows)
+    weightversions.restore(ms, prior, chunk_rows=chunk_rows, table=table)
     return prior
 
 
@@ -3839,10 +3905,13 @@ def stage_calibrate_chain(ctx):
     through the attempt's flag version."""
     config, info, ms, run = ctx["config"], ctx["info"], ctx["ms"], ctx["run"]
     # Task E0: refant auto becomes CARACal's names before anything is written.
+    if ctx.get("pending"):
+        restored = _recover_apply(ctx, "calibrate")
     config, refant_auto = cal_refant.resolve_config(config, ms)
     cal = config["calibrate"]
     terms = chain_terms(config, info, ctx["config_path"])
-    restored = restore_before(ms, ctx["entry"])
+    if not ctx.get("pending"):
+        restored = restore_before(ms, ctx["entry"])
     out_dir = run.stage_dir("calibrate", fresh=True)
     models = write_models(ctx)
     written = cal["model"]["source"] in core_config.MODEL_SOURCES
@@ -4384,13 +4453,22 @@ def stage_apply(ctx):
             if name not in made:
                 raise StageFailed(f"apply: calibrate wrote no table {name!r}")
     flag_plan = target_flag_plan(ctx, cfg["target_flag"])  # issue #184
-    restored = restore_before(ms, ctx["entry"])
+    restored = (
+        _recover_apply(ctx, "apply")
+        if ctx.get("pending")
+        else restore_before(ms, ctx["entry"])
+    )
     applied, warnings = [], []
     scans = config["data"]["scans"] or None
     plan = core_chunks.budget(config, info)
     # Issue #557: the weights too, which data.write_weights, calwt and
     # apply.reweight write, start from what the last attempt started from.
-    weights_restored = restore_weights_before(ms, ctx["entry"], plan.rows("rows"))
+    if ctx.get("pending") and any(
+        c["name"] == "WEIGHT" for c in ctx["pending"]["columns"]
+    ):
+        weights_restored = ctx["entry"]["weight_version"]
+    else:
+        weights_restored = restore_weights_before(ms, ctx["entry"], plan.rows("rows"))
     stage_version(ctx, "apply")
     weight_version = attempt_weight_version(ms, ctx, weights_restored)
     ctx["entry"]["weight_version"] = weight_version
@@ -5088,13 +5166,19 @@ def _selfcal_input(ctx):
         and copied.get("column") == target
         and copied.get("copied_from") == source
     ):
-        if target not in columns or source not in columns:
+        resume = int(copied["copied_rows"])
+        if ctx.get("pending") and (
+            copied.get("flag_version") != ctx["entry"]["flag_version"]
+            or not 0 <= resume <= ctx["info"]["nrows"]
+        ):
+            raise StageFailed("SNEL_PENDING: invalid 1GC copy checkpoint")
+        if (resume and target not in columns) or source not in columns:
             raise StageFailed(
                 f"selfcal: the copy of {source} into {target} was interrupted and "
                 f"{ms} lacks one of them; run apply again (`--force apply`)"
             )
         record = {"column": target, "copied_from": source, "apply_finished": stamp}
-        return True, {**record, "resume_from": int(copied["copied_rows"])}
+        return True, {**record, "resume_from": resume}
     fresh = apply_entry.get("status") == "done" and (
         target not in columns
         or copied is None
@@ -5510,7 +5594,11 @@ def stage_selfcal(ctx):
     plan = core_chunks.budget(config, info)
     copy, source = _selfcal_input(ctx)
     resume = source.pop("resume_from", None)
-    restored = restore_before(ms, ctx["entry"])
+    restored = (
+        _recover_apply(ctx, "selfcal", source, resume)
+        if ctx.get("pending")
+        else restore_before(ms, ctx["entry"])
+    )
     out_dir = run.stage_dir("selfcal", fresh=True)
     marker = run.path / "selfcal-input.json"
     written = {}
@@ -5530,11 +5618,14 @@ def stage_selfcal(ctx):
     mode = None
     if copy and not fused:
         started = time.perf_counter()
-        with writeback_session(ctx, "selfcal") as (w, written):
-            _copy_column(w, source["copied_from"], source["column"], resume or 0)
+        if not ctx.get("pending"):
+            with writeback_session(ctx, "selfcal") as (w, written):
+                _copy_column(w, source["copied_from"], source["column"], resume or 0)
         _write_json(marker, source)
         mode = "resumed" if resume is not None else "separate"
-        source["copy_seconds"] = time.perf_counter() - started
+        source["copy_seconds"] = (
+            ctx.get("resumed_copy_seconds", 0) + time.perf_counter() - started
+        )
     pending = fused
     apply_stamp = run.state["stages"].get("apply", {}).get("finished")
     previous = source.get("previous_copy") or {}
@@ -5671,8 +5762,17 @@ def stage_selfcal(ctx):
             if pending:
 
                 def copied(rows):
-                    _write_json(marker, {**source, "copied_rows": int(rows)})
+                    _write_json(
+                        marker,
+                        {
+                            **source,
+                            "copied_rows": int(rows),
+                            "flag_version": ctx["flag_version"],
+                        },
+                    )
 
+                stage_version(ctx, "selfcal")
+                copied(0)  # even a kill during solver flags or addcols can resume
                 fuse = {"copy_to": source["column"], "on_copied": copied}
             write_output = not sc["apply_in_imager"] or k == sc["rounds"]
             with (
@@ -6081,12 +6181,18 @@ def execute(
         raise Refused(str(exc)) from exc
     force = set(core_config.STAGES if "all" in force else force)
     store = is_store(ms)
+    pending = None
     if store:
         info = inspect_store(config, config_path, ms, stages)
     else:
         try:
-            info = inspect_ms(ms)
-        except OSError as exc:
+            journal = core_writeback.read_journal(ms)
+            pending = core_writeback.pending_apply(ms, journal)
+            if pending and any(c["name"] == "WEIGHT" for c in pending["columns"]):
+                info = inspect_ms(ms, weight_backup=journal["weight_backup"])
+            else:
+                info = inspect_ms(ms)
+        except (OSError, core_writeback.InterruptedWriteBack) as exc:
             # Issue #340: a missing subtable or column, or a damaged table, is
             # a refusal before anything is written, not a traceback.
             raise Refused(f"{ms} cannot be read as a Measurement Set: {exc}") from exc
@@ -6213,6 +6319,27 @@ def execute(
             for s in stages
             if s in force or state["stages"].get(s, {}).get("status") != "done"
         ]
+        if pending and running:
+            owner = journal["stage"]
+            prior = state["stages"].get(owner, {})
+            if (
+                owner not in ("apply", "calibrate", "selfcal")
+                or owner != running[0]
+                or prior.get("status") not in ("running", "failed")
+                or prior.get("flag_version") != journal["flag_backup"]
+                or not flagversions.exists(ms, journal["flag_backup"])
+                or prior.get("config_sha256") != core_config.stage_hash(config, owner)
+                or _settings_changed(prior, settings[owner])
+                or _inputs_changed(prior, inputs[owner], config_path)
+                or (
+                    any(c["name"] == "WEIGHT" for c in pending["columns"])
+                    and prior.get("weight_version") != journal["weight_backup"]
+                )
+            ):
+                raise Refused(
+                    "SNEL_PENDING: repeat the original command with its run directory, "
+                    "configuration and backups"
+                )
         warnings, refusals = _earlier_edits(
             config, config_path, state, stages, running, info, code["snelkat"]
         )
@@ -6303,6 +6430,9 @@ def execute(
                 "entry": attempt,
                 "log": log,
             }
+            if pending:
+                ctx["pending"] = pending
+                pending = None
             flag_writes = core_writeback.flag_writes()
             profiler = (
                 core_stage_profile.StageProfile(run.path, stage, profiling)

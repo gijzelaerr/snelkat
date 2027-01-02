@@ -1319,7 +1319,8 @@ def applycal_groups(
         # then overwritten; each chunk writes DATA's values where it does
         # not correct (`ApplyContext.fresh`), the bytes the copy gave.
         added = column not in w.colnames()
-        fresh = w.ensure_column(column, init="deferred")
+        # A failed first computation must not even add a new column.
+        fresh = added or w.ensure_column(column, init="deferred")
         for i, summary in enumerate(summaries):
             # as one call per group: the first adds the column
             summary["column_added"] = bool(added) and i == 0
@@ -1376,6 +1377,9 @@ def applycal_groups(
                 summaries[k]["cells_flagged_after"] += g["after"]
             if tap is not None:
                 tap(start, part["out"], part["flag"])
+            if added:
+                w.ensure_column(column, init="deferred")
+                added = False
             w.write(column, start, part["out"])
             if part["flag"] is None:  # a fresh column's unselected chunk
                 continue
@@ -1532,26 +1536,31 @@ def apply_complex(
             w.ensure_column(column, init="data")
             fresh = False
         else:
-            fresh = w.ensure_column(column, init="deferred")
+            fresh = added or w.ensure_column(column, init="deferred")
         summary["column_added"] = bool(added)
         flagged_before = flagged_after = 0
         specs = core_tasks.plan_apply(
             ms, chunks, row_part, row_bin, grids, input_column,
-            column, threads,
+            column, threads, fresh=fresh,
         )  # fmt: skip
         executor = executor or core_tasks.INLINE
         parts_iter = iter(executor.map(specs, w))
         for start, n in chunks:
-            sel_mask = row_part[start : start + n] >= 0
-            if not sel_mask.any():
-                if fresh:
-                    w.write(column, start, _data_values(w.read, start, n))
+            if not (row_part[start : start + n] >= 0).any():
+                if not fresh:
+                    continue
+                part = None
+                values = _data_values(w.read, start, n)
+            else:
+                part = next(parts_iter)
+                values = part["out"]
+            if added:
+                w.ensure_column(column, init="deferred")
+                added = False
+            w.write(column, start, values)
+            del values
+            if part is None:
                 continue
-            part = next(parts_iter)
-            if fresh and not sel_mask.all():
-                unselected = ~sel_mask
-                part["out"][unselected] = _data_values(w.read, start, n)[unselected]
-            w.write(column, part["start"], part["out"])
             w.write_flags(part["start"], part["flag"])
             flagged_before += part["before"]
             flagged_after += part["after"]

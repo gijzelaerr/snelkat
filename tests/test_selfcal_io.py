@@ -180,62 +180,76 @@ def test_the_copy_inside_the_apply_equals_copy_then_apply(tmp_path):
         )
 
 
-def test_an_interrupted_legacy_copy_is_finished_from_its_mark(tmp_path):
-    # A pre-#690 copy had only the run directory's copied_rows marker.
-    # Reproduce it with the old loop. New interruptions block both columns
-    # in MAIN (test_ms_pending), so a row cursor alone cannot resume them.
-    from test_selfcal_apply_567 import _pre_567_apply
-
-    _, fused, sol = two_copies(tmp_path)
-    (data,) = columns(fused, "DATA")
-
-    class Stop(Exception):
-        pass
-
-    marks = []
-
-    def mark(rows):
-        marks.append(rows)
-        if len(marks) == 3:
-            raise Stop
-
-    with pytest.raises(Stop), wb.WriteBack(fused, stage="test") as w:
-        _pre_567_apply(
-            w, sol, input_column="CORRECTED_DATA", output_column="CORRECTED_DATA",
-            chunk_rows=10, copy_to="CORRECTED_1GC", on_copied=mark,
-        )  # fmt: skip
-    corrected, partial = columns(fused, "CORRECTED_DATA", "CORRECTED_1GC")
-    assert not np.array_equal(corrected[:20], data[:20])  # chunks 1-2 corrected
-    assert np.array_equal(corrected[20:], data[20:])  # the rest untouched
-    assert np.array_equal(partial[:30], data[:30])
-    # The marker of this apply with copied_rows: the stage resumes the copy.
-    run = pipe.RunDir(tmp_path / "run", fused)
-    run.path.mkdir(parents=True, exist_ok=True)
-    (run.path / "selfcal-input.json").write_text(json.dumps(
-        {"column": "CORRECTED_1GC", "copied_from": "CORRECTED_DATA",
-         "apply_finished": "t", "copied_rows": marks[-1]}))  # fmt: skip
-    config, errors = pipe.core_config.resolve(
-        {
-            "version": 1,
-            "fields": {"target": ["TGT"]},
-            "image": {"size": 32, "scale": "2asec"},
-        }
-    )
-    assert errors == []
+def selfcal_fixture(root):
+    """A nontrivial 1GC source, two real solves and the C5 point model."""
+    ms, _, _ = c5.make_ms(root / "x.ms", "pa", noise=0.05)
+    with wb.WriteBack(ms, stage="test") as w:
+        w.ensure_column("CORRECTED_DATA", init=lambda s, n: 2 * w.read("DATA", s, n))
+    c5.write_config(root, "data: {chunk_rows: 10}\n")
+    run = pipe.RunDir(pipe.default_run_dir(ms), ms)
     with run.locked():
         run.state["stages"]["apply"] = {"status": "done", "finished": "t"}
-        ctx = {"config": config, "ms": fused, "run": run}
-        copy, record = pipe._selfcal_input(ctx)
-        assert copy and record == {
-            "column": "CORRECTED_1GC", "copied_from": "CORRECTED_DATA",
-            "apply_finished": "t", "resume_from": 30,
-        }  # fmt: skip
-        run.state["stages"]["apply"]["finished"] = "t2"  # apply ran again
-        copy, record = pipe._selfcal_input(ctx)
-        assert copy and "resume_from" not in record
-    with wb.WriteBack(fused, stage="test", chunk_rows=7, on_interrupted="restore") as w:
-        pipe._copy_column(w, "CORRECTED_DATA", "CORRECTED_1GC", first=30)
-    assert np.array_equal(columns(fused, "CORRECTED_1GC")[0], data)
+        run.save()
+
+
+def run_selfcal(root):
+    """Run the command with the C5 stand-in imager, also on Windows."""
+    from unittest.mock import patch
+
+    def image(binary, argv, log):
+        prefix = argv[argv.index("-name") + 1]
+        shutil.copyfile(root / "template-model.fits", prefix + "-model.fits")
+        Path(prefix + "-image.fits").write_bytes(b"fake")
+        log.write_text("fake")
+        return 0.0
+
+    with patch.object(pipe, "run_snelclean", image):
+        return core_cli.dispatch(
+            ["selfcal", str(root / "config.yaml"), str(root / "x.ms")]
+        )
+
+
+def test_an_interrupted_copy_is_finished_from_its_mark(tmp_path, monkeypatch):
+    selfcal_fixture(tmp_path)
+    ms = tmp_path / "x.ms"
+    (original,) = columns(ms, "CORRECTED_DATA")
+    write = pipe._write_json
+
+    def stop(path, payload):
+        write(path, payload)
+        if payload.get("copied_rows") == 30:
+            raise OSError("after copying three chunks")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(pipe, "_write_json", stop)
+        with pytest.raises(SystemExit, match="1"):
+            run_selfcal(tmp_path)
+    for name in ("CORRECTED_DATA", "CORRECTED_1GC", "FLAG"):
+        with pytest.raises(OSError, match="SNEL_PENDING"):
+            columns(ms, name)
+
+    copied = []
+    put = wb.WriteBack._put
+
+    def watch(w, name, start, values):
+        if name == "CORRECTED_1GC":
+            copied.append(start)
+        put(w, name, start, values)
+
+    monkeypatch.setattr(wb.WriteBack, "_put", watch)
+    run_selfcal(tmp_path)
+    assert copied[0] == 30 and min(copied) == 30
+    run = pipe.default_run_dir(ms)
+    assert (
+        json.loads((run / "selfcal/summary.json").read_text())["input"]["copy"]
+        == "resumed"
+    )
+    assert json.loads((run / "selfcal-input.json").read_text()) == {
+        "column": "CORRECTED_1GC",
+        "copied_from": "CORRECTED_DATA",
+        "apply_finished": "t",
+    }
+    assert columns(ms, "CORRECTED_1GC")[0].tobytes() == original.tobytes()
 
 
 @POSIX

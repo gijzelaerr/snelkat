@@ -224,15 +224,18 @@ impl Attempt {
                 "model write",
                 format!("rerun `{}` with the original inputs", present(command)),
             )
-        } else if self.operation == "apply" {
+        } else if matches!(self.operation.as_str(), "apply" | "apply replay") {
             (
                 "apply",
-                "restore a clean copy of the MS and run `snel apply` from DATA".into(),
+                "rerun the owning stage (for `snel apply`, the whole command from DATA) with its run directory and backups, never just an in-place term".into(),
             )
-        } else if self.operation == "selfcal 1GC copy" {
+        } else if matches!(
+            self.operation.as_str(),
+            "selfcal 1GC copy" | "selfcal replay"
+        ) {
             (
                 "selfcal 1GC copy",
-                "restart selfcal from a clean copy of the MS made before the round".into(),
+                "rerun `snel selfcal` with the original run directory and flag backup".into(),
             )
         } else {
             (
@@ -343,7 +346,7 @@ pub(crate) fn attempt_id() -> String {
 /// prediction, an apply can depend on every output's previous values.
 pub(crate) struct Apply {
     pub attempt: Attempt,
-    pub finish: Option<String>,
+    other: Pending,
     pub revision: i64,
 }
 
@@ -354,10 +357,11 @@ impl Apply {
         operation: &str,
         names: Vec<String>,
         shape: [i64; 2],
+        id: String,
+        resume: bool,
     ) -> Result<(Self, String)> {
         let mut columns = Vec::new();
         for name in names {
-            table.check_fallback(&name)?;
             let (ty, dims) = match name.as_str() {
                 "FLAG" => (DataType::Bool, 2),
                 "WEIGHT" => (DataType::Float, 1),
@@ -375,21 +379,67 @@ impl Apply {
             let count = (table.nrows - start).min(65536);
             digest.update(&table.read_scalars(&ROW_IDS, start, count)?, count)?;
         }
-        let mark = Pending::for_write(table, digest.finish(table.nrows)?)?;
+        let mut mark = Pending::for_write(table, digest.finish(table.nrows)?)?;
         let attempt = Attempt {
-            id: attempt_id(),
+            id,
             operation: operation.into(),
             columns,
         };
-        let (begin, finish) = mark.publications(attempt.clone())?;
+        // The journal identifies one exact interrupted writer. The first
+        // phase restores its inputs. Only the still-blocked output can be
+        // carried into a new whole apply, never a direct in-place retry.
+        if resume {
+            let i = mark
+                .attempts
+                .iter()
+                .position(|a| a.id == attempt.id)
+                .ok_or_else(|| invalid("interrupted attempt no longer present"))?;
+            let old = mark.attempts.remove(i);
+            let replay = matches!(old.operation.as_str(), "apply replay" | "selfcal replay")
+                && old.columns.len() == 1
+                && old.columns.first() == attempt.columns.first()
+                && operation == "apply";
+            if old != attempt && !replay {
+                return Err(invalid("interrupted apply plan changed"));
+            }
+        }
+        for col in &attempt.columns {
+            mark.check(&table.path, &col.name)?;
+        }
+        mark.attempts.push(attempt.clone());
+        let begin = mark.encode()?;
+        mark.attempts.pop();
         Ok((
             Self {
                 attempt,
-                finish,
+                other: mark,
                 revision,
             },
             begin,
         ))
+    }
+
+    /// A restored FLAG and a completed 1GC copy can be read by the solve.
+    /// Keep the output inaccessible until replay has replaced every chunk.
+    pub fn finish(mut self, keep: Option<&str>) -> Result<Option<String>> {
+        if let Some(name) = keep {
+            self.attempt
+                .columns
+                .retain(|c| c.name == name && c.dtype == DataType::Complex.code());
+            if self.attempt.columns.len() != 1 {
+                return Err(invalid("missing output for replay"));
+            }
+            self.attempt.operation = if self.attempt.operation == "selfcal 1GC copy" {
+                "selfcal replay"
+            } else {
+                "apply replay"
+            }
+            .into();
+            self.other.attempts.push(self.attempt);
+        }
+        (!self.other.attempts.is_empty())
+            .then(|| self.other.encode())
+            .transpose()
     }
 }
 

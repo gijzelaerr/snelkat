@@ -2061,12 +2061,14 @@ impl MsWriter {
         operation: &str,
         names: Vec<String>,
         shape: [i64; 2],
+        id: String,
+        resume: bool,
     ) -> PyResult<()> {
-        self.run(py, |w| w.begin_apply(operation, names, shape))
+        self.run(py, |w| w.begin_apply(operation, names, shape, id, resume))
     }
 
-    fn end_apply(&mut self, py: Python<'_>, success: bool) -> PyResult<()> {
-        self.run(py, |w| w.end_apply(success))
+    fn end_apply(&mut self, py: Python<'_>, success: bool, keep: Option<&str>) -> PyResult<()> {
+        self.run(py, |w| w.end_apply(success, keep))
     }
 
     /// Write `count` rows (0: to the end) from `start`: `data` the cells'

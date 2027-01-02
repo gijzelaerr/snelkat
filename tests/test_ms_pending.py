@@ -636,44 +636,67 @@ def test_joint_kill_local_rows_and_gaincal(tmp_path):
                     expected[ms] = result
 
 
-def _apply_child(root, kind, at):
-    """Stop on actual WriteBack puts. The parent kills us without cleanup."""
-    from snel import cal_selfcal
-    from test_apply_session_646 import _complex_store, c4b
-    from test_selfcal_io import two_copies
-    from test_w2_commands import cli, write_config
+def _prepare_command(root, kind):
+    from test_c2e_calibrate import CONFIG, calibrator_ms
+    from test_selfcal_io import selfcal_fixture
+    from test_w2_commands import STRATEGY, cli, write_config
     from test_w2_commands import make_ms as pipeline_ms
 
-    root = Path(root)
+    root.mkdir(exist_ok=True)
     ms = root / "x.ms"
-    output = "CORRECTED_DATA"
-    if kind == "chain":
-        pipeline_ms(ms)
-        config = write_config(
-            root,
-            "data: {chunk_rows: 20}\n"
-            "apply: {targets: [{field: [CAL], tables: [complex, complex]}]}\n",
-        )
-        cli("calibrate", config, ms)
-        # Only the first 120 rows have solutions. The first pass also
-        # initialises the tail. The in-place second pass ends at row 120.
-        last = ("FLAG", 120)
-    elif kind == "fused":
-        _, ms, sol = two_copies(root)
-        # Only scan 1 has solutions. The last put copies scan 2.
-        with core_ms.open_table(ms) as t:
-            last = ("CORRECTED_1GC", t.nrows)
-    else:
-        c4b.make_ms(ms)
+    config = root / "config.yaml"
+    if kind == "fused":
+        selfcal_fixture(root)
+        return
+    if kind in ("casa", "calibrate"):
+        calibrator_ms(ms)
+        text = CONFIG
         if kind == "casa":
             with core_writeback.WriteBack(ms) as w:
                 w.ensure_column("WEIGHT_SPECTRUM")
-            table = c4b.two_field(ms)
-            last = ("WEIGHT_SPECTRUM", c4b.NROW)
-        else:
-            store = _complex_store(ms, root / "g.qc")
-            applycal.apply_complex(ms, store, "G", (100, c4b.NCHAN), chunk_rows=13)
-            last = ("FLAG", c4b.NROW)
+            text = text.replace("      - {type: A, name: A}\n", "")
+            text = text.replace(
+                "apply:\n", "apply:\n  calwt: true\n  column: MY_CORRECTED\n"
+            )
+        (root / "strategy.yaml").write_text(STRATEGY)
+        config.write_text(text + "data: {chunk_rows: 20}\n")
+        if kind == "calibrate":
+            return
+    else:
+        pipeline_ms(ms)
+        extra = "data: {chunk_rows: 20}\n"
+        if kind in ("chain", "inplace"):
+            extra += "apply: {targets: [{field: [CAL], tables: [complex, complex]}]}\n"
+        write_config(root, extra)
+    cli("calibrate", config, ms)
+
+
+def _run_command(root, kind):
+    from test_selfcal_io import run_selfcal
+    from test_w2_commands import cli
+
+    if kind == "fused":
+        return run_selfcal(root)
+    stage = "calibrate" if kind == "calibrate" else "apply"
+    return cli(stage, root / "config.yaml", root / "x.ms")
+
+
+def _apply_child(root, kind, at):
+    """Stop on actual WriteBack puts. The parent kills us without cleanup."""
+    root = Path(root)
+    _prepare_command(root, kind)
+    with core_ms.open_table(root / "x.ms") as t:
+        nrows = t.nrows
+    output = "MY_CORRECTED" if kind == "casa" else "CORRECTED_DATA"
+    if kind == "casa":
+        last = ("WEIGHT_SPECTRUM", nrows)
+    elif kind == "fused":
+        last = ("FLAG", nrows)
+    elif kind == "inplace":
+        # Only CAL has solutions. The second term never writes the tail.
+        last = ("FLAG", 120)
+    else:
+        last = (output, nrows)  # the first term also initialises the tail
 
     def pause():
         print("APPLY PAUSED", flush=True)
@@ -685,15 +708,17 @@ def _apply_child(root, kind, at):
 
     def watched(w, name, start, values):
         nonlocal passes
-        if at == "first":
-            pause()
+        if not w._apply_columns:
+            return put(w, name, start, values)
         if name == output and start == 0:
             passes += 1
             if at == "between terms" and passes == 2:
                 pause()
+        if kind == "inplace" and passes != 2:
+            return put(w, name, start, values)
+        if at == "first":
+            pause()
         put(w, name, start, values)  # includes flush
-        if kind == "chain" and passes != 2:
-            return
         chunk_end = "WEIGHT_SPECTRUM" if kind == "casa" else "FLAG"
         if at == "between" and name == chunk_end and start == 0:
             pause()
@@ -701,36 +726,19 @@ def _apply_child(root, kind, at):
             pause()
 
     core_writeback.WriteBack._put = watched
-    if kind == "chain":
-        cli("apply", config, ms)
-    elif kind == "fused":
-        with core_writeback.WriteBack(ms) as w:
-            cal_selfcal.apply(
-                w,
-                sol,
-                input_column=output,
-                output_column=output,
-                chunk_rows=11,
-                copy_to="CORRECTED_1GC",
-            )
-    elif kind == "casa":
-        applycal.applycal(ms, [table], column="MY_CORRECTED", calwt=True, chunk_rows=13)
-    else:
-        applycal.apply_complex(
-            ms, store, "G", (100, c4b.NCHAN), input_column=output, chunk_rows=13
-        )
+    _run_command(root, kind)
 
 
 @pytest.mark.parametrize(
     "kind,at",
     [
         (kind, at)
-        for kind in ("casa", "inplace", "chain", "fused")
+        for kind in ("apply", "casa", "inplace", "chain", "fused", "calibrate")
         for at in ("first", "between", "last")
     ]
     + [("chain", "between terms")],
 )
-def test_killed_apply_blocks_whole_columns(tmp_path, kind, at):
+def test_killed_apply_blocks_whole_columns_and_replays(tmp_path, kind, at):
     script = (
         "import sys; sys.path.insert(0, sys.argv[1]); "
         "from test_ms_pending import _apply_child; _apply_child(*sys.argv[2:])"
@@ -759,11 +767,11 @@ def test_killed_apply_blocks_whole_columns(tmp_path, kind, at):
             child.kill()
             child.wait(timeout=15)
 
-    ms = tmp_path / ("b.ms" if kind == "fused" else "x.ms")
+    ms = tmp_path / "x.ms"
     # Neither the sibling journal nor a selfcal checkpoint travels with it.
     copy = shutil.copytree(ms, tmp_path / "copy.ms")
     kw = _aipsio.table_keywords(copy)
-    assert kw["SNEL_REV"] == (3 if kind == "inplace" else 1)
+    assert kw["SNEL_REV"] == 1
     pending = json.loads(kw["SNEL_PENDING"])
     assert pending["row_digest"] == _row_digest(copy)
     (attempt,) = pending["attempts"]
@@ -785,23 +793,169 @@ def test_killed_apply_blocks_whole_columns(tmp_path, kind, at):
         if kind != "casa":
             t.getcol("WEIGHT")
     if kind == "inplace":
-        # Replaying just the second pass could apply gains twice. Refuse
-        # before the first put even if the caller ignores the journal.
-        with (
-            core_writeback.WriteBack(ms, on_interrupted="continue") as w,
-            pytest.raises(OSError, match="SNEL_PENDING.*CORRECTED_DATA"),
-        ):
+        # The standalone second term cannot safely use the mixed prefix.
+        run = core_pipeline.default_run_dir(ms)
+        table = json.loads((run / "calibrate/summary.json").read_text())["tables"][0]
+        with pytest.raises(core_writeback.InterruptedWriteBack, match="SNEL_PENDING"):
             applycal.apply_complex(
                 ms,
-                tmp_path / "g.qc",
-                "G",
-                (100, 8),
+                table["store"],
+                table["name"],
+                (table["solint"], table["freqint"]),
                 input_column="CORRECTED_DATA",
-                session=w,
-                chunk_rows=13,
             )
-        assert core_writeback.read_journal(ms)["written"] == []
         assert _aipsio.table_keywords(ms)["SNEL_PENDING"] == kw["SNEL_PENDING"]
+
+    control = tmp_path / "control"
+    _prepare_command(control, kind)
+    _run_command(control, kind)
+    _run_command(tmp_path, kind)
+    assert "SNEL_PENDING" not in _aipsio.table_keywords(ms)
+    with (
+        core_ms.open_table(control / "x.ms") as expected,
+        core_ms.open_table(ms) as actual,
+    ):
+        for name in names | {"DATA", "FLAG_ROW", "WEIGHT", "SIGMA"}:
+            same(actual.getcol(name), expected.getcol(name))
+
+
+@pytest.mark.parametrize("existing", [False, True])
+@pytest.mark.parametrize("kind", ["casa", "complex"])
+def test_first_compute_failure_leaves_no_mark(tmp_path, monkeypatch, existing, kind):
+    from snel import core_tasks
+    from test_apply_session_646 import _complex_store
+
+    ms = make_ms(tmp_path / "x.ms")
+    if existing:
+        with core_writeback.WriteBack(ms) as w:
+            w.ensure_column("CORRECTED_DATA")
+    before = (ms / "table.dat").read_bytes()
+
+    def fail(*args):
+        raise MemoryError("before first put")
+
+    with pytest.raises(MemoryError, match="before first put"):
+        if kind == "casa":
+            monkeypatch.setattr(applycal, "_compute_chunk", fail)
+            applycal.applycal(ms, [g_table(ms)], chunk_rows=13)
+        else:
+            store = _complex_store(ms, tmp_path / "g.qc")
+            monkeypatch.setattr(core_tasks, "run", fail)
+            applycal.apply_complex(ms, store, "G", (100, 8), chunk_rows=13)
+    assert (ms / "table.dat").read_bytes() == before
+    assert core_writeback.read_journal(ms)["written"] == []
+    with core_ms.open_table(ms) as t:
+        t.getcol("FLAG")
+        t.check_fallback("CORRECTED_DATA")
+        if existing:
+            same(t.getcol("CORRECTED_DATA"), t.getcol("DATA"))
+
+
+def test_only_the_original_stage_can_recover_an_apply(tmp_path, monkeypatch, capsys):
+    from test_w2_commands import cli
+
+    _prepare_command(tmp_path, "apply")
+    ms, cfg = tmp_path / "x.ms", tmp_path / "config.yaml"
+    with core_ms.open_table(ms) as t:
+        flags = t.getcol("FLAG")
+    put = core_writeback.WriteBack._put
+
+    def stop(w, name, start, values):
+        put(w, name, start, values)
+        if name == "FLAG":
+            raise OSError("interrupted after FLAG")
+
+    with monkeypatch.context() as patch, pytest.raises(SystemExit):
+        patch.setattr(core_writeback.WriteBack, "_put", stop)
+        cli("apply", cfg, ms)
+    assert "interrupted after FLAG" in capsys.readouterr().err
+    journal = core_writeback.read_journal(ms)
+    raw = _aipsio.table_keywords(ms)["SNEL_PENDING"]
+    with pytest.raises(core_writeback.InterruptedWriteBack, match="flag backup"):
+        core_writeback.restore_flags(ms, "snel_original")
+    other = tmp_path / "other.yaml"
+    other.write_text(cfg.read_text() + "apply: {column: OTHER}\n")
+    with pytest.raises(SystemExit):
+        cli("apply", other, ms)
+    assert "SNEL_PENDING" in capsys.readouterr().err
+    assert _aipsio.table_keywords(ms)["SNEL_PENDING"] == raw
+    assert core_writeback.read_journal(ms) == journal
+    core_writeback.restore_flags(ms, journal["flag_backup"])
+    with core_ms.open_table(ms) as t, pytest.raises(OSError, match="SNEL_PENDING"):
+        t.getcol("CORRECTED_DATA")
+
+    # A second stop between recovery and replay must leave only the
+    # still-mixed output blocked.
+    def during_replay(*args, **kwargs):
+        with core_ms.open_table(ms) as t:
+            same(t.getcol("FLAG"), flags)
+            with pytest.raises(OSError, match="SNEL_PENDING"):
+                t.getcol("CORRECTED_DATA")
+        raise OSError("before replay")
+
+    with monkeypatch.context() as patch, pytest.raises(SystemExit):
+        patch.setattr(applycal, "apply_complex", during_replay)
+        cli("apply", cfg, ms)
+    assert "before replay" in capsys.readouterr().err
+    cli("apply", cfg, ms)
+    assert "SNEL_PENDING" not in _aipsio.table_keywords(ms)
+
+
+def test_calwt_restores_both_weights_before_replay(tmp_path, monkeypatch, capsys):
+    _prepare_command(tmp_path, "casa")
+    ms = tmp_path / "x.ms"
+    with core_ms.open_table(ms) as t:
+        before = {
+            name: t.getcol(name) for name in ("FLAG", "WEIGHT", "WEIGHT_SPECTRUM")
+        }
+    put = core_writeback.WriteBack._put
+
+    def stop(w, name, start, values):
+        put(w, name, start, values)
+        if name == "WEIGHT_SPECTRUM":
+            raise OSError("after calwt")
+
+    with monkeypatch.context() as patch, pytest.raises(SystemExit):
+        patch.setattr(core_writeback.WriteBack, "_put", stop)
+        _run_command(tmp_path, "casa")
+    assert "after calwt" in capsys.readouterr().err
+    apply = applycal.applycal_groups
+    checked = []
+
+    def watch(*args, **kwargs):
+        # A comparison only at the end could miss calwt recomputing the
+        # right weights from SIGMA despite a missing restore.
+        with core_ms.open_table(ms) as t:
+            for name, values in before.items():
+                same(t.getcol(name), values)
+            with pytest.raises(OSError, match="SNEL_PENDING"):
+                t.getcol("MY_CORRECTED")
+        checked.append(True)
+        return apply(*args, **kwargs)
+
+    monkeypatch.setattr(applycal, "applycal_groups", watch)
+    _run_command(tmp_path, "casa")
+    assert checked == [True]
+
+
+def test_restore_rechecks_row_identity_before_writing(tmp_path, monkeypatch):
+    ms = make_ms(tmp_path / "x.ms")
+    table = g_table(ms)
+    put = core_writeback.WriteBack._put
+
+    def stop(w, name, start, values):
+        put(w, name, start, values)
+        raise OSError("after first put")
+
+    monkeypatch.setattr(core_writeback.WriteBack, "_put", stop)
+    with pytest.raises(OSError, match="after first put"):
+        applycal.applycal(ms, [table], chunk_rows=13)
+    with core_ms_write.open_table(ms, readonly=False) as t:
+        t.putcol("TIME", t.getcol("TIME", 0, 1) + 1.0, 0)
+    before = (ms / "table.dat").read_bytes()
+    with pytest.raises(OSError, match="ordered row identifiers"):
+        core_writeback.restore_flags(ms)
+    assert (ms / "table.dat").read_bytes() == before
 
 
 def test_apply_marks_before_add_and_keeps_an_unrelated_attempt(tmp_path, monkeypatch):
@@ -893,14 +1047,15 @@ def test_apply_failed_finish_is_not_retried_at_close(tmp_path):
     table = g_table(ms)
     candidate = ms / "table.dat_tmp"
 
-    def block_finish(*_):
+    def block_finish(event, column, start, n):
         # Schema is already published. Prevent creation of the finish
         # candidate until after the error reaches the borrower.
-        candidate.mkdir()
+        if event == "flushed" and column == "FLAG":
+            candidate.mkdir()
 
-    with core_writeback.WriteBack(ms) as w:
+    with core_writeback.WriteBack(ms, on_chunk=block_finish) as w:
         with pytest.raises(OSError):
-            applycal.applycal(ms, [table], session=w, tap=block_finish, chunk_rows=NROW)
+            applycal.applycal(ms, [table], session=w, chunk_rows=NROW)
         candidate.rmdir()
         assert core_writeback.read_journal(ms)["written"] == ["CORRECTED_DATA", "FLAG"]
         with pytest.raises(OSError, match="SNEL_PENDING.*FLAG"):
@@ -943,7 +1098,7 @@ def test_fused_imager_apply_marks_only_changed_columns(tmp_path, fresh):
         same(reader.getcol(output), reader.getcol("DATA"))
 
 
-def test_apply_chain_publishes_once_and_matches_two_passes(tmp_path):
+def test_apply_chain_publishes_once_and_matches_two_passes(tmp_path, monkeypatch):
     """Including an in-place second pass dispatched to worker processes."""
     from snel import core_tasks
     from test_apply_session_646 import _complex_store
@@ -964,6 +1119,15 @@ def test_apply_chain_publishes_once_and_matches_two_passes(tmp_path):
         core_tasks.executor({"data": {"processes": 2, "threads": 2}}) as ex,
         core_writeback.WriteBack(ms) as w,
     ):
+        submit = ex.map
+
+        def readonly_results(specs, source):
+            for part in submit(specs, source):
+                # Transports may expose an immutable buffer to the writer.
+                part["out"].flags.writeable = False
+                yield part
+
+        monkeypatch.setattr(ex, "map", readonly_results)
         with applycal.apply_chain(w, out, [None]):
             term(ms, "DATA", session=w, executor=ex)
             with (

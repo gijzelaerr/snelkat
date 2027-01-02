@@ -753,6 +753,10 @@ def fused_write(w, source, output, copy_to, write_output):
     """The copy, solver flags and corrections are one operation. With
     imager apply, an existing populated output is left alone."""
     if copy_to is None:
+        if w.replay:
+            # The interrupted fused copy has finished. Its corrected
+            # output stays blocked until this round has replayed it.
+            return w.applying([output, "FLAG"])
         return nullcontext()
     w.check_fallback(source)
     names = [copy_to, "FLAG"]

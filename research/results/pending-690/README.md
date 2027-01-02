@@ -14,7 +14,7 @@ output it initializes or corrects. The writer drains deferred flags and
 syncs the managers before clearing its attempt. Workers receive marked
 inputs one chunk at a time. Only the writer merges preserved CASA rows.
 
-## Checks
+## Round 1 checks at `2353dc908`
 
 `tests/test_ms_pending.py` kills a subprocess before the first put, between
 chunks and after the final flush for each of four paths. It also stops the
@@ -59,9 +59,123 @@ including both memory suites, with six ignored. The extension crate had
 no Rust tests. Both crates passed formatting and Clippy with warnings
 denied. Ruff lint and format checks passed on the seven Python files.
 
+## Round 2 after review, 2027-01-02
+
+Round 1 applied the reader guard to the owner as well. The journal did
+not identify its MAIN attempt. The stage could neither save and restore
+FLAG nor sample a pending weight for preflight. Selfcal still recorded
+the copied prefix but could no longer read the untouched suffix. The
+writer also marked at scope entry and added a missing output before the
+first computation. The review probe reproduced the two apply failures on
+glacier. The old selfcal test used a loop that predated the marks.
+
+The write-back journal now records the attempt ID before publication.
+An uninterrupted apply defers publication to the first add or put, and
+defers adding a new output until its first chunk is ready. Workers need
+no prior output for a fresh column. For recovery the run must match the
+stage, named backups, configuration and recorded inputs. Preflight samples
+the saved weights for a marked calwt write. The writer checks the attempt,
+column descriptions and ordered row digest under lock. It saves the
+displaced values, restores the inputs and syncs them, keeping the output
+marked until replay completes. A named flag restore alone cannot unblock
+the output. Retrying just an in-place term is refused. A mark from the
+unreleased round 1 build lacks a matching journal ID. Recovery cannot
+establish ownership for that mark or for an MS copied without the journal.
+
+The fused copy records zero rows before starting, then the flushed prefix
+before each correction. Its checkpoint names the flag version and the
+completed apply. Recovery finishes the copy from the untouched suffix,
+then the solve reads the complete 1GC column. The corrected output remains
+blocked across the solve. The normal later selfcal applies without a copy
+and the separate `data.write_weights` initialization before apply remain
+unmarked, as do the post-apply flagger and reweight step.
+
+### Reproduction and checks
+
+Run the supplied `review1_probe.py` with `TREE` set to the worktree and
+`PYTHONPATH` to its `python` directory. At round 1, `rerun` in
+`target/r2-before-rerun` killed the child after put three (exit 9), the
+same command failed (exit 1) and restoring the named flags failed.
+`early` in `target/r2-before-early` made no puts but blocked both columns.
+Moving publication only to the add still blocked them
+(`target/r2-after-early`), because the fixture initially lacks
+CORRECTED_DATA. Deferring the add too left it absent and FLAG readable.
+The probe's additional `--force apply` argument to `snel apply` is invalid
+syntax (exit 2) on both versions. The plain retry is the recovery test.
+In `target/r2-final-rerun` the child exited 9, the repeat exited 0 and the
+named flag restore succeeded. In `target/r2-final-early` no put or mark
+was made. The `dcomplex` case in `target/r2-final-type` reported the
+complex128 column as unsupported and left it readable.
+
+`test_killed_apply_blocks_whole_columns_and_replays` runs each interrupted
+command again with the same configuration, run directory and MS. It also
+checks a copy without the nearby journal for blocked reads. The controls
+run uninterrupted in each case's `control/` directory. The single and
+two-term complex commands use W2 with chunks of 20, including kills in
+the second term and between terms. The weighted CASA apply and calibrate
+A step use `test_c2e_calibrate.calibrator_ms` (seed 7), chunks of 20.
+The selfcal command uses C5 with noise 0.05, twice DATA as 1GC input,
+chunks of 10, the C5 stand-in imager and two real solves. The comparison
+covers every marked column plus DATA, FLAG_ROW, WEIGHT and SIGMA.
+`test_an_interrupted_copy_is_finished_from_its_mark` also verifies the
+first resumed write at row 30. `test_calwt_restores_both_weights_before_replay`
+compares FLAG, WEIGHT and WEIGHT_SPECTRUM before the repeated apply can
+reset them. Other tests reject a changed configuration, the wrong flag
+backup and changed row identifiers, and interrupt a retry after restore.
+
+The uninterrupted comparison above was repeated with Rust 1.100.1,
+four Cargo jobs and four Rayon threads. All 26 column arrays and 38
+MAIN `table.f*` files in both `target/r2-check` and `target/r2-final`
+matched `target/base` byte for byte. No reference was updated.
+
+Four live cluster tests failed at Dask event loop startup
+(`target/r2-dask.log`, five passed, four skipped). A standalone local
+listener again gave Windows error 10013 on connect. The sandbox would
+not grant loopback access. A separate in-process check serialized
+`apply-rows` tasks through the distributed protocol and
+`core_dask.run_task`, making the returned output read-only. The first
+run (`target/r2-dask-serial1`) failed because the writer filled unselected
+rows in the returned buffer. Fresh chunks now start from DATA on the
+worker. The repeat (`target/r2-dask-serial2`, 20 tasks, C4b field 1,
+chunks of 13, G from DATA then in place) matched inline execution for
+DATA, CORRECTED_DATA, FLAG, FLAG_ROW, WEIGHT and SIGMA by direct byte
+comparison. The process-pool test now also uses read-only results.
+
+The first pytest invocation could not create its default temporary
+directory. Using `--basetemp` under this worktree's `target/` resolved
+the setup errors. The Windows related suite in `target/r2-verify.log`
+passed 506 tests with 23 skips. After the worker change, the overlapping
+final run (`target/r2-final-tests.log`, `MODEL_TEST_BIN` set to the core
+test executable) passed 179 tests with six skips for POSIX and missing
+`outer_scans.zip`. All 19 process kills passed the blocked-read and
+same-command byte checks. The separate pre-replay weight check passed
+in `target/r2-calwt`.
+
+The machine default Rust 1.99.1 raised `needless_range_loop` in the
+unmodified `sumthreshold.rs` test. The repository's pinned 1.100.1
+passed Clippy with warnings denied for all targets of both crates.
+Cargo formatting, Ruff checks and Ruff formatting passed. The build
+and Cargo tests in `target/r2-cargo-pin.log` used four Cargo jobs and
+four Rayon threads, with test profile opt-level 2, debug symbols off
+and four test threads. The core passed 641 tests including both memory
+suites, with six ignored. The extension crate had no Rust tests.
+
 ## For the coordinator
 
-Automatic recovery, changes to locking and other MAIN writers remain
-outside this step. Restart interrupted applies and fused copies from a
-clean MS. Rerun the Dask cluster test with loopback access and add the
-limits and changelog text after the release.
+Review before integration. Resolve the overlap with PR 769 after it
+settles. Add the limits and changelog text after the release. Host cost,
+full checks, CI and lock loss (#684) remain outside this local check.
+
+Proposed limits text
+
+> If apply or the fused 1GC copy stops, repeat the original command with
+> its run directory, write-back journal and backups intact. The owning
+> stage restores flags and any saved weights, then replays apply from
+> DATA or finishes the 1GC copy from its checkpoint. A direct in-place
+> retry is refused. Later selfcal applies without a copy and the separate
+> `data.write_weights` step before apply are unmarked.
+
+Proposed changelog text
+
+> Interrupted applies and fused selfcal copies now block reads of partial
+> columns until the owning command recovers them on rerun (#690).

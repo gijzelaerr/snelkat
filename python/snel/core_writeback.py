@@ -33,8 +33,9 @@ open for writing, and an MS that cannot be written is refused before
 anything is saved (E5-24).
 
 An apply or fused selfcal copy also marks its outputs in MAIN (#690).
-Restoring the journal's flags or continuing the session cannot clear
-those marks. Restart from a clean copy if the write was interrupted.
+Repeat the owning command with its run directory and backups intact.
+Restoring the journal's flags alone cannot clear the output mark, and
+an interrupted in-place term must never be repeated on its own.
 
 Every write is flushed before the call returns, so memory follows the chunk
 (the tiled writer keeps the tiles it touched until a flush) and a killed
@@ -58,6 +59,7 @@ import datetime as _dt
 import json
 import os
 import socket
+import uuid
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -205,6 +207,22 @@ def read_journal(ms):
         return json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
         return None
+
+
+def pending_apply(ms, journal):
+    """Find the *same* attempt after a crash. The journal is written first,
+    so a failed begin or a completed finish can leave an id with no mark.
+    Rust rechecks the plan and row digest under the writer lock."""
+    if not journal or not journal.get("apply_id"):
+        return None
+    raw = _aipsio.table_keywords(ms).get("SNEL_PENDING")
+    if raw is not None:
+        for attempt in json.loads(raw)["attempts"]:
+            if attempt["id"] == journal["apply_id"]:
+                if journal.get("ms") != str(Path(ms).resolve()):
+                    raise InterruptedWriteBack("SNEL_PENDING belongs to another MS")
+                return attempt
+    return None
 
 
 def flags_unfinished(journal):
@@ -367,6 +385,7 @@ class WriteBack:
         lock_attempts=10,
         lock_wait=1.0,
         on_chunk=None,
+        _recover=None,
     ):
         if on_interrupted not in ("refuse", "restore", "continue"):
             raise ValueError("on_interrupted is 'refuse', 'restore' or 'continue'")
@@ -385,6 +404,9 @@ class WriteBack:
         self.layout = None
         self._journal = None
         self._apply_columns = None
+        self._applying = False
+        self._recover = _recover
+        self.replay = None
 
     # -- lifetime --------------------------------------------------------------
     def begin(self):
@@ -394,10 +416,34 @@ class WriteBack:
             raise FileNotFoundError(f"{self.ms} is not a casacore table")
         _check_writable(self.ms)
         prior = read_journal(self.ms)
+        self.replay = None
+        pending = pending_apply(self.ms, prior)
+        if pending is not None or self._recover is not None:
+            if (
+                not pending
+                or prior["flag_backup"] != self.flag_backup
+                or prior["stage"] != self.stage
+                or not flagversions.exists(self.ms, self.flag_backup)
+            ):
+                raise InterruptedWriteBack(
+                    "SNEL_PENDING: missing or different apply owner"
+                )
+            if self._recover is not None:
+                if pending != self._recover:
+                    raise InterruptedWriteBack(
+                        "SNEL_PENDING: interrupted attempt changed"
+                    )
+            elif pending["operation"] in ("apply replay", "selfcal replay"):
+                self.replay = pending
+            else:
+                raise InterruptedWriteBack(
+                    f"SNEL_PENDING: rerun the owning stage to restore and replay "
+                    f"{pending['columns'][0]['name']}"
+                )
         # A column an earlier session left half-initialised is initialised
         # again, also after a restore (E5-23).
         dirty = list(prior.get("initialising", [])) if prior else []
-        if flags_unfinished(prior):
+        if not pending and flags_unfinished(prior):
             what = (
                 f"an earlier write-back on {self.ms} (stage {prior.get('stage')!r}, "
                 f"pid {prior.get('pid')}, started {prior.get('started')}) is "
@@ -477,6 +523,10 @@ class WriteBack:
             "written": [],
             "written_before_put": True,
         }
+        if pending:
+            self._journal["apply_id"] = pending["id"]
+            if prior.get("weight_backup"):
+                self._journal["weight_backup"] = prior["weight_backup"]
         try:
             _write_journal(self.ms, self._journal)
         except BaseException:
@@ -508,35 +558,66 @@ class WriteBack:
         if self.table is None:
             raise ValueError("the write-back session is not open")
 
+    def _start_apply(self):
+        """Publish immediately before the first add, fill or put. Persist the
+        owner before publishing, including when FLAG has not been put yet."""
+        if self._apply_columns is None or self._applying:
+            return
+        pending = self._recover or self.replay
+        if not pending:
+            self._journal["apply_id"] = uuid.uuid4().hex
+            if "WEIGHT" in self._apply_columns:
+                self._journal["weight_backup"] = self.weight_backup
+            _write_journal(self.ms, self._journal)
+        self.table._writer.begin_apply(
+            self._operation,
+            self._apply_columns,
+            self.cell[::-1],
+            self._journal["apply_id"],
+            pending is not None,
+        )
+        self._applying = True
+
     @contextmanager
-    def applying(self, columns, operation="apply"):
+    def applying(self, columns, operation="apply", *, keep=None):
         """Mark a complete apply, including any in-place terms. Only the
         outer call publishes. The writer can read its own mark until this
         scope ends, even when it belongs to a longer WriteBack session."""
         self._require()
         if self._apply_columns is not None:
-            if not set(columns) <= self._apply_columns:
+            if not set(columns).issubset(self._apply_columns):
                 raise ValueError("apply would write outside its column plan")
             yield
             return
         if "DATA" in columns:
             raise ValueError("DATA is never written")
-        if "WEIGHT" in columns:
+        if "WEIGHT" in columns and not self._recover:
             self.keep_weights()
-        writer = self.table._writer
-        writer.begin_apply(operation, columns, self.cell[::-1])
-        self._apply_columns = set(columns)
+        self._operation = operation
+        self._apply_columns = list(columns)
         try:
+            if self._recover or self.replay:
+                # A retry must own the existing mark before reading any cells.
+                self._start_apply()
+            else:
+                for name in columns:
+                    self.check_fallback(name)
             yield
             for name in columns:
                 core_fieldcache.before_ms(self.table, name)
         except BaseException:
-            writer.end_apply(False)
+            if self._applying:
+                self.table._writer.end_apply(False, None)
             raise
         else:
-            writer.end_apply(True)
+            if self._applying:
+                self.table._writer.end_apply(True, keep)
+                if keep is None:
+                    self._journal.pop("apply_id")
+                    self.replay = None
         finally:
             self._apply_columns = None
+            self._applying = False
 
     def _mark(self, key, name, add=True):
         items = self._journal[key]
@@ -612,6 +693,7 @@ class WriteBack:
         # (E5-22: only a session that wrote FLAG is refused afterwards).
         if name not in self._journal["written"]:
             self._mark("written", name)
+        self._start_apply()
         if core_fieldcache._ACTIVE and core_fieldcache.deferred(
             self.table, name, start, values
         ):
@@ -786,6 +868,7 @@ class WriteBack:
                 datamanagergroup=manager,
             )
             self._mark("initialising", name)
+            self._start_apply()
             self.table.addcols(
                 desc,
                 {
@@ -905,9 +988,28 @@ def restore_flags(ms, name=DEFAULT_BACKUP, chunk_rows=None):
     """Write flag version `name` back into FLAG and FLAG_ROW, in chunks,
     and mark an interrupted session's journal as restored. Returns the
     number of rows."""
-    rows = chunk_rows or chunk_rows_for(layout(ms)["cell"])
-    n = flagversions.restore(ms, name, chunk_rows=rows)
+    cell = layout(ms)["cell"]
+    rows = chunk_rows or chunk_rows_for(cell)
     journal = read_journal(ms)
+    pending = pending_apply(ms, journal)
+    if pending and any(c["name"] == "FLAG" for c in pending["columns"]):
+        if name != journal["flag_backup"]:
+            raise InterruptedWriteBack("SNEL_PENDING: not this attempt's flag backup")
+        # A manual restore cannot certify the output or finish the apply.
+        with core_ms_write.open_table(ms, readonly=False) as t:
+            t._writer.begin_apply(
+                pending["operation"],
+                [c["name"] for c in pending["columns"]],
+                cell[::-1],
+                pending["id"],
+                True,
+            )
+            try:
+                n = flagversions.restore(ms, name, chunk_rows=rows, table=t)
+            finally:
+                t._writer.end_apply(False, None)
+    else:
+        n = flagversions.restore(ms, name, chunk_rows=rows)
     if journal and journal.get("state") in ("open", "failed"):
         journal["state"] = "restored"
         journal["restored"] = _now()

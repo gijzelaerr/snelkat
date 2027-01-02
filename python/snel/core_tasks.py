@@ -285,7 +285,14 @@ def _run_apply(spec, source):
     get = _getter(source)
     start, n = int(p["start"]), int(p["n"])
     part = a["row_part"]
-    if "apply_out" in a:
+    if p.get("fresh"):
+        data = get(p["input_column"], start, n)
+        flag = a["apply_flag"] if "apply_flag" in a else get("FLAG", start, n)
+        # A new column starts from DATA outside the selection. Complete
+        # the chunk here since the transport may return a read-only array.
+        initial = data if p["input_column"] == "DATA" else get("DATA", start, n)
+        out = initial.astype(np.complex64, copy=True)
+    elif "apply_out" in a:
         # Worker inputs from the owning writer. Dask may deliver read-only
         # arrays. Keep the old values separate for an in-place term.
         out = a["apply_out"].copy()
@@ -660,7 +667,9 @@ def _jsonable(value):
     return value
 
 
-def plan_apply(ms, chunks, row_part, row_bin, grids, input_column, column, threads):
+def plan_apply(
+    ms, chunks, row_part, row_bin, grids, input_column, column, threads, *, fresh=False
+):
     """`applycal.apply_complex`'s specs: one per row chunk `(start, n)` that
     holds rows of a solved partition, with the time-bin slice of each of
     its partitions' gains (`grids[k]`: gains, valid, freq_bin)."""
@@ -696,6 +705,7 @@ def plan_apply(ms, chunks, row_part, row_bin, grids, input_column, column, threa
                     "lo": los,
                     "input_column": input_column,
                     "column": column,
+                    **({"fresh": True} if fresh else {}),
                     "threads": int(threads),
                 },
                 arrays,
@@ -821,7 +831,7 @@ def _apply_inputs(specs, writer):
         p = spec.params
         start, n = p["start"], p["n"]
         arrays = dict(spec.arrays, apply_flag=writer.read("FLAG", start, n))
-        if spec.kind == "apply-rows":
+        if spec.kind == "apply-rows" and not p.get("fresh"):
             arrays["apply_out"] = writer.read(p["column"], start, n)
         yield replace(spec, arrays=arrays)
 

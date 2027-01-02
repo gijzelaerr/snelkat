@@ -6894,14 +6894,23 @@ impl TableWriter {
         operation: &str,
         names: Vec<String>,
         shape: [i64; 2],
+        id: String,
+        resume: bool,
     ) -> Result<()> {
         if self.explicit {
             return err("writer already in use for explicit publication");
         }
         self.flush()?;
         let table = crate::ms::Table::open_with_rows(&self.dir, Some(self.nrows))?;
-        let (apply, begin) =
-            ms_pending::Apply::prepare(&table, self.revision()?, operation, names, shape)?;
+        let (apply, begin) = ms_pending::Apply::prepare(
+            &table,
+            self.revision()?,
+            operation,
+            names,
+            shape,
+            id,
+            resume,
+        )?;
         for col in &apply.attempt.columns {
             if self.dat.column(&col.name).is_ok() {
                 self.check_column_sync(&col.name)?;
@@ -6915,7 +6924,7 @@ impl TableWriter {
 
     /// Revoke the writer's read access even on an exception. A failed
     /// finish is never retried by close, Drop or a later caller.
-    pub fn end_apply(&mut self, success: bool) -> Result<()> {
+    pub fn end_apply(&mut self, success: bool, keep: Option<&str>) -> Result<()> {
         let apply = self
             .apply
             .take()
@@ -6923,9 +6932,11 @@ impl TableWriter {
         self.reader = None;
         if success {
             for col in &apply.attempt.columns {
-                self.sync_column(&col.name)?;
+                if Some(col.name.as_str()) != keep {
+                    self.sync_column(&col.name)?;
+                }
             }
-            self.publish("finish", apply.revision + 2, apply.finish)?;
+            self.publish("finish", apply.revision + 2, apply.finish(keep)?)?;
             self.explicit = false;
         }
         Ok(())
