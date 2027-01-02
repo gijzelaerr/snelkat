@@ -30,7 +30,8 @@ release"). The plan approved on 2026-11-13 is kept below as history. Every item 
 | v0.7.0 | **Can I use rang instead of CARACal on my MeerKAT data, continuum and spectral line?** | A CARACal config runs through rang against CARACal as shipped (of record) and QuartiCal + Tricolour, from CARACal's target flags, with frozen tolerances; spectral-line gate L-1 is read; the UHF, S-band and gate-3c misses are fixed or attributed; #65 is read at tier 1; the improvement backlog's first wave is in (115 issues after the 2026-12-09 split) |
 | v0.8.0 | **Is any part of rang better than the state of the art at matched cost?** | Every comparison has a measured outcome; winners ship behind an option, the rest are recorded null; the imaging speed items below are measured |
 | MIT rewrite (own track, no release) | Every part of snelkat MIT-licensed | Every unit of #326 has landed under the rule in its section, then the switch #308 |
-| v0.9.0 | **Polish: is rang the fastest, easiest and most correct tool at every step?** | The improvement issues moved off v0.7.0 on 2026-12-09 have each merged or been closed with a reason; cluster and MSv4 (#4, #5) measured |
+| v0.9.0 | **Is the gridder ours under MIT, and faster; and can I run direction-dependent calibration from my configuration?** | #259 has replaced the GPL gridder under the MIT rule below, with its speed measured; #767 meets its done-when; the listed wrong-result faults are fixed or documented |
+| Backlog (no release) | Improvements tied to no release yet | An issue moves to a release milestone when that release needs it |
 | Later | Other telescopes and instruments | Each needs its own data, oracle and owner decision |
 
 ## v0.5.0: UHF (milestone v0.5.0)
@@ -122,28 +123,24 @@ v0.9.0 (log `outputs/improvements/split.tsv`, ignored).
 "touches v0.7.0 work" when a kept issue edits one of its files (the clean-room rule allows only bug fixes
 in a file under rewrite) or a kept unit depends on it (M11 after M9 after M6; M13, M15-M17 after M12).
 
-## v0.9.0: polish (milestone v0.9.0)
+## v0.9.0: a new gridder and direction-dependent calibration (milestone v0.9.0)
 
-Created by the owner on 2026-12-09 with the split of v0.7.0.
+Owner, 2027-01-02. Replaces the "polish" goal of 2026-12-09, which needed all of its 220 open issues and so had no end.
 
-**Goal.** "Polish: is rang the fastest, easiest and most correct tool at every step?" Every step, method
-and algorithm becomes the fastest, most accurate, easiest to use and correct at its task.
+| Part | Issues | Done when |
+| --- | --- | --- |
+| A new MIT gridder, faster if possible | #259 (M4), #133, #744 | It has replaced the GPL gridder under the MIT rule below; its speed is measured on nash |
+| Direction-dependent calibration and facet imaging from the configuration, off by default | #767, #89 | The done-when of #767 |
+| Faults that can give wrong results | #615, #690, #715, #724, #729, #739, and what v0.8.0 leaves of #608 | Each fixed, or a documented limit |
+| Finished MIT units | the MIT rewrite milestone | They join as they pass; the release does not wait for them |
 
-**Done when:** each issue on the milestone has merged on ordinary checks (`AGENTS.md`, Claims) or been
-closed with a recorded reason; a claim of better results goes to v0.8.0 instead.
+- **Test the gridder's speed first.** A small inner loop with real tile loading runs on nash before the fast version is
+  written. Below twice 0.7.0's rate, a large gain is unlikely; the MIT version is still needed, without a speed claim.
+- **Direction-dependent work uses the gridder through its public interface only**, so either part can land first.
+- Nothing for v0.9.0 merges before v0.8.0 is out.
 
-**Contents (192 issues, moved from v0.7.0):**
-- the improvement backlog's entries v0.7.0 does not need: 177, by area in
-  [improvement-backlog.md](improvement-backlog.md) (Release column);
-- the cluster and MSv4 secondaries #4 (multi-node executor), #5 (MSv4 stores), #8 (open CASA tasks,
-  tfcrop) and #27 (agent benchmark), with #32 (joined-IQUV memory), #62 (Stokes V light curves) and
-  #70 (Stimela Ninja recipe);
-- MIT S/M units that touch no v0.7.0 work: M5 #261 (w-stacking, to drop), M14 #279, M19 #288, M20 #290,
-  M23 #296 (lsm.html writer and Crystalball/DDFacet/killMS readers to drop), M24 #298, M25 #300 (EIDOS
-  control, to drop), M28 #306 (oracle tools, not rewritten).
-
-Order within v0.9.0: the first wave's profiles (#173, #146, #312, on v0.7.0) rank the speed entries;
-#242 (reader LRU) is the first v0.9.0 item the backlog names after the wave.
+The other improvement issues are on the milestone **Backlog**. The list of what moved is in the project's files
+(`reports/plan-090/`).
 
 ## v0.8.0: beyond the state of the art (milestone v0.8.0)
 
