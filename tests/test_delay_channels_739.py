@@ -7,7 +7,7 @@ not finite are refused. Evenly spaced channels keep the results they had
 
 import numpy as np
 import pytest
-from snel import cal_kfft, cal_pol
+from snel import cal_delay, cal_kfft, cal_pol
 from test_cal_delay import run, simulate
 from test_cal_pol import _array, _loaded, _polarised_model
 
@@ -130,15 +130,17 @@ def test_channels_too_far_apart_are_refused():
             run(s, refant=0, kind=kind)
 
 
-def one_baseline(freq, tau_ns):
-    """`cal_kfft.solve` (delay in ns, flag, error) of a noiseless ramp."""
+def one_baseline(freq, tau_ns, rows=None):
+    """`cal_kfft.solve` (delay in ns, flag, error) of a noiseless ramp, or of
+    the spectra `rows`."""
     n = len(freq)
-    data = np.zeros((1, n, 4), complex)
-    ramp = np.exp(2j * np.pi * tau_ns * 1e-9 * (freq - freq[0]))
-    data[0] = ramp[:, None]
+    if rows is None:
+        rows = [np.exp(2j * np.pi * tau_ns * 1e-9 * (freq - freq[0]))]
+    data = np.repeat(np.array(rows, complex)[..., None], 4, -1)
+    m = len(data)
     tau, flag, err = cal_kfft.solve(
-        data, np.ones_like(data), np.ones((1, n, 4)), np.zeros((1, n), bool),
-        [1], [0], [0], np.zeros(n, int), freq, 2, 0, 1, 1,
+        data, np.ones_like(data), np.ones((m, n, 4)), np.zeros((m, n), bool),
+        [1] * m, [0] * m, [0] * m, np.zeros(n, int), freq, 2, 0, 1, 1,
     )  # fmt: skip
     return tau[0, 0, 1, 0] * 1e9, flag[0, 0, 1, 0], err[0, 0, 1, 0]
 
@@ -152,6 +154,45 @@ def test_either_direction_gives_the_delay(steps):
         got = [one_baseline(f, tau)[0] for f in (up, up[::-1])]
         assert np.allclose(got, tau, atol=0.6)  # the parabola's own error
         assert np.isclose(*got, atol=1e-6)
+
+
+def test_channels_that_repeat_in_the_window_fix_no_delay():
+    """Channels 1, 13 and 27 MHz from the first give nearly the same spectrum
+    for delays 76.9 ns apart. Where both are in the window of +-41.7 ns the
+    delay is flagged; where one is, it is found; in either direction."""
+    up = 1e6 * np.array([1000.0, 1001, 1013, 1027])
+    for f in (up, up[::-1]):
+        for tau in (40.0, -37.0):
+            assert one_baseline(f, tau)[1]
+        for tau in (0.0, 20.0, -33.0):
+            got, flag, _ = one_baseline(f, tau)
+            assert not flag and abs(got - tau) < 0.3
+
+
+def test_random_channels_give_the_delay_or_a_flag():
+    """Jittered, integer, gapped and even steps, half with lost channels: an
+    unflagged delay is the true one (or wraps at the window's edge), and both
+    directions agree on the flag."""
+    rng = np.random.default_rng(3)
+    flagged = 0
+    for i in range(200):
+        n = rng.integers(2, 40)
+        gaps = np.where(rng.random(n) < 0.1, rng.integers(2, 60, n), 1)
+        steps = [np.ones(n), rng.uniform(0.3, 3, n), rng.integers(1, 12, n), gaps]
+        freq = 1e9 + 1e6 * np.r_[0, np.cumsum(steps[i % 4][1:])]
+        df, _, over = cal_kfft.channel_axis(freq)
+        edge = 0.5e9 / (over * abs(df))
+        tau = rng.uniform(-edge, edge)
+        on = rng.random(n) < (0.5 if i % 8 > 3 else 1)
+        s = on * np.exp(2j * np.pi * tau * 1e-9 * (freq - freq[0]))
+        up, down = one_baseline(freq, 0, [s]), one_baseline(freq[::-1], 0, [s[::-1]])
+        assert up[1] == down[1]
+        flagged += up[1]
+        for got in (up, down):
+            if not got[1]:
+                off = abs(got[0] - tau)
+                assert min(off, abs(off - 2 * edge)) < 6e7 / np.ptp(freq[on])
+    assert 0 < flagged < 60
 
 
 @pytest.mark.parametrize("at", [100, 9_899, 10_000, 16_000])
@@ -169,7 +210,7 @@ def test_one_usable_channel_gives_no_delay(kind):
     s = delays(lambda f: f, noise=0.01)
     mine = (s["a1"] == 2) | (s["a2"] == 2)
     flag = s["flag"].copy()
-    for t, keep in ((0, [9]), (1, [9, 12])):
+    for t, keep in ((0, [9]), (1, [9, 10])):
         flag[np.ix_(mine & (s["tb"] == t), np.setdiff1d(np.arange(N), keep))] = True
     sol = run({**s, "flag": flag}, refant=0, kind=kind)
     assert sol.flags[0, 0, 2].all() and (sol.delays[0, 0, 2] == 0).all()
@@ -180,13 +221,53 @@ def test_one_usable_channel_gives_no_delay(kind):
     assert np.abs(sol.delays[:, 0, others] - want[:, others]).max() < 0.01
 
 
+def test_rows_that_cancel_fix_no_delay():
+    """Codex's case: weight in three channels, signal in one."""
+    f = 1e9 + 1e6 * np.arange(3)
+    assert one_baseline(f, 0, [[1, 1, 1], [1, -1, -1]])[1]
+    ld = cross(EVEN)
+    half = ld.data.shape[0] // 2
+    ld.data[half:], ld.model[half:] = ld.data[:half], ld.model[:half]
+    ld.data[half:, np.arange(N) != 9] *= -1
+    assert not cal_pol.kcross_solve(ld).ok.any()
+
+
+@pytest.mark.parametrize("kind", ["delay", "delay_and_offset", "casa"])
+@pytest.mark.parametrize("keep", [[9, 12], [3, 9, 15, 27]])
+def test_sparse_channels_of_an_even_window_fix_no_delay(kind, keep):
+    s = simulate(nchan=N)
+    flag = s["flag"].copy()
+    flag[:, np.setdiff1d(np.arange(N), keep)] = True
+    flags = run({**s, "flag": flag}, refant=0, kind=kind).flags
+    assert flags[:, 0, 1:].all()
+
+
+@pytest.mark.parametrize("kind", ["delay", "delay_and_offset"])
+@pytest.mark.parametrize("case", ["one channel", "no data"])
+def test_a_bin_that_cannot_start_ends_the_solve(kind, case):
+    """The search for a start over other antennas counted a bin it had
+    started before as progress, and never ended."""
+    f = 1e9 + 1e6 * np.arange(16)
+    fb = np.repeat([0, 1], 8)
+    data = np.exp(2j * np.pi * 20e-9 * (f - f.mean()))[None, :, None].repeat(4, -1)
+    flag = np.zeros(data.shape, bool)
+    flag[:, 9 if case == "one channel" else 8 :] = True
+    sol = cal_delay.solve(
+        data.astype("c8"), np.ones_like(data), np.ones(data.shape), flag,
+        np.zeros(1, bool), [1], [0], [0], nant=2, chan_freq=f, freq_bin=fb,
+        refant=0, kind=kind,
+    )  # fmt: skip
+    assert np.allclose(sol.delays[0, 0, 1], 20, atol=1e-3)
+    assert not sol.flags[0, 0].any() and sol.flags[0, 1, 1].all()
+
+
 def test_a_bin_of_one_channel_gives_no_casa_delay():
     assert one_baseline(np.array([1e9]), 3.0)[1]
 
 
 def test_kcross_needs_two_channels():
     ld = cross(EVEN)
-    for keep, ok in (([9], False), ([9, 12], True)):
+    for keep, ok in (([9], False), ([9, 12], False), ([9, 10], True)):
         sol = cal_pol.kcross_solve(ld, ~np.isin(np.arange(N), keep))
         assert sol.ok.all() == ok and (ok or sol.delay_ns[0] == 0)
 
@@ -211,7 +292,9 @@ def test_an_even_window_keeps_every_bit():
         rng = np.random.default_rng(1)
         for tau in (-120.0, 0.3, 55.0):
             s = np.exp(2j * np.pi * tau * 1e-9 * freq) + rng.normal(size=N)
-            assert cal_kfft.peak_delay(s, freq, axis) == before_739(s, axis[0])
+            got = cal_kfft.peak_delay(s, freq, axis)
+            assert np.float64(got).tobytes() == before_739(s, axis[0]).tobytes()
+            assert cal_kfft.determines(cal_kfft.repeats(np.abs(s), freq, axis), got)
 
 
 def test_a_short_last_channel_moved_the_old_delay():

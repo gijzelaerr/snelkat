@@ -580,7 +580,7 @@ fn fft_pass(
                 let shift = n / 2;
                 // All of it where the channels are evenly spaced.
                 let half = shift / axis.over;
-                let end = if axis.over == 1 { n } else { shift + half };
+                let end = if axis.over == 1 { n } else { shift + half + 1 };
                 let mut best_k = (shift - half + n - shift) % n;
                 let mut best = buffer[best_k].re.hypot(buffer[best_k].im);
                 for s in shift - half + 1..end {
@@ -649,30 +649,39 @@ fn hop_pass(
                     shared[a] += n;
                 }
             }
-            let hop = (0..na)
+            let mut hops: Vec<usize> = (0..na)
                 .filter(|&h| h != p && shared[h] > 0 && ready(started, h))
-                .max_by_key(|&h| (shared[h], std::cmp::Reverse(h)));
-            let Some(h) = hop else { continue };
-            let sel: Vec<usize> = rows
-                .iter()
-                .copied()
-                .filter(|&r| {
-                    let (a, b) = (problem.antenna1[r] as usize, problem.antenna2[r] as usize);
-                    (a == p && b == h) || (a == h && b == p)
-                })
                 .collect();
-            let mut mine = vec![false; nfb * na];
-            let mut rel = out.to_vec();
-            fft_pass(
-                problem, flags_cell, &sel, h, axes, planner, t, &mut rel, &mut mine,
-            );
-            for fb in 0..nfb {
-                if mine[fb * na + p] {
-                    let base = (t * nfb + fb) * na;
-                    let (d, via) = (rel[base + p], out[base + h]);
-                    out[base + p] = [d[0] + via[0], d[1] + via[1]];
-                    started[fb * na + p] = true;
-                    added = true;
+            hops.sort_by_key(|&h| (std::cmp::Reverse(shared[h]), h));
+            // The first that starts a frequency bin of `p` not started yet: a
+            // bin without data to any of them is no progress.
+            for h in hops {
+                let sel: Vec<usize> = rows
+                    .iter()
+                    .copied()
+                    .filter(|&r| {
+                        let (a, b) = (problem.antenna1[r] as usize, problem.antenna2[r] as usize);
+                        (a == p && b == h) || (a == h && b == p)
+                    })
+                    .collect();
+                let mut mine = vec![false; nfb * na];
+                let mut rel = out.to_vec();
+                fft_pass(
+                    problem, flags_cell, &sel, h, axes, planner, t, &mut rel, &mut mine,
+                );
+                let mut new = false;
+                for fb in 0..nfb {
+                    if mine[fb * na + p] && !started[fb * na + p] {
+                        let base = (t * nfb + fb) * na;
+                        let (d, via) = (rel[base + p], out[base + h]);
+                        out[base + p] = [d[0] + via[0], d[1] + via[1]];
+                        started[fb * na + p] = true;
+                        new = true;
+                    }
+                }
+                added |= new;
+                if new {
+                    break;
                 }
             }
         }

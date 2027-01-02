@@ -8,6 +8,8 @@
 //! a repeated frequency gave a wrong delay, or an infinite one, unflagged.
 //! Here every channel gets the slot of the axis that its own frequency says.
 
+use rustfft::{FftPlanner, num_complex::Complex};
+
 /// More slots than this per channel is not one window (and not memory to
 /// spend on an FFT).
 const MAX_SPAN: usize = 64;
@@ -18,6 +20,10 @@ const SLOT_ERROR: f64 = 1. / 16.;
 const MAX_OVER: usize = 8;
 /// An evenly spaced window has no channel further than this from its slot.
 const EVEN_ERROR: f64 = 0.1;
+
+/// Channels whose response comes back to this part of its peak at another lag
+/// cannot tell the two delays apart (`Axis::determines`).
+const REPEAT: f64 = 0.9;
 
 /// The axis of some channels: channel `i` of them is at slot `slots[i]`
 /// (`i` itself when `even`), `delta` (Hz, signed) apart. `over` slots make
@@ -40,6 +46,64 @@ impl Axis {
 
     pub fn slot(&self, i: usize) -> usize {
         self.slots.as_ref().map_or(i, |s| s[i])
+    }
+
+    /// Whether channels of amplitude `amp` (0 where there is no datum) fix the
+    /// delay `tau` (s) found in the window of `1 / (2 spacing)` around 0.
+    ///
+    /// Data of one delay differ from those of another by the lag `d` between
+    /// them, and a fit takes them for the same as far as the response
+    /// `P(d) = |sum amp exp(2 pi i f d)| / sum amp` is near 1. So a delay is
+    /// fixed when `P` falls below `REPEAT` at all (one channel has `P = 1`
+    /// everywhere: a phase and no delay), and when no later peak of `REPEAT`
+    /// or more leads to another delay in the window. The peak of evenly
+    /// spaced channels at `1 / spacing` always leads out of it. At 0.9 the
+    /// true delay fits better by a fifth of the power, which a total signal to
+    /// noise of 10 shows.
+    pub fn determines(&self, freq: &[f64], amp: &[f64], tau: f64) -> bool {
+        // A short axis has coarse samples of the lag, and coarse slots.
+        let more = (256 / self.span).clamp(1, 8);
+        let fine = if self.even() { 1 } else { more };
+        let n = 8 * more * self.span * fine;
+        let mut buf = vec![Complex::new(0f64, 0.); n];
+        for (i, (&a, f)) in amp.iter().zip(freq).enumerate() {
+            let at = match self.slots {
+                None => i,
+                Some(_) => ((f - freq[0]) / self.delta * fine as f64).round() as usize,
+            };
+            buf[at].re += a;
+        }
+        FftPlanner::<f64>::new()
+            .plan_fft_forward(n)
+            .process(&mut buf);
+        let limit = REPEAT * amp.iter().sum::<f64>();
+        // The window in samples of `fine / (n delta)`.
+        let width = n as f64 / (fine * self.over) as f64;
+        let end = width.ceil() as usize;
+        let p = |k: usize| buf[k % n].norm();
+        let Some(mut k) = (0..=end).find(|&k| p(k) < limit) else {
+            return false;
+        };
+        // Half a sample less: evenly spaced channels repeat at the width itself.
+        let (at, edge) = (
+            (tau * self.delta).abs() * (n / fine) as f64,
+            width / 2. - 0.5,
+        );
+        while k <= end {
+            let mut peak = None;
+            while k <= end && p(k) >= limit {
+                if peak.is_none_or(|b| p(k) >= p(b)) {
+                    peak = Some(k);
+                }
+                k += 1;
+            }
+            // `tau + lag` is further out than `tau - lag`.
+            if peak.is_some_and(|b| (at - b as f64).abs() < edge) {
+                return false;
+            }
+            k += 1;
+        }
+        true
     }
 }
 
@@ -163,6 +227,32 @@ mod tests {
         // three channels at 1000, 1003 and 1012 each have their own slot
         let a = axis(&[1000., 1003., 1012.], 3.).unwrap();
         assert_eq!((a.slot(0), a.slot(1), a.slot(2)), (0, 1, 4));
+    }
+
+    #[test]
+    fn a_delay_is_fixed_only_if_no_other_in_the_window_fits() {
+        let f = grid(64, 1e6); // window: 500 ns to either side
+        let a = axis(&f, 1e6).unwrap();
+        let only = |on: &[usize]| -> Vec<f64> {
+            (0..64)
+                .map(|i| f64::from(u8::from(on.contains(&i))))
+                .collect()
+        };
+        for tau in [0., 120e-9, -499e-9, 500e-9] {
+            assert!(a.determines(&f, &[1.; 64], tau));
+            assert!(a.determines(&f, &only(&[9, 10]), tau));
+            assert!(!a.determines(&f, &only(&[]), tau));
+            assert!(!a.determines(&f, &only(&[9]), tau));
+            assert!(!a.determines(&f, &only(&[9, 12]), tau)); // repeats after 333 ns
+        }
+        // A repeat after 76.9 ns, in a window of 41.7 ns to either side.
+        for f in [[1000., 1001., 1013., 1027.], [1027., 1013., 1001., 1000.]] {
+            let f = f.map(|x| x * 1e6);
+            let a = axis(&f, f[1] - f[0]).unwrap();
+            assert!(a.determines(&f, &[1.; 4], 10e-9) && a.determines(&f, &[1.; 4], -30e-9));
+            assert!(!a.determines(&f, &[1.; 4], 40e-9) && !a.determines(&f, &[1.; 4], -37e-9));
+            assert!(!a.determines(&f, &[1., 1e-3, 1e-3, 1e-3], 0.));
+        }
     }
 
     #[test]

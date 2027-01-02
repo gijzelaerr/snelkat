@@ -694,7 +694,7 @@ tools/oracles/dd16/step16_image.sh,27,a,-,-,-,0,-,-
 tests/test_dd16.py,59,a,-,-,-,0,-,-
 tests/test_run_speed_image_reuse.py,151,a,-,-,-,0,-,-
 core/src/cal/average.rs,325,a,-,-,-,0,-,-
-core/src/cal/channels.rs,193,a,-,-,-,0,-,-
+core/src/cal/channels.rs,283,a,-,-,-,0,-,-
 core/py/src/cal_average.rs,64,a,-,-,-,0,-,-
 tests/test_run_speed_average.py,142,a,-,-,-,0,-,-
 research/results/predict-recurrence/p5_check.py,77,a,-,-,-,0,-,-

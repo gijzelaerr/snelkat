@@ -155,7 +155,7 @@ fn rows_by_interval(p: &Problem) -> Vec<Vec<usize>> {
     rows
 }
 
-/// One KCROSS solution: the delay (ns), whether two channels or more have data, snelkat's
+/// One KCROSS solution: the delay (ns), whether the data fix it, snelkat's
 /// error (ns, 0 when not defined), and the normalised summed spectrum.
 #[derive(Clone, Debug)]
 pub struct KcrossSolution {
@@ -242,12 +242,16 @@ pub fn kcross(p: &Problem) -> Result<Vec<KcrossSolution>, String> {
             for (v, &w) in s.iter_mut().zip(&sw) {
                 *v = if w > 0.0 { *v / w } else { C64::new(0.0, 0.0) };
             }
-            // One channel has a phase but no delay (issue #739).
-            let ok = sw.iter().filter(|&&w| w > 0.0).count() > 1;
-            let (delay_ns, err_ns) = if ok {
-                (peak_delay(&s, p.freq, &axis), delay_error(&s, &sw, p.freq))
-            } else {
-                (0.0, 0.0)
+            // Only a delay that the channels with a signal fix (issue #739).
+            let amp: Vec<f64> = s.iter().map(|v| v.norm()).collect();
+            let found = amp
+                .iter()
+                .any(|&a| a > 0.0)
+                .then(|| peak_delay(&s, p.freq, &axis));
+            let ok = found.is_some_and(|d| axis.determines(p.freq, &amp, d * 1e-9));
+            let (delay_ns, err_ns) = match found {
+                Some(d) if ok => (d, delay_error(&s, &sw, p.freq)),
+                _ => (0.0, 0.0),
             };
             KcrossSolution {
                 delay_ns,
@@ -285,7 +289,7 @@ fn peak_delay(s: &[C64], freq: &[f64], axis: &Axis) -> f64 {
     let (mut ipk, mut amax) = (0usize, 0f64);
     // All of it where the channels are evenly spaced.
     let half = n / 2 / axis.over;
-    let lags = n / 2 - half..if axis.over == 1 { n } else { n / 2 + half };
+    let lags = n / 2 - half..if axis.over == 1 { n } else { n / 2 + half + 1 };
     for i in lags {
         let a = amp[i];
         if a > amax {

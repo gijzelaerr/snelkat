@@ -231,15 +231,14 @@ impl Default for Selection {
 #[derive(Debug, Default)]
 pub struct PairNoise {
     /// Per channel the sum of weight times power and the number of
-    /// visibilities, of the parallel and of the cross hands, and the summed
-    /// Stokes I weight.
-    sums: Mutex<Vec<[f64; 5]>>,
+    /// visibilities, of the parallel and of the cross hands.
+    sums: Mutex<Vec<[f64; 4]>>,
 }
 
 impl PairNoise {
-    fn add(&self, chunk: &[[f64; 5]]) {
+    fn add(&self, chunk: &[[f64; 4]]) {
         let mut sums = self.sums.lock().unwrap_or_else(|e| e.into_inner());
-        sums.resize(chunk.len(), [0.0; 5]);
+        sums.resize(chunk.len(), [0.0; 4]);
         for (s, c) in sums.iter_mut().zip(chunk) {
             for (s, c) in s.iter_mut().zip(c) {
                 *s += c;
@@ -247,28 +246,38 @@ impl PairNoise {
         }
     }
 
-    /// Per group of channels averaged into one, the variance of a complex
-    /// visibility times its Stokes I weight; NaN where nothing was measured.
-    /// Averaging takes the weighted mean and sums the weights, so the variance
-    /// times the weight of a group is the weighted mean of its channels': a
-    /// channel without weight takes no part.
-    pub fn per_group<'a>(&self, groups: impl Iterator<Item = &'a [usize]>) -> Vec<f64> {
+    /// Per channel, the variance of a complex visibility times its Stokes I
+    /// weight; NaN where nothing was measured.
+    pub fn per_channel(&self) -> Vec<f32> {
         let mean = |sum: f64, n: f64| if n > 0.0 { sum / n } else { f64::NAN };
         let sums = self.sums.lock().unwrap_or_else(|e| e.into_inner());
-        if sums.is_empty() {
-            return Vec::new();
-        }
-        groups
-            .map(|group| {
-                let (mut sum, mut total) = (0.0, 0.0);
-                for s in group.iter().map(|&c| &sums[c]).filter(|s| s[4] > 0.0) {
-                    sum += s[4] * mean(s[0], s[1]).min(mean(s[2], s[3]));
-                    total += s[4];
-                }
-                mean(sum, total)
-            })
+        sums.iter()
+            .map(|s| mean(s[0], s[1]).min(mean(s[2], s[3])) as f32)
             .collect()
     }
+}
+
+/// [`PairNoise::per_channel`] (`v`) of each cell, `rows × groups`, that
+/// averaging the channels `keep` of `weight` by `width` makes. The average is
+/// the weighted mean and its weight the sum, so its variance times its weight
+/// is the weighted mean of `v` over the channels that row has; each row has
+/// its own, and a channel without weight takes no part.
+pub fn averaged_noise(weight: &[f32], v: &[f32], keep: &[usize], width: usize) -> Vec<f32> {
+    let groups = keep.len().div_ceil(width);
+    let mut out = vec![f32::NAN; weight.len() / v.len() * groups];
+    out.par_chunks_mut(groups)
+        .zip(weight.par_chunks(v.len()))
+        .for_each(|(out, w)| {
+            for (o, group) in out.iter_mut().zip(keep.chunks(width)) {
+                let (mut sum, mut total) = (0.0, 0.0);
+                for &c in group.iter().filter(|&&c| w[c] > 0.0) {
+                    sum += f64::from(w[c]) * f64::from(v[c]);
+                    total += f64::from(w[c]);
+                }
+                *o = (sum / total) as f32;
+            }
+        });
+    out
 }
 
 /// The correlations of the cross hands (XY, YX or RL, LR), if both are there.
@@ -278,14 +287,14 @@ fn cross_hands(corr: &[i32]) -> Option<(usize, usize)> {
 }
 
 /// The thermal noise of a natural, uniform or Briggs weighted dirty image
-/// from [`PairNoise::per_group`]: `σ² = ½ Σ W² v/w / (Σ W)²` over cells of
-/// gridding weight `W`, Stokes I weight `w` and channel constant `v`. `None`
+/// from [`PairNoise::per_channel`] or [`averaged_noise`]: `σ² = ½ Σ W² v/w / (Σ W)²` over cells of
+/// gridding weight `W`, Stokes I weight `w` and noise constant `v`. `None`
 /// without a measured, weighted cell.
-pub fn image_noise(cells: impl Iterator<Item = (f64, f32, f64)>) -> Option<f64> {
+pub fn image_noise(cells: impl Iterator<Item = (f64, f32, f32)>) -> Option<f64> {
     let (mut var, mut total) = (0.0, 0.0);
     for (g, w, v) in cells {
         if g != 0.0 && v.is_finite() {
-            var += g * g * v / f64::from(w);
+            var += g * g * f64::from(v) / f64::from(w);
             total += g;
         }
     }
@@ -2087,10 +2096,10 @@ impl Former<'_> {
             let cross = self.cross;
             // One sum per row block, added in row order.
             let rows: Vec<usize> = (0..kept.len()).filter(|&j| !out_flag_row[j]).collect();
-            let blocks: Vec<Vec<[f64; 5]>> = rows
+            let blocks: Vec<Vec<[f64; 4]>> = rows
                 .par_chunks(256)
                 .map(|block| {
-                    let mut sums = vec![[0.0; 5]; nchan];
+                    let mut sums = vec![[0.0; 4]; nchan];
                     for &j in block {
                         let row = kept[j] * cells;
                         for (ch, s) in sums.iter_mut().enumerate() {
@@ -2110,7 +2119,6 @@ impl Former<'_> {
                             };
                             s[0] += power(a, b);
                             s[1] += 1.0;
-                            s[4] += weight;
                             if let Some((x, y)) = cross
                                 && f[x] == 0
                                 && f[y] == 0
@@ -2136,7 +2144,7 @@ impl Former<'_> {
                     sums
                 })
                 .collect();
-            let mut sums = vec![[0.0; 5]; nchan];
+            let mut sums = vec![[0.0; 4]; nchan];
             for block in &blocks {
                 for (s, b) in sums.iter_mut().zip(block) {
                     for (s, b) in s.iter_mut().zip(b) {
@@ -3677,6 +3685,20 @@ mod tests {
             p13.weights,
             p12.weights
         );
+    }
+
+    /// Issue #724: rows with different channels keep their own noise until
+    /// the gridding weights are known.
+    #[test]
+    fn averaged_noise_is_that_of_each_row() {
+        let (w, v) = ([9., 0., 0., 1., 9., 1.], [1., 9.]);
+        let cells = averaged_noise(&w, &v, &[0, 1], 2);
+        assert_eq!(cells, [1., 9., 1.8]);
+        let sum = [9., 1.];
+        let s = image_noise((0..2).map(|i| (1., sum[i], cells[i]))).unwrap();
+        assert!((s - (0.5f64 * (1. / 9. + 9.)).sqrt() / 2.).abs() < 1e-7);
+        assert!(averaged_noise(&[0., 0.], &v, &[0, 1], 2)[0].is_nan());
+        assert_eq!(averaged_noise(&w, &v, &[1], 1)[1..], [9., 9.]);
     }
 
     #[test]

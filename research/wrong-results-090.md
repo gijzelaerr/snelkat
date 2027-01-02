@@ -27,7 +27,7 @@ estimators (`delay`, `delay_and_offset`, `casa`).
 | evenly spaced | as now | unchanged |
 | first two equal | NaN (`casa`: infinite) | refused, with the channel named |
 | a gap after the first channel | 55 ns | 0.006 ns |
-| a gap of 2,000 channels in the middle | 0.84 ns | 0.006 ns (`casa`: 0.14 ns) |
+| a gap of 2,000 channels in the middle | 0.84 ns | flagged |
 | gaps, `casa` estimator | 0.2 to 0.8 ns | 0.006 ns |
 | rounded to 100 kHz, `casa` | 0.98 ns | 0.006 ns |
 
@@ -35,15 +35,32 @@ estimators (`delay`, `delay_and_offset`, `casa`).
 search returned an edge of its range or an arbitrary value, unflagged: 0.7.0 gave 131, 132 and
 -133 ns (the three estimators) for a true 55 ns. KCROSS did the same.
 
+**When channels fix a delay.** Two delays that differ by `d` give the same spectrum as far as the response
+of the channels, `P(d) = |Σ a exp(2πi f d)| / Σ a`, is near 1; `a` is the amplitude in a channel, 0 where
+flagged. All failures above are cases of this. One channel has `P = 1` for every `d`. Channels at 1000,
+1001, 1013 and 1027 MHz have 0.97 at 76.9 ns, so 40 ns and -36.9 ns look alike. Channels 9 and 12 of an even
+band repeat after a third of the window. So a delay is kept only if `P` falls below 0.9, and no later
+peak of 0.9 or more leads to another delay in the search window (half a turn per channel spacing). At 0.9
+the true delay explains a fifth more of the power, which a total signal to noise of 10 shows. Other solutions are
+flagged. An even band with at least three quarters of its channels always passes, so it keeps every bit.
+In 1,500 random sets of channels (noiseless, even, jittered, gapped, half of them with lost channels) no
+unflagged delay was wrong, and both directions of the band agreed on every flag.
+
+**Endless solve.** With several delay bins, an antenna without data in one of them made the search for a
+start loop for ever, in 0.7.0 too. `snel` itself solves one bin per window.
+
 **Fix.** Each channel goes to the FFT slot that its frequency asks for. The spacing is the lower
 median of the sizes of the steps, so it does not depend on the direction of the band, and is cut in
 up to 8 slots so that each channel is within 1/16 of a spacing of its slot. Channels count as evenly spaced, and
-keep every old bit, only within a tenth of a channel. A solution with fewer than two usable channels is flagged.
+keep every old bit, only within a tenth of a channel. All three estimators and KCROSS use the rule above.
 Repeated, unordered or non-finite frequencies are refused. Code: `core/src/cal/channels.rs`, `cal_kfft.channel_axis`.
 Tests: `tests/test_delay_channels_739.py`.
 
-**Limits.** Gaps are followed up to 64 times the number of channels. The 0.14 ns is not cured:
-with two narrow pieces far apart the lag spectrum has sidelobes almost as high as its peak.
+**Limits.** `delay` and `delay_and_offset` take the channels that have data, not their amplitudes, so rows
+that cancel each other are seen only by `casa` and KCROSS. A solve from zero delay (Sd) looks near zero and is
+flagged only where no delay can be told at all. Delays beyond the window wrap, as before.
+Gaps are followed up to 64 times the number of channels. Two narrow
+pieces far apart are now flagged: their lag spectrum has sidelobes almost as high as its peak.
 
 ## 2. Rows flagged only in FLAG_ROW (#715)
 
@@ -99,7 +116,7 @@ channel over 4 h gave 0.96. The warning of #678 was silent in all of these.
 
 **What snelclean does now.** It warns below 0.7, for Stokes I without a mask. The report has
 `visibility_noise` and `residual_over_noise`, for a single image and for each output channel, and a line cube names the
-planes from them. Averaged channels count by their weights, so a flagged one takes no part. The cross
+planes from them. Averaged channels count by their weights in each row, so a flagged one takes no part. The cross
 hands are scaled by their own weights, and left out without any. Images do not change.
 Tests: `tests/test_clean_bias_724.py`.
 
@@ -176,8 +193,8 @@ that also has 1934-638. The same excess points to the 1934-638 scale. None point
 ## 6. Proposed changelog text for 0.9.0
 
 - **K and KCROSS** place each channel by its frequency. Delays were wrong where channels are not evenly
-  spaced; repeated, unordered or non-finite frequencies are now refused. A delay from one usable
-  channel is flagged (#739).
+  spaced; repeated, unordered or non-finite frequencies are now refused. A delay that the
+  usable channels do not fix, such as from one channel, is flagged (#739).
 - **The flagger** treats a row flagged only in FLAG_ROW as flagged, and `snel apply` counts it so (#715).
 - **Resuming** a run of an older version runs flag and calibrate again (#715, #739).
 - **SnelClean** warns when CLEAN without a mask fitted the noise, which makes sources too faint (#724).

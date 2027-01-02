@@ -512,9 +512,10 @@ struct Args {
     /// once the data are read).
     save_masks: bool,
     phase_dir: (f64, f64),
-    /// The noise constant of each channel to image, from
-    /// [`input::PairNoise`] (issue #724); empty if it was not measured.
-    pair_noise: Vec<f64>,
+    /// The noise constant of each channel to image, or of each of its cells
+    /// (`input::averaged_noise`), from [`input::PairNoise`] (issue #724);
+    /// empty if it was not measured.
+    pair_noise: Vec<f32>,
     scans: Vec<i32>,
     unit_weights: bool,
     multiscale: Option<MultiscaleSettings>,
@@ -2537,14 +2538,17 @@ fn run_parsed(mut args: Args, raw: &[String], wall: Instant) -> Result<(), Strin
         None
     };
     if let Some(noise) = &measured {
-        args.pair_noise = if spectral {
+        args.pair_noise = noise.per_channel();
+        if spectral && !args.pair_noise.is_empty() {
             // The channels `select_and_average` makes.
             let keep = spectral::channel_groups(&data.freq, args.channel_range, 1)?.remove(0);
-            noise.per_group(keep.chunks(args.average_channels))
-        } else {
-            let all: Vec<usize> = (0..data.freq.len()).collect();
-            noise.per_group(all.chunks(1))
-        };
+            let v = &args.pair_noise;
+            args.pair_noise = if args.average_channels > 1 {
+                input::averaged_noise(&data.weight, v, &keep, args.average_channels)
+            } else {
+                keep.iter().map(|&c| v[c]).collect()
+            };
+        }
     }
     if spectral {
         (data, widths) = select_and_average(data, widths, &args)?;
@@ -3709,7 +3713,7 @@ fn gather_channel(
     k: usize,
     group: Vec<usize>,
     gridding: &(impl Fn(usize, usize, usize) -> f64 + Sync),
-    pair_noise: &[f64],
+    pair_noise: &[f32],
 ) -> Result<ChannelData, String> {
     let rows = data.rows();
     let nchan = data.freq.len();
@@ -3769,7 +3773,9 @@ fn gather_channel(
         let group = &group;
         input::image_noise(wgt.iter().enumerate().map(|(i, &g)| {
             let c = group[i % m];
-            (g, data.weight[kept[i / m] * nchan + c], pair_noise[c])
+            let cell = kept[i / m] * nchan + c;
+            let v = pair_noise.get(cell).filter(|_| pair_noise.len() > nchan);
+            (g, data.weight[cell], *v.unwrap_or(&pair_noise[c]))
         }))
     };
     Ok(ChannelData {
