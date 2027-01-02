@@ -23,7 +23,11 @@ Before you upgrade:
 
 - **Images made with `mgain` change.** Fast sub-minor loops are now the default for Högbom CLEAN with `image.mgain` or `-mgain` set.
   `image.fast_subminor: false` gives 0.7.0's loops. With `mgain` left unset, as in the default configuration, nothing changes here.
-- **3C 286 and 3C 138 have other fluxes.** `calibrate` runs again for every run that you resume.
+- **3C 286 and 3C 138 have other fluxes.** `calibrate` runs again for every run that you resume with `snel run` or
+  `snel calibrate`.
+- **After upgrading, run `snel run`, or `snel calibrate` and then the later stages.** Running only a later stage on an
+  older run keeps the old calibration (#773): `snel apply` and `snel image` alone report the finished stage as done and
+  skip it, and `snel selfcal` alone starts from the old calibration.
 - **Some configurations are now refused** that 0.7.0 accepted: numbers out of range, and pooled gains for a polarisation
   calibrator. Run `snel config check CONFIG` first.
 - **`gemclean` still works**, with a notice, until 0.10.0.
@@ -93,7 +97,8 @@ The images do not change with the name. The old names below work until 0.10.0, w
   - `line`: with `line.imcontsub` (#646).
 
   A stale stage with an edited configuration or changed input files is refused until `--force`. `--keep-stale-code` keeps finished
-  stages.
+  stages. A stage is marked stale only when the command includes it: a later stage run alone does not
+  see that an earlier one went stale (#773).
 
 ### Faults in 0.7.0 that could give wrong results without an error
 
