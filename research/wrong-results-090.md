@@ -40,7 +40,7 @@ Such a delay is now flagged.
 **Not solved here.** A few channels can fit two delays equally well, and noise can pick the wrong one. Two attempts at a
 rule with a fixed limit failed review, so those cases stay as in 0.7.0: unflagged. The design of a proper
 test is in [delay-determined-739.md](delay-determined-739.md), and #739 stays open for it. The search also ignores how noisy a
-channel is (#770).
+channel is (#770), and its steps are too coarse when a large block in the middle of the band is flagged (#771).
 
 **Endless solve.** With several delay bins, an antenna without data in one of them made the search for a
 start loop for ever, in 0.7.0 too. `snel` itself solves one bin per window.

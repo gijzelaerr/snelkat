@@ -1,90 +1,86 @@
 # SPDX-License-Identifier: MIT
 """The test proposed in research/delay-determined-739.md, on simulated spectra of
-one baseline. `python research/results/delay-739/probe.py` prints its table
-(25 s on one laptop core)."""
+one baseline (64 channels of 1 MHz, or only the first and last four of them).
+`python research/results/delay-739/probe.py` prints the note's table in about
+ten seconds."""
 
 import numpy as np
-from scipy.special import ive
-from scipy.stats import ncx2
+
+WINDOW = 500e-9
+CHANNELS = 1e9 + 1e6 * np.arange(64)
+CHUNK = 500
 
 
-def stein(g, p):
-    """P(a competitor of response p beats the truth), E/N0 = g."""
-    r = np.sqrt(np.clip(1 - p * p, 0, 1))
-    a = np.sqrt(g / 2 * (1 - r))
-    b = np.sqrt(g / 2 * (1 + r))
-    q = ncx2.sf(b * b, 2, np.maximum(a * a, 1e-300))
-    return q - 0.5 * np.exp(-((a - b) ** 2) / 2) * ive(0, a * b)
+def grid_peak(v, slots):
+    """The highest point of today's FFT: 8 times the channels, no weights."""
+    n = 8 * len(CHANNELS)
+    padded = np.zeros((len(v), n), complex)
+    padded[:, slots] = v
+    amp = np.abs(np.fft.fftshift(np.fft.fft(padded, axis=1), axes=1))
+    return (amp.argmax(1) - n // 2) / (n * 1e6)
 
 
-def lags(f, win, over=64):
-    B = np.ptp(f)
-    return np.arange(-win, win + 1e-15, 1 / (over * B))
+def trial(slots, snr, draws, fine, seed=5):
+    """`fine`: the delay is the highest peak on steps of 1/64 of 1/bandwidth;
+    otherwise the top of the peak that today's FFT picks."""
+    rng = np.random.default_rng(seed)
+    freq = CHANNELS[slots]
+    nu, width = freq - freq.mean(), np.ptp(freq)
+    lag = np.arange(-WINDOW, WINDOW + 0.5 / (64 * width), 1 / (64 * width))
+    turn = np.exp(-2j * np.pi * np.outer(lag, nu))
+    w = np.full(len(freq), float(snr) ** 2)
 
-
-def spec(f, x, t):
-    return np.abs(np.exp(-2j * np.pi * np.outer(t, f - f.mean())) @ x)
-
-
-def solve(f, v, w, win):
-    """weighted peak, its E/N0 and the summed chance of a wrong peak"""
-    t = lags(f, win)
-    q = spec(f, w * v, t)
-    i = q.argmax()
-    W = w.sum()
-    g = q[i] ** 2 / W
-    tau = t[i]
-    P = spec(f, w, t - tau) / W
-    res = 1 / np.ptp(f)
-    # local maxima of P outside the main lobe
-    low = np.abs(t - tau) > res / 2
-    pk = np.r_[True, P[1:] >= P[:-1]] & np.r_[P[:-1] >= P[1:], True] & low
-    return tau, g, float(np.sum(stein(g, np.minimum(P[pk], 1))))
-
-
-def run(name, f, sn, tau, win, n=400):
-    f = np.asarray(f, float) * 1e6
-    sn = np.broadcast_to(np.asarray(sn, float), f.shape)
-    r = np.random.default_rng(739)
-    wrong = 0
-    pr = []
-    wf = 0
-    kept = 0
-    for _ in range(n):
-        v = (
-            np.exp(2j * np.pi * (f - f[0]) * tau * 1e-9)
-            + (r.normal(size=len(f)) + 1j * r.normal(size=len(f))) / np.sqrt(2) / sn
+    def noise():
+        z = rng.normal(size=(CHUNK, len(freq))) + 1j * rng.normal(
+            size=(CHUNK, len(freq))
         )
-        t, _g, p = solve(f, v, sn**2, win * 1e-9)
-        bad = abs(t * 1e9 - tau) > 0.5e3 / np.ptp(f / 1e6)
-        wrong += bad
-        pr.append(p)
-        flag = p > 0.01
-        kept += not flag
-        wf += bad and not flag
-    print(
-        f"{name:44s} wrong {wrong / n:6.3f}  predicted {np.mean(np.minimum(pr, 1)):6.3f}  kept {kept / n:6.3f}  kept and wrong {wf / n:6.3f}",
-        flush=True,
+        return z / np.sqrt(2) / snr
+
+    def power(v):
+        return np.abs(turn @ (w * v).T) ** 2 / w.sum()
+
+    limit = np.quantile(
+        np.concatenate([power(noise()).max(0) for _ in range(20)]), 0.99
+    )
+    good = good_flagged = wrong = wrong_kept = 0
+    for _ in range(draws // CHUNK):
+        true = rng.uniform(-0.98 * WINDOW, 0.98 * WINDOW, CHUNK)
+        v = np.exp(2j * np.pi * true[:, None] * nu) + noise()
+        g = power(v)
+        if fine:
+            tau = lag[g.argmax(0)]
+        else:
+            tau = grid_peak(v, slots)
+            for j, x in enumerate(tau):
+                near = np.abs(lag - x) < 1.01 / (16 * 64e6)
+                tau[j] = lag[near][g[near, j].argmax()]
+        bad = np.abs(tau - true) > 0.5 / width
+        own = (
+            np.abs((w * v * np.exp(-2j * np.pi * tau[:, None] * nu)).sum(1)) ** 2
+            / w.sum()
+        )
+        rival = np.where(np.abs(lag[:, None] - tau) > 0.5 / width, g, 0).max(0)
+        keep = (own > limit) & (own - rival >= np.log(100))
+        good += (~bad).sum()
+        good_flagged += (~bad & ~keep).sum()
+        wrong += bad.sum()
+        wrong_kept += (bad & keep).sum()
+    return (
+        f"limit {limit:5.1f}  wrong {wrong / (good + wrong):.3f}  "
+        f"good flagged {good_flagged / max(good, 1):.3f}  wrong kept {wrong_kept}/{wrong}"
     )
 
 
-c = np.arange
-run("1: 1021,1037 (tau 38.3, +-62.5)", [1021, 1037], 20, 38.336, 62.5)
-run("1b: 1000,2,4,6 (tau 499.8, +-500)", [1000, 1002, 1004, 1006], 20, 499.8, 500)
-run("1c: same, prior +-200, tau 150", [1000, 1002, 1004, 1006], 20, 150, 200)
-run(
-    "2: halves 3/0.25",
-    1000 + c(32),
-    np.r_[np.full(16, 3.0), np.full(16, 0.25)],
-    40,
-    500,
-)
-run("4: 1000,2,2.2,13.2 (tau 100)", [1000, 1002, 1002.2, 1013.2], 20, 100, 250)
-run("4b: same, signal to noise 5", [1000, 1002, 1002.2, 1013.2], 5, 100, 250)
-e = np.r_[c(4), 60 + c(4)] + 1000
-for s in (20, 10, 5, 3):
-    run(f"a: first and last 4 of 64, s/n {s}", e, s, 31.25, 500)
-run("9 and 12 of 1 MHz, +-500", [1009, 1012], 20, 10, 500)
-run("9 and 12 of 1 MHz, prior +-100", [1009, 1012], 20, 10, 100)
-for s in (0.7, 0.5, 0.35):
-    run(f"64 even, s/n {s}", 1000 + c(64), s, 40, 500)
+if __name__ == "__main__":
+    band, ends = np.arange(64), np.r_[0:4, 60:64]
+    for name, slots, snr, draws in (
+        ("64 channels", band, 0.7, 5000),
+        ("64 channels", band, 0.5, 20000),
+        ("64 channels", band, 0.35, 5000),
+        ("first and last 4", ends, 20, 5000),
+        ("first and last 4", ends, 10, 5000),
+        ("first and last 4", ends, 5, 2000),
+    ):
+        for fine in (False, True):
+            search = "fine search" if fine else "today's FFT"
+            print(name, snr, search, trial(slots, snr, draws, fine), flush=True)
