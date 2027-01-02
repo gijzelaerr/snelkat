@@ -79,7 +79,7 @@ import socket
 import subprocess
 import sys
 import time
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from pathlib import Path
 
 import numpy as np
@@ -4472,37 +4472,46 @@ def stage_apply(ctx):
             # bytes and summaries of one call per group.
             tap = scale.tap([(t[0], why) for t, why in zip(targets, unscaled)])
             one_pass = iter(applycal.applycal_groups(ms, groups, tap=tap, **shared))
-        for i, (fields, names, target) in enumerate(targets):
-            if groups[i] is not None:
-                kinds = [made[n]["type"] for n in names]
-                if one_pass is not None:
-                    result = next(one_pass)
-                else:
-                    tap = scale.tap([(fields, unscaled[i])])
-                    result = applycal.applycal(ms, **groups[i], tap=tap, **shared)
-                scale.uncovered(fields, result["uncovered"])
-                result["tables_applied"] = names
-                if cal_chain.k_alone(kinds):
-                    result["warning"] = cal_chain.K_ALONE
-                    warnings.append(f"apply.targets[{i}]: {cal_chain.K_ALONE}")
-                applied.append(result)
-                continue
-            scale.tap([(fields, unscaled[i])])
-            for k, name in enumerate(names):
-                table = made[name]
-                result = applycal.apply_complex(
-                    ms,
-                    table["store"],
-                    name,
-                    (table["solint"], table["freqint"]),
-                    fields=fields,
-                    column=cfg["column"],
-                    session=w,
-                    chunk_rows=plan.rows("apply"),
-                    input_column="DATA" if k == 0 else cfg["column"],
-                    executor=ex,
-                )
-                applied.append(result)
+        # Single calls publish after their own preflight. Across calls
+        # the first pass must stay marked until the last term has flushed.
+        chained = one_pass is None and (
+            len(groups) > 1
+            or any(g is None and len(t[1]) > 1 for g, t in zip(groups, targets))
+        )
+        with (
+            applycal.apply_chain(w, cfg["column"], groups) if chained else nullcontext()
+        ):
+            for i, (fields, names, target) in enumerate(targets):
+                if groups[i] is not None:
+                    kinds = [made[n]["type"] for n in names]
+                    if one_pass is not None:
+                        result = next(one_pass)
+                    else:
+                        tap = scale.tap([(fields, unscaled[i])])
+                        result = applycal.applycal(ms, **groups[i], tap=tap, **shared)
+                    scale.uncovered(fields, result["uncovered"])
+                    result["tables_applied"] = names
+                    if cal_chain.k_alone(kinds):
+                        result["warning"] = cal_chain.K_ALONE
+                        warnings.append(f"apply.targets[{i}]: {cal_chain.K_ALONE}")
+                    applied.append(result)
+                    continue
+                scale.tap([(fields, unscaled[i])])
+                for k, name in enumerate(names):
+                    table = made[name]
+                    result = applycal.apply_complex(
+                        ms,
+                        table["store"],
+                        name,
+                        (table["solint"], table["freqint"]),
+                        fields=fields,
+                        column=cfg["column"],
+                        session=w,
+                        chunk_rows=plan.rows("apply"),
+                        input_column="DATA" if k == 0 else cfg["column"],
+                        executor=ex,
+                    )
+                    applied.append(result)
         target_flagged = None
         if flag_plan is not None:
             # Issue #184: the corrected target flagged before any re-weighting,
@@ -5666,7 +5675,12 @@ def stage_selfcal(ctx):
 
                 fuse = {"copy_to": source["column"], "on_copied": copied}
             write_output = not sc["apply_in_imager"] or k == sc["rounds"]
-            with writeback_session(ctx, "selfcal") as (w, written):
+            with (
+                writeback_session(ctx, "selfcal") as (w, written),
+                cal_selfcal.fused_write(
+                    w, read_in, sc["output_column"], fuse.get("copy_to"), write_output
+                ),
+            ):
                 if sol.new_flags is not None:
                     # selfcal.solver_flags (research/selfcal-madflags.md): the
                     # pass's cells into FLAG (every correlation) before the

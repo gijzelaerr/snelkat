@@ -34,7 +34,7 @@ nearest on the sky (the only one when the table has one; a tie is an error).
 their own solution bins (`snel.cal_apply.apply_jones`).
 """
 
-from contextlib import nullcontext
+from contextlib import ExitStack, nullcontext
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -677,7 +677,7 @@ def _apply_chunk(source, start, nrow, ctxs):
     return _keep_old(source, _compute_chunk(inputs, ctxs), ctxs[0].column)
 
 
-def _read_chunk(source, start, nrow, ctxs):
+def _read_chunk(source, start, nrow, ctxs, writer_flag=None):
     """Every read of `_apply_chunk` but the old values of rows a table does
     not cover (`_keep_old`): the inputs of `_compute_chunk`, which reads no
     MS, so it may run on another thread than `source`'s (issue #450)."""
@@ -708,10 +708,16 @@ def _read_chunk(source, start, nrow, ctxs):
     inputs["empty"] = False
     inputs["all"] = bool(union.all())
     inputs["data"] = read("DATA", start, nrow)
-    inputs["flag"] = read("FLAG", start, nrow)
+    inputs["flag"] = read("FLAG", start, nrow) if writer_flag is None else writer_flag
+    inputs["remote"] = writer_flag is not None
     inputs["old"] = None
     if not fresh and not inputs["all"]:
-        inputs["old"] = read(column, start, nrow)
+        if writer_flag is None:
+            inputs["old"] = read(column, start, nrow)
+        else:
+            # Only the owner may read the old output. Merge these rows
+            # there along with those the calibration did not cover.
+            inputs["unselected"] = np.flatnonzero(~union)
     inputs["weights"] = None
     # read only where a group with calwt has rows, as its own pass would.
     # WEIGHT and WEIGHT_SPECTRUM are not read here: calwt resets them from
@@ -744,12 +750,19 @@ def _keep_old(source, part, column):
     from .core_chunks import _getter
 
     read = _getter(source)
+
+    def merge(key, name, rows):
+        # A Dask result can be a read-only view of a transport buffer.
+        if not part[key].flags.writeable:
+            part[key] = part[key].copy()
+        part[key][rows] = read(name, part["start"], nrow)[rows]
+
     if idx is not None:
-        part["out"][idx] = read(column, part["start"], nrow)[idx]
+        merge("out", column, idx)
     if widx is not None:
-        part["weight"][widx] = read("WEIGHT", part["start"], nrow)[widx]
+        merge("weight", "WEIGHT", widx)
         if part["wspec"] is not None:
-            part["wspec"][widx] = read("WEIGHT_SPECTRUM", part["start"], nrow)[widx]
+            merge("wspec", "WEIGHT_SPECTRUM", widx)
     return part
 
 
@@ -794,18 +807,20 @@ def _compute_chunk(inputs, ctxs):
             "groups": [None] * len(ctxs),
         }
     data, flag, weights = inputs["data"], inputs["flag"], inputs["weights"]
+    # Never serialize uninitialized rows while awaiting the owner's merge.
+    allocate = np.zeros if inputs["remote"] else np.empty
     if weights is not None:
         # filled by calwt in its rows, by `_keep_old` in the others
         weights = {
             **weights,
-            "weight": np.empty((nrow, data.shape[2]), np.float32),
-            "wspec": np.empty(data.shape, np.float32) if first.spectrum else None,
+            "weight": allocate((nrow, data.shape[2]), np.float32),
+            "wspec": allocate(data.shape, np.float32) if first.spectrum else None,
             "done": np.zeros(nrow, bool),
         }
     if fresh:
         out = np.array(data, np.complex64)  # clearcal's copy of DATA
-    elif inputs["all"]:
-        out = np.empty(data.shape, np.complex64)  # filled below
+    elif inputs["old"] is None:
+        out = allocate(data.shape, np.complex64)  # filled below
     else:
         out = inputs["old"]
     new_flag = flag.copy()
@@ -813,6 +828,8 @@ def _compute_chunk(inputs, ctxs):
     # rows of an existing column that keep their old value, when `out`
     # was not read from it
     keep = [] if inputs["all"] and not fresh else None
+    if "unselected" in inputs:
+        keep = [inputs["unselected"]]
     groups = []
     for ctx, sel in zip(ctxs, sels):
         if not sel.any():
@@ -993,6 +1010,31 @@ def _layout(ms, session):
     if session is not None and session.table is not None:
         return session.layout
     return core_writeback.layout(ms)
+
+
+def _outputs(column, weighted, spectrum):
+    names = [column, "FLAG"]
+    if weighted:
+        names.append("WEIGHT")
+        if spectrum:
+            names.append("WEIGHT_SPECTRUM")
+    return names
+
+
+def apply_chain(w, column, groups):
+    """One mark across separate target passes and complex terms. A later
+    pass may be the first to scale weights. Check actual CASA kinds, as in
+    applycal_groups, before any pass writes."""
+    weighted = any(
+        _load(t).kind in WEIGHT_KINDS
+        for g in groups
+        if g and any(g["calwt"])
+        for t in g["gaintable"]
+    )
+    spectrum = weighted and core_writeback.spectrum_populated(
+        w.ms, w.table, "WEIGHT_SPECTRUM", w.cell, nrows=w.nrows
+    )
+    return w.applying(_outputs(column, weighted, spectrum))
 
 
 def applycal(
@@ -1254,14 +1296,11 @@ def applycal_groups(
             "uncovered": [],
         }
         prepared.append((gaintable, tables, interp, maps, fields, weighted, summary))
-    own = session is None
     w = session or core_writeback.WriteBack(
         ms, flag_backup=flag_backup, stage=stage, chunk_rows=chunk_rows
     )
-    if own:
-        w.begin()
     summaries = [p[-1] for p in prepared]
-    try:
+    with w if session is None else nullcontext(w), ExitStack() as writes:
         chunks = list(w.chunks(pass_rows or chunk_rows))
         ordered = chunks if order is None else _ordered(order, chunks)
         # Before the first write: these reads can fail (a FEED, a phase centre).
@@ -1275,9 +1314,7 @@ def applycal_groups(
                 summary["frame"] = frame
                 if receptor_angle is not None:
                     summary["receptor_angle"] = float(receptor_angle)
-        if any_weighted:
-            # Weights that cannot be read stop the apply before it writes.
-            w.keep_weights()
+        writes.enter_context(w.applying(_outputs(column, any_weighted, spectrum)))
         # Issue #85: a new output column is not first filled with DATA and
         # then overwritten; each chunk writes DATA's values where it does
         # not correct (`ApplyContext.fresh`), the bytes the copy gave.
@@ -1324,7 +1361,7 @@ def applycal_groups(
             partials = _inline_partials(w, chunks, ctxs, executor.overlap)
         else:
             specs = core_tasks.plan_apply_casa(ms, chunks, ctxs, paths)
-            partials = executor.map(specs, w)
+            partials = (_keep_old(w, part, column) for part in executor.map(specs, w))
         uncovered = [set() for _ in summaries]
         for part in partials:
             if part is None:
@@ -1354,12 +1391,6 @@ def applycal_groups(
                 {"table": i, "field": info["fields"][f], "spw": s}
                 for i, f, s in sorted(unc)
             ]
-    except BaseException as exc:
-        if own:
-            w.close(error=exc)
-        raise
-    if own:
-        w.close()
     return summaries
 
 
@@ -1420,19 +1451,16 @@ def apply_complex(
     lay = _layout(ms, session)
     nchan = lay["cell"][0]
     solint, freqint = solints
-    own = session is None
     w = session or core_writeback.WriteBack(
         ms, flag_backup=flag_backup, stage=stage, chunk_rows=chunk_rows
     )
-    if own:
-        w.begin()
     summary = {
         "term": term,
         "store": str(store),
         "fields": [info["fields"][f] for f in fields],
         "partitions": [],
     }
-    try:
+    with w if session is None else nullcontext(w), ExitStack() as writes:
         # The bins of each partition need all its rows' times, so the row
         # columns are read whole (small); data columns go chunk by chunk.
         nrows = lay["nrows"]
@@ -1497,6 +1525,8 @@ def apply_complex(
         # copying DATA into every chunk upfront and overwriting selected
         # chunks a second time; chunks with no selected row are skipped when
         # `column` already exists, and copy DATA once when `fresh`.
+        w.check_fallback(input_column)
+        writes.enter_context(w.applying([column, "FLAG"]))
         added = column not in w.colnames()
         if input_column == column:
             w.ensure_column(column, init="data")
@@ -1530,12 +1560,6 @@ def apply_complex(
             w.initialised(column)
         summary["cells_flagged_before"] = flagged_before
         summary["cells_flagged_after"] = flagged_after
-    except BaseException as exc:
-        if own:
-            w.close(error=exc)
-        raise
-    if own:
-        w.close()
     return summary
 
 

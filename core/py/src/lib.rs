@@ -2055,6 +2055,20 @@ impl MsWriter {
         Ok(self.get()?.nrows)
     }
 
+    fn begin_apply(
+        &mut self,
+        py: Python<'_>,
+        operation: &str,
+        names: Vec<String>,
+        shape: [i64; 2],
+    ) -> PyResult<()> {
+        self.run(py, |w| w.begin_apply(operation, names, shape))
+    }
+
+    fn end_apply(&mut self, py: Python<'_>, success: bool) -> PyResult<()> {
+        self.run(py, |w| w.end_apply(success))
+    }
+
     /// Write `count` rows (0: to the end) from `start`: `data` the cells'
     /// native bytes as a uint8 array (borrowed, not copied), `shape` the
     /// cell shape in casacore order (empty for scalars).

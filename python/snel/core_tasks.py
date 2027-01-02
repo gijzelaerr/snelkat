@@ -35,7 +35,7 @@ import hashlib
 import json
 import os
 import tempfile
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import numpy as np
@@ -285,9 +285,20 @@ def _run_apply(spec, source):
     get = _getter(source)
     start, n = int(p["start"]), int(p["n"])
     part = a["row_part"]
-    data = get(p["input_column"], start, n)
-    flag = get("FLAG", start, n)
-    out = get(p["column"], start, n)
+    if "apply_out" in a:
+        # Worker inputs from the owning writer. Dask may deliver read-only
+        # arrays. Keep the old values separate for an in-place term.
+        out = a["apply_out"].copy()
+        flag = a["apply_flag"]
+        data = (
+            a["apply_out"]
+            if p["input_column"] == p["column"]
+            else get(p["input_column"], start, n)
+        )
+    else:
+        data = get(p["input_column"], start, n)
+        flag = get("FLAG", start, n)
+        out = get(p["column"], start, n)
     new_flag = flag.copy()
     a1 = get("ANTENNA1", start, n)
     a2 = get("ANTENNA2", start, n)
@@ -385,6 +396,9 @@ def _run_apply_casa(spec, source):
     start, n = int(p["start"]), int(p["n"])
     if "groups" in p:
         ctxs = [_apply_casa_context(g, a, info) for g in p["groups"]]
+        if "apply_flag" in a:
+            inputs = applycal._read_chunk(source, start, n, ctxs, a["apply_flag"])
+            return applycal._compute_chunk(inputs, ctxs)
         return applycal._apply_chunk(source, start, n, ctxs)
     return applycal._apply_rows(source, start, n, _apply_casa_context(p, a, info))
 
@@ -799,6 +813,19 @@ def _init_worker(threads):
     os.environ["RAYON_NUM_THREADS"] = str(int(threads))
 
 
+def _apply_inputs(specs, writer):
+    """Snapshot marked inputs as each task enters the bounded submission
+    window. No worker can read a pending column or inherit writer access.
+    For CASA, the owner merges preserved output and weight rows on return."""
+    for spec in specs:
+        p = spec.params
+        start, n = p["start"], p["n"]
+        arrays = dict(spec.arrays, apply_flag=writer.read("FLAG", start, n))
+        if spec.kind == "apply-rows":
+            arrays["apply_out"] = writer.read(p["column"], start, n)
+        yield replace(spec, arrays=arrays)
+
+
 class Executor:
     """`map(specs, source)`: the partials of `specs` in plan order. One
     local process runs them inline on `source`; more run them in a spawn
@@ -898,6 +925,12 @@ class Executor:
             for spec in specs:
                 yield run(spec, source)
             return
+        if (
+            specs
+            and specs[0].kind in ("apply-rows", "apply-casa")
+            and getattr(source, "_apply_columns", None)
+        ):
+            specs = _apply_inputs(specs, source)
         if self.kind == "spool":
             yield from self._map_spool(specs)
             return

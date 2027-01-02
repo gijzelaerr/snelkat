@@ -3356,6 +3356,21 @@ impl Table {
         })
     }
 
+    /// Private view for the writer doing the apply. It needs the old
+    /// contents of each chunk and the results of earlier terms. Never
+    /// exempt a previous attempt on the same columns.
+    pub(crate) fn writer_view(
+        dir: &Path,
+        nrows: u64,
+        active: Option<&crate::ms_pending::Apply>,
+    ) -> Result<Self> {
+        let mut table = Self::open_with_rows(dir, Some(nrows))?;
+        if let Some(p) = &mut table.pending {
+            p.exclude_owner(active);
+        }
+        Ok(table)
+    }
+
     /// The decoded snapshot, shared by all reads from this handle.
     pub fn pending(&self) -> Option<&Pending> {
         self.pending.as_ref()

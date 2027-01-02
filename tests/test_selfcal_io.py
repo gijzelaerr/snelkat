@@ -180,7 +180,12 @@ def test_the_copy_inside_the_apply_equals_copy_then_apply(tmp_path):
         )
 
 
-def test_an_interrupted_copy_is_finished_from_its_mark(tmp_path):
+def test_an_interrupted_legacy_copy_is_finished_from_its_mark(tmp_path):
+    # A pre-#690 copy had only the run directory's copied_rows marker.
+    # Reproduce it with the old loop. New interruptions block both columns
+    # in MAIN (test_ms_pending), so a row cursor alone cannot resume them.
+    from test_selfcal_apply_567 import _pre_567_apply
+
     _, fused, sol = two_copies(tmp_path)
     (data,) = columns(fused, "DATA")
 
@@ -195,7 +200,7 @@ def test_an_interrupted_copy_is_finished_from_its_mark(tmp_path):
             raise Stop
 
     with pytest.raises(Stop), wb.WriteBack(fused, stage="test") as w:
-        cal_selfcal.apply(
+        _pre_567_apply(
             w, sol, input_column="CORRECTED_DATA", output_column="CORRECTED_DATA",
             chunk_rows=10, copy_to="CORRECTED_1GC", on_copied=mark,
         )  # fmt: skip

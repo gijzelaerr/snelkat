@@ -32,6 +32,10 @@ initialised again (E5-22, E5-23). The journal is written only once the MS is
 open for writing, and an MS that cannot be written is refused before
 anything is saved (E5-24).
 
+An apply or fused selfcal copy also marks its outputs in MAIN (#690).
+Restoring the journal's flags or continuing the session cannot clear
+those marks. Restart from a clean copy if the write was interrupted.
+
 Every write is flushed before the call returns, so memory follows the chunk
 (the tiled writer keeps the tiles it touched until a flush) and a killed
 process loses at most the chunk being written. Columns are added as CASA
@@ -54,6 +58,7 @@ import datetime as _dt
 import json
 import os
 import socket
+from contextlib import contextmanager
 from pathlib import Path
 
 import numpy as np
@@ -379,6 +384,7 @@ class WriteBack:
         self.table = None
         self.layout = None
         self._journal = None
+        self._apply_columns = None
 
     # -- lifetime --------------------------------------------------------------
     def begin(self):
@@ -501,6 +507,36 @@ class WriteBack:
     def _require(self):
         if self.table is None:
             raise ValueError("the write-back session is not open")
+
+    @contextmanager
+    def applying(self, columns, operation="apply"):
+        """Mark a complete apply, including any in-place terms. Only the
+        outer call publishes. The writer can read its own mark until this
+        scope ends, even when it belongs to a longer WriteBack session."""
+        self._require()
+        if self._apply_columns is not None:
+            if not set(columns) <= self._apply_columns:
+                raise ValueError("apply would write outside its column plan")
+            yield
+            return
+        if "DATA" in columns:
+            raise ValueError("DATA is never written")
+        if "WEIGHT" in columns:
+            self.keep_weights()
+        writer = self.table._writer
+        writer.begin_apply(operation, columns, self.cell[::-1])
+        self._apply_columns = set(columns)
+        try:
+            yield
+            for name in columns:
+                core_fieldcache.before_ms(self.table, name)
+        except BaseException:
+            writer.end_apply(False)
+            raise
+        else:
+            writer.end_apply(True)
+        finally:
+            self._apply_columns = None
 
     def _mark(self, key, name, add=True):
         items = self._journal[key]
@@ -689,6 +725,16 @@ class WriteBack:
         if value is None:
             return self.layout["cell"] if name in SPECTRUM_COMMENTS else None
         return tuple(value.shape[1:])
+
+    def needs_initialisation(self, name):
+        """Whether ensure_column will write even with imager-side apply."""
+        return (
+            name not in self.colnames()
+            or name in self._journal["initialising"]
+            or not spectrum_populated(
+                self.ms, self.table, name, self.cell, nrows=self.nrows
+            )
+        )
 
     def ensure_column(self, name, init="default", tile=None):
         """Make sure column `name` exists with one cell per row of DATA's

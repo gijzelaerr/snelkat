@@ -30,7 +30,7 @@ pub struct Pending {
 }
 
 /// An interrupted operation. Each column belongs to exactly one attempt.
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Attempt {
     pub id: String,
@@ -167,6 +167,41 @@ impl Pending {
         Ok(())
     }
 
+    /// Only in the active writer's private reader. A column name or
+    /// operation alone must never authorize reading an earlier attempt.
+    pub(crate) fn exclude_owner(&mut self, active: Option<&Apply>) {
+        if let Some(owner) = active {
+            self.attempts.retain(|a| *a != owner.attempt);
+        }
+    }
+
+    fn for_write(table: &Table, digest: String) -> Result<Self> {
+        Ok(match table.pending() {
+            Some(p) if p.row_digest != digest => {
+                return Err(invalid(
+                    "ordered row identifiers changed since the interrupted write",
+                ));
+            }
+            Some(p) => p.clone(),
+            None => Pending {
+                version: 1,
+                nrows: table.nrows,
+                row_digest: digest,
+                attempts: vec![],
+            },
+        })
+    }
+
+    /// Encode both headers before publishing either. Finish keeps every
+    /// unrelated attempt, including marks for columns still absent.
+    fn publications(mut self, attempt: Attempt) -> Result<(String, Option<String>)> {
+        let finish = (!self.attempts.is_empty())
+            .then(|| self.encode())
+            .transpose()?;
+        self.attempts.push(attempt);
+        Ok((self.encode()?, finish))
+    }
+
     fn encode(&self) -> Result<String> {
         self.validate(self.nrows)?;
         let value = serde_json::to_string(self).map_err(invalid)?;
@@ -190,7 +225,15 @@ impl Attempt {
                 format!("rerun `{}` with the original inputs", present(command)),
             )
         } else if self.operation == "apply" {
-            ("apply", "run `snel apply … --run-dir run` to restore the flags and weights and apply again from DATA".into())
+            (
+                "apply",
+                "restore a clean copy of the MS and run `snel apply` from DATA".into(),
+            )
+        } else if self.operation == "selfcal 1GC copy" {
+            (
+                "selfcal 1GC copy",
+                "restart selfcal from a clean copy of the MS made before the round".into(),
+            )
         } else {
             (
                 self.operation.as_str(),
@@ -282,6 +325,74 @@ impl RowDigest {
     }
 }
 
+pub(crate) fn attempt_id() -> String {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default();
+    format!(
+        "{:x}-{:x}-{:x}",
+        now.as_nanos(),
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    )
+}
+
+/// Held only by the writer that published this attempt. Unlike a model
+/// prediction, an apply can depend on every output's previous values.
+pub(crate) struct Apply {
+    pub attempt: Attempt,
+    pub finish: Option<String>,
+    pub revision: i64,
+}
+
+impl Apply {
+    pub fn prepare(
+        table: &Table,
+        revision: i64,
+        operation: &str,
+        names: Vec<String>,
+        shape: [i64; 2],
+    ) -> Result<(Self, String)> {
+        let mut columns = Vec::new();
+        for name in names {
+            table.check_fallback(&name)?;
+            let (ty, dims) = match name.as_str() {
+                "FLAG" => (DataType::Bool, 2),
+                "WEIGHT" => (DataType::Float, 1),
+                "WEIGHT_SPECTRUM" => (DataType::Float, 2),
+                _ => (DataType::Complex, 2),
+            };
+            columns.push(Column {
+                name,
+                dtype: ty.code(),
+                shape: shape[..dims].to_vec(),
+            });
+        }
+        let mut digest = RowDigest::default();
+        for start in (0..table.nrows).step_by(65536) {
+            let count = (table.nrows - start).min(65536);
+            digest.update(&table.read_scalars(&ROW_IDS, start, count)?, count)?;
+        }
+        let mark = Pending::for_write(table, digest.finish(table.nrows)?)?;
+        let attempt = Attempt {
+            id: attempt_id(),
+            operation: operation.into(),
+            columns,
+        };
+        let (begin, finish) = mark.publications(attempt.clone())?;
+        Ok((
+            Self {
+                attempt,
+                finish,
+                revision,
+            },
+            begin,
+        ))
+    }
+}
+
 pub(crate) struct ModelMarks {
     pub begin: String,
     pub finish: Option<String>,
@@ -304,20 +415,7 @@ impl ModelMarks {
         mapped: &[usize],
         added: bool,
     ) -> Result<Self> {
-        let mut mark = match table.pending() {
-            Some(p) if p.row_digest != digest => {
-                return Err(invalid(
-                    "ordered row identifiers changed since the interrupted write",
-                ));
-            }
-            Some(p) => p.clone(),
-            None => Pending {
-                version: 1,
-                nrows: table.nrows,
-                row_digest: digest,
-                attempts: vec![],
-            },
-        };
+        let mut mark = Pending::for_write(table, digest)?;
         let column = Column {
             name: name.into(),
             dtype: DataType::Complex.code(),
@@ -349,16 +447,13 @@ impl ModelMarks {
             initialize = is(&init);
             mark.attempts.remove(i);
         }
-        let finish = (!mark.attempts.is_empty())
-            .then(|| mark.encode())
-            .transpose()?;
-        mark.attempts.push(Attempt {
+        let (begin, finish) = mark.publications(Attempt {
             id: id.into(),
             operation: if initialize { init } else { update },
             columns: vec![column],
-        });
+        })?;
         Ok(Self {
-            begin: mark.encode()?,
+            begin,
             finish,
             initialize,
         })

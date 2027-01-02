@@ -24,7 +24,7 @@ use super::fits;
 use super::input::{self, Selection};
 use super::spectral;
 use crate::ms::{DataType, Table};
-use crate::ms_pending::ModelMarks;
+use crate::ms_pending::{ModelMarks, attempt_id};
 use crate::ms_write::boundary;
 use crate::ms_write::{NewColumn, NewManager, TableWriter};
 use crate::wgridder::{self, Options, Real};
@@ -934,20 +934,6 @@ fn write_single(
     plan.finish(&mut w, &mut written)?;
     w.close().map_err(ms_err)?;
     Ok((written, reads))
-}
-
-fn attempt_id() -> String {
-    use std::sync::atomic::{AtomicU64, Ordering};
-    static NEXT: AtomicU64 = AtomicU64::new(0);
-    let now = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap_or_default();
-    format!(
-        "{:x}-{:x}-{:x}",
-        now.as_nanos(),
-        std::process::id(),
-        NEXT.fetch_add(1, Ordering::Relaxed)
-    )
 }
 
 fn open_target(ms: &Path) -> Result<TableWriter, String> {

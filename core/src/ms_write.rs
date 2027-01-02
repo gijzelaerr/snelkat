@@ -5748,6 +5748,7 @@ pub struct TableWriter {
     table_changed: bool,
     /// Explicit publications own the final header write, even on error.
     explicit: bool,
+    apply: Option<ms_pending::Apply>,
     /// `table.info` contents to write with the next `table.dat` write
     /// (`TableInfo::flush` writes only a changed info).
     info: Option<String>,
@@ -5848,6 +5849,7 @@ impl TableWriter {
             files: dir,
             mf,
             explicit: false,
+            apply: None,
             read_files: crate::ms::OpenFiles::default(),
             reader: None,
         })
@@ -5945,6 +5947,7 @@ impl TableWriter {
             files,
             mf,
             explicit: false,
+            apply: None,
             read_files: crate::ms::OpenFiles::default(),
             reader: None,
         }
@@ -6147,7 +6150,8 @@ impl TableWriter {
 
     /// Read guard for the value probes and cache that bypass Table.
     pub fn check_fallback(&self, name: &str) -> Result<()> {
-        if let Some(p) = ms_pending::from_dat(&self.dat, self.nrows)? {
+        if let Some(mut p) = ms_pending::from_dat(&self.dat, self.nrows)? {
+            p.exclude_owner(self.apply.as_ref());
             p.check(&self.dir, name)?;
         }
         Ok(())
@@ -6171,7 +6175,14 @@ impl TableWriter {
     /// read-only view of the files.
     pub fn read_cells(&mut self, name: &str, start: u64, count: u64) -> Result<Vec<Cell>> {
         self.flush()?;
-        read_cells(&self.dir, name, start, count, Some(self.nrows))
+        read_cells_for(
+            &self.dir,
+            name,
+            start,
+            count,
+            Some(self.nrows),
+            self.apply.as_ref(),
+        )
     }
 
     /// (manager slot, column index within the manager) of a column.
@@ -6207,7 +6218,7 @@ impl TableWriter {
     /// opened anew for each read, as before.
     fn read_direct<T>(&mut self, read: impl FnOnce(&crate::ms::Table) -> Result<T>) -> Result<T> {
         if self.mf.is_some() {
-            return crate::ms::Table::open_with_rows(&self.dir, Some(self.nrows))
+            return crate::ms::Table::writer_view(&self.dir, self.nrows, self.apply.as_ref())
                 .and_then(|t| read(&t));
         }
         let (dir, nrows) = (self.dir.clone(), self.nrows);
@@ -6217,7 +6228,10 @@ impl TableWriter {
         let reader = &mut self.reader;
         crate::ms::with_open_files(&mut self.read_files, || {
             if reader.is_none() {
-                *reader = Some((crate::ms::Table::open_with_rows(&dir, Some(nrows))?, nrows));
+                *reader = Some((
+                    crate::ms::Table::writer_view(&dir, nrows, self.apply.as_ref())?,
+                    nrows,
+                ));
             }
             read(&reader.as_ref().unwrap().0)
         })
@@ -6268,8 +6282,15 @@ impl TableWriter {
                 let dtype = DataType::from_code(self.dat.columns[self.dat.column(name)?].dtype)?;
                 // A failed retry must not hide the column and physical file
                 // identified by the direct reader.
-                let cells = read_cells(&self.dir, name, start, count, Some(self.nrows))
-                    .map_err(|retry| MsError(format!("{e} (cell read: {retry})")))?;
+                let cells = read_cells_for(
+                    &self.dir,
+                    name,
+                    start,
+                    count,
+                    Some(self.nrows),
+                    self.apply.as_ref(),
+                )
+                .map_err(|retry| MsError(format!("{e} (cell read: {retry})")))?;
                 let packed = pack_cells(dtype, count, cells).ok_or(e)?;
                 match slice {
                     Some(s) if packed.nrows > 0 => crate::ms::cut_cells(packed, s),
@@ -6866,6 +6887,50 @@ impl TableWriter {
         Ok(())
     }
 
+    /// Publish one whole-column plan before adding or putting anything.
+    /// A Python WriteBack may lend us a writer for just part of a session.
+    pub fn begin_apply(
+        &mut self,
+        operation: &str,
+        names: Vec<String>,
+        shape: [i64; 2],
+    ) -> Result<()> {
+        if self.explicit {
+            return err("writer already in use for explicit publication");
+        }
+        self.flush()?;
+        let table = crate::ms::Table::open_with_rows(&self.dir, Some(self.nrows))?;
+        let (apply, begin) =
+            ms_pending::Apply::prepare(&table, self.revision()?, operation, names, shape)?;
+        for col in &apply.attempt.columns {
+            if self.dat.column(&col.name).is_ok() {
+                self.check_column_sync(&col.name)?;
+            }
+        }
+        self.explicit_publication();
+        self.publish("begin", apply.revision + 1, Some(begin))?;
+        self.apply = Some(apply);
+        Ok(())
+    }
+
+    /// Revoke the writer's read access even on an exception. A failed
+    /// finish is never retried by close, Drop or a later caller.
+    pub fn end_apply(&mut self, success: bool) -> Result<()> {
+        let apply = self
+            .apply
+            .take()
+            .ok_or_else(|| MsError("no active apply".into()))?;
+        self.reader = None;
+        if success {
+            for col in &apply.attempt.columns {
+                self.sync_column(&col.name)?;
+            }
+            self.publish("finish", apply.revision + 2, apply.finish)?;
+            self.explicit = false;
+        }
+        Ok(())
+    }
+
     /// A prediction owns this session through close. Neither close nor Drop
     /// may retry a failed publication, or flush after a failed preflight.
     pub(crate) fn explicit_publication(&mut self) {
@@ -7399,14 +7464,24 @@ pub fn read_cells(
     count: u64,
     nrows: Option<u64>,
 ) -> Result<Vec<Cell>> {
-    let dir = dir.as_ref();
+    read_cells_for(dir.as_ref(), name, start, count, nrows, None)
+}
+
+fn read_cells_for(
+    dir: &Path,
+    name: &str,
+    start: u64,
+    count: u64,
+    nrows: Option<u64>,
+    active: Option<&ms_pending::Apply>,
+) -> Result<Vec<Cell>> {
     if dir.join(crate::multifile::CONTAINER).is_file() {
         let tmp = extracted(dir)?;
-        let out = read_cells_in(&tmp, dir, name, start, count, nrows);
+        let out = read_cells_in(&tmp, dir, name, start, count, nrows, active);
         let _ = std::fs::remove_dir_all(&tmp);
         return out;
     }
-    read_cells_in(dir, dir, name, start, count, nrows)
+    read_cells_in(dir, dir, name, start, count, nrows, active)
 }
 
 /// A MultiFile table's files in a temporary directory (`table.dat` and
@@ -7435,11 +7510,14 @@ fn read_cells_in(
     start: u64,
     count: u64,
     nrows: Option<u64>,
+    active: Option<&ms_pending::Apply>,
 ) -> Result<Vec<Cell>> {
     let dat = TableDat::parse(&std::fs::read(dir.join("table.dat"))?)?;
     if dat.keywords.field("SNEL_PENDING").is_some()
-        && let Some(p) = ms_pending::from_dat(&dat, nrows.unwrap_or_else(|| table_rows(dir, &dat)))?
+        && let Some(mut p) =
+            ms_pending::from_dat(&dat, nrows.unwrap_or_else(|| table_rows(dir, &dat)))?
     {
+        p.exclude_owner(active);
         p.check(path, name)?;
     }
     check_storage(dir, &dat)?;

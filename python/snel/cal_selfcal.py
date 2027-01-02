@@ -39,7 +39,7 @@ Layers:
 """
 
 import math
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -749,6 +749,18 @@ def write_row_gains(sol, path, nrows):
     return path
 
 
+def fused_write(w, source, output, copy_to, write_output):
+    """The copy, solver flags and corrections are one operation. With
+    imager apply, an existing populated output is left alone."""
+    if copy_to is None:
+        return nullcontext()
+    w.check_fallback(source)
+    names = [copy_to, "FLAG"]
+    if write_output or w.needs_initialisation(output):
+        names.append(output)
+    return w.applying(names, "selfcal 1GC copy")
+
+
 def apply(
     w, sol, *, input_column, output_column, chunk_rows=None, threads=0, copy_to=None,
     on_copied=None, write_output=True,
@@ -771,6 +783,31 @@ def apply(
     column is read only for `copy_to`."""
     if copy_to is None and output_column == input_column:
         raise ValueError("the output column is the input column")
+    with fused_write(w, input_column, output_column, copy_to, write_output):
+        return _apply(
+            w,
+            sol,
+            input_column,
+            output_column,
+            chunk_rows,
+            threads,
+            copy_to,
+            on_copied,
+            write_output,
+        )
+
+
+def _apply(
+    w,
+    sol,
+    input_column,
+    output_column,
+    chunk_rows,
+    threads,
+    copy_to,
+    on_copied,
+    write_output,
+):
     # research/selfcal-fastest.md: an output column added now is not first
     # filled with a copy of DATA and then overwritten; each chunk writes
     # DATA's values in the rows outside the solution and the corrected ones
