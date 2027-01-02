@@ -52,6 +52,7 @@ strategy went the other way, 0 % against 57 %.
 
 **Not changed.** `snel apply` still ignores FLAG_ROW, as CASA `applycal` does (`c4b-apply-ms.md`).
 Finished flag stages are not marked stale. A run on an MS with such rows needs `--force`.
+The notebook and campaign helpers that call `core_flag.flag_rows` themselves still pass FLAG alone.
 
 ## 3. CLEAN that fits the noise (#724)
 

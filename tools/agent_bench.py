@@ -558,7 +558,7 @@ def port_flags(ms, strategy_text):
 
     strategies = core_flag.parse_strategy(strategy_text)
     masks = [core_flag.load_static_mask(p) for p in core_flag.static_mask_files()]
-    names = ("DATA", "FLAG", "ANTENNA1", "ANTENNA2", "TIME", "FIELD_ID")
+    names = ("DATA", "FLAG", "FLAG_ROW", "ANTENNA1", "ANTENNA2", "TIME", "FIELD_ID")
     c = {n: _col(ms, n) for n in (*names, "DATA_DESC_ID", "SCAN_NUMBER")}
     with core_ms.open_table(ms / "ANTENNA") as t:
         pos = t.getcol("POSITION")
@@ -566,6 +566,8 @@ def port_flags(ms, strategy_text):
         freq, width = t.getcol("CHAN_FREQ")[0], t.getcol("CHAN_WIDTH")[0]
     with core_ms.open_table(ms / "POLARIZATION") as t:
         corr = t.getcol("CORR_TYPE")[0]
+    # A row flagged only in FLAG_ROW is flagged (issue #715).
+    c["FLAG"] = c["FLAG"] | c["FLAG_ROW"][:, None, None]
     out = c["FLAG"].copy()
     keys = np.stack([c["FIELD_ID"], c["DATA_DESC_ID"], c["SCAN_NUMBER"]], 1)
     for key in np.unique(keys, axis=0):
@@ -1085,9 +1087,8 @@ def prepare(task, seed, work):
         raise
     write = spec["server"] == "write"
     text = f"# {task}: {spec['name']}\n\n{spec['instruction']}\n\n"
-    text += (
-        "You have snelkat's MCP server (`snel mcp`), started on this "
-        "directory" + (" with `--allow-write`. " + CONSENT if write else ", read-only.")
+    text += "You have snelkat's MCP server (`snel mcp`), started on this directory" + (
+        " with `--allow-write`. " + CONSENT if write else ", read-only."
     )
     text += (
         " The server writes no `answer.json` and edits no configuration: use "
