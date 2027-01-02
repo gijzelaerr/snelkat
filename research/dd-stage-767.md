@@ -95,7 +95,7 @@ dd:
     - {name: d2, ra: ..., dec: ..., pin: none}
   # or: region: facets.reg   (DS9 polygons and points, WSClean's convention)
   solint: 4              # integrations per solution
-  freqint: 0             # channels per solution; 0 = the whole band
+  freqint_mhz: 26        # bandwidth per solution, as in DD16
   rounds: ...            # set by the simulation of section 7
   update: gauss-seidel   # or jacobi
   low_beam: report       # or exclude
@@ -116,7 +116,12 @@ dd:
   [DD17](dd17-joint-lm.md) is not offered: its frozen answer was "No speed-up".
 - **CLEAN.** Högbom only. Multi-scale made this loop worse in
   [DD12](dd12-msclean.md).
-- **Solution length in frequency.** Averaged channels may not cross the edge
+- **Solution length in frequency.** The default is about 26 MHz, which is all
+  the bandwidth DD16 had. One solution over a full L band of 856 MHz would be
+  a poor default, because the primary beam, and with it the error far from the
+  centre, changes much over that range. Independent solutions per 26 MHz have
+  not been tested side by side; the simulation must include them. Averaged
+  channels may not cross the edge
   of a gain solution. `snel config check` refuses that.
 - **Beam.** The nominal beam comes from the models the image stage already
   has. Only L band has been tested with DD; other bands warn.
@@ -200,7 +205,8 @@ bytes. One interval of 4 integrations with 64 antennas then needs:
 
 These are array sizes from the formats, not measured memory. One interval is
 the smallest chunk, so this is the lower limit for `data.memory_limit_gb`; a
-smaller limit is refused with the size needed. A shorter `freqint` lowers it.
+smaller limit is refused with the size needed. The table is for one solution
+over the whole band; solving per 26 MHz lowers it about 33 times.
 
 **Time.** Scaled by cells from DD16, one Gauss-Seidel solve of a full field
 takes about 2 to 6 hours and one Jacobi solve 0.6 to 2 hours. Twelve cycles
@@ -249,7 +255,8 @@ If E6 cannot be byte-identical because the order of the arithmetic differs,
 the cause is shown and a limit is set by amendment before the result is used.
 
 **S. Simulation, through `snel run`.** The simulated field and limits are
-those of [DD3c](dd3c-catalogue-pin.md): gain error at most 3.72e-3; bright
+those of [DD3c](dd3c-catalogue-pin.md), plus one case with a wide band and
+several solutions in frequency: gain error at most 3.72e-3; bright
 fluxes within 2 % and sources of 30 mJy or more within 10 %; false flux at
 most 1 %. Both loops of section 7 run. If neither passes, the stage does not
 merge.
@@ -284,8 +291,9 @@ The first choice is capture block 1680041776 (PKS 1718-649, L band, full
 track). A user of snelkat who images MeerKAT data was asked for fields with
 off-axis artefacts and named it as the worst of three in L band. The trouble
 comes from a source of 1.4 Jy (apparent) 0.65° from the centre. The reserve is
-1696659796 (NGC 3628), with a source of 0.56 Jy at 0.76°. Neither has been
-downloaded or looked at here. This replaces block 1752217944, which was
+1696659796 (NGC 3628), with a source of 0.56 Jy at 0.76°. Cutouts of both
+images were looked at for this note and show strong rings around these
+sources. The data themselves have not been downloaded. This replaces block 1752217944, which was
 proposed only because it is on nash.
 
 Three points follow from this choice:
@@ -297,14 +305,16 @@ Three points follow from this choice:
   `low_beam: report`. With `exclude` the source would get no gains of its own
   and nothing would be tested. R3 can show fewer artefacts; it cannot show a
   correct flux in that facet.
-- **Ordinary self-calibration comes first.** The images behind this advice had
-  one direction-independent round that solved delays only. Snelkat's own
-  self-calibration, with phases and then gains, may cure part of the
-  artefacts. DD is compared with that result, not with the earlier image. If
+- **Ordinary self-calibration comes first.** The artefacts survived one
+  direction-independent round that solved a delay and a phase per antenna
+  every 32 s, with one solution over the whole band. Amplitudes and changes
+  over frequency were not solved. Snelkat's own self-calibration must include
+  both, and DD is compared with that result, not with the earlier image. If
   the artefacts are gone after it, the reserve is used.
-- **Data.** The block must be fetched from the archive, and its size is not
-  known here. Room on nash is needed first. That the data may be used and
-  shown must be confirmed as well.
+- **Data.** Both blocks are public in the archive and may be used for the
+  test. Whether existing images of them may be shown is still being asked.
+  The data must be fetched first, and room on nash is needed for that. The
+  size is not known here.
 
 ## 9. Order of work
 
