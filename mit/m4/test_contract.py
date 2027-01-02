@@ -252,6 +252,18 @@ class Interface(unittest.TestCase):
                 ):
                     g.vis2dirty(**(kw | {"epsilon": eps}))
 
+    def test_trial_budget(self):
+        self.addCleanup(_core.experiment)
+        _core.experiment("tiles", 2, budget=1)
+        with self.assertRaisesRegex(ValueError, "memory budget"):
+            g.vis2dirty(**self.d)
+        _core.experiment("tiles", 2)
+        g.vis2dirty(**self.d)
+        self.assertGreater(_core.diagnostics()["bytes"], 1)
+        for invalid in (-1, 2**65):
+            with self.assertRaises(ValueError):
+                _core.experiment("tiles", 2, budget=invalid)
+
     def test_experiment_is_opt_in(self):
         self.addCleanup(_core.experiment)
         self.assertEqual(g.backend(), "m4-scalar-1")

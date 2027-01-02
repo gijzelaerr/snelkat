@@ -56,11 +56,26 @@ def measure(case, mode):
     )
 
 
-def freeze(case):
+def check_fit(exact, fitted):
+    # Round 5. The response method and scratch model changed. Keep both
+    # readings. O13's convergence limit also bounds the change of extrema.
+    for name in ("occupied", "updates", "i", "j", "max_division", "avx2"):
+        assert exact[name] == fitted[name], name
+    for name in ("min_product", "perimeter_inverse", "field_inverse"):
+        assert abs(fitted[name] - exact[name]) <= 1e-11 * abs(exact[name]), name
+    for reading in (exact, fitted):
+        assert reading["max_relative_change"] <= 1e-11
+
+
+def freeze(case, *, fitted=False):
     with np.load(result(case, "planned")) as old, np.load(result(case, "order")) as new:
         a, b = (json.loads(str(r["meta"])) for r in (old, new))
-        for k in ("plan", "dirty", "correction"):
+        for k in ("plan", "dirty"):
             assert a[k] == b[k]
+        if fitted:
+            check_fit(a["correction"], b["correction"])
+        else:
+            assert a["correction"] == b["correction"]
         limits = {}
         for k in ("D", "P", "pairedD", "pairedP", "V"):
             x, y = old[k], new[k]

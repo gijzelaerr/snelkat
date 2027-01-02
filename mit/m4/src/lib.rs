@@ -360,3 +360,6 @@ pub fn dirty2vis_multi<T: Real>(
     op.predict(sky, out);
     Ok(op.plan)
 }
+
+#[doc(hidden)]
+pub use control::tiled::Inner;

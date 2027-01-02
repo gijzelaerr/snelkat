@@ -67,12 +67,20 @@ _diagnostic.argtypes = [N]
 _diagnostic.restype = c.c_double
 
 
-def experiment(mode="control", workers=1):
+_budget = _lib.m4_budget
+_budget.argtypes = [N]
+_budget.restype = None
+
+
+def experiment(mode="control", workers=1, *, budget=8 << 30):
     """Set the calling thread's standalone experiment, returning pool size."""
     modes = ("control", "planned", "order", "tiles", "simd")
+    if not isinstance(budget, int) or not 0 <= budget <= N(-1).value:
+        raise ValueError("invalid memory budget")
     n = _switch(modes.index(mode), workers)
     if not n:
         raise ValueError("invalid worker pool")
+    _budget(budget)
     return n
 
 

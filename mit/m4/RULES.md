@@ -256,3 +256,115 @@ interpreter lacks pytest. The final synthetic MS and edge-derived
 benchmark series passed accuracy in 24/24 pairs and met the 2× rate
 gate in 0/24. The cause of the total timing gap is not isolated by
 this experiment. Keep the switch off.
+
+## Round 5, 2 January 2027, #259
+
+Status is standalone, opt-in code and synthetic measurements only.
+[Replay procedure](README.md), [O12 parameter records](KERNEL-SEARCH.md),
+[benchmarks](bench/README.md), [time log](HOURS.md).
+
+### O12–16, O32, O40–42, Q01–02
+
+The old fast path held tiled, row and column planes simultaneously in
+binary64, allocated three tap vectors for each active visibility, and
+expanded the selection into plane memberships. Its work model then charged
+at least 2,048 bytes per sample and 64 bytes per padded cell against a
+fixed default limit. Those charges explain both ordinary-call refusals.
+This trial uses one typed plane and transposed strips. It counts retained
+working arrays, sparse bucket overhead, a conservative FFT allowance and
+a bounded sample batch. Automatic planning can stream selection without
+allocating the field. In [plan-only tests](receipts/checks5.txt), 9,832²
+at 1e−4 requests 7,222,662,960 bytes in f32 or 8,257,598,896 in f64.
+Ten million active samples on 128² at 1e−4 request 964,834,624 bytes
+in f32. All fit 8 GiB. These are array estimates, not measured RSS at
+the two stress sizes. The split test uses a forced common plan and
+compares D and V with the single-pass result. Its numerical tolerance
+does not imply bit equality across different budgets.
+
+Plan rows 18–29 extend the table without renumbering prior rows.
+The factored control keeps the exponential and its old even-width path.
+Only newly added odd widths need a different footprint start. The
+correction cache holds geometry-only coefficients of the image operator
+and no reusable visibility inputs. O13's largest reported relative change
+across the trial ledger was 2.82e−14. The worst field inverse differed
+from the factored calculation by at most 2.19e−14 relatively.
+All serial and parallel diagnostics agreed apart from dispatch.
+
+### O60–77, O103–106
+
+The standing tests compared three schedules sharing the same spread and
+gather, so scheduling agreement could hide a common numerical fault.
+The new 90×50 padded-grid fixture compares both precisions with the
+independent factored reference and direct sums. It covers signed w,
+half tiles, both periodic seams, all flips, a nonzero centre and 1/n.
+Separate assertions exercise routing, ordering, the row floor, padding,
+tile storage, the signed index and worker bounds. [First mutations](receipts/faults5.txt)
+and [final mutations](receipts/faults5-final.txt) each caught 13/13.
+The first sample-order invocation used an invalid Cargo argument. The
+first final stale-tile edit also matched the benchmark and did not build.
+Both were corrected and rerun. Only test assertion failures count.
+
+The [before](receipts/before5.txt) and [final](receipts/scalar5.txt)
+default scalar replays independently compared all 890 products byte for
+byte with the saved arrays. Both reproduced all 178 settings including
+the input hashes and plans. Shard order changed only the printed order
+of the four wheel adjoint misses in the summaries.
+
+[Order calibration](receipts/order5.txt) retains two repeats of the
+original and proposed orders at matched plans. Reused 175 archived
+planned-control settings after checking both plans, all five output
+hashes and stable metadata. The archived large 1e−9 second run differed
+in elapsed time only. Recomputed w0, w1 and w-1 at 1e−6 where width 9
+changed the plan. Repeated the new serial order in every case and
+froze each record before SIMD. The [fast ledger](receipts/fast5.txt)
+and [audit](receipts/fast-audit5.txt) cover 890 products at four workers.
+All 890 were inside epsilon of the default scalar in both relative norms,
+matched the serial plane order byte for byte and met the O75 envelope.
+The largest fractions of epsilon against the default scalar were
+0.366 RMS and 0.553 peak. O69 flagged no doubled errors relative to
+0.7.0. All 178 trial adjoints and metamorphic checks passed, including
+the 88 predeclared small-dot cases under the adopted O71 rule.
+The wheel comparisons retain their four adjoint misses and one
+metamorphic miss.
+
+O63–66 passed on all 885 ordinary products. O70 remains a miss on all
+five H products. Fast D, P and V RMS on the 50-digit subset were 1.481,
+2.035 and 1.472 times 1e−12. Paired D and P repeated those misses.
+The scalar and wheel miss too. Binary64 phase rounding at thousands of
+turns remains the documented limit. No threshold changed.
+
+[Worker receipts](receipts/threads5.txt) record identical JSON and
+output digests for two fresh processes at every worker count from 1
+through 16 on the four seed-8 flat/curved and f32/f64 fixtures. The
+whole 178-setting replay compares serial and four-worker outputs.
+The [build and test record](receipts/checks5.txt) includes 30 tests in
+each Rust profile and 37 Python tests. Pytest was missing in the permitted
+environment. Unittest ran both test files with traceback rendering
+suppressed. The public interface and boundary replay lines matched the
+earlier records. No installed source lines appeared.
+
+### Additional precision limit, outside the 178 settings
+
+[Seed-3 check](receipts/precision5.txt), reproduced by `precision5.py`,
+uses the O105 rounded single inputs and compares D, P and V with direct
+sums. The fast f32 path passed 1e−4, 1e−5 and 1e−6. At 1e−7, D and V
+RMS errors of 1.172e−7 and 1.195e−7 miss. Repeating the same kernel
+and plan in f64 with identical rounded inputs and rounding the outputs
+to f32 reduced D RMS error to 2.516e−8. This isolates the added error
+to working precision. The share from each f32 stage is unknown.
+At 1e−8 the correctly rounded direct D alone has RMS error 2.509e−8.
+Acceptance at the existing boundary is distinct from attaining that
+precision. No silent precision change, rejection or wider tolerance
+was added. Keep this open under Q02 and O63–64.
+
+### For the coordinator
+
+Keep the switch off. Test 2 missed the timing target in every synthetic
+pair. The remaining time split is unknown. Q03–04 and O94–99 require
+the coordinator's controls, exclusive timing and integration gates.
+O78, Q07 and Q08 remain open. Neither real observations nor release
+artifacts were used here. The licence register is absent in the export.
+New MIT source paths relative to this directory for its two inventories
+are `src/control/{counting,packets,response}.rs`, `tests/round5.rs`,
+`bench/full5.py`, `precision5.py` and `round5.py`. The packet layout
+adapts the reviewer's supplied MIT experiment. No release file changed.

@@ -119,3 +119,8 @@ pub(crate) fn record(e: Estimate, d: Diagnostics) {
 pub extern "C" fn m4_diagnostic(i: usize) -> f64 {
     LAST.get().get(i).copied().unwrap_or(f64::NAN)
 }
+
+#[no_mangle]
+pub extern "C" fn m4_budget(bytes: usize) {
+    BUDGET.set(bytes);
+}

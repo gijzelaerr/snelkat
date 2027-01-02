@@ -1,346 +1,435 @@
 // SPDX-License-Identifier: MIT
-//! One plane at a time, one writer per tile. Only independent tap products
-//! are vectorised. Neither tile completion order nor worker ID enters a sum.
+//! Stable tile order. All cells of a footprint are local, including the
+//! periodic halo. Commit partial sums in tile order, independent of scheduling.
 use super::plane::Plane;
+use super::planner::{first, fraction, Trial};
 use super::*;
 use rayon::prelude::*;
+use rustfft::num_traits::Zero;
 
 pub(super) const SIDE: usize = 32;
+const MAX: usize = 16;
+const PITCH: usize = SIDE + MAX;
+const AREA: usize = PITCH * PITCH;
+const LANES: usize = 16;
 type C = Z<f64>;
-type Tile = [C; SIDE * SIDE];
-pub(super) struct Grid {
-    nv: usize,
-    pitch: usize,
-    cells: Vec<Tile>,
+
+pub(super) fn zeros<T: Zero + Clone>(n: usize) -> Result<Vec<T>> {
+    let mut v = Vec::new();
+    v.try_reserve_exact(n)
+        .map_err(|_| "plane buffer exceeds memory")?;
+    v.resize(n, T::zero());
+    Ok(v)
 }
-impl Grid {
-    fn new(p: Plan) -> Self {
-        let pitch = p.nv.div_ceil(SIDE);
-        Self {
-            nv: p.nv,
-            pitch,
-            cells: vec![[C::default(); SIDE * SIDE]; pitch * p.nu.div_ceil(SIDE)],
-        }
-    }
-    pub(super) fn read(&self, rows: &mut [C]) {
-        for (u, row) in rows.chunks_exact_mut(self.nv).enumerate() {
-            for (v, dst) in row.chunks_mut(SIDE).enumerate() {
-                let tile = &self.cells[u / SIDE * self.pitch + v];
-                let start = u % SIDE * SIDE;
-                dst.copy_from_slice(&tile[start..start + dst.len()]);
-            }
-        }
-    }
-    pub(super) fn write(&mut self, rows: &[C]) {
-        for (u, row) in rows.chunks_exact(self.nv).enumerate() {
-            for (v, src) in row.chunks(SIDE).enumerate() {
-                let tile = &mut self.cells[u / SIDE * self.pitch + v];
-                let start = u % SIDE * SIDE;
-                tile[start..start + src.len()].copy_from_slice(src);
-            }
-        }
+pub(super) fn reserve<T>(n: usize) -> Result<Vec<T>> {
+    let mut v = Vec::new();
+    v.try_reserve_exact(n)
+        .map_err(|_| "working buffer exceeds memory")?;
+    Ok(v)
+}
+pub(super) struct Grid<T> {
+    pub(super) cells: Vec<Z<T>>,
+}
+impl<T: Real> Grid<T> {
+    pub(super) fn new(p: Plan) -> Result<Self> {
+        Ok(Self {
+            cells: zeros(size(p.nu, p.nv)?)?,
+        })
     }
 }
 
-// A run ends at either a periodic seam or a tile edge. Repeated wraps on
-// forced small grids are retained, in ascending tap order.
 #[derive(Clone, Copy)]
-struct Run {
-    bin: usize,
-    start: usize,
-    len: usize,
+struct Record {
+    tile: usize,
+    start: i64,
+    index: usize,
+    local: usize,
+    frac: [f64; 3],
+    value: C,
+    sum: C,
 }
-fn runs(w: &Window, n: usize) -> impl Iterator<Item = Run> {
-    let mut bin = w.start.rem_euclid(n as i64) as usize;
-    let mut start = 0;
-    let width = w.taps.len();
-    std::iter::from_fn(move || {
-        if start == width {
-            return None;
-        }
-        let len = (width - start).min(SIDE - bin % SIDE).min(n - bin);
-        let run = Run { bin, start, len };
-        bin = (bin + len) % n;
-        start += len;
-        Some(run)
-    })
-}
-
-struct Footprint {
-    u: Window,
-    v: Window,
-    w: Window,
-    origin: C,
-}
-impl Footprint {
-    fn new(op: &Operator, s: &Sample) -> Self {
-        let p = op.plan;
-        let k = kernel_row(p.kernel_index).unwrap();
-        let o = op.options;
+impl Record {
+    fn new<T: Real>(o: &Options, p: Plan, s: Sample, data: Option<VisData>) -> Self {
         let w = sign(o.flip_w) * s.w;
         let a =
             s.u * o.center_x + s.v * o.center_y + if o.do_wgridding { w * p.nshift } else { 0. };
+        let origin = cis(a);
+        let x = sign(o.flip_u) * s.u * o.pixsize_x * p.nu as f64;
+        let y = sign(o.flip_v) * s.v * o.pixsize_y * p.nv as f64;
+        let z = if o.do_wgridding { w / p.dw } else { 0. };
+        let u = first(x, p.supp).rem_euclid(p.nu as i64) as usize;
+        let v = first(y, p.supp).rem_euclid(p.nv as i64) as usize;
         Self {
-            origin: cis(a),
-            u: Window::new(k, sign(o.flip_u) * s.u * o.pixsize_x * p.nu as f64),
-            v: Window::new(k, sign(o.flip_v) * s.v * o.pixsize_y * p.nv as f64),
-            w: if o.do_wgridding {
-                Window::new(k, w / p.dw)
+            tile: (u / SIDE * SIDE) * p.nv + v / SIDE * SIDE,
+            start: if o.do_wgridding { first(z, p.supp) } else { 0 },
+            local: (u % SIDE) * PITCH + v % SIDE,
+            index: s.index,
+            frac: [x, y, z].map(|x| fraction(x, p.supp)),
+            value: if let Some(data) = data {
+                origin * (data.get::<T>(s.index) * s.weight)
             } else {
-                Window {
-                    start: 0,
-                    taps: vec![1.],
-                }
+                origin.conj() * s.weight
             },
+            sum: C::default(),
         }
-    }
-    fn weight(&self, t: i64) -> f64 {
-        self.w.taps[(t - self.w.start) as usize]
     }
 }
-struct Schedule {
-    windows: Vec<Footprint>,
-    copies: Vec<(i64, usize)>,
-    parallel: bool,
-    vector: bool,
-}
-impl Schedule {
-    fn new(op: &Operator, engine: Engine) -> Self {
-        let parallel = engine != Engine::PlaneOrder;
-        let make = |s: &Sample| Footprint::new(op, s);
-        let windows: Vec<_> = if parallel {
-            op.active.par_iter().map(make).collect()
-        } else {
-            op.active.iter().map(make).collect()
-        };
-        let mut copies = Vec::with_capacity(op.active.len() * windows[0].w.taps.len());
-        for (id, x) in windows.iter().enumerate() {
-            for d in 0..x.w.taps.len() {
-                copies.push((x.w.start + d as i64, id));
-            }
-        }
-        // The secondary key is the original active-sample ordinal.
-        copies.sort_unstable();
-        Self {
-            windows,
-            copies,
-            parallel,
-            vector: engine == Engine::Simd && available(),
-        }
-    }
-    fn planes(&self) -> impl Iterator<Item = &[(i64, usize)]> {
-        self.copies.chunk_by(|a, b| a.0 == b.0)
-    }
+#[path = "counting.rs"]
+mod counting;
+pub(super) fn storage<T: Real>(p: &Plan, pixels: usize, cells: usize, n: usize) -> u128 {
+    let complex = size_of::<Z<T>>() as u128;
+    let grid = complex * cells as u128;
+    let tiles = complex * AREA as u128 * LANES as u128;
+    let field = (size_of::<planner::Screen>()
+        + size_of::<C>()
+        + plane::sum_width::<T>() * size_of::<f64>()) as u128
+        * pixels as u128;
+    // Column strip, conservative allowance for FFT scratch and twiddles.
+    let axes = p.nu as u128 + p.nv as u128;
+    let fft = complex
+        * (plane::TASKS as u128 * (plane::STRIP as u128 * p.nu as u128 + 8 * axes) + 32 * axes);
+    grid + tiles
+        + field
+        + fft
+        + 32 * axes
+        + 16384
+        + size_of::<Record>() as u128 * n as u128
+        + counting::overhead(n, p)
 }
 
-struct Part {
-    id: usize,
-    u: Run,
-    v: Run,
-}
-fn spread(
-    grid: &mut Grid,
-    bins: &mut [Vec<Part>],
+// Copy contiguous runs, including multiple wraps on tiny forced grids.
+fn transfer<T: Real, const SPREAD: bool>(
+    grid: &mut [Z<T>],
+    buf: &mut [Z<T>],
     p: Plan,
-    s: &Schedule,
-    plane: &[(i64, usize)],
-    values: &[C],
+    tile: usize,
 ) {
-    let t = plane[0].0;
-    for b in bins.iter_mut() {
-        b.clear();
-    }
-    for &(_, id) in plane {
-        let x = &s.windows[id];
-        for u in runs(&x.u, p.nu) {
-            for v in runs(&x.v, p.nv) {
-                bins[u.bin / SIDE * grid.pitch + v.bin / SIDE].push(Part { id, u, v });
+    let row = tile / p.nv;
+    let col = tile % p.nv;
+    let width = SIDE + p.supp - 1;
+    for i in 0..width {
+        let base = (row + i) % p.nu * p.nv;
+        let mut left = &mut buf[i * PITCH..i * PITCH + width];
+        let mut j = col;
+        while !left.is_empty() {
+            let n = left.len().min(p.nv - j);
+            let cells = &mut grid[base + j..base + j + n];
+            if SPREAD {
+                for (g, b) in cells.iter_mut().zip(&*left) {
+                    *g = *g + *b;
+                }
+            } else {
+                left[..n].copy_from_slice(cells);
             }
+            j = 0;
+            left = &mut left[n..];
         }
-    }
-    let apply = |(tile, parts): (&mut Tile, &Vec<Part>)| {
-        tile.fill(C::default());
-        for &Part { id, u, v } in parts {
-            let x = &s.windows[id];
-            let base = values[id] * x.weight(t);
-            let weights = &x.v.taps[v.start..v.start + v.len];
-            for i in 0..u.len {
-                let offset = (u.bin % SIDE + i) * SIDE + v.bin % SIDE;
-                add(
-                    &mut tile[offset..offset + v.len],
-                    weights,
-                    base * x.u.taps[u.start + i],
-                    s.vector,
-                );
-            }
-        }
-    };
-    if s.parallel {
-        grid.cells
-            .par_iter_mut()
-            .zip(bins.par_iter())
-            .for_each(apply);
-    } else {
-        grid.cells.iter_mut().zip(bins.iter()).for_each(apply);
     }
 }
 
-fn gather(grid: &Grid, p: Plan, s: &Schedule, plane: &[(i64, usize)], sums: &mut [(Sum, Sum)]) {
-    let read = |&(t, id): &(i64, usize)| {
-        let x = &s.windows[id];
-        let mut sum = C::default();
-        for u in runs(&x.u, p.nu) {
-            for i in 0..u.len {
-                let mut row = C::default();
-                for v in runs(&x.v, p.nv) {
-                    let tile = &grid.cells[u.bin / SIDE * grid.pitch + v.bin / SIDE];
-                    let offset = (u.bin % SIDE + i) * SIDE + v.bin % SIDE;
-                    dot(
-                        &mut row,
-                        &tile[offset..offset + v.len],
-                        &x.v.taps[v.start..v.start + v.len],
-                        s.vector,
-                    );
+#[path = "packets.rs"]
+mod packets;
+type Job<'a, T> = Option<(&'a mut [Record], &'a mut [Z<T>])>;
+struct Schedule<T: Real> {
+    fit: packets::Fit<T>,
+    records: Vec<Record>,
+    starts: Vec<i64>,
+    tiles: Vec<std::ops::Range<usize>>,
+    positions: Vec<usize>,
+    groups: Vec<std::ops::Range<usize>>,
+    buffers: Vec<Z<T>>,
+    parallel: bool,
+}
+impl<T: Real> Schedule<T> {
+    fn new(op: &Trial, engine: Engine) -> Result<Self> {
+        let tile_count = op
+            .batch
+            .min(op.plan.nu.div_ceil(SIDE) * op.plan.nv.div_ceil(SIDE));
+        Ok(Self {
+            fit: packets::Fit::new(
+                kernel_row(op.plan.kernel_index).unwrap(),
+                engine == Engine::Simd,
+            ),
+            records: reserve(op.batch)?,
+            starts: reserve(op.batch.min(op.plan.nplanes))?,
+            positions: zeros(op.batch)?,
+            tiles: reserve(tile_count)?,
+            groups: reserve(tile_count)?,
+            buffers: zeros(AREA * LANES)?,
+            parallel: engine != Engine::PlaneOrder,
+        })
+    }
+    fn batch(
+        &mut self,
+        op: &Trial,
+        source: &mut impl Iterator<Item = Sample>,
+        data: Option<VisData>,
+    ) -> bool {
+        self.records.clear();
+        self.records.extend(
+            source
+                .take(op.batch)
+                .map(|s| Record::new::<T>(op.options, op.plan, s, data)),
+        );
+        if self.records.is_empty() {
+            return false;
+        }
+        counting::sort(
+            &mut self.records,
+            self.parallel,
+            &mut self.positions,
+            &mut self.starts,
+            &mut self.tiles,
+        );
+        true
+    }
+    fn visit(&mut self, op: &Trial, mut f: impl FnMut(&mut Self, i64)) {
+        let mut end = i64::MIN;
+        let layers = if op.options.do_wgridding {
+            op.plan.supp as i64
+        } else {
+            1
+        };
+        for i in 0..self.starts.len() {
+            let start = self.starts[i];
+            for t in start.max(end)..start + layers {
+                self.groups.clear();
+                for range in &self.tiles {
+                    let offset = range.start;
+                    let tile = &self.records[range.clone()];
+                    let a = tile.partition_point(|s| s.start <= t - layers);
+                    let b = tile.partition_point(|s| s.start <= t);
+                    if a < b {
+                        self.groups.push(offset + a..offset + b);
+                    }
                 }
-                sum += row * x.u.taps[u.start + i];
+                f(self, t);
+            }
+            end = start + layers;
+        }
+    }
+    fn mark_rows(&self, p: Plan, active: &mut [bool]) {
+        active.fill(false);
+        for group in &self.groups {
+            let row = self.records[group.start].tile / p.nv;
+            for i in row..row + SIDE + p.supp - 1 {
+                active[i % p.nu] = true;
             }
         }
-        sum * x.weight(t)
-    };
-    let values: Vec<_> = if s.parallel {
-        plane.par_iter().map(read).collect()
-    } else {
-        plane.iter().map(read).collect()
-    };
-    for (&(_, id), v) in plane.iter().zip(values) {
-        sums[id].0.add(v.re);
-        sums[id].1.add(v.im);
+    }
+    fn apply<const SPREAD: bool>(&mut self, op: &Trial, t: i64, grid: &mut [Z<T>]) {
+        let p = op.plan;
+        let fit = &self.fit;
+        if SPREAD {
+            grid.fill(Z::zero());
+        }
+        for batch in self.groups.chunks(LANES) {
+            let mut rest = &mut self.records[..];
+            let mut offset = 0;
+            let mut tasks: [Job<'_, T>; LANES] = std::array::from_fn(|_| None);
+            for ((dst, range), buf) in tasks
+                .iter_mut()
+                .zip(batch)
+                .zip(self.buffers.as_chunks_mut::<AREA>().0)
+            {
+                let (head, tail) = rest.split_at_mut(range.end - offset);
+                let samples = &mut head[range.start - offset..];
+                offset = range.end;
+                rest = tail;
+                if SPREAD {
+                    buf.fill(Z::zero());
+                } else {
+                    transfer::<_, false>(grid, buf, p, samples[0].tile);
+                }
+                *dst = Some((samples, buf));
+            }
+            let run =
+                |(samples, buf)| fit.sweep::<SPREAD>(buf, samples, t, op.options.do_wgridding);
+            if self.parallel && batch.len() > 1 {
+                tasks.into_par_iter().flatten().for_each(run);
+            } else {
+                tasks.into_iter().flatten().for_each(run);
+            }
+            if SPREAD {
+                for (range, buf) in batch.iter().zip(self.buffers.as_chunks_mut::<AREA>().0) {
+                    transfer::<_, true>(grid, buf, p, self.records[range.start].tile);
+                }
+            }
+        }
     }
 }
 
 pub(crate) fn invert<T: Real>(
-    op: &Operator,
+    op: &Trial,
     engine: Engine,
     data: VisData,
     out: &mut [T],
 ) -> Result<()> {
-    if engine == Engine::PlannedControl || op.pixels.is_empty() {
-        return op.invert(data, out);
+    if let Some(control) = &op.scalar {
+        return control.invert(data, out);
+    }
+    if op.plan.nvis == 0 {
+        out.fill(T::zero());
+        return Ok(());
     }
     execution::install(|| {
-        let s = Schedule::new(op, engine);
-        let values: Vec<_> = op
-            .active
-            .iter()
-            .zip(&s.windows)
-            .map(|(a, x)| x.origin * (data.get::<T>(a.index) * a.weight))
-            .collect();
-        let mut grid = Grid::new(op.plan);
-        let mut bins: Vec<_> = (0..grid.cells.len()).map(|_| Vec::new()).collect();
-        let mut sums = vec![Sum::default(); out.len()];
-        let mut transform = Plane::new(op.plan, false);
-        for plane in s.planes() {
-            spread(&mut grid, &mut bins, op.plan, &s, plane, &values);
-            transform.invert(op, &grid, plane[0].0, &mut sums);
+        let mut s = Schedule::<T>::new(op, engine)?;
+        let mut transform = Plane::new(op, false, s.parallel)?;
+        let stride = plane::sum_width::<T>();
+        let mut sums = zeros::<f64>(size(out.len(), stride)?)?;
+        out.fill(T::zero());
+        let mut source = op.input.samples::<T>();
+        while s.batch(op, &mut source, Some(data)) {
+            s.visit(op, |s, t| {
+                s.mark_rows(op.plan, &mut transform.active);
+                s.apply::<true>(op, t, transform.cells());
+                transform.invert(op, t, out, &mut sums);
+            });
         }
-        for ((dst, sum), p) in out.iter_mut().zip(sums).zip(&op.pixels) {
-            *dst = T::of(sum.total() * p.scale);
+        for ((dst, parts), p) in out
+            .iter_mut()
+            .zip(sums.chunks_exact(stride))
+            .zip(op.pixels.iter())
+        {
+            let high = if T::SINGLE { parts[1] } else { dst.to() };
+            *dst = T::of((high + parts[0]) * p.scale);
         }
-    });
-    Ok(())
+        Ok(())
+    })
 }
-
 pub(crate) fn predict<T: Real>(
-    op: &Operator,
+    op: &Trial,
     engine: Engine,
     sky: &[T],
     out: &mut [Z<T>],
 ) -> Result<()> {
-    if engine == Engine::PlannedControl || op.pixels.is_empty() {
-        op.predict(sky, out);
+    if let Some(control) = &op.scalar {
+        control.predict(sky, out);
+        return Ok(());
+    }
+    out.fill(Z::zero());
+    if op.plan.nvis == 0 {
         return Ok(());
     }
     execution::install(|| {
-        let s = Schedule::new(op, engine);
-        let mut grid = Grid::new(op.plan);
-        let mut sums = vec![(Sum::default(), Sum::default()); op.active.len()];
-        let mut transform = Plane::new(op.plan, true);
-        for plane in s.planes() {
-            transform.predict(op, &mut grid, plane[0].0, sky);
-            gather(&grid, op.plan, &s, plane, &mut sums);
+        let mut s = Schedule::<T>::new(op, engine)?;
+        let mut transform = Plane::new(op, true, s.parallel)?;
+        let mut source = op.input.samples::<T>();
+        while s.batch(op, &mut source, None) {
+            s.visit(op, |s, t| {
+                s.mark_rows(op.plan, &mut transform.active);
+                transform.predict(op, t, sky);
+                s.apply::<false>(op, t, transform.cells());
+            });
+            for x in &s.records {
+                let v = x.value * x.sum;
+                out[x.index] = Z::new(T::of(v.re), T::of(v.im));
+            }
         }
-        out.fill(Z::new(T::of(0.), T::of(0.)));
-        for ((a, x), (re, im)) in op.active.iter().zip(&s.windows).zip(sums) {
-            let v = x.origin.conj() * C::new(re.total(), im.total()) * a.weight;
-            out[a.index] = Z::new(T::of(v.re), T::of(v.im));
-        }
-    });
-    Ok(())
+        Ok(())
+    })
 }
-
 pub(crate) fn available() -> bool {
     #[cfg(target_arch = "x86_64")]
     {
-        is_x86_feature_detected!("avx2")
+        is_x86_feature_detected!("avx2") && is_x86_feature_detected!("fma")
     }
     #[cfg(not(target_arch = "x86_64"))]
     {
         false
     }
 }
-fn add(dst: &mut [C], weights: &[f64], value: C, _vector: bool) {
-    #[cfg(target_arch = "x86_64")]
-    if _vector {
-        // SAFETY: Schedule checked AVX2. Both slices have the same tap count.
-        return unsafe { packet::add(dst, weights, value) };
-    }
-    for (d, &w) in dst.iter_mut().zip(weights) {
-        *d += value * w;
-    }
+
+/// Single-plane experiment. Stage exactly the same records, packet loop and
+/// halo transfers as the operator. The caller supplies pre-sorted coordinates.
+pub struct Inner<T: Real> {
+    p: Plan,
+    fit: packets::Fit<T>,
+    buf: Vec<Z<T>>,
+    samples: Vec<Record>,
 }
-fn dot(acc: &mut C, src: &[C], weights: &[f64], _vector: bool) {
-    #[cfg(target_arch = "x86_64")]
-    if _vector {
-        // SAFETY: as for add. Reduce the products in scalar tap order.
-        return unsafe { packet::dot(acc, src, weights) };
+impl<T: Real> Inner<T> {
+    pub fn new(index: usize, n: usize, points: impl Iterator<Item = ([f64; 2], Z<T>)>) -> Self {
+        let k = kernel_row(index).unwrap();
+        let p = Plan {
+            nu: n,
+            nv: n,
+            supp: k.w,
+            ..Plan::default()
+        };
+        let samples = points
+            .enumerate()
+            .map(|(index, ([x, y], value))| {
+                let [a, b] = [x, y].map(|c| first(c, k.w).rem_euclid(n as i64) as usize);
+                Record {
+                    index,
+                    tile: (a / SIDE * SIDE) * n + b / SIDE * SIDE,
+                    local: (a % SIDE) * PITCH + b % SIDE,
+                    start: 0,
+                    frac: [fraction(x, k.w), fraction(y, k.w), 0.],
+                    value: C::new(value.re.to(), value.im.to()),
+                    sum: C::default(),
+                }
+            })
+            .collect();
+        Self {
+            p,
+            fit: packets::Fit::new(k, true),
+            buf: zeros(AREA).unwrap(),
+            samples,
+        }
     }
-    for (&a, &w) in src.iter().zip(weights) {
-        *acc += a * w;
+    pub fn groups(&self) -> usize {
+        self.samples.chunk_by(|x, y| x.tile == y.tile).count()
+    }
+    pub fn run<const SPREAD: bool>(&mut self, grid: &mut [Z<T>], pred: &mut [Z<T>]) {
+        for tile in self.samples.chunk_by_mut(|a, b| a.tile == b.tile) {
+            let base = tile[0].tile;
+            if SPREAD {
+                self.buf.fill(Z::zero());
+            } else {
+                transfer::<_, false>(grid, &mut self.buf, self.p, base);
+            }
+            self.fit.sweep::<SPREAD>(&mut self.buf, tile, 0, false);
+            if SPREAD {
+                transfer::<_, true>(grid, &mut self.buf, self.p, base);
+            } else {
+                for s in tile {
+                    pred[s.index] = Z::new(T::of(s.sum.re), T::of(s.sum.im));
+                    s.sum = C::default();
+                }
+            }
+        }
     }
 }
 
-#[cfg(target_arch = "x86_64")]
-mod packet {
+#[cfg(test)]
+mod tests {
     use super::*;
-    use std::arch::x86_64::*;
-    #[target_feature(enable = "avx2")]
-    pub(super) unsafe fn add(dst: &mut [C], weights: &[f64], value: C) {
-        let base = _mm256_setr_pd(value.re, value.im, value.re, value.im);
-        let (pairs, tail) = dst.as_chunks_mut::<2>();
-        for (pair, &[a, b]) in pairs.iter_mut().zip(weights.as_chunks::<2>().0) {
-            let tap = _mm256_setr_pd(a, a, b, b);
-            // Complex<f64> is repr(C). A pair contains four consecutive doubles.
-            let ptr = pair.as_mut_ptr().cast::<f64>();
-            let updated = _mm256_add_pd(_mm256_loadu_pd(ptr), _mm256_mul_pd(base, tap));
-            _mm256_storeu_pd(ptr, updated);
-        }
-        if let [d] = tail {
-            *d += value * weights[weights.len() - 1];
-        }
-    }
-    #[target_feature(enable = "avx2")]
-    pub(super) unsafe fn dot(acc: &mut C, src: &[C], weights: &[f64]) {
-        let (pairs, tail) = src.as_chunks::<2>();
-        for (pair, &[a, b]) in pairs.iter().zip(weights.as_chunks::<2>().0) {
-            let tap = _mm256_setr_pd(a, a, b, b);
-            let data = _mm256_loadu_pd(pair.as_ptr().cast::<f64>());
-            let mut products = [0.; 4];
-            _mm256_storeu_pd(products.as_mut_ptr(), _mm256_mul_pd(data, tap));
-            *acc += C::new(products[0], products[1]);
-            *acc += C::new(products[2], products[3]);
-        }
-        if let [d] = tail {
-            *acc += *d * weights[weights.len() - 1];
-        }
+    #[test]
+    fn stable_sample_order() {
+        let o = Options {
+            nx: 36,
+            ny: 20,
+            pixsize_x: 0.002,
+            pixsize_y: 0.003,
+            epsilon: 1e-4,
+            ..Options::default()
+        };
+        let u = [1.; 3 * 101];
+        let op = planner::prepare::<f64>(
+            &o,
+            &u,
+            &[C_LIGHT],
+            VisData::Unit,
+            Weights::None,
+            None,
+            false,
+            usize::MAX,
+        )
+        .unwrap();
+        let mut schedule = Schedule::<f64>::new(&op, Engine::Tiles).unwrap();
+        schedule.batch(&op, &mut op.input.samples::<f64>(), None);
+        assert!(schedule.records.iter().map(|s| s.index).eq(0..101));
     }
 }

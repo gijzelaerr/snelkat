@@ -59,7 +59,11 @@ struct Window {
 }
 impl Window {
     fn new(k: KernelRow, c: f64) -> Self {
-        let start = c.ceil() as i64 - (k.w / 2) as i64;
+        let start = if k.w % 2 == 1 {
+            planner::first(c, k.w)
+        } else {
+            c.ceil() as i64 - (k.w / 2) as i64
+        };
         let taps = (0..k.w)
             .map(|i| kernel(k, (start + i as i64) as f64 - c))
             .collect();
@@ -374,7 +378,11 @@ impl<'a> Operator<'a> {
                 if !h.is_finite() || h.abs() > 2f64.powi(52) {
                     return Err("too many w planes".into());
                 }
-                let start = h.ceil() as i64 - (k.w / 2) as i64;
+                let start = if k.w % 2 == 1 {
+                    planner::first(h, k.w)
+                } else {
+                    h.ceil() as i64 - (k.w / 2) as i64
+                };
                 first = first.min(start);
                 last = last.max(start + k.w as i64 - 1);
             }

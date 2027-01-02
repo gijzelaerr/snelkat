@@ -63,7 +63,7 @@ def positions(args):
     station = np.column_stack((-north * np.sin(lat), east, north * np.cos(lat)))
     i, j = np.triu_indices(len(station), 1)
     x, y, z = (station[i] - station[j]).T
-    h = np.linspace(-np.pi / 3, np.pi / 3, 32)[:, None]
+    h = np.linspace(-np.pi / 3, np.pi / 3, getattr(args, "angles", 32))[:, None]
     q = np.cos(h) * x - np.sin(h) * y
     uvw = np.stack(
         (
@@ -84,7 +84,7 @@ def ordered(records, cell, plan):
     n = plan["nu"]
     if n != plan["nv"] or n % 32:
         raise ValueError("test needs a square plane of whole tiles")
-    starts = np.ceil(records[:, :2] * cell * n).astype("i8") - plan["supp"] // 2
+    starts = np.ceil(records[:, :2] * cell * n - plan["supp"] / 2).astype("i8")
     u, v = (starts % n // 32).T
     return records[np.lexsort((records[:, 2], v, u))]
 
@@ -196,6 +196,11 @@ def compare(args, raw, precision):
         epsilon=eps,
         do_wgridding=False,
         return_info=True,
+        **(
+            {"kernel": (2 if precision == "f32" else 6, 2560, 2560)}
+            if args.round4
+            else {}
+        ),
     )
     if p["nvis"] != len(data) or p["nplanes"] != 1:
         raise ValueError("M4 workload mismatch")
@@ -254,6 +259,11 @@ def compare(args, raw, precision):
 def options():
     parser = argparse.ArgumentParser()
     parser.add_argument("--cpu", type=int, required=True)
+    parser.add_argument(
+        "--round4",
+        action="store_true",
+        help="freeze M4 widths and padded lengths at the round 4 test plans",
+    )
     parser.add_argument("--cell", type=float, default=2e-5)
     parser.add_argument("--ms", type=Path)
     parser.add_argument("--start", type=int, default=0)

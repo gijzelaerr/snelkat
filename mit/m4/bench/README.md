@@ -353,3 +353,85 @@ gather bottleneck in isolation.
 | Size |16|1e-4|0.068234|0.361009|0.191, 0.191, 0.170|8.56e-6|
 | Size |1|1e-6|0.138778|0.476922|0.273, 0.317, 0.299|8.25e-8|
 | Size |16|1e-6|0.080524|0.363123|0.220, 0.213, 0.226|8.25e-8|
+
+## Round 5 on glacier, 2027-01-02
+
+All readings here are indicative, shared Windows host. The runs overlap
+other synthetic replays. There was no exclusive timing slot. The deciding
+test remains the one-core inner loop. The coordinator still has to run it
+on nash. These runs make no performance claim.
+
+### Test 1
+
+Run the same command as above with `--cpu 6 --round4` for the matched
+test, or omit `--round4` for automatic planning. The switch fixes M4's
+widths at 6 and 8 and both grids at 2560². The two input hashes including
+sample order match [round 4](round4-glacier.txt). All runs use 516,096
+synthetic samples, warm-up then five readings. Both inner directions use
+the operator's packet routine and real periodic halo copies. One load now
+denotes one staged tile including its halo. Preparation, sorting, fitting
+the coefficients and FFTs are outside the clock. The five wheel differences
+still measure the slope of a whole call, including variable validation and
+sorting costs. They do not isolate the wheel's inner loop.
+
+| Matched direction | Round 4 ns/vis | Round 4 Gcell/s | Round 5 ns/vis | Round 5 Gcell/s | 0.7.0 slope ns/vis | 0.7.0 Gcell/s |
+|---|---:|---:|---:|---:|---:|---:|
+| f32 gather |120.65|0.298|26.69|1.349|243.72|0.201|
+| f32 spread |133.47|0.270|27.11|1.328|249.21|0.197|
+| f64 gather |155.48|0.412|43.83|1.460|161.12|0.397|
+| f64 spread |162.54|0.394|53.70|1.192|160.87|0.398|
+
+[Matched run](matched5.txt) dot discrepancies on the sum of absolute dot
+terms were 1.35e−10 and 6.81e−17. [Step 3](inner5.txt), before the new
+planner rows, measured 24.66/27.14 and 43.97/55.33 ns/vis. The final
+[automatic run](auto5.txt) measured 24.00/24.63 ns/vis at width 7 in f32
+(2.042/1.989 Gcell/s), and 54.63/61.14 ns/vis at width 8 in f64
+(1.172/1.047 Gcell/s). Width 7 changes the sort keys, so the f32 automatic
+input digest differs. The variation in both M4 and wheel readings is
+material. Do not use a ratio across series as a speed estimate.
+
+### Test 2
+
+[Final paired runs](full5.txt) and [first attempt](full5-first.txt) use
+`bench/full5.py`. Run through `safe.py` with arguments `1024 1e-4 3`,
+`1024 1e-6 3`, `4096 1e-4 3` and `4096 1e-6 3` in that order.
+Set the Rayon budget to four. The synthetic extension of the round 3
+test uses the test 1 array, seed 259 with 64 hour angles and eight
+frequencies converted to 1,032,192 wavelength samples at unit scale.
+The signed w interval is [−20,817.74, 20,747.45], the field is 0.02048
+radians across and both v and w are flipped. Every weight is one. Each
+fresh process warms once and times one inversion and prediction of its
+own dirty image, including planning and all copies in the public calls.
+Three wheel/M4 pairs per setting. All measured output hashes agree
+with warm-up and across repeats within each arm. Medians below count
+a visibility once per direction. The combined column takes the median
+of each pair of direction times divided by twice the sample count.
+
+| Size | Precision | Arm | Width | Planes | D ns/vis | D Gcell/s | V ns/vis | V Gcell/s | Combined ns/vis |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|
+|1024|f32|0.7.0|6|9|264|0.818|279|0.773|272|
+|1024|f32|M4|7|15|725|0.473|798|0.430|762|
+|1024|f64|0.7.0|8|11|454|1.128|426|1.202|449|
+|1024|f64|M4|8|19|1365|0.375|1155|0.443|1234|
+|4096|f32|0.7.0|7|10|1579|0.217|1505|0.228|1564|
+|4096|f32|M4|8|15|3085|0.166|2888|0.177|2950|
+|4096|f64|0.7.0|11|13|1714|0.777|1567|0.849|1647|
+|4096|f64|M4|10|17|4566|0.219|4077|0.245|4345|
+
+The first attempt preceded reuse of the short-span counts and the
+reduction in field and sum storage. M4 combined medians were 1354, 1385,
+2976 and 4087 ns/vis in table order. The corresponding wheel medians were
+228, 337, 846 and 1436. Both series miss the full-call timing target in
+every pair. M4 performs more transforms on these plans. The exact share
+of the remaining gap due to each stage is unknown.
+
+The large synthetic calls have no affordable full scalar round trip
+(1.08e12 to 1.73e13 visibility-pixel pairs per direction). Independently
+sum all samples at the four corners, centre and one interior pixel and
+all sky pixels at four baselines including both w extrema. Check each
+arm's actual D and its own D-to-V round trip. The largest M4 relative
+RMS on those subsets was 6.00e−5 for f32 and 1.34e−7 for f64.
+The peak ratios were at most 4.85e−5 and 9.94e−8 respectively.
+These small checks do not qualify the full-array gate. The frozen
+measurement-set test, CPU allocation and acceptance rule remain with
+the coordinator.

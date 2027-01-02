@@ -1,26 +1,36 @@
 // SPDX-License-Identifier: MIT
-//! Test 1 only. A single typed plane with the round 3 kernel rows.
-//! No calls into the transform or scheduling code. See bench/README.md.
-use m4::{kernel_row, KernelRow, Real, Z};
+//! Test 1. Round 4's independent exact-tap sweep remains a test control.
+#[cfg(test)]
+use m4::KernelRow;
+use m4::{kernel_row, Real, Z};
 use std::{env, hint::black_box, io::Read, time::Instant};
 
+#[cfg(test)]
 const SIDE: usize = 32;
+#[cfg(test)]
 const AREA: usize = SIDE * SIDE;
+#[cfg(test)]
 const MAX: usize = 16;
+#[cfg(test)]
 type Tile<T> = [Z<T>; AREA];
 
 struct Sample<T> {
     // Unwrapped grid coordinates and periodic support starts.
     center: [f64; 2],
+    #[cfg(test)]
     start: [usize; 2],
     value: Z<T>,
 }
 
 fn sample<T: Real>(center: [f64; 2], value: Z<T>, n: usize, width: usize) -> Sample<T> {
+    #[cfg(not(test))]
+    let _ = (n, width);
+    #[cfg(test)]
     let start =
         center.map(|x| (x.ceil() as i64 - (width / 2) as i64).rem_euclid(n as i64) as usize);
     Sample {
         center,
+        #[cfg(test)]
         start,
         value,
     }
@@ -28,6 +38,7 @@ fn sample<T: Real>(center: [f64; 2], value: Z<T>, n: usize, width: usize) -> Sam
 
 // Same sampled function and half-open footprint as control::Window.
 // The private control stores Vec<f64>. Here the working taps are typed.
+#[cfg(test)]
 fn taps<T: Real>(k: KernelRow, x: f64) -> [T; MAX] {
     let mut result = [T::zero(); MAX];
     let first = x.ceil() as i64 - (k.w / 2) as i64;
@@ -41,6 +52,7 @@ fn taps<T: Real>(k: KernelRow, x: f64) -> [T; MAX] {
     result
 }
 
+#[cfg(test)]
 struct Group {
     begin: usize,
     end: usize,
@@ -49,6 +61,7 @@ struct Group {
 }
 
 // Binning is outside the clock, with no grid reads or kernel evaluations.
+#[cfg(test)]
 fn groups<T>(samples: &[Sample<T>], n: usize, w: usize) -> Vec<Group> {
     assert!(n.is_multiple_of(SIDE) && n >= 2 * SIDE && w <= MAX);
     let pitch = n / SIDE;
@@ -76,6 +89,7 @@ fn groups<T>(samples: &[Sample<T>], n: usize, w: usize) -> Vec<Group> {
     groups
 }
 
+#[cfg(test)]
 fn sweep<T: Real + Default, const SPREAD: bool>(
     grid: &mut [Tile<T>],
     work: &mut [Tile<T>; 4],
@@ -177,7 +191,8 @@ fn pin(_: usize) {
     panic!("CPU affinity verification requires Windows or Linux");
 }
 
-fn run<T: Real + Default>(k: KernelRow, n: usize, cell: f64, cpu: usize) {
+fn run<T: Real + Default>(index: usize, n: usize, cell: f64, cpu: usize) {
+    let k = kernel_row(index).unwrap();
     let mut input = Vec::new();
     std::io::stdin().read_to_end(&mut input).unwrap();
     // Five little-endian doubles per row: u,v,w in wavelengths, real, imag.
@@ -201,24 +216,20 @@ fn run<T: Real + Default>(k: KernelRow, n: usize, cell: f64, cpu: usize) {
         })
         .collect();
     drop(input);
-    let batches = groups(&samples, n, k.w);
-    let loads: usize = batches
-        .iter()
-        .map(|g| g.tiles.iter().flatten().count())
-        .sum();
-    let mut grid = vec![[Z::default(); AREA]; n * n / AREA];
-    let mut work = [[Z::default(); AREA]; 4];
+    let mut loop1 = m4::Inner::new(index, n, samples.iter().map(|s| (s.center, s.value)));
+    let loads = loop1.groups();
+    let mut grid = vec![Z::default(); n * n];
     let mut pred = vec![Z::default(); samples.len()];
     // Nonconstant plane. A full-size read also warms the allocated pages.
     let origin = |i: usize| Z::new(T::of((i % 37) as f64 / 37.), T::of((i % 53) as f64 / 53.));
-    for (i, z) in grid.iter_mut().flatten().enumerate() {
+    for (i, z) in grid.iter_mut().enumerate() {
         *z = origin(i);
     }
     let mut gather = Vec::new();
     let mut spread = Vec::new();
     for _ in 0..6 {
         let start = Instant::now();
-        sweep::<_, false>(&mut grid, &mut work, k, &batches, &samples, &mut pred);
+        loop1.run::<false>(&mut grid, &mut pred);
         black_box(&pred);
         gather.push(start.elapsed().as_nanos());
     }
@@ -228,15 +239,14 @@ fn run<T: Real + Default>(k: KernelRow, n: usize, cell: f64, cpu: usize) {
         .map(|(s, &p)| dot(s.value, p))
         .sum();
     for _ in 0..6 {
-        grid.fill([Z::default(); AREA]);
+        grid.fill(Z::default());
         let start = Instant::now();
-        sweep::<_, true>(&mut grid, &mut work, k, &batches, &samples, &mut pred);
+        loop1.run::<true>(&mut grid, &mut pred);
         black_box(&grid);
         spread.push(start.elapsed().as_nanos());
     }
     let right: f64 = grid
         .iter()
-        .flatten()
         .enumerate()
         .map(|(i, &z)| dot(origin(i), z))
         .sum();
@@ -252,7 +262,7 @@ fn run<T: Real + Default>(k: KernelRow, n: usize, cell: f64, cpu: usize) {
         cpu,
         samples.len(),
         k.w,
-        batches.len(),
+        loads,
         loads,
         err,
         gather,
@@ -264,7 +274,7 @@ fn main() {
     let args: Vec<_> = env::args().collect();
     let cpu = args[5].parse().unwrap();
     pin(cpu);
-    let k = kernel_row(args[2].parse().unwrap()).unwrap();
+    let k = args[2].parse().unwrap();
     let n = args[3].parse().unwrap();
     let cell = args[4].parse().unwrap();
     match args[1].as_str() {
@@ -307,8 +317,24 @@ mod tests {
         }
         let mut pred = vec![Z::default(); samples.len()];
         sweep::<_, false>(&mut grid, &mut work, k, &batches, &samples, &mut pred);
+        // Compare the shared packet loop on the same physical plane
+        // with the independent exp/sqrt calculation below.
+        let mut packet = m4::Inner::new(index, n, samples.iter().map(|s| (s.center, s.value)));
+        let address = |i: usize| {
+            let (u, v) = (i / n, i % n);
+            (u / SIDE * 3 + v / SIDE, u % SIDE * SIDE + v % SIDE)
+        };
+        let mut plane: Vec<_> = (0..n * n)
+            .map(|i| {
+                let (t, j) = address(i);
+                grid[t][j]
+            })
+            .collect();
+        let mut gathered = vec![Z::default(); samples.len()];
+        packet.run::<false>(&mut plane, &mut gathered);
+        packet.run::<true>(&mut plane, &mut gathered);
         let mut expected: Vec<_> = grid.iter().map(|tile| tile.map(widen)).collect();
-        for (s, y) in samples.iter().zip(&pred) {
+        for ((s, y), actual) in samples.iter().zip(&pred).zip(gathered) {
             let mut sum = Z::default();
             for i in 0..k.w {
                 for j in 0..k.w {
@@ -328,8 +354,13 @@ mod tests {
                 }
             }
             assert!((widen(*y) - sum).norm() < tolerance);
+            assert!((widen(actual) - sum).norm() < k.epsilon);
         }
         sweep::<_, true>(&mut grid, &mut work, k, &batches, &samples, &mut pred);
+        for (i, value) in plane.into_iter().enumerate() {
+            let (t, j) = address(i);
+            assert!((widen(value) - expected[t][j]).norm() < k.epsilon);
+        }
         for (z, e) in grid.iter().flatten().zip(expected.iter().flatten()) {
             assert!((widen(*z) - *e).norm() < tolerance);
         }

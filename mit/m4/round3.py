@@ -21,11 +21,11 @@ def line(obj):
     return json.dumps(obj, separators=(",", ":"), allow_nan=False)
 
 
-def run(case, workers):
+def run(case, workers, *, fitted=False):
     # The two scalar passes are independent. Save the measured order limits
     # to disk before calling either scheduling or SIMD variants for this case.
     frozen = order.ROOT / ("limits-" + path(case).stem + ".txt")
-    data = order.freeze(case)
+    data = order.freeze(case, fitted=fitted)
     if frozen.exists():
         assert frozen.read_text() == line(data)
     else:
@@ -90,7 +90,7 @@ def verdict(r):
     )
 
 
-def collate(cases):
+def collate(cases, suffix=""):
     rows = [
         json.loads((order.ROOT / ("fast-" + path(c).stem + ".txt")).read_text())
         for c in cases
@@ -132,7 +132,7 @@ def collate(cases):
             "budget_bytes": 8 << 30,
         }
     for tag, results in (("order", records), ("fast", rows)):
-        with Path(f"receipts/{tag}.txt").open("w", encoding="utf8") as out:
+        with Path(f"receipts/{tag}{suffix}.txt").open("w", encoding="utf8") as out:
             print(HEADER, file=out)
             for record in results:
                 print(line(record), file=out)

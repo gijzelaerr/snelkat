@@ -15,7 +15,8 @@ print(
     if guard
     else "scan W sigma beta/W train valid 48-64 64-96 96-192"
 )
-for width, sigma in itertools.product((6, 8, 10, 12, 14, 16), (1.5, 1.75, 2, 2.5)):
+widths = (5, 7, 9) if "--odd" in sys.argv else (6, 8, 10, 12, 14, 16)
+for width, sigma in itertools.product(widths, (1.5, 1.75, 2, 2.5)):
     results = {}
     for ratio in RATIOS:
         row = scan(width, ratio, sigma)

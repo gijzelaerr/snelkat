@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: MIT
+stale-tile buf.fill(Z::zero()); ->  | exit 101 | test flipped_partial_tiles_match_two_independent_references ... FAILED
+no-wrap j = 0; -> break; | exit 101 | test flipped_partial_tiles_match_two_independent_references ... FAILED
+seam (row + i) % p.nu -> (row + i).min(p.nu-1) | exit 101 | test flipped_partial_tiles_match_two_independent_references ... FAILED
+flip-v sign(o.flip_v) -> 1. | exit 101 | test flipped_partial_tiles_match_two_independent_references ... FAILED
+origin let origin = cis(a); -> let origin = cis(0.); | exit 101 | test flipped_partial_tiles_match_two_independent_references ... FAILED
+stale-column self.grid.cells.fill(Z::zero()); ->  | exit 101 | test flipped_partial_tiles_match_two_independent_references ... FAILED
+sample-order (s.tile, s.start, s.index) -> (s.tile,s.start,usize::MAX-s.index) | exit 1 | 
+control-routing execution::current() == Engine::PlannedControl -> false | exit 101 | test flipped_partial_tiles_match_two_independent_references ... FAILED
+floor 2.45, 8e-5 -> 2.45, 8e-7 | exit 101 | test plan_guards ... FAILED
+round-up nu as f64 / o.nx as f64 > o.sigma_max || nv as f64 / o.ny as f64 > o.sigma_max -> false | exit 101 | test plan_guards ... FAILED
+tile-memory grid + tiles + field -> grid + field | exit 101 | test plan_guards ... FAILED
+w-index t.abs() > 2_f64.powi(52) -> false | exit 101 | test plan_guards ... FAILED
+workers workers == 0 || workers > 1024 -> workers > 1024 | exit 101 | test plan_guards ... FAILED
+sample-order (s.tile, s.start, s.index) -> (s.tile,s.start,usize::MAX-s.index) | exit 101 | test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s
+# The first sample-order attempt passed a malformed PowerShell argument to Cargo. Only the repeated assertion failure counts.

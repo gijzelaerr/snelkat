@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: MIT
+stale-tile buf.fill(Z::zero()); ->  | exit 101 | 
+no-wrap j = 0; -> break; | exit 101 | test flipped_partial_tiles_match_two_independent_references ... FAILED
+seam (row + i) % p.nu -> (row + i).min(p.nu-1) | exit 101 | test flipped_partial_tiles_match_two_independent_references ... FAILED
+flip-v sign(o.flip_v) -> 1. | exit 101 | test flipped_partial_tiles_match_two_independent_references ... FAILED
+origin let origin = cis(a); -> let origin = cis(0.); | exit 101 | test flipped_partial_tiles_match_two_independent_references ... FAILED
+stale-column row[..o.ny / 2].fill(Z::zero()); ->  | exit 101 | test flipped_partial_tiles_match_two_independent_references ... FAILED
+sample-order zip(dst) -> zip(dst.iter_mut().rev()) | exit 101 | test control::tiled::tests::stable_sample_order ... FAILED
+control-routing execution::current() == Engine::PlannedControl -> false | exit 101 | test flipped_partial_tiles_match_two_independent_references ... FAILED
+floor 2.45, 8e-5 -> 2.45, 8e-7 | exit 101 | test plan_guards ... FAILED
+round-up nu as f64 / o.nx as f64 > o.sigma_max || nv as f64 / o.ny as f64 > o.sigma_max -> false | exit 101 | test plan_guards ... FAILED
+tile-memory grid + tiles -> grid + 0 | exit 101 | test plan_guards ... FAILED
+w-index t.abs() > 2_f64.powi(52) -> false | exit 101 | test plan_guards ... FAILED
+workers workers == 0 || workers > 1024 -> workers > 1024 | exit 101 | test plan_guards ... FAILED
+stale-tile                     buf.fill(Z::zero()); ->  | exit 101 | test flipped_partial_tiles_match_two_independent_references ... FAILED
+# The first final stale-tile replacement also matched self.buf in the benchmark and did not compile. Only the scoped rerun counts.
+# Assertions in the final mutation runs, each on a separate temporary source copy restored before the next run
+control-routing assertion failed: literal.iter().zip(&reference).all(|(a, b)| a.to_bits() == b.to_bits())
+flip-v assertion failed: norm(&diff) <= o.epsilon * norm(b)
+floor assertion `left == right` failed
+no-wrap assertion failed: norm(&diff) <= o.epsilon * norm(b)
+origin assertion failed: norm(&diff) <= o.epsilon * norm(b)
+round-up assertion failed: get(&o, 0.).is_err()
+sample-order assertion failed: schedule.records.iter().map(|s| s.index).eq(0..101)
+seam assertion failed: norm(&diff) <= o.epsilon * norm(b)
+stale-column assertion failed: norm(&diff) <= o.epsilon * norm(b)
+stale-tile assertion failed: norm(&diff) <= o.epsilon * norm(b)
+tile-memory assertion failed: e.bytes >= 16 * (p.nu * p.nv + 16 * 48 * 48)
+w-index called `Result::unwrap_err()` on an `Ok` value: Plan { kernel_index: 25, supp: 7, nu: 90, nv: 50, nplanes: 7, nvis: 1, wmin_d: 1e19, wmax_d: 1e19, nm1min: -0.0023076626534610897, nm1max: -1.0000005000004966e-6, nshift: -0.001154331326980545, dw: 173.41070636684364, wmin: 1e19, ofactor: 2.5 }
+workers assertion `left == right` failed

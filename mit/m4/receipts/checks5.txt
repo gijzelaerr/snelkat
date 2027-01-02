@@ -1,0 +1,222 @@
+# SPDX-License-Identifier: MIT
+glacier Windows, 2027-01-02, CARGO_BUILD_JOBS=4, RAYON_NUM_THREADS=4
+Release DLL SHA-256 F8DBA403D4983E69E7DB045F6883139C4EE1597D0E33030D488A678471EA1688
+rustc 1.99.1 (58cf8f9c3 2026-10-13)
+binary: rustc
+commit-hash: 58cf8f9c35b355199727627d07ae34a4e2846d67
+commit-date: 2026-10-13
+host: x86_64-pc-windows-msvc
+release: 1.99.1
+LLVM version: 23.1.1
+cargo 1.99.1 (5f94df478 2026-08-27)
+cargo test --workspace --offline -- --test-threads=4 (debug)
+
+running 11 tests
+test control::plane::tests::avoid_rounding_before_turn_reduction ... ok
+test control::tests::correction_floor ... ok
+test control::tests::invalid_correction_and_endpoint ... ok
+test control::tests::boundary_diagnostic ... ok
+test control::tests::phase_origin_and_correction ... ok
+test control::tests::signed_plane_limit ... ok
+test control::tiled::tests::stable_sample_order ... ok
+test ffi_wgridder::tests::panic_and_thread_errors ... ok
+test control::tiled::counting::tests::sparse_stable_stripes ... ok
+test control::tests::response_sweep ... ok
+test control::planner::response::tests::checked_series_and_one_entry_cache ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+
+
+running 1 test
+test reduction_retains_small_fraction ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 1 test
+test tests::edges_wrap_and_shared_tiles ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 6 tests
+test negative_c_flips_are_true ... ok
+test options_and_strict_caller ... ok
+test c_rejects_invalid_buffers ... ok
+test product_rounds_once ... ok
+test native_abi ... ok
+test typed_interfaces ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+
+running 6 tests
+test estimate_counts_wings_gaps_and_exclusions ... ok
+test active_density_changes_cost_minimum ... ok
+test long_screen_keeps_the_reference_w_scale ... ok
+test budget_is_local_to_the_pass ... ok
+test automatic_and_explicit_choices ... ok
+test every_product_and_worker_count ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.62s
+
+
+running 5 tests
+test plan_guards ... ok
+test split_calls_keep_the_global_plan ... ok
+test odd_support_at_half_integer_edges ... ok
+test flipped_partial_tiles_match_two_independent_references ... ok
+test large_plans_without_planes ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.33s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+cargo test --workspace --offline -- --test-threads=4 (release)
+
+running 11 tests
+test control::plane::tests::avoid_rounding_before_turn_reduction ... ok
+test control::tests::correction_floor ... ok
+test control::tests::invalid_correction_and_endpoint ... ok
+test control::tests::boundary_diagnostic ... ok
+test control::tests::phase_origin_and_correction ... ok
+test control::tests::signed_plane_limit ... ok
+test control::tiled::counting::tests::sparse_stable_stripes ... ok
+test ffi_wgridder::tests::panic_and_thread_errors ... ok
+test control::tiled::tests::stable_sample_order ... ok
+test control::tests::response_sweep ... ok
+test control::planner::response::tests::checked_series_and_one_entry_cache ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+
+running 1 test
+test reduction_retains_small_fraction ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 1 test
+test tests::edges_wrap_and_shared_tiles ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 6 tests
+test negative_c_flips_are_true ... ok
+test options_and_strict_caller ... ok
+test c_rejects_invalid_buffers ... ok
+test product_rounds_once ... ok
+test native_abi ... ok
+test typed_interfaces ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 6 tests
+test estimate_counts_wings_gaps_and_exclusions ... ok
+test active_density_changes_cost_minimum ... ok
+test long_screen_keeps_the_reference_w_scale ... ok
+test budget_is_local_to_the_pass ... ok
+test automatic_and_explicit_choices ... ok
+test every_product_and_worker_count ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+
+
+running 5 tests
+test plan_guards ... ok
+test split_calls_keep_the_global_plan ... ok
+test odd_support_at_half_integer_edges ... ok
+test flipped_partial_tiles_match_two_independent_references ... ok
+test large_plans_without_planes ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 1 test
+9832 Plan { kernel_index: 3, supp: 8, nu: 14748, nv: 14748, nplanes: 8, nvis: 1, wmin_d: 0.0, wmax_d: 0.0, nm1min: -0.009714003330351035, nm1max: -0.0, nshift: -0.004857001665175518, dw: 68.62944596525841, wmin: -274.51778386103365, ofactor: 1.5 } Estimate { occupied: 8, updates: 512, bytes: 7222662960, cost: 51927026269, batch: 1 }
+9832 f64 Plan { kernel_index: 3, supp: 8, nu: 14748, nv: 14748, nplanes: 8, nvis: 1, wmin_d: 0.0, wmax_d: 0.0, nm1min: -0.009714003330351035, nm1max: -0.0, nshift: -0.004857001665175518, dw: 68.62944596525841, wmin: -274.51778386103365, ofactor: 1.5 } Estimate { occupied: 8, updates: 512, bytes: 8257598896, cost: 51943197143, batch: 1 }
+10M Plan { kernel_index: 2, supp: 6, nu: 320, nv: 320, nplanes: 6, nvis: 10000000, wmin_d: 0.0, wmax_d: 0.0, nm1min: -1.6384013421794794e-6, nm1max: -0.0, nshift: -8.192006710897397e-7, dw: 244140.42499983613, wmin: -732421.2749995084, ofactor: 2.5 } Estimate { occupied: 6, updates: 2160000000, bytes: 964834624, cost: 17306527957, batch: 10000000 }
+test large_plans_without_planes ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.06s
+
+pytest unavailable in the permitted interpreter (ModuleNotFoundError). safe.py check.py uses unittest on both named files.
+test_507 (test_contract.Interface.test_507) ... ok
+test_558 (test_contract.Interface.test_558) ... ok
+test_automatic_epsilon_floor (test_contract.Interface.test_automatic_epsilon_floor) ... ok
+test_automatic_padding_accuracy (test_contract.Interface.test_automatic_padding_accuracy) ... ok
+test_curved_single_floor (test_contract.Interface.test_curved_single_floor) ... ok
+test_driver_live_sum_and_precision (test_contract.Interface.test_driver_live_sum_and_precision) ... ok
+test_driver_normalization_direction (test_contract.Interface.test_driver_normalization_direction) ... ok
+test_experiment_is_opt_in (test_contract.Interface.test_experiment_is_opt_in) ... ok
+test_extension (test_contract.Interface.test_extension) ... ok
+test_horizon_and_outer_phase (test_contract.Interface.test_horizon_and_outer_phase) ... ok
+test_image_precision_weights (test_contract.Interface.test_image_precision_weights) ... ok
+test_info_options_and_kernel (test_contract.Interface.test_info_options_and_kernel) ... ok
+test_input_overlaps_earlier_output (test_contract.Interface.test_input_overlaps_earlier_output) ... ok
+test_invalid (test_contract.Interface.test_invalid) ... ok
+test_mixed_and_fits (test_contract.Interface.test_mixed_and_fits) ... ok
+test_negative_flip_switches (test_contract.Interface.test_negative_flip_switches) ... ok
+test_nonfinite_geometry (test_contract.Interface.test_nonfinite_geometry) ... ok
+test_output_overlaps_earlier_input (test_contract.Interface.test_output_overlaps_earlier_input) ... ok
+test_q02_auto_and_override (test_contract.Interface.test_q02_auto_and_override) ... ok
+test_strided_and_zero_factors (test_contract.Interface.test_strided_and_zero_factors) ... ok
+test_trial_budget (test_contract.Interface.test_trial_budget) ... ok
+test_cancellation (test_contract.Numerical.test_cancellation) ... ok
+test_conjugation (test_contract.Numerical.test_conjugation) ... ok
+test_full_psf (test_contract.Numerical.test_full_psf) ... ok
+test_metamorphic_and_mutants (test_contract.Numerical.test_metamorphic_and_mutants) ... ok
+test_point_symmetry (test_contract.Numerical.test_point_symmetry) ... ok
+test_rounded_direct_and_adjoint (test_contract.Numerical.test_rounded_direct_and_adjoint) ... ok
+test_shift (test_contract.Numerical.test_shift) ... ok
+test_adjoint_limit_neighbors (test_gates.Gates.test_adjoint_limit_neighbors) ... ok
+test_changed_order_and_byte_gates (test_gates.Gates.test_changed_order_and_byte_gates) ... ok
+test_control_inventory (test_gates.Gates.test_control_inventory) ... ok
+test_declared_adjoint (test_gates.Gates.test_declared_adjoint) ... ok
+test_direct_boundaries (test_gates.Gates.test_direct_boundaries) ... ok
+test_fallback_contract (test_gates.Gates.test_fallback_contract) ... ok
+test_fresh_metadata (test_gates.Gates.test_fresh_metadata) ... ok
+test_small_dot_neighbors (test_gates.Gates.test_small_dot_neighbors) ... ok
+test_validity_and_norms (test_gates.Gates.test_validity_and_norms) ... ok
+
+----------------------------------------------------------------------
+Ran 37 tests in 2.846s
+
+OK
+
+2027-01-02 12:03:15 +02:00 final checks, exit 0 each
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets --offline -- -D warnings
+ruff check --output-format concise (30 named Python files in this directory, bench and search)
+ruff format --check (same 30 files)
+All checks passed. 30 files already formatted.

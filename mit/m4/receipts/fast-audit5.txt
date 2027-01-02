@@ -1,0 +1,46 @@
+# SPDX-License-Identifier: MIT
+original adjoint 178 metamorphic 178
+proposed adjoint 178 metamorphic 178
+misses []
+epsilon 890
+serial_bytes 890
+in_envelope 890
+cases 178 references Counter({'binary64 compensated': 145, 'two-component': 32, 'H': 1})
+new paired byte differences []
+new failed adjoints []
+new metamorphic failures []
+1e-12 53 1.1002796407675174e-14 max relative 1.1002796407675174e-14
+1e-13 88 8.850283061763627e-17 max relative 1.122575289577331e-13
+1e-05 37 6.73116266042072e-08 max relative 4.610480756148499e-05
+new relative_rms in epsilon units (0.12574776936675286, 'source-0-0', 1e-09, 'V')
+new relative_peak in epsilon units (0.2164959877631979, 'source-0-0', 1e-09, 'V')
+old paired byte differences []
+old failed adjoints [('shift', 1e-06), ('unequal', 1e-06), ('divn', 1e-06), ('widew', 1e-06)]
+old metamorphic failures [('divn', 1e-06)]
+1e-12 53 8.93885050844337e-13 max relative 8.93885050844337e-13
+1e-13 88 2.0858787817729424e-12 max relative 1.5473227706848809e-09
+1e-05 37 4.634082072652819e-08 max relative 5.418929013574059e-05
+old relative_rms in epsilon units (0.48450621575513503, 'source-0-0', 1e-06, 'V')
+old relative_peak in epsilon units (1.0664069259435836, 'source-0-0', 1e-06, 'V')
+new > 2x old []
+ordinary Counter({'passed': 885})
+H D ['failed', 1.480899046558802] [0.4205794377886822, 0.3044798000669067]
+H P ['failed', 2.0346967732989087] [0.6877697301419846, 0.8815113003064141]
+H pairedD ['failed', 1.480899046558802] [0.4205794377886822, 0.3044798000669067]
+H pairedP ['failed', 2.0346967732989087] [0.6877697301419846, 0.8815113003064141]
+H V ['failed', 1.4721628053720843] [0.4873180324749973, 0.4099719055770205]
+Inputs, plans, O13, O75 and host checks
+178 ordered input hash lists agree with scalar ledger. Matched plans and serial/SIMD diagnostics (except dispatch).
+Changed plans [('w0', 1e-06), ('w1', 1e-06), ('w-1', 1e-06)]
+Widths Counter({12: 60, 8: 35, 10: 32, 14: 32, 16: 8, 0: 8, 9: 3})
+max relative correction change 2.819315661818677e-14
+largest scale difference from original quadrature 2.1871393585115584e-14
+max scalar difference in epsilon units [('relative_rms', (0.36562491242787665, 'widew', 1e-12, 'V')), ('relative_peak', (0.5522664766105212, 'widew', 1e-12, 'pairedD'))]
+full5-first.txt M4 slower pairs 12
+full5.txt M4 slower pairs 12
+Both sizes, both precisions, both arms inside O63/64 on the stated small subsets.
+0.0001 True True
+1e-05 True True
+1e-06 True True
+1e-07 False True
+1e-08 False False

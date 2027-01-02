@@ -33,9 +33,11 @@ def audit_control(files):
     audit(rows)
 
 
-def run(shard, count):
+def run(shard, count, suffix=""):
     cases = [a for name in ("L", "I", "T", "controls") for a in group(name)]
-    with open(f"target/scalar-{shard}.txt", "w", encoding="utf-8") as out:
+    if suffix:
+        cases.sort(key=lambda c: (c.name != "large", c.eps))
+    with open(f"target/scalar{suffix}-{shard}.txt", "w", encoding="utf-8") as out:
         for case in cases[shard::count]:
             with np.load(path(case)) as data:
                 arrays, plan, dirty = products(op, case)
@@ -55,5 +57,7 @@ def run(shard, count):
 if __name__ == "__main__":
     if sys.argv[1] == "audit":
         audit_control(sys.argv[2:])
+    elif sys.argv[1] == "final5":
+        run(*map(int, sys.argv[2:]), suffix="5")
     else:
         run(*map(int, sys.argv[1:]))

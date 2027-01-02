@@ -5,6 +5,99 @@ The frozen #259 brief in the supplied main export calls for a licence replacemen
 The implementation and the old table are absent. Everything here is standalone.
 No project default, application output, release hash or installer is changed.
 
+## Round 5 standalone trial, 2 January 2027
+
+The default still calls the factored scalar. Existing rows keep their
+original footprint and numerical method. The only new case in the scalar
+window and plane-bound calculation is the half-cell start for newly
+introduced odd widths. See [the independent search](KERNEL-SEARCH.md),
+[tests and disposition](RULES.md) and [both measurements](bench/README.md).
+Leave the trial off.
+
+The opt-in engine names below are unchanged. On x86-64 the SIMD path
+now requires AVX2 **and** FMA. All other targets use scalar packet
+arithmetic. PlaneOrder is the serial version of the same arithmetic.
+PlannedControl uses the factored exponential reference at the selected
+plan. All geometry, correction and phase formation use f64. Complex
+plane storage, FFTs, polynomial coefficients, taps and local arithmetic
+use the requested precision. Under the same plan both fast directions
+apply the same phase sequence and footprint.
+
+### Storage and scheduling
+
+Set the per-caller trial budget in bytes with, for example,
+`_core.experiment("simd", 4, budget=2 << 30)` or use Rust's
+`with_budget`. The next experiment selection resets the limit to 8 GiB
+unless specified. The budget is for the trial's working arrays. Exclude
+the application arrays, interpreter, thread stacks and allocator overhead.
+It is an estimate, not a process RSS cap. The independent factored
+references remain research controls for tractable sizes.
+
+* Validate the borrowed inputs and determine the global geometry and
+  selection. The plan-only automatic search materialises neither the
+  active array nor an image. The radial function is monotone, so the
+  extreme corners and grid neighbours of the direction origin determine
+  the q range. Use one active record per sample, with its input index,
+  tile and local address, three fractions, first signed plane, phased
+  input or final multiplier, and prediction sum. No per-sample tap arrays.
+* A fixed set of contiguous stripes counts sparse (tile, first-plane)
+  keys. Prefixes in stripe order give stable destinations independent
+  of worker count. Apply the permutation by cycles. Walk only occupied
+  planes. Take contiguous ranges of each tile's sorted records and
+  accumulate them in the same order on every worker count.
+* The plane is contiguous. Each local tile has a 32-cell interior,
+  room for W halo cells and padding through the maximum W of 16.
+  One footprint never crosses a local row. Copy periodic runs even
+  when the padded plane is smaller than the support. Flush partial
+  spread sums in tile order. Gather reads the same wrapped regions.
+* The [memory estimate](src/control/tiled.rs) counts the grid, 16
+  tile buffers, at most 16 strips and FFT workspaces, a twiddle
+  allowance, the field, phases, compensated image sums, records and
+  [sparse sort storage](src/control/counting.rs). The high part of
+  the f64 sum lives in the caller's destination. A single-pass plan
+  is preferred. If none fits, binary search the largest fitting sample
+  count per plan and stream batches through the same signed coordinate
+  system. The order of partial sums can change across **different**
+  budgets. The split test uses 1e−10 absolute tolerance on both products.
+  An infeasible plane plus one record fails explicitly.
+* The w correction uses 18 Chebyshev coefficients in squared distance.
+  Validate at 257 points against the 192-node integral, and check the
+  two remaining axes at every retained coordinate. O13 reports the
+  combined response discrepancy bound. A caller-local one-entry cache
+  holds only scales, complex phase steps and diagnostics, keyed by all
+  options, the complete plan and precision. Recompute selection and
+  visibility-dependent values on every call.
+* Transform the footprint rows and only the retained image columns.
+  Tasks own disjoint column bands with a 16-column transposed strip.
+  Phases advance by complex multiplication, restarting on signed
+  multiples of 16, gaps, first use and every sensitive phase. Form the
+  coordinate again at restarts. Sensitive products use the existing
+  fused reduction. Both directions retain unnormalised rustfft signs.
+
+### Round 5 replay
+
+Use the build, environment and public input archives below. Use an empty
+`target/final5` directory for a new build. The scripts resume from that
+directory. For a fresh scalar replay run the following in this directory.
+
+```powershell
+foreach ($i in 0,1,2,3) { & $py -I -B -W ignore safe.py scalar_replay.py final5 $i 4 }
+& $py -I -B -W ignore safe.py scalar_replay.py audit target/scalar5-0.txt target/scalar5-1.txt target/scalar5-2.txt target/scalar5-3.txt
+foreach ($i in 0,1) { & $py -I -B -W ignore safe.py round5.py order $i 2 }
+foreach ($i in 0,1) { & $py -I -B -W ignore safe.py round5.py fast $i 2 4 }
+& $py -I -B -W ignore safe.py round5.py audit
+foreach ($i in 1,2) {
+    foreach ($n in 1..16) { & $py -I -B -W ignore safe.py thread_replay.py $n }
+}
+```
+
+The serial calibration reruns each case twice. For its comparison with
+PlannedControl, reuse the two-repeat archived result only if both complete
+plans, the five archived hashes and all stable metadata match. Otherwise
+recompute it. The final default scalar is replayed independently on all
+settings. The switch is evaluated only after writing each setting's O75
+record. Keep the H exception separate.
+
 ## Round 4 measurements
 
 [Test 1 and curved call attribution](bench/README.md) use a separate

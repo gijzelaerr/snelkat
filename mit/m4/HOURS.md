@@ -69,3 +69,44 @@ this shared Windows host are indicative. No observation or pipeline job.
 
 End approximately 2027-01-02 11:12:50 +02:00 on glacier.
 Elapsed about 00:17:40 (0.294 hours), including overlapping checks.
+
+# M4 round 5
+
+Start approximately 2027-01-02 11:28:40 +02:00 on glacier.
+Clean-room code writer for #259. Shared Windows host with four build
+jobs and four Rayon threads. Indicative timings only. Synthetic calls
+and saved probes only. No observations or pipeline jobs.
+
+* 11:29:50–11:52:45, initial default scalar replay in two shards
+  alongside implementation. See receipts/before5.txt.
+* 11:30–11:36, P1a and P1b. Plane storage, batching, allocation and
+  planning checks. Added independent seam and guard tests. First 13
+  mutations caught individually, recorded in receipts/faults5.txt.
+* 11:36–11:38, typed packet kernels and pinned test 1 at 11:37:50–
+  11:38:00. See bench/inner5.txt.
+* 11:38–11:42:56, cached response, counting sort, threaded transforms,
+  phase steps and O12 odd widths. Both calibration intervals retained.
+* 11:43:19–11:47:30, initial O75 calibration. An archived repeat of
+  large at 1e−9 differed in elapsed time. Kept the input, plan, raw
+  output and stable metadata checks. Repeated calibration below.
+* 11:44:50–11:48:08, first test 2 in bench/full5-first.txt. Reduced
+  planning passes and resident field and image sum storage. Final
+  release DLL at 11:49:14. Digest in receipts/checks5.txt.
+* 11:49:20–12:02:27, four final default shards. Audit at 12:02:34.
+  See receipts/scalar5.txt. 11:49:25–11:57:15, O75 calibration.
+  11:52:54–11:58:19, four-worker SIMD settings after their respective
+  order records froze. Audit at 11:58:27 and recheck at 11:59:52.
+  See receipts/order5.txt, fast5.txt and fast-audit5.txt.
+* 11:49:40–11:53:18, automatic test 1 and paired test 2, followed
+  by matched test 1 at 11:53:40–11:53:53. See bench/README.md.
+* 11:51–11:52:33, second mutation set, including a corrected
+  stale-tile selector. See receipts/faults5-final.txt.
+* 11:53–11:55:42, both Rust profiles, Python test files, plan-only
+  checks, public interface and boundaries. Additional f32 screen in
+  receipts/precision5.txt. Extended repeat sweep at 11:58:56 to
+  every count 1–16. See receipts/threads5.txt.
+* 12:03:15, final Clippy, rustfmt and Ruff. Updated the ledger,
+  instructions and time log.
+
+End approximately 2027-01-02 12:04:00 +02:00 on glacier.
+Elapsed about 00:35:20 (0.589 hours), including overlapping checks.

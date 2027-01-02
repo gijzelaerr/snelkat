@@ -288,3 +288,51 @@ The Rust caller may scope a pass with `with_budget`. When either grid
 length is shorter than W, repeated wraps may produce up to nine runs
 per axis. The estimate then charges 12288 bytes per active sample in
 place of 2048 to accommodate those split records.
+
+## Round 5, O12–16, 2027-01-02
+
+The [odd search](search/odd5.txt) and [sensitive phase check](search/guard5.txt)
+repeat the round 3 O12 procedure with `search/planner.py --odd` and
+`--odd --guard`. All 204 candidate fits, the separate half-offset readings
+and 48 complete validation fields per spacing rule are retained. Inputs are
+unchanged apart from support. The left endpoint is ceil(c − W/2). For odd W,
+subtract one from ceil(c) when ceil(c) − c is at least 1/2, then subtract
+floor(W/2). This avoids loss of the half cell for large c. The fractional
+argument for tap j is the distance from the left endpoint of the continuous
+window to the first grid cell. With argument f the tap distance is
+j − W/2 + f. Odd half-integer ties and even integer ties both include the
+left endpoint.
+
+The smallest measured response product across the normal validation fields
+is 0.01407948 and all 96→192 changes are below 4.6e−14. Floors use the
+round 3 fourfold margin and include the alternate w interval. In particular
+W5 is rejected at 1e−4 even with padding 2.5, and W7 is rejected at 1e−4
+with padding 1.75. All nonwinning beta values stay in the search file.
+
+| Row | W | Padding | Beta/W | Worst field error | Request floor |
+|---:|---:|---:|---:|---:|---:|
+|18|5|1.5|1.95|2.991e−3|1.3e−2|
+|19|5|1.75|2.10|1.123e−3|5e−3|
+|20|5|2|2.25|4.218e−4|2e−3|
+|21|5|2.5|2.40|1.869e−4|8e−4|
+|22|7|1.5|2.00|1.131e−4|5e−4|
+|23|7|1.75|2.15|2.664e−5|1.2e−4|
+|24|7|2|2.30|6.254e−6|3e−5|
+|25|7|2.5|2.45|1.885e−6|8e−6|
+|26|9|1.5|2.05|2.554e−6|1.2e−5|
+|27|9|1.75|2.20|3.798e−7|2e−6|
+|28|9|2|2.25|1.169e−7|5e−7|
+|29|9|2.5|2.40|1.682e−8|8e−8|
+
+Parameter selection still evaluates the mathematical kernel. In the trial
+operator, approximate each tap separately at the roots of the Chebyshev
+polynomial of order degree+1. Convert the interpolant to powers of 2f−1,
+round coefficients to working precision, then use fused Horner evaluation.
+The degree is W+3 in f32 and W+6 in f64. The independent factored control
+continues to evaluate the exponential. The direct tests and replay judge the
+combined arithmetic, including the polynomial, gridding and FFT roundoff.
+The order of plan selection is single pass first, then the round 3 work score
+with the new byte estimate, then table order. The count of occupied planes
+includes both wings. Narrow spans reuse two bitsets per spacing, one for
+each parity. Wide spans use ordered distinct starts, with another scan if
+the bounded set fills. No span-sized allocation is made.

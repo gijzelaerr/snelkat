@@ -28,7 +28,7 @@ def response(x, width, beta, order):
 
 def axis(x, offsets, width, beta):
     # Factor out the exact fractional phasor before comparing with 1.
-    start = np.ceil(offsets) - width // 2
+    start = np.ceil(offsets - width / 2)
     j = np.arange(width)
     s = start[:, None] - offsets[:, None] + j
     taps = np.exp(beta * (np.sqrt(1 - (2 * s / width) ** 2) - 1))
