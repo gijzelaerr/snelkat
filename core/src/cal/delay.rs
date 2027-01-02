@@ -562,7 +562,9 @@ fn fft_pass(
         for (a, e) in est.iter_mut().enumerate() {
             let valid = chans
                 .iter()
-                .any(|&c| sum[a * nchan + c].iter().any(|v| v.re != 0. || v.im != 0.));
+                .filter(|&&c| sum[a * nchan + c].iter().any(|v| v.re != 0. || v.im != 0.))
+                .count()
+                > 1; // one channel has no delay (issue #739)
             if !valid {
                 continue;
             }
@@ -576,9 +578,12 @@ fn fft_pass(
                 fft.process(&mut buffer);
                 // argmax over the fftshift-ed amplitudes, first maximum.
                 let shift = n / 2;
-                let mut best_k = (n - shift) % n;
+                // All of it where the channels are evenly spaced.
+                let half = shift / axis.over;
+                let end = if axis.over == 1 { n } else { shift + half };
+                let mut best_k = (shift - half + n - shift) % n;
                 let mut best = buffer[best_k].re.hypot(buffer[best_k].im);
-                for s in 1..n {
+                for s in shift - half + 1..end {
                     let k = (s + n - shift) % n;
                     let amp = buffer[k].re.hypot(buffer[k].im);
                     if amp > best {

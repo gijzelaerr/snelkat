@@ -130,7 +130,94 @@ def test_channels_too_far_apart_are_refused():
             run(s, refant=0, kind=kind)
 
 
-def test_an_even_window_takes_the_old_route():
+def one_baseline(freq, tau_ns):
+    """`cal_kfft.solve` (delay in ns, flag, error) of a noiseless ramp."""
+    n = len(freq)
+    data = np.zeros((1, n, 4), complex)
+    ramp = np.exp(2j * np.pi * tau_ns * 1e-9 * (freq - freq[0]))
+    data[0] = ramp[:, None]
+    tau, flag, err = cal_kfft.solve(
+        data, np.ones_like(data), np.ones((1, n, 4)), np.zeros((1, n), bool),
+        [1], [0], [0], np.zeros(n, int), freq, 2, 0, 1, 1,
+    )  # fmt: skip
+    return tau[0, 0, 1, 0] * 1e9, flag[0, 0, 1, 0], err[0, 0, 1, 0]
+
+
+@pytest.mark.parametrize("steps", [[3, 9], [9, 3], [10, 1, 10, 4], [4, 4, 4, 2.5]])
+def test_either_direction_gives_the_delay(steps):
+    """Two channels must not share a slot, and the spacing must not depend on
+    the order of the channels."""
+    up = 1e9 + 1e6 * np.cumsum([0, *steps])
+    for tau in (40.0, -31.0):
+        got = [one_baseline(f, tau)[0] for f in (up, up[::-1])]
+        assert np.allclose(got, tau, atol=0.6)  # the parabola's own error
+        assert np.isclose(*got, atol=1e-6)
+
+
+@pytest.mark.parametrize("at", [100, 9_899, 10_000, 16_000])
+def test_a_missing_channel_shows_in_a_very_wide_window(at):
+    n, df = 16_384, 26_123.046875
+    freq = 856e6 + df * (np.arange(n) + (np.arange(n) >= at))
+    assert cal_kfft.channel_axis(freq)[1][at] == at + 1
+    assert abs(one_baseline(freq, 5000.0)[0] - 5000) < 0.02
+
+
+@pytest.mark.parametrize("kind", ["delay", "delay_and_offset", "casa"])
+def test_one_usable_channel_gives_no_delay(kind):
+    """Antenna 2 keeps channel 9 alone in interval 0 and two channels in
+    interval 1; the others keep theirs."""
+    s = delays(lambda f: f, noise=0.01)
+    mine = (s["a1"] == 2) | (s["a2"] == 2)
+    flag = s["flag"].copy()
+    for t, keep in ((0, [9]), (1, [9, 12])):
+        flag[np.ix_(mine & (s["tb"] == t), np.setdiff1d(np.arange(N), keep))] = True
+    sol = run({**s, "flag": flag}, refant=0, kind=kind)
+    assert sol.flags[0, 0, 2].all() and (sol.delays[0, 0, 2] == 0).all()
+    assert not sol.flags[1, 0, 2].any()
+    others = np.setdiff1d(np.arange(sol.flags.shape[2]), [2])
+    assert not sol.flags[:, 0, others].any()
+    want = s["tau"] - s["tau"][:, :1]
+    assert np.abs(sol.delays[:, 0, others] - want[:, others]).max() < 0.01
+
+
+def test_a_bin_of_one_channel_gives_no_casa_delay():
+    assert one_baseline(np.array([1e9]), 3.0)[1]
+
+
+def test_kcross_needs_two_channels():
+    ld = cross(EVEN)
+    for keep, ok in (([9], False), ([9, 12], True)):
+        sol = cal_pol.kcross_solve(ld, ~np.isin(np.arange(N), keep))
+        assert sol.ok.all() == ok and (ok or sol.delay_ns[0] == 0)
+
+
+def before_739(s, df):
+    """main's FFT delay (f10879a5): every channel at its index."""
+    n = 8 * len(s)
+    amp = np.abs(np.fft.fftshift(np.fft.fft(np.asarray(s, complex), n)))
+    i = int(np.argmax(amp))
+    at = float(i)
+    if 0 < i < n - 1:
+        a0, a1, a2 = amp[i - 1 : i + 2]
+        if a0 - 2.0 * a1 + a2 != 0.0:
+            at = i + 0.5 - (a2 - a1) / (a0 - 2.0 * a1 + a2)
+    return (at - n // 2) / n / df
+
+
+def test_an_even_window_keeps_every_bit():
     for freq in (EVEN, EVEN[::-1], np.round(EVEN)):
-        df, slots = cal_kfft.channel_axis(freq)
-        assert slots is None and df == freq[1] - freq[0]
+        axis = cal_kfft.channel_axis(freq)
+        assert axis == (freq[1] - freq[0], None, 1)
+        rng = np.random.default_rng(1)
+        for tau in (-120.0, 0.3, 55.0):
+            s = np.exp(2j * np.pi * tau * 1e-9 * freq) + rng.normal(size=N)
+            assert cal_kfft.peak_delay(s, freq, axis) == before_739(s, axis[0])
+
+
+def test_a_short_last_channel_moved_the_old_delay():
+    """256 channels hide it (`short_last` above); six do not."""
+    freq = 1e9 + 1e6 * np.cumsum([0, 4, 4, 4, 4, 2.5])
+    s = np.exp(2j * np.pi * 110e-9 * (freq - freq[0]))
+    axis = cal_kfft.channel_axis(freq)
+    old, new = before_739(s, 4e6) * 1e9, cal_kfft.peak_delay(s, freq, axis) * 1e9
+    assert abs(old - 110) > 2 and abs(new - 110) < 0.3

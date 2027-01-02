@@ -672,10 +672,6 @@ class FlagAhead:
         self._masks = masks
         with core_ms.open_table(ms) as t:
             self._meta = {k: t.getcol(k) for k in FLAG_META}
-            # Issue #715: a row of FLAG_ROW counts as flagged, as in
-            # `flag_corrected`. Should FLAG_ROW change before that reads it,
-            # the sha256 of `take` differs and the group is flagged there.
-            self._flag_row = np.asarray(t.getcol("FLAG_ROW"), bool)
         rows, uniq, inverse = _flag_groups(self._meta, fields, scan)
         nrows = len(self._meta["FIELD_ID"])
         cell = tuple(int(c) for c in self._setup["lay"]["cell"])
@@ -828,8 +824,6 @@ class FlagAhead:
         """`applycal`'s `tap`: copy the rows of collected groups out of one
         chunk's output column and FLAG, and start the flagger on every group
         that is complete."""
-        from . import core_chunks
-
         if flag is None:  # a fresh column's chunk without a selected row
             return
         start, n = int(start), len(out)
@@ -861,9 +855,7 @@ class FlagAhead:
                 continue
             whole = len(at) == n
             job["data"][slots] = out if whole else out[at]
-            job["flag"][slots] = core_chunks.with_row_flags(
-                flag if whole else flag[at], self._flag_row[start + at]
-            )
+            job["flag"][slots] = flag if whole else flag[at]
             job["got"][slots] = True
             if job["got"].all():
                 job["future"] = self._pool.submit(
@@ -934,9 +926,7 @@ def flag_corrected(
     Tricolour groups them; the result OR'd into FLAG. Returns a summary.
     `max_rows` (task W3b, research/w3b-chainchunks.md): a group with more
     rows is flagged in blocks of consecutive baselines on the group's time
-    grid, as `snel flag` (task W3), with the same flags. A row flagged only
-    in FLAG_ROW is flagged for the flagger too, and in the FLAG written
-    (issue #715). `ahead`
+    grid, as `snel flag` (task W3), with the same flags. `ahead`
     (issue #521): the `FlagAhead` (made with these `fields`, `scan` and
     `max_rows`) that was `applycal`'s `tap` while it wrote `column`; a group
     it holds is not read and flagged here."""
@@ -979,7 +969,7 @@ def flag_corrected(
                 ]
             before = after = 0
             for block in parts:
-                flag = core_chunks.read_flags(w, block)
+                flag = np.asarray(core_chunks.read_rows(w, "FLAG", block), bool)
                 result = None
                 if ahead is not None and time_grid is None:
                     result = ahead.take(i, block, flag)

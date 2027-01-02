@@ -78,6 +78,28 @@ def _cell_flags(data, weights, flag, flag_row):
     return flag.any(-1) | flag_row[:, None] | missing | no_weight
 
 
+def _one_channel(cells, a1, a2, tb, fb, dims):
+    """`(ntime, nfreq, nant)`, True where the unflagged cells of an antenna's
+    cross baselines are all in one channel of the bin. One channel has a phase
+    but no delay (issue #739). `cells` True where unflagged."""
+    ntime, nfreq, nant, _ = dims
+    a1, a2, tb = (np.asarray(x, np.int64) for x in (a1, a2, tb))
+    cross = a1 != a2
+    out = np.zeros((ntime, nfreq, nant), bool)
+    for f in range(nfreq):
+        live = cells[:, np.asarray(fb) == f]
+        n = np.where(cross, live.sum(1), 0)
+        good = np.zeros((ntime, nant), bool)  # a baseline with two channels
+        some = np.zeros((ntime, nant), bool)
+        for a in (a1, a2):
+            good[tb[n > 1], a[n > 1]] = True
+            some[tb[n > 0], a[n > 0]] = True
+        for t, a in np.argwhere(some & ~good):
+            rows = cross & (tb == t) & ((a1 == a) | (a2 == a))
+            out[t, f, a] = live[rows].any(0).sum() < 2
+    return out
+
+
 def _interval_costs(gains, data, model, weights, cells, a1, a2, tb, dims):
     """Per interval: the sum of w |V - g_p M g_q^*|^2 over the unflagged
     parallel-hand cells (`cells`, row x chan), with the kernel's gains
@@ -459,6 +481,15 @@ def solve(
             run, kernel(False, zero_iters), data, model, weights, flag, flag_row, a1, a2, tb,
             (ntime, nfreq, nant, nchan),
         )  # fmt: skip
+    usable = ~_cell_flags(data, weights, flag.astype(bool), flag_row)
+    one = _one_channel(usable, a1, a2, tb, fb, (ntime, nfreq, nant, nchan))
+    if kind == "delay_and_offset" and not initial_estimate:
+        # A bin of one channel, started from zero, keeps its phase as offset.
+        one &= (np.bincount(fb, minlength=nfreq) > 1)[:, None]
+    if one.any():
+        run["pflags"][one.ravel()] = 1
+        bad = one[:, np.asarray(fb, np.int64)]  # (ntime, nchan, nant)
+        run["gflags"][bad.ravel()] = 1
     delays, pflags, err, gflags = (
         run["delays"],
         run["pflags"],
@@ -480,7 +511,7 @@ def solve(
         # Flex (issue #53): per interval the reference is the first refant
         # with data (else the best-connected antenna), and an antenna needs a
         # path of unflagged baselines to it.
-        cells = ~_cell_flags(data, weights, flag.astype(bool), flag_row)
+        cells = usable
         cross = a1 != a2
         live = cells.any(1) & cross
         live_f = np.stack([cells[:, fb == f].any(1) & cross for f in range(nfreq)], 1)

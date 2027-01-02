@@ -3870,6 +3870,10 @@ BEHAVIOUR_CHANGES = {
     # bandpass_model_divided with average_time (#94).
     # The stages after it go stale when it has run again.
     "0.8.0": ("calibrate",),
+    # flag: rows flagged only in FLAG_ROW (#715). calibrate: the same in the
+    # residual pass, and K and KCROSS delays where channels are not evenly
+    # spaced or only one is unflagged (#739).
+    "0.9.0": ("flag", "calibrate"),
 }
 
 
@@ -3999,6 +4003,14 @@ BEHAVIOUR_CHANGES_IF = {
         # imcontsub (#646), the cube's own CLEAN settings (#674, #675, #541,
         # `_separate_multiscale`) or -mf-weighting (#709).
         "line": _line_changed_080,
+    },
+    "0.9.0": {
+        # The target flag pass: rows flagged only in FLAG_ROW (#715).
+        "apply": lambda config: config["apply"]["target_flag"]["strategy"] is not None,
+        # A delay from one unflagged channel is flagged (#739).
+        "selfcal": lambda config: any(
+            term["type"] == "Sd" for term in config["selfcal"]["terms"]
+        ),
     },
 }
 

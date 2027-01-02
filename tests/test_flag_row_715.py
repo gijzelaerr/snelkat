@@ -1,20 +1,24 @@
 # SPDX-License-Identifier: MIT
 """Issue #715 (research/wrong-results-090.md): a row flagged only in
 FLAG_ROW is flagged for the flagger. Flagging such a Measurement Set gives
-the same FLAG as one whose FLAG already holds those rows, in the flag stage,
-the A step (with and without `FlagAhead`) and residual flagging; FLAG_ROW
-itself is not written."""
+the same FLAG as one whose FLAG already holds those rows, in the flag stage
+and residual flagging; apply counts them. FLAG_ROW itself is not written."""
 
+import json
 import shutil
 from pathlib import Path
 
 import numpy as np
 import pytest
-from snel import core_chunks, core_ms, core_ms_write, core_writeback, flag_residual
-from test_asec_521 import (
-    a_step,
-    src,  # noqa: F401 (a fixture)
+from snel import (
+    applycal,
+    core_chunks,
+    core_ms,
+    core_ms_write,
+    core_writeback,
+    flag_residual,
 )
+from test_asec_521 import src  # noqa: F401 (a fixture)
 from test_w2_commands import cli, make_ms, write_config
 
 pytestmark = pytest.mark.skipif(
@@ -66,19 +70,52 @@ def test_the_flag_stage_leaves_them_out(tmp_path):
     assert np.array_equal(got[0][1], got[1][1]) and got[0][1].sum() == 4
 
 
-@pytest.mark.parametrize("how", ["off", "ahead"])
-def test_the_a_step_leaves_them_out(src, tmp_path, how):  # noqa: F811
+@pytest.mark.parametrize("chunk_rows", [None, 17])
+def test_applycal_counts_them_and_writes_what_casa_writes(tmp_path, src, chunk_rows):  # noqa: F811
+    """Standalone apply: the counts take the rows of FLAG_ROW as flagged; the
+    column, FLAG and FLAG_ROW are those of a run that does not know them, as
+    CASA's applycal writes them (research/c4b-apply-ms.md)."""
     ms0, tables = src
+    rows, got = [0, 24, 25, 26, 29], {}
+    for how in ("none", "row", "both"):
+        ms = Path(shutil.copytree(ms0, tmp_path / how / "x.ms"))
+        # the simulated MS has rows of its own in FLAG_ROW: none of them left
+        bad_rows(ms, [] if how == "none" else rows, how == "both", 1)
+        out = applycal.applycal(
+            ms, tables, interp=["linear"] * 2, gainfield=["0"] * 2, calwt=[False],
+            field=[0], applymode="calflag", chunk_rows=chunk_rows,
+        )  # fmt: skip
+        with core_ms.open_table(ms) as t:
+            got[how] = out, t.getcol("CORRECTED_DATA"), *flags(ms)
+    with core_ms.open_table(ms0) as t:
+        was = t.getcol("FLAG")[rows]
+    for key in ("cells_flagged_before", "cells_flagged_after"):
+        assert got["row"][0][key] == got["both"][0][key]
+    extra = (
+        got["row"][0]["cells_flagged_before"] - got["none"][0]["cells_flagged_before"]
+    )
+    assert extra == (~was).sum() > 0
+    assert got["row"][1].tobytes() == got["none"][1].tobytes()
+    keep = np.setdiff1d(np.arange(len(got["row"][2])), rows)
+    assert np.array_equal(got["row"][2][keep], got["none"][2][keep])
+    assert np.flatnonzero(got["row"][3]).tolist() == rows
+
+
+def test_apply_complex_counts_them(tmp_path):
+    ms0 = make_ms(tmp_path / "cal.ms")
+    cli("calibrate", write_config(tmp_path), ms0)
+    run = ms0.with_name("cal.ms.snel-run") / "calibrate" / "summary.json"
+    table = json.loads(run.read_text("utf-8"))["tables"][0]
     got = []
     for fold in (False, True):
-        ms = Path(shutil.copytree(ms0, tmp_path / f"{fold}" / "x.ms"))
-        bad_rows(ms, [24, 54, 90, 118], fold, 1)  # nothing else to flag them for
-        _, _, ahead = a_step(ms, tables, how)
-        if how == "ahead":  # taken from the tap, not flagged a second time
-            assert ahead.taken
-        got.append(flags(ms))
-    assert np.array_equal(got[0][0], got[1][0])
-    assert got[0][0][[24, 54, 90, 118]].all() and got[0][1].sum() == 4
+        ms = Path(shutil.copytree(ms0, tmp_path / f"{fold}.ms"))
+        bad_rows(ms, [3, 40, 41, 100], fold, 1)
+        out = applycal.apply_complex(ms, table["store"], table["name"], (4, 8))
+        got.append((out, *flags(ms)))
+    for key in ("cells_flagged_before", "cells_flagged_after"):
+        assert got[0][0][key] == got[1][0][key] >= 4
+    assert not got[0][1][[3, 40, 41, 100]].all()  # FLAG as CASA writes it
+    assert np.array_equal(got[0][2], got[1][2])
 
 
 def test_residual_flagging_leaves_them_out(tmp_path):

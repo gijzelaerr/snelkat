@@ -1,17 +1,17 @@
 # Six faults that can give wrong results (0.9.0)
 
 2027-01-02, cloud. Issues #739, #715 and #724 have code on this branch. #729 and #615 have a
-plan and evidence. #690 is not started. Everything measured here is simulated, except section 5,
+plan and evidence. #690 is not here. Everything measured here is simulated, except section 5,
 which reads archived results. Nothing ran on nash or glacier.
 
 | Issue | Root cause | State |
 | --- | --- | --- |
-| #739 wrong delays on uneven channels | known, shown | fixed, tested |
-| #715 FLAG_ROW ignored by the flagger | known, shown | fixed, tested |
+| #739 wrong delays on uneven channels, or from one channel | known, shown | fixed, tested |
+| #715 FLAG_ROW ignored by the flagger | known, shown | fixed but for the A step, which waits for the 0.8.0 tag |
 | #724 sources too faint without a mask | known (see the issue) | warning added, default unchanged |
 | #729 repeat lost cycles by default | not a fault; a default to test | plan below, needs the owner's yes |
 | #615 3C 286 bright at the bottom of UHF | **not known**; three candidates excluded | evidence below |
-| #690 interrupted writes | known | not started |
+| #690 interrupted writes | known | on its own branch |
 
 ## 1. Delays on uneven channels (#739)
 
@@ -31,8 +31,15 @@ estimators (`delay`, `delay_and_offset`, `casa`).
 | gaps, `casa` estimator | 0.2 to 0.8 ns | 0.006 ns |
 | rounded to 100 kHz, `casa` | 0.98 ns | 0.006 ns |
 
-**Fix.** Each channel goes to the FFT slot that its frequency asks for. Repeated, unordered or
-non-finite frequencies are refused. Code: `core/src/cal/channels.rs`, `cal_kfft.channel_axis`.
+**One channel.** One channel has a phase but no delay. Where flags leave an antenna one channel, the
+search returned an edge of its range or an arbitrary value, unflagged: 0.7.0 gave 131, 132 and
+-133 ns (the three estimators) for a true 55 ns. KCROSS did the same.
+
+**Fix.** Each channel goes to the FFT slot that its frequency asks for. The spacing is the lower
+median of the sizes of the steps, so it does not depend on the direction of the band, and is cut in
+up to 8 slots so that each channel is within 1/16 of a spacing of its slot. Channels count as evenly spaced, and
+keep every old bit, only within a tenth of a channel. A solution with fewer than two usable channels is flagged.
+Repeated, unordered or non-finite frequencies are refused. Code: `core/src/cal/channels.rs`, `cal_kfft.channel_axis`.
 Tests: `tests/test_delay_channels_739.py`.
 
 **Limits.** Gaps are followed up to 64 times the number of channels. The 0.14 ns is not cured:
@@ -48,10 +55,15 @@ flagger flagged 100 % of the good rows; with those dumps left out it flags 0.6 %
 strategy went the other way, 0 % against 57 %.
 
 **Fix.** A row flagged in FLAG_ROW counts as flagged in every read of the flagger and of
-`flag.residual`. Tests: `tests/test_flag_row_715.py`, five tests that fail on the old code.
+`flag.residual`. `snel apply` counts such a row as flagged in its summary. What it writes is
+unchanged: CASA `applycal` does not read FLAG_ROW either (`c4b-apply-ms.md`), and a reader of both
+columns still leaves the row out. Tests: `tests/test_flag_row_715.py`.
 
-**Not changed.** `snel apply` still ignores FLAG_ROW, as CASA `applycal` does (`c4b-apply-ms.md`).
-Finished flag stages are not marked stale. A run on an MS with such rows needs `--force`.
+**Resuming.** 0.9.0 marks finished flag and calibrate stages of older versions stale, with apply where
+`target_flag` has a strategy and selfcal where it has an Sd term (`core_config.BEHAVIOUR_CHANGES`).
+
+**Still to do after the 0.8.0 tag.** `flag_corrected` and `FlagAhead`, the flagger of the A step in
+`cal_chain.py`, still read FLAG alone. That file is reserved for the release; the patch is ready.
 The notebook and campaign helpers that call `core_flag.flag_rows` themselves still pass FLAG alone.
 
 ## 3. CLEAN that fits the noise (#724)
@@ -86,13 +98,16 @@ The noise agreed with that of a Stokes Q image within 3 % in all 16. Below 0.7 t
 channel over 4 h gave 0.96. The warning of #678 was silent in all of these.
 
 **What snelclean does now.** It warns below 0.7, for Stokes I without a mask. The report has
-`visibility_noise` and `residual_over_noise` for a single image. Images do not change.
+`visibility_noise` and `residual_over_noise`, for a single image and for each output channel, and a line cube names the
+planes from them. Averaged channels count by their weights, so a flagged one takes no part. The cross
+hands are scaled by their own weights, and left out without any. Images do not change.
 Tests: `tests/test_clean_bias_724.py`.
 
 **Limits.**
 
 - Simulated only. Real data have signal in both differences; that raises the noise estimate and can
-  give a false warning, never a missed one. How often is not known.
+  give a false warning. How often is not known. Cross hands whose weights are wrong relative to the
+  parallel hands could hide a warning.
 - The loss grows smoothly, so 0.7 is a choice. Above it sources can still be 2 to 3 % low.
 - Pixels too large for the beam keep the residual noise up (6″ pixels: 0.87 where 3″ gave 0.32).
   Whether sources are still too faint there was not measured.
@@ -161,7 +176,8 @@ that also has 1934-638. The same excess points to the 1934-638 scale. None point
 ## 6. Proposed changelog text for 0.9.0
 
 - **K and KCROSS** place each channel by its frequency. Delays were wrong where channels are not evenly
-  spaced; repeated, unordered or non-finite frequencies are now refused (#739).
-- **The flagger** treats a row flagged only in FLAG_ROW as flagged. Run it again with `--force` on a
-  Measurement Set with such rows (#715).
+  spaced; repeated, unordered or non-finite frequencies are now refused. A delay from one usable
+  channel is flagged (#739).
+- **The flagger** treats a row flagged only in FLAG_ROW as flagged, and `snel apply` counts it so (#715).
+- **Resuming** a run of an older version runs flag and calibrate again (#715, #739).
 - **SnelClean** warns when CLEAN without a mask fitted the noise, which makes sources too faint (#724).

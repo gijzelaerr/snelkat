@@ -1915,7 +1915,7 @@ fn overfit_warning(ratios: &[(String, f64)]) -> Option<String> {
     let (label, ratio) = low.iter().min_by(|a, b| a.1.total_cmp(&b.1))?;
     let place = if ratios.len() > 1 {
         format!(
-            " in {label} ({} of {} groups affected)",
+            ", {label} ({} of {} groups affected)",
             low.len(),
             ratios.len()
         )
@@ -2537,16 +2537,14 @@ fn run_parsed(mut args: Args, raw: &[String], wall: Instant) -> Result<(), Strin
         None
     };
     if let Some(noise) = &measured {
-        args.pair_noise = noise.per_channel();
-        if spectral && !args.pair_noise.is_empty() {
-            // As `select_and_average`; averaging sums the weights, which
-            // leaves weight times variance as it is.
+        args.pair_noise = if spectral {
+            // The channels `select_and_average` makes.
             let keep = spectral::channel_groups(&data.freq, args.channel_range, 1)?.remove(0);
-            args.pair_noise = keep
-                .chunks(args.average_channels)
-                .map(|c| c.iter().map(|&k| args.pair_noise[k]).sum::<f64>() / c.len() as f64)
-                .collect();
-        }
+            noise.per_group(keep.chunks(args.average_channels))
+        } else {
+            let all: Vec<usize> = (0..data.freq.len()).collect();
+            noise.per_group(all.chunks(1))
+        };
     }
     if spectral {
         (data, widths) = select_and_average(data, widths, &args)?;
@@ -4672,6 +4670,9 @@ fn run_channels(
             ("fit_pixels", r.pixels.to_string()),
         ])
     };
+    let over_noise: Vec<Option<f64>> = (0..meta.len())
+        .map(|k| residual_over_noise(out.separate.get(k)?, noise[k]))
+        .collect();
     let channels_json: Vec<String> = meta
         .iter()
         .enumerate()
@@ -4691,6 +4692,16 @@ fn run_channels(
                 ("beam_peak", num(out.beam_peak[k])),
                 ("f_outside_patch", num(out.beam_f[k])),
                 ("restoring_beam", beam_json(&out.restoring[k])),
+                // Issue #724; the warning is for the channels that say true.
+                ("visibility_noise", noise[k].map_or("null".into(), num)),
+                (
+                    "residual_over_noise",
+                    over_noise[k].map_or("null".into(), num),
+                ),
+                (
+                    "clean_fitted_noise",
+                    over_noise[k].is_some_and(|r| r < OVERFIT_RATIO).to_string(),
+                ),
                 (
                     "run",
                     out.separate
@@ -4741,12 +4752,10 @@ fn run_channels(
                 .enumerate()
                 .map(|(k, o)| (format!("channel {k}"), o)),
         );
-        let ratios: Vec<(String, f64)> = out
-            .separate
+        let ratios: Vec<(String, f64)> = over_noise
             .iter()
-            .zip(&noise)
             .enumerate()
-            .filter_map(|(k, (o, &s))| Some((format!("channel {k}"), residual_over_noise(o, s)?)))
+            .filter_map(|(k, r)| Some((format!("channel {k}"), (*r)?)))
             .collect();
         if let Some(w) = overfit_warning(&ratios) {
             warn(&w);

@@ -20,7 +20,11 @@ from __future__ import annotations
 import numpy as np
 
 PAD = 8
-MAX_SPAN = 64  # slots per channel
+MAX_SPAN = 64  # channel spacings per channel
+# The bounds of `core/src/cal/channels.rs`, in channel spacings.
+SLOT_ERROR = 1 / 16
+MAX_OVER = 8
+EVEN_ERROR = 0.1
 
 
 def check_channels(freq) -> None:
@@ -38,25 +42,31 @@ def check_channels(freq) -> None:
 
 
 def channel_axis(freq):
-    """`(df, slots)`: channel i of the FFT's axis is at slot `slots[i]`, `df`
-    (Hz) apart; `slots` is None for evenly spaced channels, whose `df` is the
-    spacing of the first two. The rule and its reasons are in
+    """`(df, slots, over)`: channel i of the FFT's axis is at slot `slots[i]`,
+    `df` (Hz) apart, `over` of them to a channel spacing; `slots` is None for
+    evenly spaced channels, whose `df` is the spacing of the first two. The rule and its reasons are in
     `core/src/cal/channels.rs`."""
     freq = np.asarray(freq, np.float64)
     if len(freq) < 2:
-        return 1.0, None
+        return 1.0, None, 1
     df = freq[1] - freq[0]
     k = np.arange(len(freq))
-    if (np.abs((freq - freq[0]) / df - k) <= 0.01 + 1e-4 * k).all():
-        return df, None
-    step = np.sort(np.diff(freq))
-    df = step[len(step) // 2]
-    slots = np.floor((freq - freq[0]) / df + 0.5)
-    if slots[-1] >= MAX_SPAN * len(freq):
+    if (
+        np.abs((freq - freq[0]) / df - k) <= np.minimum(0.01 + 1e-4 * k, EVEN_ERROR)
+    ).all():
+        return df, None, 1
+    step = np.sort(np.abs(np.diff(freq)))
+    df = np.copysign(step[(len(step) - 1) // 2], df)
+    at = (freq - freq[0]) / df
+    if np.floor(at[-1] + 0.5) >= MAX_SPAN * len(freq):
         raise ValueError(
             "the channels are too far apart for one delay: solve each part on its own"
         )
-    return df, slots.astype(np.int64)
+    for over in range(1, MAX_OVER + 1):
+        slots = np.floor(at * over + 0.5)
+        if (np.abs(at * over - slots) <= SLOT_ERROR * over).all():
+            break
+    return df / over, slots.astype(np.int64), over
 
 
 def fft_peak_delay(s: np.ndarray, df: float) -> float:
@@ -82,7 +92,7 @@ def peak_delay(s: np.ndarray, freq: np.ndarray, axis) -> float:
     (`channel_axis`). Where they are not evenly spaced the FFT only finds the
     peak; the parabola then goes through sums at the channels' own
     frequencies (issue #739)."""
-    df, slots = axis
+    df, slots, over = axis
     if slots is None:
         return fft_peak_delay(s, df)
     s = np.asarray(s, np.complex128)
@@ -90,7 +100,10 @@ def peak_delay(s: np.ndarray, freq: np.ndarray, axis) -> float:
     n = PAD * (int(slots[-1]) + 1)
     grid = np.zeros(n, np.complex128)
     np.add.at(grid, slots, s)
-    i = int(np.argmax(np.abs(np.fft.fftshift(np.fft.fft(grid)))))
+    amp = np.abs(np.fft.fftshift(np.fft.fft(grid)))
+    half = n // 2 // over  # further out the channels' own peaks repeat
+    lo, hi = n // 2 - half, n if over == 1 else n // 2 + half
+    i = lo + int(np.argmax(amp[lo:hi]))
 
     def tau(i):
         return (i - n // 2) / n / df
@@ -126,8 +139,9 @@ def delay_error(s: np.ndarray, sumw: np.ndarray, freq: np.ndarray) -> float:
 def solve(
     data, model, weights, cells, a1, a2, tb, fb, freq, nant, refant, ntime, nfreq
 ):
-    """Delays (s) `(ntime, nfreq, nant, 2)`, flags (antenna without an
-    unflagged baseline to `refant` in the interval and bin; the refant is
+    """Delays (s) `(ntime, nfreq, nant, 2)`, flags (antenna without two
+    unflagged channels on its baseline to `refant` in the interval and bin: one
+    channel has a phase but no delay, issue #739; the refant is
     unflagged at 0 when it has data) and errors (s). `cells` (row, chan)
     True where the cell is flagged (`cal_delay._cell_flags`); `data`,
     `model`, `weights` `(row, chan, 4)`, hands 0 and 3."""
@@ -164,7 +178,7 @@ def solve(
                 for a in np.unique(other):
                     sel = other == a
                     sw = w[sel].sum(0)
-                    if not (sw > 0).any():
+                    if (sw > 0).sum() < 2:
                         continue
                     s = np.where(
                         sw > 0, (w[sel] * v[sel]).sum(0) / np.where(sw > 0, sw, 1), 0

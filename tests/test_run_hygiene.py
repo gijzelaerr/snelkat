@@ -902,6 +902,32 @@ def test_a_finished_0_7_0_calibrate_reruns_in_0_8_0(tmp_path, monkeypatch):
     assert any("flag: done" in t and "skipped" in t for t in lines)
 
 
+def test_a_finished_0_8_0_run_reruns_flag_and_calibrate_in_0_9_0(tmp_path, monkeypatch):
+    """Issues #715 and #739: old flags and delay tables are not used again."""
+    ran, lines = _resume_060(tmp_path, monkeypatch, "0.8.0", "0.9.0")
+    stale = [t.split(": ")[1] for t in lines if ": stale: snelkat 0.9.0 " in t]
+    assert stale[:2] == ["flag", "calibrate"]
+    assert ran == ["flag", "calibrate", "apply", "image", "selfcal"]
+
+
+@pytest.mark.parametrize(
+    "stage, on, off",
+    [
+        (
+            "apply",
+            {"target_flag": {"strategy": "s.yaml"}},
+            {"target_flag": {"strategy": None}},
+        ),
+        ("selfcal", {"terms": [{"type": "Sd"}]}, {"terms": [{"type": "Sp"}]}),
+    ],
+)
+def test_0_9_0_changed_some_configurations(stage, on, off):
+    """A run without a flag or calibrate stage of its own (#715, #739)."""
+    changed = core_config.behaviour_changes_if
+    assert changed("0.8.0", "0.9.0", stage, {stage: on}) == ["0.9.0"]
+    assert changed("0.8.0", "0.9.0", stage, {stage: off}) == []
+
+
 @pytest.mark.parametrize("made_by", [None, "0.7.0"])
 @pytest.mark.parametrize(
     "stage, old, new",

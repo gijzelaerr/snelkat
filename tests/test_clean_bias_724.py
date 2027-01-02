@@ -137,3 +137,73 @@ def test_output_channels(narrow, tmp_path):
         err.count(WARNING) == 1
         and "groups" not in err.split(WARNING)[0].splitlines()[-1]
     )
+
+
+def edited(ms, out, edit):
+    """A copy of `ms` with `edit(table)` done on it."""
+    import shutil
+
+    shutil.copytree(ms, out)
+    with core_ms_write.open_table(out, readonly=False) as t:
+        edit(t)
+    return out
+
+
+def test_a_flagged_channel_of_an_average_takes_no_part(narrow, tmp_path):
+    def edit(t):
+        flag = t.getcol("FLAG")
+        flag[:, 0] = True
+        t.putcol("FLAG", flag)
+
+    ms = edited(narrow, tmp_path / "f.ms", edit)
+    want, _ = image(ms, tmp_path, CLEAN + " -channel-range 1 2")
+    got, err = image(ms, tmp_path, CLEAN + " -average-channels 2")
+    assert got["visibility_noise"] == pytest.approx(want["visibility_noise"], rel=0.01)
+    assert WARNING in err
+
+
+def test_the_cross_hands_have_their_own_weights(narrow, tmp_path):
+    """Parallel hands with a polarised source, so the cross hands decide. Less
+    noise there with the weights to match gives the same noise of Stokes I;
+    cross hands without weight are left out."""
+
+    def edit(cross_weight):
+        def change(t):
+            data = t.getcol("DATA")
+            data[..., 1:3] /= 2
+            t.putcol("DATA", data + np.array([0.5, 0, 0, -0.5], "c8"))
+            for name in {"WEIGHT", "WEIGHT_SPECTRUM"} & set(t.colnames()):
+                weight = t.getcol(name)
+                weight[..., 1:3] *= cross_weight
+                t.putcol(name, weight)
+
+        return change
+
+    want, _ = image(narrow, tmp_path, CLEAN)
+    quiet = edited(narrow, tmp_path / "quiet.ms", edit(4))
+    got, err = image(quiet, tmp_path, CLEAN)
+    assert got["visibility_noise"] == pytest.approx(want["visibility_noise"], rel=0.05)
+    assert WARNING in err
+    zero = edited(narrow, tmp_path / "zero.ms", edit(0))
+    got, _ = image(zero, tmp_path, CLEAN)
+    assert got["visibility_noise"] > 1.5 * want["visibility_noise"]  # of Q alone
+
+
+def test_a_cube_warns_for_the_planes_that_need_it(narrow, tmp_path):
+    """Channel 1 has noise in the half differences and nothing in Stokes I, so
+    CLEAN fits channel 0 only."""
+    from snel import line_image
+
+    def edit(t):
+        data = t.getcol("DATA")
+        data[:, 1, 3] = -data[:, 1, 0]
+        t.putcol("DATA", data)
+
+    ms = edited(narrow, tmp_path / "c.ms", edit)
+    said = []
+    options = ["-size", "1000", "1000", "-scale", "3asec", "-weight", "briggs", "0"]
+    line_image.run(
+        ms, tmp_path / "c", options + CLEAN.split(), (0, 2), 2, log=said.append
+    )
+    said = [line for line in said if WARNING in line]
+    assert len(said) == 1 and said[0].endswith("output plane 0")

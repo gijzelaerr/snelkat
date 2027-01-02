@@ -26,6 +26,7 @@ core/src/bin/stage0_bench.rs,a,MIT
 core/src/blosc.rs,b-permissive,MIT AND BSD-3-Clause
 core/src/cal/apply.rs,b-copyleft,GPL-3.0-or-later
 core/src/cal/bandpass.rs,b-copyleft,GPL-3.0-or-later
+core/src/cal/channels.rs,a,MIT
 core/src/cal/crosshand.rs,b-copyleft,GPL-3.0-or-later
 core/src/cal/delay.rs,b-permissive,MIT
 core/src/cal/delay_offset.rs,b-permissive,MIT
