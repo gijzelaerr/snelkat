@@ -43,3 +43,29 @@ Final H calibration and replay completed by 10:52:46 +02:00. All
 receipts and the final audit are in receipts/ and bench/.
 End approximately 2027-01-02 10:53:10 +02:00 on glacier.
 Elapsed about 00:33:50 (0.564 hours), including overlapping tests.
+
+# M4 round 4
+
+Start approximately 2027-01-02 10:55:10 +02:00 on glacier.
+Clean-room code writer for #259, measurement only. All timings on
+this shared Windows host are indicative. No observation or pipeline job.
+
+* 10:56, froze the test 1 rule in bench/README.md. Four concurrent
+  scalar replay shards started at 10:56:12 and finished at 11:00:47,
+  11:06:10, 11:08:01 and 11:08:32. The audit at 11:08:38 reproduced
+  the saved scalar ledger. See receipts/scalar-round4.txt.
+* 10:59–11:03, pilot native loop and full-call attribution during the
+  scalar replay. The first wheel plane-count check rejected a flat
+  call. At 11:05 a processor-count assertion aborted before timing.
+  See bench/round4-pilot.txt and the attempt notes in bench/README.md.
+* 11:04–11:06, separated quadrature setup and pixel loops, verified
+  native thread affinity directly, ran both Rust profiles, Clippy,
+  formatting, Python tests and interface, boundary and repeat probes.
+* 11:08:42–11:08:50, pinned test 1 on CPU 6. 11:08:50–11:09:06,
+  individual wheel, timer and regular series. After timing drift,
+  11:10:09–11:10:21, interleaved attribution control. See
+  bench/round4-glacier.txt. Final lint and Python recheck at 11:11.
+* Final reporting and receipt checks through approximately 11:12:50.
+
+End approximately 2027-01-02 11:12:50 +02:00 on glacier.
+Elapsed about 00:17:40 (0.294 hours), including overlapping checks.

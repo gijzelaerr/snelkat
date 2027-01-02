@@ -14,3 +14,7 @@
 ## mitm4q (round 3): 2 hits, tainted=True (not cleared; for the reviewer)
 
 - `wgridder\.rs`: log lines 1736, 4152 (both inside cargo/pwsh build commands)
+
+## mitm4r (round 4): 1 hit, tainted=True (not cleared; for the reviewer)
+
+- `wgridder\.rs`: log line 3715 (inside a cargo/pwsh build command)

@@ -1,9 +1,17 @@
 # SPDX-License-Identifier: MIT
-# M4 scalar control and tiled trials, round 3
+# M4 scalar control, tiled trials and measurements
 
 The frozen #259 brief in the supplied main export calls for a licence replacement.
 The implementation and the old table are absent. Everything here is standalone.
 No project default, application output, release hash or installer is changed.
+
+## Round 4 measurements
+
+[Test 1 and curved call attribution](bench/README.md) use a separate
+typed Rust binary and a disposable timer build respectively. The
+round 3 full calls remain test 2. See [the rule ledger](RULES.md)
+for the repeat of the complete scalar checks and the limits on these
+measurements. The ordinary release library has no timer dependency.
 
 ## Round 3 standalone modes
 

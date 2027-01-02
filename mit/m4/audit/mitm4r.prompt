@@ -1,0 +1,46 @@
+Rules (from the repository owner, Gijs):
+- Read AGENTS.md first and follow it.
+- Never push to main, merge, tag, publish, delete branches, run data jobs, or touch the host nash.
+- No workarounds. State the root cause of what you change, or say plainly that you don't know it.
+- Builds and tests: set CARGO_BUILD_JOBS=4 and RAYON_NUM_THREADS=4, keep the cargo target dir under the worktree, and run pytest on the files the task needs. Do not take the host lock: D:\rang\locks is not writable from your sandbox, so don't retry it. One other Codex session works on this machine at the same time.
+- Every claim of bit-identity is tested (to_bits equality, or byte-identical outputs on the fixtures), not argued.
+- Speed claims are timings on glacier (Windows, 16 threads) labelled as such and indicative; nash timings come later from the coordinator.
+- Clean room: do NOT open, search or follow links into research/single-core-080.md, anything under outputs/designs/, outputs/private/, C:\Users\gijsm\Build\tmp\20261223-upstream-src, or the source of radler, WSClean or ducc0 (no web browsing of their repositories either). Work only from snelkat's own code, its research notes other than those, and published papers.
+- Queue rules (coordinator, 2026-12-28):
+  - Read `AGENTS.md` and the issue first. Check that the problem still exists on main. If it doesn't, stop and say so.
+  - State the root cause, or say plainly that it isn't known. Ship no workaround for a cause you don't understand.
+  - Default results stay byte-identical. If a fix would change one, stop and report it; the owner decides.
+  - A new `research/*.md` needs a line in `research/README.md`. A new source file needs its rows in `research/results/mit-relicense-audit/{files,spdx}.csv`. A new `SNEL_*` variable goes in `snel.core.ENVIRONMENT`. Regenerate `docs/cli.md` with `python docs/gen_cli.py`.
+  - Never run `ruff format` on `research/results`; format named files only.
+  - Claim no speed gain. Speed counts only when it's measured on nash.
+  - Use and copy nothing from the radiomesh project.
+  - Don't comment on, close, move or relabel issues.
+  - Hand back: branch and commit, root cause, what changed, tests run with their results, what you did not check.
+**Files 0.8.0 still changes. No task below may touch these before the release:**
+`core/src/gemclean.rs`, `core/src/gemclean/{cli,joined,measure,narrow,scratch}.rs`, `core/src/wgridder.rs`, `core/tests/gemclean_memory.rs`, `python/snel/{cal_chain,cal_pol,cal_polcheck}.py`, `docs/cli.md`, `docs/limits.md`, `docs/howto/calibrate.md`, `docs/api/index.md`, `CHANGELOG.md`.
+
+`research/README.md` also changes there, but adding a line is fine. If a task needs a line in `CHANGELOG.md`, `docs/limits.md` or `docs/cli.md`, put the text in the hand-back and add it when the branch is rebased after the release.
+
+- End your answer with the hand-back: branch and commit, root cause, what changed, tests run with their results, what you did not check. Under 25 lines.
+
+
+## Clean-room set-up for this run (MIT rewrite, code writer for unit M4, issue #259)
+- You are a fresh run (mitm4r) with one role: code writer for M4, round 4. You take no other role in M4: not spec, spec review, code review or similarity check.
+- Work only in D:\rang\tmp\m4-code\src. It is an export of main with no .git, without all 68 files the licence register lists as GPL or LGPL (the unit's own core/src/grid.rs, core/src/wgridder.rs, core/src/gpu/shader.rs and python/snel/core_grid.py among them), the porting notes of research/mit-rewrite-plan.md section 4, and the licence register.
+- It holds the frozen spec research/mit-spec-m4.md, with its probes and saved outputs in research/results/mit-spec-m4/. The spec's last section, "Amendments from review 4", is binding and wins over the rules above it. So does the O71 text the coordinator adopted on 28 December 2026.
+- The research notes on the old gridder (its speed campaigns and design notes) were also left out. Do not look for them, nor read GitHub issues 132, 133 or 639.
+- Write only under mit/m4/ in that folder. Do not commit; the glacier session commits your code.
+- Do not open, search or follow any path outside that folder except the black box below. In particular do not read C:\Users\gijsm\Github\rang, C:\Users\gijsm\Worktrees, any other D:\rang\tmp folder, any copy of the removed files or their git history, any upstream source (casacore, CASA, WSClean, schaapcommon, aocommon, ducc0, QuartiCal: any version or mirror), anything from radiomesh, or anything under a reports or private folder. If a file in your folder turns out to describe the removed code in detail, stop reading it and list it in your hand-back.
+- Black box, used only by calling its public commands and functions and looking at returned values: D:\rang\tmp\m4-design\bbox\Scripts\python.exe (snelkat 0.7.0 from PyPI, snel.exe and gemclean.exe beside it). Never read, disassemble, decompile or dump an installed file (no dis, marshal, inspect.getsource, decompilers, strings, objdump or dumpbin). Hide source lines from the start: always run it with -I -B -W ignore, set PYTHONWARNINGS=ignore, catch exceptions in your own script and print only their type and message (no tracebacks, which quote installed lines). If an installed line is shown to you anyway, stop reading, say so in the hand-back, and don't use it.
+- Every command you run is logged, and the log is searched afterwards for any path or web fetch listed above; one hit voids the run. Use explicit paths inside your folder; no recursive searches from C:\ or your home folder.
+- Web: public documentation pages only (CASA, casacore notes, WSClean, NumPy, Rust std). No source repositories.
+
+## Task: M4 round 4, measure and explain only (no rewrite of the fast path, no planner work)
+Your rounds 1 to 3 are in mit/m4/ in this folder, as left. Round 3's fast path is correct but on glacier ran at 0.17 to 0.44 times the 0.7.0 wheel in full calls, and the cause was not isolated. Round 3 is under code review; do not change its fast path or planner in this round.
+
+1. **Test 1, the one that decides: the inner loop alone, one core.** Write mit/m4/bench/inner.py (plus whatever Rust bench target it needs, behind its own feature or binary). Time the prediction inner loop by itself: for each visibility, load the grid tile(s) its footprint touches into the working buffer, evaluate the kernel taps, and read (gather) the support x support cells into one visibility. Then the same loop for gridding (spread into the tile, tile written back). No FFT, no planner, no w-plane transforms, no Python in the timed region. Use one core (pin one thread), f32 grid, epsilon 1e-4 (and f64 at 1e-6 as a second row), realistic coordinates sorted the way the imager sorts them (by tile, then w), from a real MS when one is given and synthetic otherwise, with real tile loading and cache misses included. Report f32 cell updates per second (kernel cells touched per second) and ns per visibility, for both directions.
+   The 0.7.0 comparison: time the black box's public gridder on the same visibilities in a way that isolates its spread and gather as far as its public interface allows (for example: the difference between calls with many and with few visibilities on the same grid, so planning and FFT cancel), and write down exactly what that subtraction assumes. Freeze in bench/README.md, before any timing: test 1 passes on nash only at 2.0 times 0.7.0's f32 cell-update rate or more; if it does not, a much faster gridder is unlikely. Round 3's full-call bench stays as test 2, reported separately (with the FFT it can miss 2.0x even if test 1 passes). Label every glacier number indicative.
+2. **Why round 3's fast path is slower.** With profiling and timers only (no code changes to the fast path), split its full-call time into planning, binning/sorting, tile load, kernel evaluation, spread/gather, plane FFTs, corrections and copies, against the same split you can infer for the wheel from outside. Name the parts that cost most and give the evidence. If you cannot find the cause, say so.
+3. Run the full rule ledger on the scalar control once more to show nothing changed, and every Rust and Python test, clippy with -D warnings and formatting.
+
+Do not touch anything for issues 615, 690, 715, 724, 729, 739 or 767. Update HOURS.md (round 4). Hand back in under 25 lines: test 1's numbers for both directions and both arms (indicative), what the 0.7.0 subtraction assumes, the time split of item 2 with its main cause or "unknown", tests and ledger totals, and open questions with rule IDs.

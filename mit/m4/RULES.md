@@ -1,6 +1,43 @@
 # SPDX-License-Identifier: MIT
 # M4 rule ledger
 
+## Round 4, measurement only, 2 January 2027
+
+Clean-room code writer for #259 in the supplied main export. The
+unmodified standalone release DLL was used for the four scalar shards.
+SHA-256 before and after the builds was
+`975ECCCAAFC7538E1A9506567804FB4BD0EFFF93A515E6EE980B2C6A5E660EA4`.
+
+| Rule | Round 4 evidence |
+|---|---|
+| O60–O69, O103–O104 | [Fresh scalar audit](receipts/scalar-round4.txt). All 178 cases and 890 raw products compared bytewise with the saved arrays. The rescored rows equal [the original rows](receipts/gates.txt), including input, output and plan checks. All 885 ordinary products passed. No O69 trigger. |
+| O70, Q06 | All five scalar high-turn RMS comparisons still miss. In epsilon units D and paired D were 1.56137, P and paired P 2.04719, V 1.51994. The documented double-phase limit remains. No threshold change. |
+| O71–O73 | All 178 scalar adjoints and metamorphic checks passed. 53 regular f64, 88 predeclared small-dot and 37 f32 screens under the adopted 28 December rule. The retained wheel comparisons still have four adjoint and one metamorphic miss. |
+| O77, O103, Q02 | Fresh interface (69 lines), boundaries (17) and repeat digests (2) matched saved text excluding headers. Linux and integrated checks remain open. |
+| O94–O100, Q04 | [Frozen test 1 and separate test 2 attribution](bench/README.md). [Raw repetitions](bench/round4-glacier.txt) and [pilot](bench/round4-pilot.txt) on synthetic cuts, glacier Windows, indicative only. Fixed correction work and per-sample work both contribute. No speed or promotion decision. |
+
+The scalar replay used `scalar_replay.py i 4` for i from 0 to 3,
+then `scalar_replay.py audit target/scalar-0.txt target/scalar-1.txt
+target/scalar-2.txt target/scalar-3.txt` via safe.py. Direct references,
+small-dot declarations and wheel arrays came from the saved target
+archives. The resulting scalar audit file has the same SHA-256 as
+round 3. Both Rust profiles passed 22 tests each. All 36 Python
+tests passed via check.py. Pytest was requested but the authorised
+interpreter reported ModuleNotFoundError. Clippy with warnings denied,
+cargo fmt, Ruff check and Ruff format check passed.
+
+### For the coordinator
+
+No branch or commit in this export. Add MIT rows for
+`mit/m4/src/bin/inner.rs` and `mit/m4/bench/{inner,instrument,split}.py`
+when the register is available. There is no release or CLI text.
+No changes to the fast path, planner or historical test 2 code.
+The measurements leave O70, O77–O78, Q03–Q04 and Q07–Q08 open.
+No real MS run, Linux run, image comparison, integration or CI.
+No installed Python source lines appeared. An initial compiler
+diagnostic showed third-party Rust dependency declarations, which
+were not used. Subsequent Rust diagnostics used short format.
+
 ## Round 3 scope, 2 January 2027
 
 The round 2 counts below are historical. The round 3 brief authorises

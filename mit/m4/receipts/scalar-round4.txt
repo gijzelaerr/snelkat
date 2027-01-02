@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: MIT
+Fresh control rows equal saved rows, including ordered inputs and raw hashes
+cases 178 references Counter({'binary64 compensated': 145, 'two-component': 32, 'H': 1})
+new paired byte differences []
+new failed adjoints []
+new metamorphic failures []
+1e-12 53 2.6113932884218265e-16 max relative 2.6113932884218265e-16
+1e-13 88 7.393164507541496e-18 max relative 7.911366539689401e-15
+1e-05 37 8.661646889561645e-10 max relative 6.367878465948835e-07
+new relative_rms in epsilon units (0.08975821294971599, 'divn', 1e-12, 'pairedD')
+new relative_peak in epsilon units (0.15942942234093985, 'divn', 1e-12, 'V')
+old paired byte differences []
+old failed adjoints [('shift', 1e-06), ('unequal', 1e-06), ('divn', 1e-06), ('widew', 1e-06)]
+old metamorphic failures [('divn', 1e-06)]
+1e-12 53 8.93885050844337e-13 max relative 8.93885050844337e-13
+1e-13 88 2.0858787817729424e-12 max relative 1.5473227706848809e-09
+1e-05 37 4.634082072652819e-08 max relative 5.418929013574059e-05
+old relative_rms in epsilon units (0.48450621575513503, 'source-0-0', 1e-06, 'V')
+old relative_peak in epsilon units (1.0664069259435836, 'source-0-0', 1e-06, 'V')
+new > 2x old []
+ordinary Counter({'passed': 885})
+H D ['failed', 1.5613681804323507] [0.4434328950601435, 0.34837751146269946]
+H P ['failed', 2.047192933578886] [0.6919936916169107, 0.9874298229378741]
+H pairedD ['failed', 1.5613681804323507] [0.4434328950601435, 0.34837751146269946]
+H pairedP ['failed', 2.047192933578886] [0.6919936916169107, 0.9874298229378741]
+H V ['failed', 1.5199429075393] [0.5031342895456254, 0.44066407145736625]
